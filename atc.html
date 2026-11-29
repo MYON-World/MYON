@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b101b"><title>MYON | ATC</title>
+<style>
+:root{color-scheme:dark;background:#0b101b;color:#edf3ff;font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif}
+*{box-sizing:border-box}html,body{margin:0;width:100%;max-width:100%;overflow-x:hidden}body{min-height:100svh}main{width:min(100%,680px);margin:auto;padding:18px max(12px,env(safe-area-inset-left)) 32px;min-width:0}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid #263243;padding-bottom:14px;margin-bottom:14px;flex-wrap:wrap}a{color:#91def4;text-decoration:none;font-size:13px}h1{font-size:19px;margin:0;color:#91def4}h2{font-size:15px;margin:0}p{margin:0}button,select{font:inherit;color:#edf3ff;background:#142334;border:1px solid #365a6d;border-radius:8px;padding:9px;min-height:40px;cursor:pointer;max-width:100%;overflow-wrap:anywhere}button:disabled{opacity:.4;cursor:default}button[aria-selected=true]{background:#91def4;color:#0b1724;font-weight:700}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-bottom:12px}.tabs button{padding:8px 2px;font-size:12px}.panel{display:grid;gap:9px}.card{background:#111b2a;border:1px solid #263243;border-radius:10px;padding:12px;display:grid;gap:8px;min-width:0}.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}.muted{color:#a3afc3;font-size:12px}.strong{color:#91def4;font-weight:700}.tag{font-size:11px;color:#91def4;background:#182e3c;padding:3px 6px;border-radius:4px}.track{background:#263243;height:5px;border-radius:99px;overflow:hidden}.fill{height:100%;background:#91def4;width:0%;transition:width .2s linear}.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stat{background:#0b101b;padding:9px;border-radius:6px;min-width:0}.stat b{display:block;color:#91def4;margin-top:4px;font-size:20px;font-variant-numeric:tabular-nums}.controls{display:grid;gap:8px}.controls button{width:100%;text-align:left}.diagram{width:100%;height:auto;display:block;background:#0d1723;border-radius:8px}.job{min-width:0}.time{font-variant-numeric:tabular-nums;color:#b9edfa;font-size:14px}.note{font-size:11px;color:#a3afc3;line-height:1.5}.locked{opacity:.65}.warn{color:#f2cd91}.status{color:#91def4;font-size:12px}.active{border-color:#365a6d}.controls select{width:100%}
+@media(max-width:350px){main{padding-inline:10px}.tabs button{font-size:11px}.card{padding:10px}}
+</style></head><body><main>
+<header><h1>MYON · 공항 ATC</h1><a href="index.html">기존 게임으로</a></header>
+<div class="tabs" role="tablist" aria-label="플레이 스타일" id="tabs"></div>
+<div class="panel" id="panel" role="tabpanel"></div>
+<p class="note" style="margin-top:14px">가상 공항의 게임용 관제 체험. 실제 항공 관제 절차나 훈련용 시뮬레이터가 아닙니다. 시간·비용은 체험용 설정입니다.</p>
+</main><script>'use strict';
+
+const MODES=['관전형','방치형','운영형','운전형','리얼형'];
+const JOBS=[{name:'도착 관제',seconds:60},{name:'출발 관제',seconds:90}];
+const KEY='myon.atc.experience.1';
+const initial=()=>({done:0,points:0,cash:300,upgrade:0,unlocked:false,staff:0,priority:'alternate',next:0,job:null,start:0,end:0,checked:false,at:0});
+const auto=i=>i<3;
+function duration(s,i,j){return Math.max(10,JOBS[j].seconds-(i===1?s.upgrade*10:i===2?s.staff*10:0)+(i===4&&s.done%3===2?30:0))}
+function available(s,i,j){return j===0||i!==1||s.unlocked}
+function choose(s,i){if(i===2&&s.priority!=='alternate')return Number(s.priority);return available(s,i,s.next)?s.next:0}
+function launch(s,i,j,t){
+ if(s.job!==null||!available(s,i,j)||(i===4&&!s.checked))return false;
+ s.job=j;s.start=t;s.end=t+duration(s,i,j);s.next=1-j;s.checked=false;return true;
+}
+function complete(s,i){s.done++;s.points++;if(i===2)s.cash+=s.job===0?100:140;s.job=null;s.start=0;s.end=0;s.checked=false;}
+function advance(s,i,now){
+ now=Math.max(s.at,Math.floor(now));let changed=false;
+ if(auto(i)&&s.job===null){launch(s,i,choose(s,i),s.at||now);changed=true}
+ if(s.job!==null&&s.end<=now){const t=s.end;complete(s,i);changed=true;if(auto(i))launch(s,i,choose(s,i),t);}
+ if(auto(i)&&s.job!==null&&s.end<=now){
+   // Whole cycles can be settled arithmetically, so long offline periods stay fast.
+   const j=s.job,k=choose(s,i),a=duration(s,i,j);
+   // next refers to the following job; priority or locked jobs may repeat.
+   const b=duration(s,i,k), cycle=a+b;
+   const n=Math.floor((now-s.start)/cycle);
+   if(n>0){
+     s.done+=2*n;s.points+=2*n;
+     if(i===2)s.cash+=n*((j===0?100:140)+(k===0?100:140));
+     s.start+=n*cycle;s.end=s.start+a;changed=true;
+   }
+   while(s.job!==null&&s.end<=now){const t=s.end;complete(s,i);launch(s,i,choose(s,i),t);changed=true}
+ }
+ s.at=now;return changed;
+}
+function unlock(s){if(s.unlocked||s.points<3)return false;s.points-=3;s.unlocked=true;return true}
+function upgrade(s){const cost=5*(s.upgrade+1);if(s.upgrade>=5||s.points<cost)return false;s.points-=cost;s.upgrade++;return true}
+function hire(s){const cost=300*(s.staff+1);if(s.staff>=5||s.cash<cost)return false;s.cash-=cost;s.staff++;return true}
+
+const tabs=document.getElementById('tabs'),panel=document.getElementById('panel');
+let mode=0,states=MODES.map(initial),saveOK=true;
+try{const raw=localStorage.getItem(KEY);if(raw){const data=JSON.parse(raw);if(Array.isArray(data.states)&&data.states.length===5){states=data.states.map((s,i)=>{const d=initial();for(const k of ['done','points','cash','upgrade','staff','next','start','end','at'])if(Number.isSafeInteger(s[k])&&s[k]>=0)d[k]=s[k];d.upgrade=Math.min(5,d.upgrade);d.staff=Math.min(5,d.staff);d.next=d.next===1?1:0;d.unlocked=s.unlocked===true;d.checked=s.checked===true;d.priority=['alternate','0','1'].includes(s.priority)?s.priority:'alternate';d.job=(s.job===0||s.job===1)&&d.end>d.start?s.job:null;return d});mode=Number.isInteger(data.mode)&&data.mode>=0&&data.mode<5?data.mode:0;}}}catch(e){saveOK=false}
+const now=()=>Math.floor(Date.now()/1000);
+function save(){try{if(!saveOK)return;localStorage.setItem(KEY,JSON.stringify({states,mode}))}catch(e){saveOK=false;}}
+function tick(){const t=now();let changed=false;states.forEach((s,i)=>{if(s.at||i===mode)changed=advance(s,i,t)||changed});if(changed){save();render()}else paint()}
+function fmt(n){return Math.floor(Math.max(0,n)/60)+':'+String(Math.max(0,n)%60).padStart(2,'0')}
+const desc=['고정 임무를 자동으로 반복하며 관제 흐름 관찰','숙련 포인트로 임무 해금 및 처리 시간 업그레이드','관제 수익으로 인력 확충, 운항 우선순위 관리','직접 도착·출발 임무를 선택하고 관제 시작','기상 상황과 활주로 확인을 거쳐 수동 처리'];
+function render(){
+ const s=states[mode];tabs.innerHTML=MODES.map((m,i)=>'<button role="tab" aria-selected="'+(i===mode)+'" data-mode="'+i+'">'+m+'</button>').join('');
+ const active=s.job!==null,weather=s.done%3===2?'저시정':'맑음';
+ let controls='';
+ if(mode===1)controls='<section class="card controls"><h2>해금 · 업그레이드</h2><button data-action="unlock" '+(s.unlocked||s.points<3?'disabled':'')+'>'+ (s.unlocked?'출발 관제 해금 완료':'출발 관제 해금 · 3P')+'</button><button data-action="upgrade" '+(s.upgrade>=5||s.points<5*(s.upgrade+1)?'disabled':'')+'>처리 효율 Lv.'+s.upgrade+' '+(s.upgrade>=5?'MAX':'→ '+(s.upgrade+1)+' · '+5*(s.upgrade+1)+'P / 다음 임무부터 10초 단축')+'</button></section>';
+ if(mode===2)controls='<section class="card controls"><h2>공항 운영</h2><button data-action="hire" '+(s.staff>=5||s.cash<300*(s.staff+1)?'disabled':'')+'>관제 인력 Lv.'+s.staff+' '+(s.staff>=5?'MAX':'→ '+(s.staff+1)+' · '+300*(s.staff+1)+' M')+'</button><label class="muted" for="priority">처리 우선순위</label><select id="priority"><option value="alternate">교대 처리</option><option value="0">도착 우선</option><option value="1">출발 우선</option></select><p class="note">도착 +100 M · 출발 +140 M. 인력 확충은 다음 임무부터 10초 단축.</p></section>';
+ if(mode===4)controls='<section class="card controls"><h2>관제 상황 확인</h2><div class="row"><span class="muted">기상</span><b class="'+(weather==='저시정'?'warn':'strong')+'">'+weather+'</b></div><div class="row"><span class="muted">활주로</span><span>'+ (active?'사용 중':'비어 있음')+'</span></div><button data-action="check" '+(active||s.checked?'disabled':'')+'>'+(s.checked?'상황 확인 완료':'게임 내 상황 확인')+'</button><p class="note">저시정은 고정 임무 시간에 30초 추가. 실제 절차가 아닌 게임 규칙.</p></section>';
+ panel.innerHTML='<section class="card"><div class="row"><h2>'+MODES[mode]+'</h2><span class="tag">가상 공항</span></div><p class="muted">'+desc[mode]+'</p><div class="stats"><div class="stat"><span class="muted">관제 완료</span><b>'+s.done.toLocaleString()+'회</b></div><div class="stat"><span class="muted">'+(mode===2?'운영 자금':mode===1?'사용 가능 숙련':'숙련 레벨')+'</span><b>'+ (mode===2?s.cash.toLocaleString()+' M':mode===1?s.points.toLocaleString()+' P':'Lv.'+Math.floor(s.done/10))+'</b></div></div></section>'+
+ '<section class="card"><div class="row"><h2>활주로 01</h2><span class="status" id="runwayStatus">'+(active?'처리 중':'대기')+'</span></div><svg class="diagram" viewBox="0 0 320 112" role="img" aria-label="가상 공항 활주로"><rect x="14" y="14" width="292" height="84" rx="9" fill="#162633"/><path d="M20 86H300M70 86V61M250 86V61" stroke="#c2a45c" stroke-width="2" fill="none"/><rect x="20" y="27" width="280" height="34" rx="2" fill="#36465a" stroke="#6b7d91"/><path d="M30 44H290" stroke="#b9c5d1" stroke-dasharray="12 8"/><path d="M25 31V57M30 31V57M290 31V57M295 31V57" stroke="#dce5ee"/><g id="plane" fill="#91def4"><path d="M-12 -2L-3 -2L-8 -12H-3L4 -2H12L16 0L12 2H4L-3 12H-8L-3 2H-12Z"/></g></svg></section>'+
+ '<div class="panel">'+JOBS.map((j,k)=>{const locked=!available(s,mode,k),running=s.job===k;return '<section class="card job '+(locked?'locked':running?'active':'')+'"><div class="row"><h2>'+j.name+'</h2><span class="tag" id="jobStatus'+k+'">'+(locked?'미해금':running?'진행 중':'대기')+'</span></div><div class="track"><div class="fill" id="fill'+k+'"></div></div><div class="row"><span class="muted">소요 '+fmt(running?s.end-s.start:duration(s,mode,k))+'</span><span class="time" id="time'+k+'">--:--</span></div>'+(!auto(mode)?'<button data-action="launch" data-job="'+k+'" '+(active||locked||(mode===4&&!s.checked)?'disabled':'')+'>관제 시작</button>':'')+'</section>'}).join('')+'</div>'+controls+(saveOK?'':'<p class="warn note">저장 데이터를 이용할 수 없습니다.</p>');
+ if(mode===2)document.getElementById('priority').value=s.priority;
+ paint();
+}
+function paint(){const s=states[mode],t=Date.now()/1000;for(let j=0;j<2;j++){const fill=document.getElementById('fill'+j),time=document.getElementById('time'+j);if(!fill||!time)continue;const running=s.job===j;fill.style.width=(running?Math.max(0,Math.min(100,(t-s.start)/(s.end-s.start)*100)):0)+'%';time.textContent=running?fmt(Math.max(0,Math.ceil(s.end-t))):available(s,mode,j)?'대기':'잠김'}const p=document.getElementById('plane');if(p){const fraction=s.job===null?0:Math.max(0,Math.min(1,(t-s.start)/(s.end-s.start)));p.setAttribute('transform','translate('+(s.job===null?70:s.job===0?284-fraction*245:39+fraction*245)+' '+(s.job===null?86:44)+')'+(s.job===0?' rotate(180)':''));}}
+tabs.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;tick();mode=Number(b.dataset.mode);advance(states[mode],mode,now());save();render()});
+panel.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b||b.disabled)return;const s=states[mode],t=now();advance(s,mode,t);switch(b.dataset.action){case'unlock':if(mode===1)unlock(s);break;case'upgrade':if(mode===1)upgrade(s);break;case'hire':if(mode===2)hire(s);break;case'check':if(mode===4&&s.job===null)s.checked=true;break;case'launch':if(mode>=3)launch(s,mode,Number(b.dataset.job),t);break;}save();render()});
+panel.addEventListener('change',e=>{if(e.target.id==='priority'&&mode===2&&['alternate','0','1'].includes(e.target.value)){const s=states[mode];advance(s,mode,now());s.priority=e.target.value;save();render()}});
+document.addEventListener('visibilitychange',()=>{tick();save()});window.addEventListener('pagehide',()=>{tick();save()});advance(states[mode],mode,now());save();render();setInterval(tick,250);
+</script></body></html>
