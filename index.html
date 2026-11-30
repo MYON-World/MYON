@@ -179,18 +179,19 @@ const notice=document.getElementById('update-notice'),applyButton=document.getEl
 let availableRevision=null,checking=false,lastCheck=-Infinity,saveBlocked=false,applying=false;
 let state=null,startedAt=null,lastTick=-1;
 
-const MINUTE=60,HOUR=3600,DAY=86400,WAIT=60,UNLOCK_STEP=100;
+const MINUTE=60,HOUR=3600,DAY=86400,LEGACY_WAIT=60,UNLOCK_STEP=100;
+const WAIT_RULE='field-wait-v1';
 const OBSERVATION=Object.freeze([
-  {content:'택시',source:'택시',min:4*MINUTE,max:13*MINUTE,durationText:'4~13분 랜덤'},
-  {content:'시내버스',source:'버스',min:30*MINUTE,max:30*MINUTE,durationText:'30분'},
-  {content:'광역버스',source:'버스',min:70*MINUTE,max:70*MINUTE,durationText:'70분'},
-  {content:'지하철',source:'철도',min:90*MINUTE,max:90*MINUTE,durationText:'편도 1시간 30분',out:'하행',back:'상행'},
-  {content:'일반열차',source:'철도',min:3*HOUR,max:3*HOUR,durationText:'편도 3시간',out:'하행',back:'상행'},
-  {content:'고속열차',source:'철도',min:2*HOUR,max:2*HOUR,durationText:'편도 2시간',out:'하행',back:'상행'},
-  {content:'국내선',source:'항공',min:90*MINUTE,max:90*MINUTE,durationText:'편도 1시간 30분',out:'출발편',back:'복귀편'},
-  {content:'국제선',source:'항공',min:14*HOUR,max:14*HOUR,durationText:'편도 14시간',out:'출발편',back:'복귀편'},
-  {content:'선박',source:'선박',min:14*HOUR,max:40*DAY,durationText:'편도 14시간~40일 랜덤',out:'출발편',back:'복귀편'},
-  {content:'우주',source:'우주',min:30*DAY,max:365*DAY,durationText:'편도 30~365일 랜덤',out:'출발편',back:'복귀편'}
+  {content:'택시',wait:MINUTE,source:'택시',min:4*MINUTE,max:13*MINUTE,durationText:'4~13분 랜덤'},
+  {content:'시내버스',wait:5*MINUTE,source:'버스',min:30*MINUTE,max:30*MINUTE,durationText:'30분'},
+  {content:'광역버스',wait:10*MINUTE,source:'버스',min:70*MINUTE,max:70*MINUTE,durationText:'70분'},
+  {content:'지하철',wait:10*MINUTE,source:'철도',min:90*MINUTE,max:90*MINUTE,durationText:'편도 1시간 30분',out:'하행',back:'상행'},
+  {content:'일반열차',wait:30*MINUTE,source:'철도',min:3*HOUR,max:3*HOUR,durationText:'편도 3시간',out:'하행',back:'상행'},
+  {content:'고속열차',wait:20*MINUTE,source:'철도',min:2*HOUR,max:2*HOUR,durationText:'편도 2시간',out:'하행',back:'상행'},
+  {content:'국내선',wait:30*MINUTE,source:'항공',min:90*MINUTE,max:90*MINUTE,durationText:'편도 1시간 30분',out:'출발편',back:'복귀편'},
+  {content:'국제선',wait:2*HOUR,source:'항공',min:14*HOUR,max:14*HOUR,durationText:'편도 14시간',out:'출발편',back:'복귀편'},
+  {content:'선박',wait:DAY,source:'선박',min:14*HOUR,max:40*DAY,durationText:'편도 14시간~40일 랜덤',out:'출발편',back:'복귀편'},
+  {content:'우주',wait:7*DAY,source:'우주',min:30*DAY,max:365*DAY,durationText:'편도 30~365일 랜덤',out:'출발편',back:'복귀편'}
 ].map(x=>Object.freeze(x)));
 const clamp=n=>Math.max(0,Math.min(1,n));
 function hasServiceWindow(c){return c.source==='버스'||c.source==='철도'||c.content==='국내선'}
@@ -201,9 +202,12 @@ function nextServiceTick(tick,origin){
   return tick;
 }
 function randomInt(min,max){return min+Math.floor(Math.random()*(max-min+1))}
-function waiting(i,tick,origin,leg='out',duration=null){
-  const c=OBSERVATION[i],ready=tick+WAIT;
-  return {phase:'wait',start:tick,end:hasServiceWindow(c)?nextServiceTick(ready,origin):ready,leg,duration};
+function waiting(i,tick,origin,leg='out',duration=null,waitSeconds=OBSERVATION[i].wait){
+  const c=OBSERVATION[i],ready=tick+waitSeconds;
+  return {phase:'wait',start:tick,end:hasServiceWindow(c)?nextServiceTick(ready,origin):ready,leg,duration,waitSeconds};
+}
+function waitForState(s,i,tick,leg='out',duration=null){
+  return waiting(i,tick,s.epoch,leg,duration,s.waitRule===WAIT_RULE?OBSERVATION[i].wait:LEGACY_WAIT);
 }
 const RESEARCH_TIME=24*HOUR,RESEARCH_NOTICE=HOUR;
 function initResearch(s){
@@ -211,7 +215,7 @@ function initResearch(s){
   s.research=OBSERVATION.map(()=>null);
   return s;
 }
-function fresh(origin){return initResearch({epoch:origin,tick:0,count:0,cards:OBSERVATION.map((c,i)=>i===0?waiting(i,0,origin):null)})}
+function fresh(origin){return initResearch({epoch:origin,tick:0,count:0,waitRule:WAIT_RULE,cards:OBSERVATION.map((c,i)=>i===0?waiting(i,0,origin):null)})}
 function researchPhase(s,i,tick=s.tick){
   if(!s.fieldCounts||s.fieldCounts[i]<UNLOCK_STEP)return 'hidden';
   const r=s.research[i];
@@ -247,10 +251,10 @@ function advance(state,tick,rng=randomInt){
       state.count++;
       if(state.fieldCounts)state.fieldCounts[i]++;
       const back=!!c.back&&card.leg==='out';
-      state.cards[i]=waiting(i,event,state.epoch,back?'back':'out',back?card.duration:null);
+      state.cards[i]=waitForState(state,i,event,back?'back':'out',back?card.duration:null);
       const unlock=state.count/UNLOCK_STEP;
       if(Number.isInteger(unlock)&&unlock>0&&unlock<OBSERVATION.length&&!state.cards[unlock]){
-        state.cards[unlock]=waiting(unlock,event,state.epoch);
+        state.cards[unlock]=waitForState(state,unlock,event);
       }
     }
     changed=true;
@@ -267,7 +271,9 @@ function validState(s){
     if(!m||!n(m.start)||!n(m.end)||m.start>s.tick||m.end<=s.tick||m.end<=m.start||!['wait','run'].includes(m.phase)||!['out','back'].includes(m.leg)||(m.leg==='back'&&!c.back))return false;
     const durationOK=n(m.duration)&&m.duration>=c.min&&m.duration<=c.max;
     if(m.phase==='run')return durationOK&&m.end-m.start===m.duration;
-    return m.end===waiting(i,m.start,s.epoch,m.leg,m.duration).end&&(m.leg==='back'?durationOK:m.duration===null);
+    // Historical waits are immutable snapshots; old saves implicitly used 60 seconds.
+    const waitSeconds=m.waitSeconds===undefined?LEGACY_WAIT:m.waitSeconds;
+    return n(waitSeconds)&&waitSeconds>0&&(waitSeconds===LEGACY_WAIT||waitSeconds===c.wait)&&m.end===waiting(i,m.start,s.epoch,m.leg,m.duration,waitSeconds).end&&(m.leg==='back'?durationOK:m.duration===null);
   });
 }
 function formatMissionTime(seconds){
@@ -411,6 +417,9 @@ function begin(saved){
   // Old saves contain only an aggregate, not a per-field history.
   // Settle existing offline progress before beginning individual research tracking.
   if(!state.fieldCounts){advance(state,elapsed);initResearch(state)}
+  // Settle time under the old rule until the update is first applied.
+  // Preserve every in-progress wait/run, and use new waits for subsequent transitions.
+  if(state.waitRule!==WAIT_RULE){advance(state,elapsed);state.waitRule=WAIT_RULE}
   startedAt=performance.now()-elapsed*1000;
   home.hidden=true;world.hidden=false;createCards();document.getElementById('clock').focus();
   update();saveSession();checkUpdate();
