@@ -128,6 +128,17 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 .summary-detail span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
 .summary .mission-fill{transition:transform .2s}
 
+
+.style-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.style-choice{display:flex;align-items:center;justify-content:center;gap:4px;min-height:28px;padding:4px 6px;font-size:11px;border-radius:6px;background:#101824;border:1px solid #263243;color:#778393}
+.style-choice.current{background:#26394a;border-color:#91def4;color:#91def4}
+.style-choice:disabled{cursor:default;opacity:1}
+.research-card .research-tag{background:#3b3022;color:#eab76c}
+.research-card .mission-time{color:#eab76c}
+.research-card .mission-fill{background:#eab76c}
+.research-card[data-phase="complete"] .mission-time,.research-card[data-phase="complete"] .mission-fill{color:#86efac}
+.research-card[data-phase="complete"] .mission-fill{background:#86efac}
+.research-start{font-size:12px;padding:4px 8px;color:#eab76c;border-color:#735a38}
 </style>
 </head>
 <body>
@@ -161,7 +172,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 const home=document.getElementById('home'),world=document.getElementById('world'),start=document.getElementById('start'),list=document.getElementById('missions');
 const BUILD_REVISION='__MYON_BUILD_REVISION__';
 const SAVE_KEY='myon.session.fixed-observation';
-const LEGACY_SAVE_KEY='myon.session.20261128';
 const UPDATE_RESUME_KEY='myon.update.resume',UPDATE_SCROLL_KEY='myon.update.scroll',UPDATE_VIEW_KEY='myon.update.view';
 const UPDATE_INTERVAL=10000;
 const notice=document.getElementById('update-notice'),applyButton=document.getElementById('apply-update'),saveError=document.getElementById('save-error');
@@ -194,7 +204,30 @@ function waiting(i,tick,origin,leg='out',duration=null){
   const c=OBSERVATION[i],ready=tick+WAIT;
   return {phase:'wait',start:tick,end:hasServiceWindow(c)?nextServiceTick(ready,origin):ready,leg,duration};
 }
-function fresh(origin){return {epoch:origin,tick:0,count:0,cards:OBSERVATION.map((c,i)=>i===0?waiting(i,0,origin):null)}}
+const RESEARCH_TIME=24*HOUR,RESEARCH_NOTICE=HOUR;
+function initResearch(s){
+  s.fieldCounts=OBSERVATION.map(()=>0);
+  s.research=OBSERVATION.map(()=>null);
+  return s;
+}
+function fresh(origin){return initResearch({epoch:origin,tick:0,count:0,cards:OBSERVATION.map((c,i)=>i===0?waiting(i,0,origin):null)})}
+function researchPhase(s,i,tick=s.tick){
+  if(!s.fieldCounts||s.fieldCounts[i]<UNLOCK_STEP)return 'hidden';
+  const r=s.research[i];
+  if(r===null)return 'ready';
+  if(tick<r.end)return 'running';
+  return tick<r.end+RESEARCH_NOTICE?'complete':'expired';
+}
+function startResearch(s,i,tick=s.tick){
+  if(!Number.isInteger(i)||i<0||i>=OBSERVATION.length||tick!==s.tick||researchPhase(s,i,tick)!=='ready')return false;
+  s.research[i]={start:tick,end:tick+RESEARCH_TIME};
+  return true;
+}
+function validResearch(s){
+  if(s.fieldCounts===undefined&&s.research===undefined)return true;
+  const n=v=>Number.isSafeInteger(v)&&v>=0;
+  return Array.isArray(s.fieldCounts)&&s.fieldCounts.length===OBSERVATION.length&&s.fieldCounts.every((v,i)=>n(v)&&(s.cards[i]!==null||v===0))&&s.fieldCounts.reduce((a,b)=>a+b,0)<=s.count&&Array.isArray(s.research)&&s.research.length===OBSERVATION.length&&s.research.every((r,i)=>r===null||(s.fieldCounts[i]>=UNLOCK_STEP&&r&&n(r.start)&&r.start<=s.tick&&r.end===r.start+RESEARCH_TIME));
+}
 function advance(state,tick,rng=randomInt){
   let changed=false;
   // Process transitions in timestamp order so offline unlocks occur at the exact completion tick.
@@ -211,6 +244,7 @@ function advance(state,tick,rng=randomInt){
       state.cards[i]={phase:'run',start:event,end:event+duration,leg:card.leg,duration};
     }else{
       state.count++;
+      if(state.fieldCounts)state.fieldCounts[i]++;
       const back=!!c.back&&card.leg==='out';
       state.cards[i]=waiting(i,event,state.epoch,back?'back':'out',back?card.duration:null);
       const unlock=state.count/UNLOCK_STEP;
@@ -226,7 +260,7 @@ function advance(state,tick,rng=randomInt){
 function validState(s){
   const n=v=>Number.isSafeInteger(v)&&v>=0;
   if(!s||s.rule!=='fixed-observation-v1'||!n(s.epoch)||!n(s.tick)||!n(s.count)||!Array.isArray(s.cards)||s.cards.length!==OBSERVATION.length)return false;
-  return s.cards.every((m,i)=>{
+  return validResearch(s)&&s.cards.every((m,i)=>{
     if(i*UNLOCK_STEP>s.count)return m===null;
     const c=OBSERVATION[i];
     if(!m||!n(m.start)||!n(m.end)||m.start>s.tick||m.end<=s.tick||m.end<=m.start||!['wait','run'].includes(m.phase)||!['out','back'].includes(m.leg)||(m.leg==='back'&&!c.back))return false;
@@ -255,7 +289,6 @@ function updateClock(){
 }
 
 function showSaveError(message){saveError.textContent=message;saveError.hidden=!message}
-function clearLegacy(){try{localStorage.removeItem(LEGACY_SAVE_KEY)}catch(error){showSaveError('이전 저장 데이터 삭제에 실패했습니다. 새 저장 데이터는 별도로 사용합니다.')}}
 function saveSession(){
   if(!state||saveBlocked)return false;
   try{localStorage.setItem(SAVE_KEY,JSON.stringify({...state,rule:'fixed-observation-v1',revision:BUILD_REVISION}));showSaveError('');return true}
@@ -305,7 +338,20 @@ function createCards(){
     const card=document.createElement('article');card.className='mission';card.dataset.content=c.content;
     card.innerHTML='<div class="mission-row"><div class="mission-info"><span class="mission-tag" data-style="관전형">관전</span><span class="mission-name"></span></div><span class="mission-time"><svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg><span class="time-text"></span></span></div><div class="mission-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="mission-fill"></div></div>';
     const name=card.querySelector('.mission-name'),time=card.querySelector('.time-text'),lock=card.querySelector('.lock-icon'),track=card.querySelector('.mission-track'),fill=card.querySelector('.mission-fill');
-    name.textContent=c.content;track.setAttribute('aria-label',c.content+' 진행률');list.append(card);views.push({card,name,time,lock,track,fill});
+    name.textContent=c.content;track.setAttribute('aria-label',c.content+' 진행률');
+    const styles=document.createElement('div');styles.className='style-choices';styles.hidden=true;
+    styles.innerHTML='<button type="button" class="style-choice current" aria-pressed="true">관전</button><button type="button" class="style-choice" disabled aria-label="방치 잠금"><svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg>방치</button>';
+    card.append(styles);
+    const research=document.createElement('article');research.className='mission research-card';research.hidden=true;
+    research.innerHTML='<div class="mission-row"><div class="mission-info"><span class="mission-tag research-tag">연구</span><span class="mission-name"></span></div><button type="button" class="mission-select research-start">연구 시작</button><span class="mission-time research-time" hidden></span></div><div class="mission-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="mission-fill"></div></div>';
+    research.querySelector('.mission-name').textContent=c.content+' 방치형';
+    const researchButton=research.querySelector('.research-start'),researchTime=research.querySelector('.research-time'),researchTrack=research.querySelector('.mission-track'),researchFill=research.querySelector('.mission-fill');
+    researchTrack.setAttribute('aria-label',c.content+' 방치형 연구 진행률');
+    researchButton.addEventListener('click',()=>{
+      update();
+      if(startResearch(state,i)){saveSession();renderCards(Math.max(0,(performance.now()-startedAt)/1000));}
+    });
+    list.append(card,research);views.push({card,name,time,lock,track,fill,styles,research,researchButton,researchTime,researchTrack,researchFill});
   });
 }
 function renderSummary(){
@@ -323,11 +369,25 @@ function renderCards(elapsed){
     v.lock.hidden=!!m;
     const name=c.content+(m&&c.back?' · '+(m.leg==='back'?c.back:c.out):'');
     if(v.name.textContent!==name)v.name.textContent=name;
-    const time=m?(m.phase==='wait'?'대기 ':'')+formatMissionTime(m.end-elapsed):(i*UNLOCK_STEP).toLocaleString('ko-KR')+'회';
+    const time=m?(m.phase==='wait'?'대기 ':'')+formatMissionTime(m.end-elapsed):'잠금';
     if(v.time.textContent!==time)v.time.textContent=time;
     const p=m?clamp((elapsed-m.start)/(m.end-m.start)):0;
     v.fill.style.transform='scaleX('+p+')';
     const val=String(Math.floor(p*100));if(v.track.getAttribute('aria-valuenow')!==val)v.track.setAttribute('aria-valuenow',val);
+    const rp=researchPhase(state,i,Math.floor(elapsed)),done=rp==='complete'||rp==='expired';
+    v.styles.hidden=!done;
+    v.research.hidden=rp==='hidden'||rp==='expired';
+    if(!v.research.hidden){
+      v.research.dataset.phase=rp;
+      v.researchButton.hidden=rp!=='ready';
+      v.researchTime.hidden=rp==='ready';
+      const r=state.research[i];
+      const progress=done?1:rp==='running'?clamp((elapsed-r.start)/RESEARCH_TIME):0;
+      const label=done?'연구 완료':rp==='running'?formatMissionTime(r.end-elapsed):'';
+      if(v.researchTime.textContent!==label)v.researchTime.textContent=label;
+      v.researchFill.style.transform='scaleX('+progress+')';
+      v.researchTrack.setAttribute('aria-valuenow',String(Math.floor(progress*100)));
+    }
   }
 }
 function update(){
@@ -347,13 +407,14 @@ function begin(saved){
   if(state)return;
   state=saved||fresh(Date.now());
   const elapsed=Math.max(state.tick,Math.floor((Date.now()-state.epoch)/1000),0);
+  // Old saves contain only an aggregate, not a per-field history.
+  // Settle existing offline progress before beginning individual research tracking.
+  if(!state.fieldCounts){advance(state,elapsed);initResearch(state)}
   startedAt=performance.now()-elapsed*1000;
   home.hidden=true;world.hidden=false;createCards();document.getElementById('clock').focus();
   update();saveSession();checkUpdate();
   window.setInterval(update,250);window.requestAnimationFrame(frame);window.setInterval(checkUpdate,UPDATE_INTERVAL);
 }
-// This release intentionally discards the previous mission/level save on loading.
-clearLegacy();
 start.addEventListener('click',()=>begin(readSession()));
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){update();saveSession()}else{update();checkUpdate(true)}
