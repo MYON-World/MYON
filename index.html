@@ -172,6 +172,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 const home=document.getElementById('home'),world=document.getElementById('world'),start=document.getElementById('start'),list=document.getElementById('missions');
 const BUILD_REVISION='__MYON_BUILD_REVISION__';
 const SAVE_KEY='myon.session.fixed-observation';
+const TAB_STARTED_KEY='myon.tab.started';
 const UPDATE_RESUME_KEY='myon.update.resume',UPDATE_SCROLL_KEY='myon.update.scroll',UPDATE_VIEW_KEY='myon.update.view';
 const UPDATE_INTERVAL=10000;
 const notice=document.getElementById('update-notice'),applyButton=document.getElementById('apply-update'),saveError=document.getElementById('save-error');
@@ -413,6 +414,8 @@ function begin(saved){
   startedAt=performance.now()-elapsed*1000;
   home.hidden=true;world.hidden=false;createCards();document.getElementById('clock').focus();
   update();saveSession();checkUpdate();
+  // A tab-local flag survives reloads but normally disappears when the tab closes.
+  try{sessionStorage.setItem(TAB_STARTED_KEY,'1')}catch(error){/* Manual entry remains available. */}
   window.setInterval(update,250);window.requestAnimationFrame(frame);window.setInterval(checkUpdate,UPDATE_INTERVAL);
 }
 start.addEventListener('click',()=>begin(readSession()));
@@ -422,14 +425,21 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('focus',()=>{if(!document.hidden)checkUpdate(true)});
 window.addEventListener('online',()=>checkUpdate(true));
 window.addEventListener('pagehide',()=>{update();saveSession()});
-let resumeAfterUpdate=false,resumeScroll=0;
+let resumeAfterUpdate=false,resumeInTab=false,resumeScroll=0;
 try{
+  resumeInTab=sessionStorage.getItem(TAB_STARTED_KEY)==='1';
   const pending=sessionStorage.getItem(UPDATE_RESUME_KEY);
   resumeScroll=Math.max(0,Number(sessionStorage.getItem(UPDATE_SCROLL_KEY))||0);
   sessionStorage.removeItem(UPDATE_RESUME_KEY);sessionStorage.removeItem(UPDATE_SCROLL_KEY);sessionStorage.removeItem(UPDATE_VIEW_KEY);
   resumeAfterUpdate=!!pending&&pending===new URL(location.href).searchParams.get('update');
 }catch(error){}
-if(resumeAfterUpdate){begin(readSession());window.requestAnimationFrame(()=>window.scrollTo(0,resumeScroll))}
+if(resumeAfterUpdate||resumeInTab){
+  const saved=readSession();
+  if(saved){
+    begin(saved);
+    if(resumeAfterUpdate)window.requestAnimationFrame(()=>window.scrollTo(0,resumeScroll));
+  }
+}
 </script>
 </body>
 </html>
