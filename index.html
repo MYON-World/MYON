@@ -129,16 +129,24 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 .summary .mission-fill{transition:transform .2s}
 
 
-.style-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-.style-choice{display:flex;align-items:center;justify-content:center;gap:4px;min-height:28px;padding:4px 6px;font-size:11px;border-radius:6px;background:#101824;border:1px solid #263243;color:#778393}
-.style-choice.current{background:#26394a;border-color:#91def4;color:#91def4}
-.style-choice:disabled{cursor:default;opacity:1}
 .research-card .research-tag{background:#3b3022;color:#eab76c}
 .research-card .mission-time{color:#eab76c}
 .research-card .mission-fill{background:#eab76c}
 .research-card[data-phase="complete"] .mission-time,.research-card[data-phase="complete"] .mission-fill{color:#86efac}
 .research-card[data-phase="complete"] .mission-fill{background:#86efac}
 .research-start{font-size:12px;padding:4px 8px;color:#eab76c;border-color:#735a38}
+
+/* Only reserve space once taxi management research has started. */
+.world.has-management-nav{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+.management-nav{position:fixed;z-index:10;bottom:0;left:0;right:0;margin-inline:auto;width:min(100%,680px);max-width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;background:#0b101b;border-top:1px solid #263243;padding:10px max(clamp(16px,5vw,32px),env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(clamp(16px,5vw,32px),env(safe-area-inset-right,0px))}
+.management-nav{padding-left:max(clamp(16px,5vw,32px),env(safe-area-inset-left,0px));padding-right:max(clamp(16px,5vw,32px),env(safe-area-inset-right,0px))}
+.construction-menu{position:relative;overflow:hidden;min-width:0;width:100%;height:44px;min-height:44px;padding:0 4px;border:1px solid #263243;border-radius:8px;background:#131d2b;color:#a3afc3;opacity:1;cursor:default}
+.construction-fill{position:absolute;inset:0;background:#26394a;transform:scaleX(0);transform-origin:left center;will-change:transform}
+.construction-label{position:relative;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:650;white-space:nowrap}
+.construction-menu .lock-icon{display:none;flex-shrink:0}
+.construction-menu[data-complete="true"]{border-color:#365a6d;color:#778393}
+.construction-menu[data-complete="true"] .lock-icon{display:inline-block}
+@media(max-width:360px){.management-nav{padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}}
 </style>
 </head>
 <body>
@@ -166,6 +174,10 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
       <div class="summary-detail"><span id="summary-next">다음 해금 · 시내버스</span><span id="summary-progress">0 / 100</span></div>
     </article>
   </section>
+  <nav id="management-nav" class="management-nav" aria-label="하단 메뉴" hidden>
+    <button id="menu-home" class="construction-menu" type="button" disabled aria-label="홈 잠금"><span class="construction-fill"></span><span class="construction-label"><svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg><span class="construction-text">홈 0%</span></span></button>
+    <button id="menu-management" class="construction-menu" type="button" disabled aria-label="경영 잠금" style="visibility:hidden"><span class="construction-fill"></span><span class="construction-label"><svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg><span class="construction-text">경영 0%</span></span></button>
+  </nav>
 </main>
 <script>
 'use strict';
@@ -340,25 +352,51 @@ applyButton.addEventListener('click',()=>{
   applying=true;applyButton.disabled=true;location.replace(url.href);
 });
 const views=[];
+const managementNav=document.getElementById('management-nav');
+const menuViews=['menu-home','menu-management'].map(id=>{
+  const button=document.getElementById(id);
+  return {button,fill:button.querySelector('.construction-fill'),text:button.querySelector('.construction-text')};
+});
+// Derive construction from the permanent taxi research record. No new save fields.
+function menuProgress(s,elapsed){
+  const r=s.research&&s.research[0];
+  if(!r)return null;
+  const age=Math.max(0,elapsed-r.start),half=RESEARCH_TIME/2;
+  return {home:clamp(age/half),management:clamp((age-half)/half),managementVisible:age>=half};
+}
+function renderMenu(v,p,label){
+  const done=p>=1;
+  v.fill.style.transform='scaleX('+p+')';
+  const text=done?label:label+' '+Math.floor(p*100)+'%';
+  if(v.text.textContent!==text)v.text.textContent=text;
+  if(v.button.dataset.complete!==String(done))v.button.dataset.complete=String(done);
+  // Both buttons are disabled throughout construction and after completion.
+}
+function renderManagementNav(elapsed){
+  const p=menuProgress(state,elapsed),visible=p!==null;
+  if(managementNav.hidden===visible)managementNav.hidden=!visible;
+  world.classList.toggle('has-management-nav',visible);
+  if(!p)return;
+  renderMenu(menuViews[0],p.home,'홈');
+  menuViews[1].button.style.visibility=p.managementVisible?'visible':'hidden';
+  renderMenu(menuViews[1],p.management,'경영');
+}
 function createCards(){
   OBSERVATION.forEach((c,i)=>{
     const card=document.createElement('article');card.className='mission';card.dataset.content=c.content;
     card.innerHTML='<div class="mission-row"><div class="mission-info"><span class="mission-tag" data-style="관전형">관전</span><span class="mission-name"></span></div><span class="mission-time"><svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg><span class="time-text"></span></span></div><div class="mission-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="mission-fill"></div></div>';
     const name=card.querySelector('.mission-name'),time=card.querySelector('.time-text'),lock=card.querySelector('.lock-icon'),track=card.querySelector('.mission-track'),fill=card.querySelector('.mission-fill');
     name.textContent=c.content;track.setAttribute('aria-label',c.content+' 진행률');
-    const styles=document.createElement('div');styles.className='style-choices';styles.hidden=true;
-    styles.innerHTML='<button type="button" class="style-choice current" aria-pressed="true">관전</button><button type="button" class="style-choice" disabled aria-label="방치 잠금"><svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg>방치</button>';
-    card.append(styles);
     const research=document.createElement('article');research.className='mission research-card';research.hidden=true;
     research.innerHTML='<div class="mission-row"><div class="mission-info"><span class="mission-tag research-tag">연구</span><span class="mission-name"></span></div><button type="button" class="mission-select research-start">연구 시작</button><span class="mission-time research-time" hidden></span></div><div class="mission-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="mission-fill"></div></div>';
-    research.querySelector('.mission-name').textContent=c.content+' 방치형';
+    research.querySelector('.mission-name').textContent=c.content+' 경영형';
     const researchButton=research.querySelector('.research-start'),researchTime=research.querySelector('.research-time'),researchTrack=research.querySelector('.mission-track'),researchFill=research.querySelector('.mission-fill');
-    researchTrack.setAttribute('aria-label',c.content+' 방치형 연구 진행률');
+    researchTrack.setAttribute('aria-label',c.content+' 경영형 연구 진행률');
     researchButton.addEventListener('click',()=>{
       update();
       if(startResearch(state,i)){saveSession();renderCards(Math.max(0,(performance.now()-startedAt)/1000));}
     });
-    list.append(card,research);views.push({card,name,time,lock,track,fill,styles,research,researchButton,researchTime,researchTrack,researchFill});
+    list.append(card,research);views.push({card,name,time,lock,track,fill,research,researchButton,researchTime,researchTrack,researchFill});
   });
 }
 function renderSummary(){
@@ -382,7 +420,6 @@ function renderCards(elapsed){
     v.fill.style.transform='scaleX('+p+')';
     const val=String(Math.floor(p*100));if(v.track.getAttribute('aria-valuenow')!==val)v.track.setAttribute('aria-valuenow',val);
     const rp=researchPhase(state,i,Math.floor(elapsed)),done=rp==='complete'||rp==='expired';
-    v.styles.hidden=!done;
     v.research.hidden=rp==='hidden'||rp==='expired';
     if(!v.research.hidden){
       v.research.dataset.phase=rp;
@@ -408,6 +445,7 @@ function update(){
     if(changed)saveSession();
   }
   renderCards(elapsed);
+  renderManagementNav(elapsed);
 }
 function frame(){if(!state)return;update();window.requestAnimationFrame(frame)}
 function begin(saved){
