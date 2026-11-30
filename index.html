@@ -111,6 +111,23 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
   .mission{padding-inline:9px}
   .mission-time{font-size:14px}
 }
+
+.world{padding-bottom:max(20px,env(safe-area-inset-bottom,0px))}
+.mission{background:#131d2b}
+.mission[data-phase="locked"]{background:#101824;color:#778393}
+.mission[data-phase="locked"] .mission-tag{color:#536777;background:#182330}
+.mission[data-phase="locked"] .mission-time{color:#778393;display:flex;align-items:center;gap:5px}
+.mission[data-phase="locked"] .mission-track{background:#202a38}
+.mission[data-phase="wait"] .mission-time{color:#eab76c}
+.mission[data-phase="wait"] .mission-fill{background:#eab76c}
+.mission[data-phase="run"] .mission-time{color:#91def4}
+.lock-icon{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.summary-row{display:flex;align-items:center;gap:8px;min-width:0}
+.summary-count{margin-left:auto;color:#91def4;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.summary-detail{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#a3afc3}
+.summary-detail span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.summary .mission-fill{transition:transform .2s}
+
 </style>
 </head>
 <body>
@@ -130,212 +147,128 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
   <header><span class="brand">MYON</span><div id="clock" class="clock" tabindex="-1"><div id="clock-time" class="clock-time"></div><div id="clock-date" class="clock-date"></div></div></header>
   <section id="update-notice" class="update-notice" aria-label="게임 업데이트" hidden><span role="status">신규 업데이트 있음</span><button id="apply-update" class="mission-select" type="button">적용</button></section>
   <p id="save-error" class="save-error" role="alert" hidden></p>
-  <section id="home-panel">
-    <h2 class="section-title">등장 임무</h2>
-    <section id="missions" class="missions" aria-label="등장 임무 및 진행 중인 임무"></section>
+
+  <section id="missions" class="missions" aria-label="관전 임무">
+    <article class="mission summary">
+      <div class="summary-row"><svg class="growth-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8M9 3h6v4H9zM7 5H5v16h14V5h-2M8 11h8M8 15h8M8 18h5"/></svg><span class="mission-name">임무</span><span id="summary-count" class="summary-count">0회</span></div>
+      <div id="summary-track" class="mission-track" role="progressbar" aria-label="다음 임무 해금 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="summary-fill" class="mission-fill"></div></div>
+      <div class="summary-detail"><span id="summary-next">다음 해금 · 시내버스</span><span id="summary-progress">0 / 100</span></div>
+    </article>
   </section>
-  <section id="play-panel" hidden>
-    <div id="play-settings" class="play-settings"></div>
-  </section>
-  <nav class="bottom-nav" aria-label="하단 메뉴">
-    <button type="button" class="nav-item" data-page="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>홈</span></button>
-    <button type="button" class="nav-item" data-page="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12c2 0 3 2 4 7 .5 3-1 5-3 4l-4-3H9l-4 3c-2 1-3.5-1-3-4 1-5 2-7 4-7zM7 9v6m-3-3h6m6-1h.01m3 3h.01"/></svg><span>플레이</span></button>
-  </nav>
 </main>
 <script>
 'use strict';
-const home=document.getElementById('home');
-const world=document.getElementById('world');
-const start=document.getElementById('start');
-const list=document.getElementById('missions');
+const home=document.getElementById('home'),world=document.getElementById('world'),start=document.getElementById('start'),list=document.getElementById('missions');
 const BUILD_REVISION='__MYON_BUILD_REVISION__';
-const SAVE_KEY='myon.session.20261128';
-const UPDATE_RESUME_KEY='myon.update.resume';
+const SAVE_KEY='myon.session.fixed-observation';
+const LEGACY_SAVE_KEY='myon.session.20261128';
+const UPDATE_RESUME_KEY='myon.update.resume',UPDATE_SCROLL_KEY='myon.update.scroll',UPDATE_VIEW_KEY='myon.update.view';
 const UPDATE_INTERVAL=10000;
-const UPDATE_SCROLL_KEY='myon.update.scroll';
-const UPDATE_VIEW_KEY='myon.update.view';
-const notice=document.getElementById('update-notice');
-const applyButton=document.getElementById('apply-update');
-const saveError=document.getElementById('save-error');
-let availableRevision=null, checking=false, lastCheck=-Infinity, saveBlocked=false, applying=false;
-const CONTENT=Object.freeze({'교통':Object.freeze(['택시','버스','철도','항공','선박','우주'])});
-const TYPES=Object.freeze(['관전형','방치형','운영형','운전형','리얼형']);
-const MINUTE=60,HOUR=3600,DAY=86400;
-// Observation missions use elapsed time only. A paired leg is a separate offer.
+const notice=document.getElementById('update-notice'),applyButton=document.getElementById('apply-update'),saveError=document.getElementById('save-error');
+let availableRevision=null,checking=false,lastCheck=-Infinity,saveBlocked=false,applying=false;
+let state=null,startedAt=null,lastTick=-1;
+
+const MINUTE=60,HOUR=3600,DAY=86400,WAIT=60,UNLOCK_STEP=100;
 const OBSERVATION=Object.freeze([
-  {content:'택시',source:'택시',min:4*MINUTE,max:13*MINUTE,interval:MINUTE,durationText:'4~13분 랜덤',intervalText:'1분'},
-  {content:'시내버스',source:'버스',min:30*MINUTE,max:30*MINUTE,interval:5*MINUTE,durationText:'30분',intervalText:'5분'},
-  {content:'광역버스',source:'버스',min:70*MINUTE,max:70*MINUTE,interval:10*MINUTE,durationText:'70분',intervalText:'10분'},
-  {content:'지하철',source:'철도',min:90*MINUTE,max:90*MINUTE,interval:15*MINUTE,durationText:'편도 1시간 30분',intervalText:'15분',out:'하행',back:'상행'},
-  {content:'일반열차',source:'철도',min:3*HOUR,max:3*HOUR,interval:30*MINUTE,durationText:'편도 3시간',intervalText:'30분',out:'하행',back:'상행'},
-  {content:'고속열차',source:'철도',min:2*HOUR,max:2*HOUR,interval:20*MINUTE,durationText:'편도 2시간',intervalText:'20분',out:'하행',back:'상행'},
-  {content:'국내선',source:'항공',min:90*MINUTE,max:90*MINUTE,interval:15*MINUTE,durationText:'편도 1시간 30분',intervalText:'15분',out:'출발편',back:'복귀편'},
-  {content:'국제선',source:'항공',min:14*HOUR,max:14*HOUR,interval:2*HOUR,durationText:'편도 14시간',intervalText:'2시간',out:'출발편',back:'복귀편'},
-  {content:'선박',source:'선박',min:14*HOUR,max:40*DAY,interval:DAY,durationText:'편도 14시간~40일 랜덤',intervalText:'1일',out:'출발편',back:'복귀편'},
-  {content:'우주',source:'우주',min:30*DAY,max:365*DAY,interval:7*DAY,durationText:'편도 30~365일 랜덤',intervalText:'7일',out:'출발편',back:'복귀편'}
-].map(x=>Object.freeze({...x,type:'관전형',field:'교통',key:JSON.stringify(['관전형','교통',x.content])})));
-const COMBINATIONS=Object.freeze([...OBSERVATION,...TYPES.filter(type=>type!=='관전형').flatMap(type=>Object.entries(CONTENT).flatMap(([field,items])=>items.map(content=>Object.freeze({type,field,content,key:JSON.stringify([type,field,content])}))))]);
-let observationNext=Object.create(null),scheduledReturns=[];
-const GROWTH_MAX=10,GROWTH_RULE='completion-growth-v1';
-let growthStart=0,missionXP=0,fieldXP=Object.create(null),growthDirty=false;
-function growthStats(total,mission=false){
-  let xp=Math.max(0,Number.isSafeInteger(total)?total:0),level=0;
-  const required=lv=>mission?(lv+1)*1000:lv===0?10:lv*100;
-  while(level<GROWTH_MAX&&xp>=required(level)){xp-=required(level);level++;}
-  return {level,xp,need:level===GROWTH_MAX?0:required(level)};
-}
-function fieldStats(c){return growthStats(fieldXP[c.content]||0)}
-function awardCompletion(m){
-  if(m.end<growthStart)return;
-  missionXP++;
-  const name=m.content.split(' · ')[0];
-  if(OBSERVATION.some(c=>c.content===name))fieldXP[name]=(fieldXP[name]||0)+1;
-  growthDirty=true;
-}
-function restoreGrowth(saved,elapsed){
-  const valid=n=>Number.isSafeInteger(n)&&n>=0;
-  const existing=saved&&saved.growthRule===GROWTH_RULE&&valid(saved.growthStart)&&valid(saved.missionXP);
-  growthStart=existing?saved.growthStart:elapsed;
-  missionXP=existing?saved.missionXP:0;
-  fieldXP=Object.create(null);
-  for(const c of OBSERVATION)fieldXP[c.content]=existing&&valid(saved.fieldXP?.[c.content])?saved.fieldXP[c.content]:0;
-  return !!existing;
-}
-const SERVICE_WINDOW_RULE='kst-05-23-v1';
+  {content:'택시',source:'택시',min:4*MINUTE,max:13*MINUTE,durationText:'4~13분 랜덤'},
+  {content:'시내버스',source:'버스',min:30*MINUTE,max:30*MINUTE,durationText:'30분'},
+  {content:'광역버스',source:'버스',min:70*MINUTE,max:70*MINUTE,durationText:'70분'},
+  {content:'지하철',source:'철도',min:90*MINUTE,max:90*MINUTE,durationText:'편도 1시간 30분',out:'하행',back:'상행'},
+  {content:'일반열차',source:'철도',min:3*HOUR,max:3*HOUR,durationText:'편도 3시간',out:'하행',back:'상행'},
+  {content:'고속열차',source:'철도',min:2*HOUR,max:2*HOUR,durationText:'편도 2시간',out:'하행',back:'상행'},
+  {content:'국내선',source:'항공',min:90*MINUTE,max:90*MINUTE,durationText:'편도 1시간 30분',out:'출발편',back:'복귀편'},
+  {content:'국제선',source:'항공',min:14*HOUR,max:14*HOUR,durationText:'편도 14시간',out:'출발편',back:'복귀편'},
+  {content:'선박',source:'선박',min:14*HOUR,max:40*DAY,durationText:'편도 14시간~40일 랜덤',out:'출발편',back:'복귀편'},
+  {content:'우주',source:'우주',min:30*DAY,max:365*DAY,durationText:'편도 30~365일 랜덤',out:'출발편',back:'복귀편'}
+].map(x=>Object.freeze(x)));
+const clamp=n=>Math.max(0,Math.min(1,n));
 function hasServiceWindow(c){return c.source==='버스'||c.source==='철도'||c.content==='국내선'}
-function nextServiceTick(tick,origin=epoch){
-  // Korea Standard Time is UTC+09:00 year-round.
+function nextServiceTick(tick,origin){
   const localSeconds=((Math.floor(origin/1000)+tick+9*HOUR)%DAY+DAY)%DAY;
   if(localSeconds<5*HOUR)return tick+5*HOUR-localSeconds;
   if(localSeconds>=23*HOUR)return tick+DAY-localSeconds+5*HOUR;
   return tick;
 }
-const validKeys=new Set(COMBINATIONS.map(x=>x.key));
-let enabled=new Set(),currentPage='home',expandedStyle='';
-const settings=document.getElementById('play-settings');
-const homePanel=document.getElementById('home-panel');
-const playPanel=document.getElementById('play-panel');
-const navItems=Array.from(world.querySelectorAll('[data-page]'));
-function setPage(page,resetScroll=true){
-  currentPage=page==='play'?'play':'home';
-  homePanel.hidden=currentPage!=='home';
-  playPanel.hidden=currentPage!=='play';
-  for(const button of navItems){
-    if(button.dataset.page===currentPage)button.setAttribute('aria-current','page');
-    else button.removeAttribute('aria-current');
-  }
-  if(currentPage==='play'&&growthDirty)renderSettings();
-  if(resetScroll)window.scrollTo(0,0);
+function randomInt(min,max){return min+Math.floor(Math.random()*(max-min+1))}
+function waiting(i,tick,origin,leg='out',duration=null){
+  const c=OBSERVATION[i],ready=tick+WAIT;
+  return {phase:'wait',start:tick,end:hasServiceWindow(c)?nextServiceTick(ready,origin):ready,leg,duration};
 }
-const GROWTH_ICONS={
-  '임무':'M8 5h8M9 3h6v4H9zM7 5H5v16h14V5h-2M8 11h8M8 15h8M8 18h5',
-  '택시':'M3 16v-4l3-6h12l3 6v4H3M5 16v3M19 16v3M3 12h18M7 14h1M16 14h1M9 6V3h6v3',
-  '버스':'M5 18V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v13H5M5 9h14M8 15h1M15 15h1M7 18v3M17 18v3',
-  '철도':'M6 16V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v11H6M6 10h12M9 13h1M14 13h1M8 16l-3 5M16 16l3 5M7 19h10',
-  '항공':'M12 2v20M12 7l9 7v2l-9-4-9 4v-2l9-7M8 20l4-2 4 2',
-  '선박':'M3 13l9-4 9 4-3 6H6l-3-6M7 11V5h10v6M12 5V2M2 22l5-1 5 1 5-1 5 1',
-  '우주':'M12 2c4 3 6 7 5 12l-5 4-5-4c-1-5 1-9 5-12M7 11l-4 5v4l5-3M17 11l4 5v4l-5-3M10 20l2 3 2-3M10 8a2 2 0 1 0 4 0 2 2 0 1 0-4 0'
-};
-function renderSettings(){
-  settings.replaceChildren();
-  for(const c of [null,...OBSERVATION]){
-    const name=c?c.content:'임무';
-    const stats=c?fieldStats(c):growthStats(missionXP,true);
-    const card=document.createElement('section');
-    card.className='growth-card';
-    card.dataset.character=name;
-    const row=document.createElement('div');
-    row.className='growth-row';
-    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    svg.setAttribute('viewBox','0 0 24 24');
-    svg.setAttribute('aria-hidden','true');
-    svg.setAttribute('class','growth-icon');
-    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
-    path.setAttribute('d',GROWTH_ICONS[c?c.source:'임무']);
-    svg.append(path);
-    const title=document.createElement('span');
-    title.className='growth-name';title.textContent=name;
-    const level=document.createElement('span');
-    level.className='growth-level';level.textContent='Lv.'+stats.level;
-    const spacer=document.createElement('span');spacer.className='growth-spacer';
-    row.append(svg,title,level,spacer);
-    const count=document.createElement('span');
-    count.className='growth-xp';
-    count.textContent=stats.need?stats.xp.toLocaleString('ko-KR')+' / '+stats.need.toLocaleString('ko-KR'):'MAX';
-    const bottom=document.createElement('div');bottom.className='growth-row';
-    const track=document.createElement('div');track.className='growth-track';
-    track.setAttribute('role','progressbar');track.setAttribute('aria-label',name+' 숙련경험치');
-    track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax',String(stats.need||100));
-    track.setAttribute('aria-valuenow',String(stats.need?stats.xp:100));
-    const fill=document.createElement('div');fill.className='growth-fill';
-    fill.style.width=(stats.need?stats.xp/stats.need*100:100)+'%';
-    track.append(fill);bottom.append(track);
-    if(c&&stats.level>=1){
-      const control=document.createElement('label');control.className='receive-control';
-      const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=enabled.has(c.key);
-      checkbox.setAttribute('aria-label',name+' 임무 받기');
-      checkbox.addEventListener('change',()=>{
-        const checked=checkbox.checked;
-        update();
-        if(checked){
-          enabled.add(c.key);
-          observationNext[c.key]=Math.max(0,lastTick);
-          advanceObservation(Math.max(0,lastTick));
-          syncCards();
-          animateBars(Math.max(0,(performance.now()-startedAt)/1000));
-        }else{
-          enabled.delete(c.key);
-          delete observationNext[c.key];
-        }
-        saveSession();renderSettings();
-      });
-      control.append(checkbox,'임무 받기');row.append(control);bottom.append(count);
-    }else row.append(count);
-    card.append(row,bottom);settings.append(card);
+function fresh(origin){return {epoch:origin,tick:0,count:0,cards:OBSERVATION.map((c,i)=>i===0?waiting(i,0,origin):null)}}
+function advance(state,tick,rng=randomInt){
+  let changed=false;
+  // Process transitions in timestamp order so offline unlocks occur at the exact completion tick.
+  for(;;){
+    let i=-1,event=Infinity;
+    for(let j=0;j<state.cards.length;j++){
+      const card=state.cards[j];
+      if(card&&card.end<=tick&&card.end<event){i=j;event=card.end}
+    }
+    if(i<0)break;
+    const c=OBSERVATION[i],card=state.cards[i];
+    if(card.phase==='wait'){
+      const duration=card.leg==='back'?card.duration:rng(c.min,c.max);
+      state.cards[i]={phase:'run',start:event,end:event+duration,leg:card.leg,duration};
+    }else{
+      state.count++;
+      const back=!!c.back&&card.leg==='out';
+      state.cards[i]=waiting(i,event,state.epoch,back?'back':'out',back?card.duration:null);
+      const unlock=state.count/UNLOCK_STEP;
+      if(Number.isInteger(unlock)&&unlock>0&&unlock<OBSERVATION.length&&!state.cards[unlock]){
+        state.cards[unlock]=waiting(unlock,event,state.epoch);
+      }
+    }
+    changed=true;
   }
-  growthDirty=false;
+  state.tick=tick;
+  return changed;
 }
-navItems.forEach(button=>button.addEventListener('click',()=>setPage(button.dataset.page)));
+function validState(s){
+  const n=v=>Number.isSafeInteger(v)&&v>=0;
+  if(!s||s.rule!=='fixed-observation-v1'||!n(s.epoch)||!n(s.tick)||!n(s.count)||!Array.isArray(s.cards)||s.cards.length!==OBSERVATION.length)return false;
+  return s.cards.every((m,i)=>{
+    if(i*UNLOCK_STEP>s.count)return m===null;
+    const c=OBSERVATION[i];
+    if(!m||!n(m.start)||!n(m.end)||m.start>s.tick||m.end<=s.tick||m.end<=m.start||!['wait','run'].includes(m.phase)||!['out','back'].includes(m.leg)||(m.leg==='back'&&!c.back))return false;
+    const durationOK=n(m.duration)&&m.duration>=c.min&&m.duration<=c.max;
+    if(m.phase==='run')return durationOK&&m.end-m.start===m.duration;
+    return m.end===waiting(i,m.start,s.epoch,m.leg,m.duration).end&&(m.leg==='back'?durationOK:m.duration===null);
+  });
+}
+function formatMissionTime(seconds){
+  seconds=Math.max(0,Math.ceil(seconds));
+  const totalDays=Math.floor(seconds/DAY);
+  const years=Math.floor(totalDays/365),days=totalDays%365;
+  const hours=Math.floor(seconds%DAY/HOUR),minutes=Math.floor(seconds%HOUR/MINUTE),secs=seconds%MINUTE;
+  if(seconds<MINUTE)return secs+'초';
+  if(seconds<HOUR)return minutes+'분 '+secs+'초';
+  if(seconds<=2*HOUR)return hours+'시 '+minutes+'분 '+secs+'초';
+  return (years?years+'년 ':'')+(days?days+'일 ':'')+hours+'시 '+minutes+'분';
+}
+
+
 const clockFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function updateClock(){
   const p=Object.fromEntries(clockFormat.formatToParts(new Date()).map(x=>[x.type,x.value]));
   document.getElementById('clock-time').textContent=p.hour+':'+p.minute;
   document.getElementById('clock-date').textContent=p.year+'.'+p.month+'.'+p.day;
 }
-// All timings are expressed in ticks. One tick equals one elapsed real second.
-const SPAWN_INTERVAL=30, AUTO_ACCEPT=60, MIN_DURATION=60, MAX_DURATION=600;
-let startedAt=null, epoch=0, nextSpawn=0, lastTick=-1, active=[];
-const views=new Map();
-const clamp=n=>Math.max(0,Math.min(1,n));
-function showSaveError(message){
-  saveError.textContent=message;
-  saveError.hidden=!message;
-}
+
+function showSaveError(message){saveError.textContent=message;saveError.hidden=!message}
+function clearLegacy(){try{localStorage.removeItem(LEGACY_SAVE_KEY)}catch(error){showSaveError('이전 저장 데이터 삭제에 실패했습니다. 새 저장 데이터는 별도로 사용합니다.')}}
 function saveSession(){
-  if(startedAt===null||saveBlocked)return false;
-  try{
-    localStorage.setItem(SAVE_KEY,JSON.stringify({revision:BUILD_REVISION,epoch,tick:Math.max(0,lastTick),nextSpawn,active,enabled:Array.from(enabled),observationNext,scheduledReturns,serviceWindowRule:SERVICE_WINDOW_RULE,growthRule:GROWTH_RULE,growthStart,missionXP,fieldXP}));
-    showSaveError('');
-    return true;
-  }catch(error){
-    showSaveError('저장할 수 없습니다. 브라우저 저장 공간을 확인해 주세요.');
-    return false;
-  }
+  if(!state||saveBlocked)return false;
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify({...state,rule:'fixed-observation-v1',revision:BUILD_REVISION}));showSaveError('');return true}
+  catch(error){showSaveError('저장할 수 없습니다. 브라우저 저장 공간을 확인해 주세요.');return false}
 }
 function readSession(){
   try{
     const raw=localStorage.getItem(SAVE_KEY);
     if(raw===null)return null;
     const saved=JSON.parse(raw);
-    if(!saved||typeof saved.revision!=='string'||!Number.isFinite(saved.epoch)||!Number.isSafeInteger(saved.tick)||saved.tick<0||!Number.isSafeInteger(saved.nextSpawn)||saved.nextSpawn<0||!Array.isArray(saved.active)||!saved.active.every(m=>m&&typeof m.id==='string'&&typeof m.field==='string'&&typeof m.content==='string'&&typeof m.type==='string'&&typeof m.selected==='boolean'&&Number.isSafeInteger(m.start)&&Number.isSafeInteger(m.end)&&Number.isSafeInteger(m.duration)&&m.duration>0&&m.end>=m.start&&m.rule==='timer-v1')){
-      throw new Error('Invalid or unsupported save');
-    }
+    if(!validState(saved))throw Error('Invalid save');
     return saved;
-  }catch(error){
-    saveBlocked=true;
-    showSaveError('기존 저장 데이터를 읽을 수 없습니다. 덮어쓰지 않고 보존합니다.');
-    return null;
-  }
+  }catch(error){saveBlocked=true;showSaveError('저장 데이터를 읽을 수 없습니다. 덮어쓰지 않고 보존합니다.');return null}
 }
 async function checkUpdate(force=false){
   if(startedAt===null||checking||applying||(!force&&performance.now()-lastCheck<UPDATE_INTERVAL)||!/^[a-f0-9]{40}$/.test(BUILD_REVISION))return;
@@ -356,344 +289,86 @@ async function checkUpdate(force=false){
     // A failed check must never interrupt local play.
   }finally{window.clearTimeout(timeout);checking=false}
 }
+
 applyButton.addEventListener('click',()=>{
   if(!availableRevision||applying)return;
-  update();
-  if(!saveSession())return;
+  update();if(!saveSession())return;
   const url=new URL(location.href);
-  url.searchParams.set('update',availableRevision);
-  url.searchParams.set('_',String(Date.now()));
-  try{
-    sessionStorage.setItem(UPDATE_SCROLL_KEY,String(window.scrollY));
-    sessionStorage.setItem(UPDATE_VIEW_KEY,JSON.stringify({page:currentPage,style:expandedStyle}));
-    sessionStorage.setItem(UPDATE_RESUME_KEY,availableRevision);
-  }catch(error){
-    showSaveError('현재 화면을 유지할 수 없어 업데이트를 적용하지 않았습니다.');
-    return;
-  }
-  applying=true;
-  applyButton.disabled=true;
-  location.replace(url.href);
+  url.searchParams.set('update',availableRevision);url.searchParams.set('_',String(Date.now()));
+  try{sessionStorage.setItem(UPDATE_SCROLL_KEY,String(window.scrollY));sessionStorage.setItem(UPDATE_RESUME_KEY,availableRevision)}
+  catch(error){showSaveError('현재 화면을 유지할 수 없어 업데이트를 적용하지 않았습니다.');return}
+  applying=true;applyButton.disabled=true;location.replace(url.href);
 });
-function randomInt(min,max){return min+Math.floor(Math.random()*(max-min+1))}
-// The mission ID retains its original spawn tick even after acceptance.
-function spawnTick(m){return Number(m.id.slice(m.id.lastIndexOf(':')+1))}
-function missionOrder(a,b,elapsed=Math.max(0,lastTick)){
-  const phaseA=newObservationPhase(a,elapsed),phaseB=newObservationPhase(b,elapsed);
-  const rank=phase=>phase==='strong'?0:phase==='soft'?1:2;
-  const priority=rank(phaseA)-rank(phaseB);
-  if(priority)return priority;
-  if(phaseA&&phaseB)return spawnTick(b)-spawnTick(a)||a.id.localeCompare(b.id);
-  if(a.selected!==b.selected)return a.selected?1:-1;
-  const deadlineA=a.selected?a.end:autoAt(a);
-  const deadlineB=b.selected?b.end:autoAt(b);
-  return deadlineA-deadlineB||spawnTick(a)-spawnTick(b)||a.id.localeCompare(b.id);
-}
-function autoAt(m){return spawnTick(m)+AUTO_ACCEPT}
-function accept(m,tick){
-  m.selected=true;
-  m.start=tick;
-  m.end=tick+m.duration;
-}
-function spawn(tick){
-  const duration=randomInt(MIN_DURATION,MAX_DURATION);
-  const choices=COMBINATIONS.filter(c=>c.type!=='관전형'&&enabled.has(c.key));
-  if(!choices.length)return null;
-  const {field,content,type}=choices[randomInt(0,choices.length-1)];
-  return {id:BUILD_REVISION+':'+tick,field,content,type,start:tick,end:tick+AUTO_ACCEPT,duration,rule:'timer-v1',selected:false};
-}
-function observationOffer(c,tick){
-  const duration=randomInt(c.min,c.max);
-  return {id:BUILD_REVISION+':observation:'+c.content+':'+tick,field:c.field,content:c.content+(c.out?' · '+c.out:''),type:c.type,start:tick,end:tick+duration,duration,rule:'timer-v1',selected:true,serviceWindow:hasServiceWindow(c),returnContent:c.back?c.content+' · '+c.back:null};
-}
-function advanceObservation(tick){
-  let changed=false;
-  const existingIds=new Set(active.map(m=>m.id));
-  for(const c of OBSERVATION){
-    if(!enabled.has(c.key))continue;
-    let next=observationNext[c.key];
-    if(!Number.isSafeInteger(next)||next<0)next=tick;
-    // Bound offline reconstruction by the maximum lifetime of both legs.
-    const limited=hasServiceWindow(c);
-    const horizon=(c.back?2:1)*c.max+(limited&&c.back?6*HOUR:0);
-    // Never skip completions eligible for growth, even after a long offline period.
-    const earliest=Math.min(tick,growthStart)-horizon;
-    if(next<=earliest)next+=Math.ceil((earliest+1-next)/c.interval)*c.interval;
-    if(limited)next=nextServiceTick(next);
-    while(next<=tick){
-      const mission=observationOffer(c,next);
-      if(!existingIds.has(mission.id))settleMission(mission,tick,active);
-      next+=c.interval;
-      if(limited)next=nextServiceTick(next);
-      changed=true;
-    }
-    if(observationNext[c.key]!==next){observationNext[c.key]=next;changed=true;}
-  }
-  return changed;
-}
-function settleMission(original,tick,remaining){
-  let changed=false,m=original;
-  while(m){
-    if(!m.selected&&m.type==='관전형'){accept(m,Math.min(tick,autoAt(m)));changed=true;}
-    else if(!m.selected&&tick>=autoAt(m)){accept(m,autoAt(m));changed=true;}
-    if(!m.selected||m.end>tick){remaining.push(m);break;}
-    changed=true;
-    awardCompletion(m);
-    if(m.returnContent){
-      const departure=m.serviceWindow===true?nextServiceTick(m.end):m.end;
-      m={id:m.id+':return:'+departure,field:m.field,content:m.returnContent,type:m.type,start:departure,end:departure+(m.type==='관전형'?m.duration:AUTO_ACCEPT),duration:m.duration,rule:'timer-v1',selected:m.type==='관전형',pairedReturn:true};
-      if(departure>tick){scheduledReturns.push(m);m=null;}
-    }else m=null;
-  }
-  return changed;
-}
-function advanceMissions(tick){
-  let changed=false;
-  const remaining=[];
-  const readyReturns=scheduledReturns.filter(m=>m.start<=tick);
-  if(readyReturns.length){scheduledReturns=scheduledReturns.filter(m=>m.start>tick);changed=true;}
-  for(const original of [...active,...readyReturns])changed=settleMission(original,tick,remaining)||changed;
-  active=remaining;
-  return changed;
-}
-function formatTime(seconds){
-  seconds=Math.max(0,Math.ceil(seconds));
-  const hours=Math.floor(seconds/3600),minutes=Math.floor(seconds%3600/60),secs=seconds%60;
-  return [hours,minutes,secs].map(n=>String(n).padStart(2,'0')).join(':');
-}
-function formatMissionTime(seconds){
-  seconds=Math.max(0,Math.ceil(seconds));
-  const totalDays=Math.floor(seconds/DAY);
-  const years=Math.floor(totalDays/365),days=totalDays%365;
-  const hours=Math.floor(seconds%DAY/HOUR),minutes=Math.floor(seconds%HOUR/MINUTE),secs=seconds%MINUTE;
-  if(seconds<MINUTE)return secs+'초';
-  if(seconds<HOUR)return minutes+'분 '+secs+'초';
-  if(seconds<=2*HOUR)return hours+'시 '+minutes+'분 '+secs+'초';
-  return (years?years+'년 ':'')+(days?days+'일 ':'')+hours+'시 '+minutes+'분';
-}
-function newObservationPhase(m,elapsed){
-  const age=elapsed-spawnTick(m);
-  if(m.type!=='관전형'||age<0||age>=120)return '';
-  return age<60?'strong':'soft';
-}
-function createCard(m){
-  const card=document.createElement('article');
-  card.className=m.selected?'mission':'mission pending';
-  const row=document.createElement('div');
-  row.className='mission-row';
-  const info=document.createElement('div');
-  info.className='mission-info';
-  const name=document.createElement('span');
-  name.className='mission-name';
-  name.textContent=m.content;
-  const style=document.createElement('span');
-  style.className='mission-tag';
-  style.dataset.style=m.type;
-  style.textContent=m.type.endsWith('형')?m.type.slice(0,-1):m.type;
-  style.setAttribute('aria-label',m.type);
-  info.append(style,name);
-  let newTag=null;
-  const newPhase=newObservationPhase(m,Math.max(0,lastTick));
-  if(newPhase){
-    newTag=document.createElement('span');
-    newTag.className='mission-new';
-    newTag.dataset.phase=newPhase;
-    newTag.textContent='NEW';
-    info.append(newTag);
-  }
-  row.append(info);
-  const time=document.createElement('span');
-  const track=document.createElement('div');
-  track.className='mission-track';
-  track.setAttribute('role','progressbar');
-  track.setAttribute('aria-label',m.selected?m.content+' '+m.type+' 진행률':'자동 수락 남은 시간');
-  track.setAttribute('aria-valuemin','0');
-  track.setAttribute('aria-valuemax',m.selected?'100':String(AUTO_ACCEPT));
-  const fill=document.createElement('div');
-  fill.className=m.selected?'mission-fill':'auto-fill';
-  track.append(fill);
-  if(m.selected){
-    time.className='mission-time';
-    row.append(time);
-    card.append(row,track);
-  }else{
-    const button=document.createElement('button');
-    button.type='button';
-    button.className='mission-select';
-    button.dataset.missionId=m.id;
-    button.textContent='임무 선택';
-    button.setAttribute('aria-label',m.content+' '+m.type+' 임무 선택');
-    row.append(button);
-    const autoRow=document.createElement('div');
-    autoRow.className='auto-row';
-    const label=document.createElement('span');
-    label.className='auto-label';
-    label.append('자동 수락 ',time);
-    autoRow.append(track,label);
-    card.append(row,autoRow);
-  }
-  return {card,selected:m.selected,fill,time,track,newTag};
-}
-function syncCards(elapsed=Math.max(0,lastTick)){
-  active.sort((a,b)=>missionOrder(a,b,elapsed));
-  const ids=new Set(active.map(m=>m.id));
-  for(const [id,v] of views){
-    if(!ids.has(id)){v.card.remove();views.delete(id)}
-  }
-  for(const m of active){
-    let v=views.get(m.id);
-    if(!v||v.selected!==m.selected){
-      const next=createCard(m);
-      if(v)v.card.replaceWith(next.card);
-      views.set(m.id,next);
-    }
-  }
-  active.forEach((m,i)=>{
-    const card=views.get(m.id).card;
-    if(list.children[i]!==card)list.insertBefore(card,list.children[i]||null);
+const views=[];
+function createCards(){
+  OBSERVATION.forEach((c,i)=>{
+    const card=document.createElement('article');card.className='mission';card.dataset.content=c.content;
+    card.innerHTML='<div class="mission-row"><div class="mission-info"><span class="mission-tag" data-style="관전형">관전</span><span class="mission-name"></span></div><span class="mission-time"><svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg><span class="time-text"></span></span></div><div class="mission-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="mission-fill"></div></div>';
+    const name=card.querySelector('.mission-name'),time=card.querySelector('.time-text'),lock=card.querySelector('.lock-icon'),track=card.querySelector('.mission-track'),fill=card.querySelector('.mission-fill');
+    name.textContent=c.content;track.setAttribute('aria-label',c.content+' 진행률');list.append(card);views.push({card,name,time,lock,track,fill});
   });
 }
-function animateBars(elapsed){
-  let reorder=false;
-  for(const m of active){
-    const v=views.get(m.id);
-    if(!v)continue;
-    if(v.newTag){
-      const phase=newObservationPhase(m,elapsed);
-      if(!phase){
-        v.newTag.remove();
-        v.newTag=null;
-        reorder=true;
-      }else if(v.newTag.dataset.phase!==phase){
-        v.newTag.dataset.phase=phase;
-        reorder=true;
-      }
-    }
-    const fraction=m.selected?clamp((elapsed-m.start)/m.duration):clamp((autoAt(m)-elapsed)/AUTO_ACCEPT);
-    v.fill.style.transform='scaleX('+fraction+')';
-    const remaining=Math.max(0,(m.selected?m.end:autoAt(m))-elapsed);
-    const text=m.selected?formatMissionTime(remaining):formatTime(remaining);
-    if(v.time.textContent!==text)v.time.textContent=text;
-    const value=String(m.selected?Math.floor(fraction*100):Math.min(AUTO_ACCEPT,Math.ceil(remaining)));
-    if(v.track.getAttribute('aria-valuenow')!==value)v.track.setAttribute('aria-valuenow',value);
-  }
-  if(reorder)syncCards(elapsed);
+function renderSummary(){
+  const count=state.count,all=count>=900,progress=all?100:count%100;
+  document.getElementById('summary-count').textContent=count.toLocaleString('ko-KR')+'회';
+  document.getElementById('summary-fill').style.transform='scaleX('+(progress/100)+')';
+  document.getElementById('summary-track').setAttribute('aria-valuenow',String(progress));
+  document.getElementById('summary-next').textContent=all?'모든 관전 임무 해금':'다음 해금 · '+OBSERVATION[Math.floor(count/100)+1].content;
+  document.getElementById('summary-progress').textContent=all?'완료':progress+' / 100';
 }
-list.addEventListener('click',event=>{
-  const button=event.target.closest('[data-mission-id]');
-  if(!button||startedAt===null)return;
-  const id=button.dataset.missionId;
-  update();
-  const mission=active.find(m=>m.id===id&&!m.selected);
-  if(!mission)return;
-  accept(mission,lastTick);
-  syncCards();
-  animateBars(Math.max(0,(performance.now()-startedAt)/1000));
-  saveSession();
-});
+function renderCards(elapsed){
+  for(let i=0;i<views.length;i++){
+    const v=views[i],c=OBSERVATION[i],m=state.cards[i],phase=m?m.phase:'locked';
+    if(v.card.dataset.phase!==phase)v.card.dataset.phase=phase;
+    v.lock.hidden=!!m;
+    const name=c.content+(m&&c.back?' · '+(m.leg==='back'?c.back:c.out):'');
+    if(v.name.textContent!==name)v.name.textContent=name;
+    const time=m?(m.phase==='wait'?'대기 ':'')+formatMissionTime(m.end-elapsed):(i*UNLOCK_STEP).toLocaleString('ko-KR')+'회';
+    if(v.time.textContent!==time)v.time.textContent=time;
+    const p=m?clamp((elapsed-m.start)/(m.end-m.start)):0;
+    v.fill.style.transform='scaleX('+p+')';
+    const val=String(Math.floor(p*100));if(v.track.getAttribute('aria-valuenow')!==val)v.track.setAttribute('aria-valuenow',val);
+  }
+}
 function update(){
-  if(startedAt===null)return;
-  const elapsed=Math.max(0,(performance.now()-startedAt)/1000);
-  const tick=Math.floor(elapsed);
+  if(!state)return;
+  const elapsed=Math.max(0,(performance.now()-startedAt)/1000),tick=Math.floor(elapsed);
   if(tick!==lastTick){
-    const first=lastTick<0;
-    lastTick=tick;
+    const first=lastTick<0;lastTick=tick;
+    const changed=advance(state,tick);
     updateClock();
-    let changed=false;
-    // Only skip missions that would already have finished even with auto-accept.
-    const horizon=AUTO_ACCEPT+MAX_DURATION;
-    if(nextSpawn<=tick-horizon){
-      nextSpawn+=Math.ceil((tick-horizon+1-nextSpawn)/SPAWN_INTERVAL)*SPAWN_INTERVAL;
-      changed=true;
-    }
-    while(nextSpawn<=tick){
-      const mission=spawn(nextSpawn);
-      if(mission)active.push(mission);
-      nextSpawn+=SPAWN_INTERVAL;
-      changed=true;
-    }
-    changed=advanceObservation(tick)||changed;
-    changed=advanceMissions(tick)||changed;
-    if(first||changed)syncCards();
-    if(growthDirty&&currentPage==='play')renderSettings();
+    if(first||changed)renderSummary();
     if(changed)saveSession();
   }
-  animateBars(elapsed);
+  renderCards(elapsed);
 }
-function frame(){
-  if(startedAt===null)return;
-  update();
-  window.requestAnimationFrame(frame);
-}
+function frame(){if(!state)return;update();window.requestAnimationFrame(frame)}
 function begin(saved){
-  if(startedAt!==null)return;
-  epoch=saved?saved.epoch:Date.now();
-  const elapsed=saved?Math.max(saved.tick,Math.floor((Date.now()-epoch)/1000),0):0;
+  if(state)return;
+  state=saved||fresh(Date.now());
+  const elapsed=Math.max(state.tick,Math.floor((Date.now()-state.epoch)/1000),0);
   startedAt=performance.now()-elapsed*1000;
-  const hasGrowth=restoreGrowth(saved,elapsed);
-  if(saved){
-    // Accepted missions are immutable snapshots. Only offers use the new build.
-    const sameBuild=saved.revision===BUILD_REVISION;
-    active=saved.active.filter(m=>sameBuild||m.selected||m.pairedReturn===true||m.type==='관전형');
-    scheduledReturns=Array.isArray(saved.scheduledReturns)?saved.scheduledReturns.filter(m=>m&&m.pairedReturn===true&&m.type==='관전형'&&Number.isSafeInteger(m.start)&&Number.isSafeInteger(m.end)&&Number.isSafeInteger(m.duration)&&m.duration>0&&typeof m.id==='string'&&typeof m.content==='string'&&typeof m.field==='string'&&m.selected===true&&m.rule==='timer-v1'):[];
-    const oldEnabled=new Set(Array.isArray(saved.enabled)?saved.enabled:[]);
-    enabled=new Set();
-    for(const c of OBSERVATION){
-      const wasEnabled=oldEnabled.has(c.key)||(!hasGrowth&&oldEnabled.has(JSON.stringify(['관전형',c.field,c.source])));
-      if(fieldStats(c).level===0||wasEnabled)enabled.add(c.key);
-      if(!enabled.has(c.key))continue;
-      const savedNext=saved.observationNext&&saved.observationNext[c.key];
-      let next=wasEnabled&&Number.isSafeInteger(savedNext)&&savedNext>=0?savedNext:elapsed;
-      if(hasServiceWindow(c)&&saved.serviceWindowRule!==SERVICE_WINDOW_RULE)next=Math.max(next,elapsed);
-      observationNext[c.key]=next;
-    }
-    nextSpawn=sameBuild?saved.nextSpawn:elapsed;
-  }else{
-    for(const c of OBSERVATION){enabled.add(c.key);observationNext[c.key]=elapsed;}
-  }
-  home.hidden=true;
-  world.hidden=false;
-  renderSettings();
-  setPage('home',false);
-  document.getElementById('clock').focus();
-  update();
-  saveSession();
-  checkUpdate();
-  window.setInterval(update,250);
-  window.requestAnimationFrame(frame);
-  window.setInterval(checkUpdate,UPDATE_INTERVAL);
+  home.hidden=true;world.hidden=false;createCards();document.getElementById('clock').focus();
+  update();saveSession();checkUpdate();
+  window.setInterval(update,250);window.requestAnimationFrame(frame);window.setInterval(checkUpdate,UPDATE_INTERVAL);
 }
+// This release intentionally discards the previous mission/level save on loading.
+clearLegacy();
 start.addEventListener('click',()=>begin(readSession()));
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)saveSession();
-  else{update();checkUpdate(true)}
+  if(document.hidden){update();saveSession()}else{update();checkUpdate(true)}
 });
 window.addEventListener('focus',()=>{if(!document.hidden)checkUpdate(true)});
 window.addEventListener('online',()=>checkUpdate(true));
-window.addEventListener('pagehide',()=>saveSession());
-// Only a deliberate update application may resume directly once.
-let resumeAfterUpdate=false, resumeScroll=0, resumeView=null;
+window.addEventListener('pagehide',()=>{update();saveSession()});
+let resumeAfterUpdate=false,resumeScroll=0;
 try{
   const pending=sessionStorage.getItem(UPDATE_RESUME_KEY);
   resumeScroll=Math.max(0,Number(sessionStorage.getItem(UPDATE_SCROLL_KEY))||0);
-  sessionStorage.removeItem(UPDATE_RESUME_KEY);
-  sessionStorage.removeItem(UPDATE_SCROLL_KEY);
-  const view=sessionStorage.getItem(UPDATE_VIEW_KEY);
-  sessionStorage.removeItem(UPDATE_VIEW_KEY);
-  try{resumeView=JSON.parse(view)}catch(error){resumeView=null}
+  sessionStorage.removeItem(UPDATE_RESUME_KEY);sessionStorage.removeItem(UPDATE_SCROLL_KEY);sessionStorage.removeItem(UPDATE_VIEW_KEY);
   resumeAfterUpdate=!!pending&&pending===new URL(location.href).searchParams.get('update');
-}catch(error){/* Ordinary loads always show the start screen. */}
-if(resumeAfterUpdate){
-  const previousSession=readSession();
-  if(previousSession){
-    begin(previousSession);
-    if(resumeView&&resumeView.page==='play'){
-      renderSettings();
-      setPage('play',false);
-    }
-    window.requestAnimationFrame(()=>window.scrollTo(0,resumeScroll));
-  }
-}
+}catch(error){}
+if(resumeAfterUpdate){begin(readSession());window.requestAnimationFrame(()=>window.scrollTo(0,resumeScroll))}
 </script>
 </body>
 </html>
