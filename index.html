@@ -232,8 +232,14 @@ function initResearch(s){
   return s;
 }
 function fresh(origin){return initResearch({epoch:origin,tick:0,count:0,summaryCompletedAt:null,waitRule:WAIT_RULE,cards:OBSERVATION.map((c,i)=>i===0?waiting(i,0,origin):null)})}
+function researchEligible(s,i){
+  if(!s.fieldCounts||!s.cards[i]||!OBSERVATION[i])return false;
+  const source=OBSERVATION[i].source;
+  const required=source==='택시'||source==='버스'?100:source==='철도'?50:0;
+  return s.fieldCounts[i]>=required;
+}
 function researchPhase(s,i,tick=s.tick){
-  if(!s.fieldCounts||s.fieldCounts[i]<UNLOCK_STEP)return 'hidden';
+  if(!researchEligible(s,i))return 'hidden';
   const r=s.research[i];
   if(r===null)return 'ready';
   if(tick<r.end)return 'running';
@@ -247,7 +253,7 @@ function startResearch(s,i,tick=s.tick){
 function validResearch(s){
   if(s.fieldCounts===undefined&&s.research===undefined)return true;
   const n=v=>Number.isSafeInteger(v)&&v>=0;
-  return Array.isArray(s.fieldCounts)&&s.fieldCounts.length===OBSERVATION.length&&s.fieldCounts.every((v,i)=>n(v)&&(s.cards[i]!==null||v===0))&&(s.count===TOTAL_CAP||s.fieldCounts.reduce((a,b)=>a+b,0)<=s.count)&&Array.isArray(s.research)&&s.research.length===OBSERVATION.length&&s.research.every((r,i)=>r===null||(s.fieldCounts[i]>=UNLOCK_STEP&&r&&n(r.start)&&r.start<=s.tick&&r.end===r.start+RESEARCH_TIME));
+  return Array.isArray(s.fieldCounts)&&s.fieldCounts.length===OBSERVATION.length&&s.fieldCounts.every((v,i)=>n(v)&&(s.cards[i]!==null||v===0))&&(s.count===TOTAL_CAP||s.fieldCounts.reduce((a,b)=>a+b,0)<=s.count)&&Array.isArray(s.research)&&s.research.length===OBSERVATION.length&&s.research.every((r,i)=>r===null||(researchEligible(s,i)&&r&&n(r.start)&&r.start<=s.tick&&r.end===r.start+RESEARCH_TIME));
 }
 function advance(state,tick,rng=randomInt){
   let changed=false;
