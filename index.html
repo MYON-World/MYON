@@ -150,6 +150,14 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 
 .summary-shell{overflow:hidden;flex-shrink:0;min-width:0}
 .summary-shell[data-retiring="true"] .summary .mission-fill{transition:none}
+
+.management-heading h2{margin:0;font-size:24px;font-weight:750}
+.development-tag{display:inline-flex;align-items:center;flex-shrink:0;white-space:nowrap;padding:3px 6px;border-radius:5px;background:#3b3022;color:#eab76c;font-size:11px;font-weight:650;line-height:1.25}
+.construction-menu[data-complete="true"]:not(:disabled){cursor:pointer;color:#a3afc3}
+.construction-menu[data-complete="true"]:not(:disabled) .lock-icon{display:none}
+.construction-menu:not(:disabled) .construction-fill{opacity:0}
+.construction-menu:not(:disabled)[aria-current="page"]{background:#26394a;border-color:#639ab0;color:#91def4}
+.construction-menu .development-tag{font-size:10px;padding:2px 4px}
 </style>
 </head>
 <body>
@@ -177,9 +185,14 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
       <div class="summary-detail"><span id="summary-next">다음 해금 · 시내버스</span><span id="summary-progress">0 / 100</span></div>
     </article></div>
   </section>
+  <section id="management-panel" aria-label="경영" hidden>
+    <article class="mission management-heading">
+      <div class="mission-row"><h2>경영</h2><span class="development-tag">개발 중</span></div>
+    </article>
+  </section>
   <nav id="management-nav" class="management-nav" aria-label="하단 메뉴" hidden>
     <button id="menu-home" class="construction-menu" type="button" disabled aria-label="홈 잠금"><span class="construction-fill"></span><span class="construction-label"><svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg><span class="construction-text">홈 0%</span></span></button>
-    <button id="menu-management" class="construction-menu" type="button" disabled aria-label="경영 잠금" style="visibility:hidden"><span class="construction-fill"></span><span class="construction-label"><svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg><span class="construction-text">경영 0%</span></span></button>
+    <button id="menu-management" class="construction-menu" type="button" disabled aria-label="경영 잠금" style="visibility:hidden"><span class="construction-fill"></span><span class="construction-label"><svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg><span class="construction-text">경영 0%</span><span class="development-tag" hidden>개발 중</span></span></button>
   </nav>
 </main>
 <script>
@@ -381,33 +394,57 @@ applyButton.addEventListener('click',()=>{
 });
 const views=[];
 const managementNav=document.getElementById('management-nav');
+const managementPanel=document.getElementById('management-panel');
+let currentPage='home',menusUnlocked=false;
 const menuViews=['menu-home','menu-management'].map(id=>{
   const button=document.getElementById(id);
-  return {button,fill:button.querySelector('.construction-fill'),text:button.querySelector('.construction-text')};
+  return {button,fill:button.querySelector('.construction-fill'),text:button.querySelector('.construction-text'),tag:button.querySelector('.development-tag')};
 });
 // Derive construction from the permanent taxi research record. No new save fields.
 function menuProgress(s,elapsed){
   const r=s.research&&s.research[0];
   if(!r)return null;
   const age=Math.max(0,elapsed-r.start),half=RESEARCH_TIME/2;
-  return {home:clamp(age/half),management:clamp((age-half)/half),managementVisible:age>=half};
+  return {home:clamp(age/half),management:clamp((age-half)/half),managementVisible:age>=half,unlocked:age>=RESEARCH_TIME};
 }
-function renderMenu(v,p,label){
+function renderMenu(v,p,label,unlocked){
   const done=p>=1;
   v.fill.style.transform='scaleX('+p+')';
   const text=done?label:label+' '+Math.floor(p*100)+'%';
   if(v.text.textContent!==text)v.text.textContent=text;
   if(v.button.dataset.complete!==String(done))v.button.dataset.complete=String(done);
-  // Both buttons are disabled throughout construction and after completion.
+  v.button.disabled=!unlocked;
+  const ariaLabel=unlocked?(v.tag?label+' 개발 중':label):label+' 잠금';
+  if(v.button.getAttribute('aria-label')!==ariaLabel)v.button.setAttribute('aria-label',ariaLabel);
+  if(v.tag)v.tag.hidden=!unlocked;
 }
+function selectPage(page){
+  if(!menusUnlocked||!['home','management'].includes(page))return false;
+  if(currentPage===page)return true;
+  currentPage=page;
+  list.hidden=page!=='home';
+  managementPanel.hidden=page!=='management';
+  menuViews.forEach((v,i)=>{
+    if((i===0?'home':'management')===page)v.button.setAttribute('aria-current','page');
+    else v.button.removeAttribute('aria-current');
+  });
+  window.scrollTo(0,0);
+  return true;
+}
+menuViews[0].button.addEventListener('click',()=>selectPage('home'));
+menuViews[1].button.addEventListener('click',()=>selectPage('management'));
 function renderManagementNav(elapsed){
   const p=menuProgress(state,elapsed),visible=p!==null;
   if(managementNav.hidden===visible)managementNav.hidden=!visible;
   world.classList.toggle('has-management-nav',visible);
   if(!p)return;
-  renderMenu(menuViews[0],p.home,'홈');
+  renderMenu(menuViews[0],p.home,'홈',p.unlocked);
   menuViews[1].button.style.visibility=p.managementVisible?'visible':'hidden';
-  renderMenu(menuViews[1],p.management,'경영');
+  renderMenu(menuViews[1],p.management,'경영',p.unlocked);
+  if(p.unlocked&&!menusUnlocked){
+    menusUnlocked=true;
+    menuViews[0].button.setAttribute('aria-current','page');
+  }
 }
 function createCards(){
   OBSERVATION.forEach((c,i)=>{
