@@ -1007,23 +1007,35 @@ function sortOfferViews(slots){
     else offerList.insertBefore(el,current||null);
   }
 }
-// Display settled support in two-second steps; transactions are reflected immediately.
-// Manual acceptance uses the same displayed balance as the offer's enabled state.
-const FUND_REFRESH_SECONDS=2;
+// Animate toward the actual settled balance with a fixed two-second deadline.
+// Retarget during a running animation without restarting its deadline.
+const FUND_EFFECT_SECONDS=2;
 let fundDisplay=null;
-function updateFundDisplay(v,m,epoch,elapsed,instant=false){
-  const time=v?Math.max(v.time,elapsed):elapsed;
-  const period=Math.floor((epoch/1000+time)/FUND_REFRESH_SECONDS);
-  const net=m.balance-m.grantPaid;
-  const balance=!v||instant||period!==v.period||net!==v.net?m.balance:v.balance;
-  return {time,period,net,balance};
+function updateFundDisplay(v,m,elapsed,instant=false){
+  const time=v?Math.max(v.time,elapsed):elapsed,target=m.balance;
+  const settled=()=>({time,balance:target,target,from:target,start:time,end:time});
+  if(!v||instant||time-v.time>=FUND_EFFECT_SECONDS)return settled();
+  const running=v.end>v.start;
+  if(running&&time>=v.end)return settled();
+  if(!running){
+    if(target===v.balance)return settled();
+    return {time,balance:v.balance,target,from:v.balance,start:time,end:time+FUND_EFFECT_SECONDS};
+  }
+  const progress=clamp((time-v.start)/(v.end-v.start));
+  const current=v.from+(v.target-v.from)*progress;
+  const balance=Math.round(current);
+  if(target!==v.target){
+    return {time,balance,target,from:current,start:time,end:v.end};
+  }
+  return {...v,time,balance};
 }
 function canAffordDisplayed(m,cost,t){
   return fundDisplay!==null&&fundDisplay.balance>=cost&&fundAt(m,t)>=cost;
 }
 function renderFundValue(m,age,elapsed){
   if(age<BUILD_STEP){fundDisplay=null;setText(fundValue,Math.floor(clamp(age/BUILD_STEP)*100)+'%');return}
-  fundDisplay=updateFundDisplay(fundDisplay,m,state.epoch,elapsed,document.hidden);
+  const reduced=typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  fundDisplay=updateFundDisplay(fundDisplay,m,elapsed,document.hidden||reduced);
   setText(fundValue,moneyText(fundDisplay.balance));
 }
 function renderManagement(elapsed){
