@@ -1,5 +1,21 @@
 'use strict';
 // Register independent missions here; the common engine owns slots, timing, saving and settlement.
+// Facility contracts: material costs at acceptance, contract payment at completion.
+// Each generated contract snapshots all three economic terms; no owned-facility system.
+function facilityContract(id,name,baseCost,hours,baseRevenue){
+  const baseDuration=hours*3600;
+  return Object.freeze({
+    id,name,kind:'facility',researchIndex:0,
+    create(rng,roll){
+      const scale=roll()<0.01?rng(200,300):rng(50,150);
+      return {duration:Math.round(baseDuration*scale/100),cost:Math.ceil(baseCost*scale/100),revenue:Math.round(baseRevenue*scale/100)};
+    },
+    settlement(m){
+      // The accepted contract keeps its original payment if the reference rates change later.
+      return Number.isSafeInteger(m.revenue)&&m.revenue>=0?m.revenue:Math.round(m.duration*baseRevenue/baseDuration);
+    }
+  });
+}
 const MISSION_LOGIC_LIST=Object.freeze([
   Object.freeze({
     id:'taxi-transport',name:'택시 운송',researchIndex:0,
@@ -30,7 +46,24 @@ const MISSION_LOGIC_LIST=Object.freeze([
       const start=Math.max(t,previous===null?m.constructionStart+BUILD_TOTAL:previous);
       for(let i=1;i<=10;i++){m.slots.push(null);m.slotBuildEnds.push(start+i*BUILD_STEP)}
     }
-  })
+  }),
+  // Facility installation and maintenance; add new categories here.
+  facilityContract('facility-transport-install','교통시설 설치',500000,48,800000),
+  facilityContract('facility-transport-maintenance','교통시설 유지보수',50000,4,150000),
+  facilityContract('facility-commercial-install','상업시설 설치',1000000,72,1600000),
+  facilityContract('facility-commercial-maintenance','상업시설 유지보수',100000,6,250000),
+  facilityContract('facility-telecom-install','통신시설 설치',2000000,120,3200000),
+  facilityContract('facility-telecom-maintenance','통신시설 유지보수',150000,8,400000),
+  facilityContract('facility-safety-install','안전시설 설치',3000000,168,4800000),
+  facilityContract('facility-safety-maintenance','안전시설 유지보수',200000,12,500000),
+  facilityContract('facility-logistics-install','물류시설 설치',5000000,336,8000000),
+  facilityContract('facility-logistics-maintenance','물류시설 유지보수',500000,24,1000000),
+  facilityContract('facility-industrial-install','산업시설 설치',10000000,720,16000000),
+  facilityContract('facility-industrial-maintenance','산업시설 유지보수',1000000,48,2200000),
+  facilityContract('facility-energy-install','에너지시설 설치',20000000,1440,32000000),
+  facilityContract('facility-energy-maintenance','에너지시설 유지보수',2000000,72,4000000),
+  facilityContract('facility-environment-install','환경시설 설치',30000000,2160,48000000),
+  facilityContract('facility-environment-maintenance','환경시설 유지보수',3000000,120,6000000)
 ]);
 const missionDefinition=id=>MISSION_LOGIC_LIST.find(m=>m.id===id);
 const missionName=(d,m)=>d.name+(d.kind==='research'?' '+m.stage+'단계':'');

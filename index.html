@@ -646,7 +646,7 @@ function renderSlot(v,slot,i,age,elapsed,m){
     const d=missionDefinition(slot.mission.logic),allowed=canAccept(state,i,Math.floor(elapsed))&&fundAt(m,Math.floor(elapsed))>=slot.mission.cost;
     el.setAttribute('aria-disabled',String(!allowed));el.setAttribute('aria-label',d.name+(allowed?' 수락':' 자금 부족'));
     setText(el.querySelector('.mission-name'),missionName(d,slot.mission));setText(el.querySelector('.mg-expire'),compactTime(slot.end-elapsed));
-    setText(el.querySelector('.mg-duration'),compactTime(slot.mission.duration));
+    setText(el.querySelector('.mg-duration'),d.kind==='facility'?formatMissionTime(slot.mission.duration):compactTime(slot.mission.duration));
     const fare=el.querySelector('.mg-fare');fare.classList.toggle('mg-research-offer',d.kind==='research');setText(fare,d.kind==='research'?moneyText(slot.mission.cost):(slot.mission.cost?moneyText(slot.mission.cost)+' → ':'')+moneyText(d.settlement(slot.mission)));
     el.querySelector('.mission-fill').style.transform='scaleX('+clamp((slot.end-elapsed)/OFFER_LIFE)+')';return;
   }
