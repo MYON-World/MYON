@@ -993,7 +993,7 @@ function offerDisplayOrder(slots){
   return slots.map((v,i)=>i).sort((i,j)=>{
     const a=slots[i],b=slots[j],g=group(a)-group(b);
     if(g)return g;
-    if(group(a)===0)return a.mission.duration-b.mission.duration||a.start-b.start||i-j;
+    if(group(a)===0)return a.end-b.end||a.start-b.start||i-j;
     return i-j;
   });
 }
