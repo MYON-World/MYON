@@ -473,14 +473,31 @@ function retireWaiting(s,t){
   s.cards.forEach((m,i)=>{if(m&&m.phase==='wait'&&s.retiredAt[i]===null&&researchEligible(s,i)){s.retiredAt[i]=t;changed=true}});
   return changed;
 }
+// The special mission's known deadline is a hard boundary even during offline replay.
+// Preserve observation snapshots for existing research; do not schedule another run.
+function observationPurgeDeadline(s){
+  return s.observationPurgeAt??s.management?.active.find(a=>a.logic==='observation-purge')?.end??null;
+}
+function observationExitAt(s,i){
+  const at=s.observationPurgeAt;
+  if(at==null)return null;
+  const c=s.cards[i],retired=s.retiredAt?.[i];
+  return retired!=null?at:c?.phase==='run'?Math.max(at,c.end):at;
+}
+function countFinalObservation(s,i,event){
+  if(s.count<TOTAL_CAP){s.count++;if(s.count===TOTAL_CAP)s.summaryCompletedAt=event}
+  if(s.fieldCounts)s.fieldCounts[i]++;
+}
 function advance(state,tick,rng=randomInt){
-  let changed=retireWaiting(state,state.tick);
+  const oldTick=state.tick,cutoff=observationPurgeDeadline(state);
+  const until=cutoff===null?tick:Math.min(tick,cutoff-1);
+  let changed=state.observationPurgeAt==null&&retireWaiting(state,oldTick);
   // Process transitions in timestamp order so offline unlocks occur at the exact completion tick.
   for(;;){
     let i=-1,event=Infinity;
     for(let j=0;j<state.cards.length;j++){
       const card=state.cards[j];
-      if(card&&!(state.retiredAt&&state.retiredAt[j]!==null)&&card.end<=tick&&card.end<event){i=j;event=card.end}
+      if(state.observationPurgeAt==null&&card&&!(state.retiredAt&&state.retiredAt[j]!==null)&&card.end<=until&&card.end<event){i=j;event=card.end}
     }
     if(i<0)break;
     const c=OBSERVATION[i],card=state.cards[i];
@@ -503,12 +520,19 @@ function advance(state,tick,rng=randomInt){
     retireWaiting(state,event);
     changed=true;
   }
+  if(cutoff!==null&&tick>=cutoff){
+    if(state.observationPurgeAt==null){state.observationPurgeAt=cutoff;changed=true}
+    // Each final run is counted once, including a run ending exactly at the purge deadline.
+    const finalRuns=state.cards.map((c,i)=>({c,i})).filter(({c,i})=>c?.phase==='run'&&state.retiredAt?.[i]==null&&c.end>=cutoff&&c.end>oldTick&&c.end<=tick).sort((a,b)=>a.c.end-b.c.end);
+    for(const {c,i} of finalRuns){countFinalObservation(state,i,c.end);changed=true}
+  }
   state.tick=tick;
   return changed;
 }
 function validState(s){
   const n=v=>Number.isSafeInteger(v)&&v>=0;
   if(!s||s.rule!=='fixed-observation-v1'||!n(s.epoch)||!n(s.tick)||!n(s.count)||!Array.isArray(s.cards)||s.cards.length!==OBSERVATION.length)return false;
+  if(s.observationPurgeAt!==undefined&&s.observationPurgeAt!==null&&(!n(s.observationPurgeAt)||s.observationPurgeAt>s.tick))return false;
   // Older saves did not record the exact 900th completion.
   if(s.summaryCompletedAt!==undefined){
     if(s.count>TOTAL_CAP)return false;
@@ -517,8 +541,9 @@ function validState(s){
   if(s.retiredAt!==undefined&&(!Array.isArray(s.retiredAt)||s.retiredAt.length!==OBSERVATION.length||!s.retiredAt.every((t,i)=>t===null||(n(t)&&t<=s.tick&&s.count>=TOTAL_CAP&&researchEligible(s,i)&&s.cards[i].phase==='wait'))))return false;
   return validManagement(s)&&validResearch(s)&&s.cards.every((m,i)=>{
     if(i*UNLOCK_STEP>s.count)return m===null;
+    if(s.observationPurgeAt!=null&&m===null)return true;
     const c=OBSERVATION[i];
-    if(!m||!n(m.start)||!n(m.end)||m.start>s.tick||(!(s.retiredAt&&s.retiredAt[i]!==null)&&m.end<=s.tick)||m.end<=m.start||!['wait','run'].includes(m.phase)||!['out','back'].includes(m.leg)||(m.leg==='back'&&!c.back))return false;
+    if(!m||!n(m.start)||!n(m.end)||m.start>s.tick||(s.observationPurgeAt==null&&!(s.retiredAt&&s.retiredAt[i]!==null)&&m.end<=s.tick)||m.end<=m.start||!['wait','run'].includes(m.phase)||!['out','back'].includes(m.leg)||(m.leg==='back'&&!c.back))return false;
     const durationOK=n(m.duration)&&m.duration>=c.min&&m.duration<=c.max;
     if(m.phase==='run')return durationOK&&m.end-m.start===m.duration;
     // Historical waits are immutable snapshots; old saves implicitly used 60 seconds.
@@ -675,7 +700,7 @@ const summaryShell=document.getElementById('summary-shell');
 const summaryCard=summaryShell.querySelector('.summary');
 const summaryCount=document.getElementById('summary-count'),summaryFill=document.getElementById('summary-fill'),summaryTrack=document.getElementById('summary-track'),summaryNext=document.getElementById('summary-next'),summaryProgress=document.getElementById('summary-progress');
 function renderSummary(){
-  if(!summaryShell.isConnected)return;
+  if(!summaryShell.isConnected||state.observationPurgeAt!=null)return;
   const count=state.count,all=count>=TOTAL_CAP,progress=all?100:count%UNLOCK_STEP;
   summaryCount.textContent=count.toLocaleString('ko-KR')+'회';
   summaryNext.textContent=all?'모든 관전 임무 해금':'다음 해금 · '+OBSERVATION[Math.floor(count/UNLOCK_STEP)+1].content;
@@ -687,6 +712,14 @@ function renderSummary(){
 }
 function renderSummaryFade(elapsed){
   if(!summaryShell.isConnected)return;
+  if(state.observationPurgeAt!=null){
+    const at=state.observationPurgeAt;
+    if(state.summaryCompletedAt!=null&&state.summaryCompletedAt+SUMMARY_FADE_TIME<=at){summaryShell.remove();return}
+    if(!canShowCompletion({end:at},elapsed,document.hidden,completionHiddenSince)){summaryShell.remove();return}
+    summaryShell.style.height='';summaryShell.style.marginBottom='';summaryShell.removeAttribute('data-retiring');
+    renderObservationCompletion(summaryCard,'관전임무 누적횟수','summary',at,elapsed);
+    return;
+  }
   const left=summaryRemaining(state,elapsed);
   if(left===null)return;
   if(left<=0){summaryShell.remove();return;}
@@ -705,6 +738,8 @@ function renderSummaryFade(elapsed){
 function renderCards(elapsed){
   for(let i=0;i<views.length;i++){
     const v=views[i],c=OBSERVATION[i],m=state.cards[i],phase=m?m.phase:'locked';
+    const exitAt=observationExitAt(state,i),exiting=exitAt!==null&&elapsed>=exitAt;
+    if(!exiting){
     if(v.card.dataset.phase!==phase)v.card.dataset.phase=phase;
     v.lock.hidden=!!m;
     const name=c.content+(m&&c.back?' · '+(m.leg==='back'?c.back:c.out):'');
@@ -714,6 +749,7 @@ function renderCards(elapsed){
     const p=m?clamp((elapsed-m.start)/(m.end-m.start)):0;
     v.fill.style.transform='scaleX('+p+')';
     const val=String(Math.floor(p*100));if(v.track.getAttribute('aria-valuenow')!==val)v.track.setAttribute('aria-valuenow',val);
+    }
     const rp=researchPhase(state,i,Math.floor(elapsed)),done=rp==='complete'||rp==='expired';
     v.research.hidden=rp==='hidden'||rp==='expired';
     if(!v.research.hidden){
@@ -727,7 +763,7 @@ function renderCards(elapsed){
       v.researchFill.style.transform='scaleX('+progress+')';
       v.researchTrack.setAttribute('aria-valuenow',String(Math.floor(progress*100)));
     }
-    renderRetirement(v,i,elapsed);
+    if(exiting)renderObservationExit(v,i,exitAt,elapsed);else renderRetirement(v,i,elapsed);
   }
 }
 
@@ -836,7 +872,7 @@ function renderSlot(v,slot,i,age,elapsed,m){
     el.setAttribute('aria-disabled',String(!allowed));el.setAttribute('aria-label',d.name+(allowed?' 수락':' 자금 부족'));
     setText(el.querySelector('.mission-name'),missionName(d,slot.mission));setText(el.querySelector('.mg-expire'),compactTime(slot.end-elapsed));
     setText(el.querySelector('.mg-duration'),(d.kind==='facility'||(d.kind==='logistics'&&slot.mission.duration>=86400))?formatMissionTime(slot.mission.duration):compactTime(slot.mission.duration));
-    const fare=el.querySelector('.mg-fare');fare.classList.toggle('mg-research-offer',d.kind==='research');setText(fare,d.kind==='research'?moneyText(slot.mission.cost):(slot.mission.cost?moneyText(slot.mission.cost)+' → ':'')+moneyText(d.settlement(slot.mission)));
+    const fare=el.querySelector('.mg-fare');fare.classList.toggle('mg-research-offer',d.kind==='research');setText(fare,d.kind==='research'?moneyText(slot.mission.cost):(slot.mission.cost||d.kind==='special'?moneyText(slot.mission.cost)+' → ':'')+moneyText(d.settlement(slot.mission)));
     el.querySelector('.mission-fill').style.transform='scaleX('+clamp((slot.end-elapsed)/OFFER_LIFE)+')';return;
   }
   const progress=clamp((elapsed-slot.start)/(slot.end-slot.start)),stage=phase==='calculate'?(progress<.3?'임무 데이터 탐색':progress<.65?'임무 조건 계산':progress<.9?'데이터 구성':'수신 완료'):phase==='transfer'?(progress<.3?'임무 데이터 확인':progress<.55?'데이터 패키징':'홈 전송'):(progress<.3?'임무 유효기간 만료':progress<.55?'데이터 연결 해제':'데이터 분해');
@@ -876,13 +912,40 @@ function canShowCompletion(a,elapsed,hidden,hiddenSince){
 function startCompletion(v,elapsed){
   const a=v.mission,d=missionDefinition(a.logic),research=d.kind==='research';
   const variant=fxVariant(state.epoch,a.id,'complete',a.end);
+  const special=d.kind==='special';
   v.completed=true;v.card.className='mission mg-complete';v.card.removeAttribute('data-research');
   v.card.dataset.fx=String(variant);
   v.card.style.setProperty('--c-offset',(-Math.max(0,elapsed-a.end))+'s');
-  v.card.innerHTML=completionMarkup(variant,research);
+  v.card.innerHTML=completionMarkup(variant,research||special);
   setText(v.card.querySelector('.mission-name'),missionName(d,a));
-  setText(v.card.querySelector('.mg-fare'),research?'연구 효과 적용 완료':'+'+moneyText(d.settlement(a)));
+  if(special){setText(v.card.querySelector('.mission-tag'),'경영');setText(v.card.querySelector('.mg-signal'),'MISSION COMPLETE');setText(v.card.querySelector('.mg-fx-title'),'임무 완료')}
+  setText(v.card.querySelector('.mg-fare'),special?'관전임무 폐기 시작':research?'연구 효과 적용 완료':'+'+moneyText(d.settlement(a)));
   v.fill=v.card.querySelector('.mission-fill');
+}
+function renderObservationCompletion(card,name,id,at,elapsed){
+  if(card.dataset.observationComplete!=='true'){
+    const variant=fxVariant(state.epoch,id,'observation-complete',at);
+    card.className='mission mg-complete';card.removeAttribute('data-phase');
+    card.dataset.observationComplete='true';card.dataset.fx=String(variant);
+    card.style.opacity='';card.style.setProperty('--c-offset',(-Math.max(0,elapsed-at))+'s');
+    card.innerHTML=completionMarkup(variant,true);
+    setText(card.querySelector('.mission-tag'),'관전');
+    setText(card.querySelector('.mission-name'),name);
+    setText(card.querySelector('.mg-signal'),'OBSERVATION COMPLETE');
+    setText(card.querySelector('.mg-fx-title'),'관전 종료');
+    setText(card.querySelector('.mg-fare'),'폐기 완료');
+  }
+  card.querySelector('.mission-fill').style.transform='scaleX('+clamp((elapsed-at)/COMPLETE_EFFECT)+')';
+}
+function renderObservationExit(v,i,at,elapsed){
+  const retired=state.retiredAt?.[i];
+  if((retired!=null&&retired+DAY<=at)||!canShowCompletion({end:at},elapsed,document.hidden,completionHiddenSince)){
+    if(v.shell)v.shell.remove();else v.card.remove();
+    return;
+  }
+  // A pre-existing retirement fade may be in progress. Replace it without reviving removed cards.
+  if(v.shell){if(!v.shell.isConnected)return;v.shell.before(v.card);v.shell.remove();v.shell=null}
+  if(v.card.isConnected)renderObservationCompletion(v.card,OBSERVATION[i].content,'observation-'+i,at,elapsed);
 }
 const activeViews=new Map();
 function renderActive(elapsed){
@@ -905,7 +968,12 @@ function renderActive(elapsed){
 function sortHome(elapsed){
   const active=[],retiring=[],locked=[],researchOnly=[];
   views.forEach((v,i)=>{
-    const c=state.cards[i],r=state.retiredAt&&state.retiredAt[i];
+    const c=state.cards[i],r=state.retiredAt&&state.retiredAt[i],exitAt=observationExitAt(state,i);
+    if(exitAt!==null&&elapsed>=exitAt){
+      if(v.card.isConnected)active.push({end:exitAt,nodes:[v.card]});
+      if(!v.research.hidden)researchOnly.push(v.research);
+      return;
+    }
     if(r!==null&&r!==undefined){if(v.shell&&v.shell.isConnected)retiring.push(v.shell);if(!v.research.hidden)researchOnly.push(v.research)}
     else if(c)active.push({end:c.end,nodes:[v.card,...(!v.research.hidden?[v.research]:[])]});
     else locked.push(v.card);

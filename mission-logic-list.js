@@ -52,6 +52,14 @@ const MISSION_LOGIC_LIST=Object.freeze([
       for(let i=1;i<=10;i++){m.slots.push(null);m.slotBuildEnds.push(start+i*BUILD_STEP)}
     }
   }),
+  // One-time, irreversible observation retirement. Manual acceptance only.
+  Object.freeze({
+    id:'observation-purge',name:'관전임무 전체폐기',kind:'special',manualOnly:true,
+    eligible(s,t,exclude=-1){return observationPurgeAvailable(s,t,exclude)},
+    create(){return {duration:86400,cost:0}},
+    settlement(){return 0},
+    complete(s,a,t){if(s.observationPurgeAt==null)s.observationPurgeAt=t}
+  }),
   // Facility installation and maintenance; add new categories here.
   facilityContract('facility-transport-install','교통시설 설치',500000,48,800000),
   facilityContract('facility-transport-maintenance','교통시설 유지보수',50000,4,150000),

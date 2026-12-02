@@ -14,6 +14,7 @@ function initManagement(s,elapsed){
   if(m.upgrades===undefined)m.upgrades={auto:0,autoEnabled:false,expansion:0,availableAt:elapsed};
   if(m.slotBuildEnds===undefined)m.slotBuildEnds=Array(10).fill(null);
   if(m.upgrades.availableAt===null)m.upgrades.availableAt=elapsed;
+  if(m.observationPurgeAvailableAt===undefined)m.observationPurgeAvailableAt=elapsed;
 }
 function grantAt(m,t){return m.constructionStart===null?0:Math.floor(GRANT_TOTAL*clamp((t-m.constructionStart-BUILD_STEP)/GRANT_DURATION))}
 function fundAt(m,t){return m.balance+grantAt(m,t)-m.grantPaid}
@@ -34,11 +35,17 @@ function researchAvailable(s,d,t,exclude=-1){
   return !!u&&t>=u.availableAt&&(d.maxStage===undefined||u[d.family]<d.maxStage)&&
     !m.active.some(a=>a.logic===d.id)&&!m.slots.some((v,i)=>i!==exclude&&v&&v.phase==='offer'&&v.mission.logic===d.id);
 }
+function observationPurgeAvailable(s,t,exclude=-1){
+  const m=s.management;
+  return s.observationPurgeAt==null&&t>=(m.observationPurgeAvailableAt??0)&&
+    !m.active.some(a=>a.logic==='observation-purge')&&
+    !m.slots.some((v,i)=>i!==exclude&&v&&v.phase==='offer'&&v.mission.logic==='observation-purge');
+}
 function eligibleDefinitions(s,t){return MISSION_LOGIC_LIST.filter(d=>d.eligible?d.eligible(s,t):s.research[d.researchIndex]&&s.research[d.researchIndex].end<=t)}
 function autoDelay(m){return m.upgrades&&m.upgrades.autoEnabled&&m.upgrades.auto>0?(7-m.upgrades.auto)*300:null}
 function canAccept(s,i,t){
   const m=s.management,v=m.slots[i],d=v&&v.mission&&missionDefinition(v.mission.logic);
-  return !!(v&&v.phase==='offer'&&t<v.end&&d&&(d.kind!=='research'||(v.mission.stage===m.upgrades[d.family]+1&&researchAvailable(s,d,t,i))));
+  return !!(v&&v.phase==='offer'&&t<v.end&&d&&(d.kind!=='research'||(v.mission.stage===m.upgrades[d.family]+1&&researchAvailable(s,d,t,i)))&&(!d.manualOnly||d.eligible(s,t,i)));
 }
 // Earliest affordable tick under the initial grant. Other credits are handled as events.
 function affordableAt(m,cost,from){
@@ -51,7 +58,7 @@ function affordableAt(m,cost,from){
 }
 function nextAutoAt(s,i,cursor){
   const m=s.management,v=m.slots[i],delay=autoDelay(m);
-  if(delay===null||!v||v.phase!=='offer')return Infinity;
+  if(delay===null||!v||v.phase!=='offer'||missionDefinition(v.mission.logic)?.manualOnly)return Infinity;
   const from=Math.max(cursor,v.start+delay);
   if(!canAccept(s,i,from))return Infinity;
   const at=affordableAt(m,v.mission.cost,from);
@@ -120,6 +127,10 @@ function validManagement(s){
     const u=m.upgrades;
     if(!u||!n(u.auto)||u.auto>7||typeof u.autoEnabled!=='boolean'||(u.auto===0&&u.autoEnabled)||!n(u.expansion)||m.slots.length!==10+10*u.expansion||!(u.availableAt===null||n(u.availableAt))||!Array.isArray(m.slotBuildEnds)||m.slotBuildEnds.length!==m.slots.length||!m.slotBuildEnds.every((v,i)=>i<10?v===null:n(v)&&(i===10||v>=m.slotBuildEnds[i-1]+BUILD_STEP))||!(m.processedAt===undefined||time(m.processedAt)))return false;
   }else if(m.slots.length!==10)return false;
-  const validMission=v=>{const d=v&&missionDefinition(v.logic);return !!d&&n(v.duration)&&v.duration>0&&n(v.cost)&&(d.kind!=='research'||n(v.stage)&&v.stage>0&&(d.maxStage===undefined||v.stage<=d.maxStage))};
+  if(m.observationPurgeAvailableAt!==undefined&&!n(m.observationPurgeAvailableAt))return false;
+  const purgeOffers=m.slots.filter(v=>v&&v.phase==='offer'&&v.mission?.logic==='observation-purge').length;
+  const purgeActive=m.active.filter(v=>v.logic==='observation-purge').length;
+  if(purgeOffers+purgeActive>1||(s.observationPurgeAt!=null&&purgeOffers+purgeActive>0))return false;
+  const validMission=v=>{const d=v&&missionDefinition(v.logic);return !!d&&n(v.duration)&&v.duration>0&&n(v.cost)&&(d.kind!=='research'||n(v.stage)&&v.stage>0&&(d.maxStage===undefined||v.stage<=d.maxStage))&&(d.id!=='observation-purge'||v.duration===86400&&v.cost===0)};
   return m.slots.every(v=>v===null||(v&&['offer','calculate','purge','transfer'].includes(v.phase)&&time(v.start)&&n(v.end)&&v.end>s.tick&&v.end>v.start&&(v.phase==='calculate'||validMission(v.mission))&&(v.phase!=='transfer'||n(v.next)&&v.next>v.end)))&&m.active.every(v=>validMission(v)&&n(v.id)&&v.id<m.nextId&&time(v.start)&&v.end===v.start+v.duration&&v.end>s.tick)&&new Set(m.active.map(v=>v.id)).size===m.active.length;
 }
