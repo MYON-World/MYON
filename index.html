@@ -779,7 +779,7 @@ const slotViews=[];
 function ensureSlotViews(count){
   while(slotViews.length<count){const i=slotViews.length;
   const el=document.createElement('article');el.className='mission mg-slot';el.hidden=true;offerList.append(el);
-  const accept=()=>{const selected=state&&state.management&&state.management.slots[i];update();if(selected===state.management.slots[i]&&acceptManagement(state,i)){advanceManagement(state,state.tick);saveSession();renderManagement(state.tick)}};
+  const accept=()=>{const selected=state&&state.management&&state.management.slots[i];update();if(selected&&selected.phase==='offer'&&selected===state.management.slots[i]&&canAffordDisplayed(state.management,selected.mission.cost,state.tick)&&acceptManagement(state,i)){advanceManagement(state,state.tick);saveSession();renderManagement(state.tick)}};
   el.addEventListener('click',accept);el.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&el.dataset.phase==='offer'){e.preventDefault();accept()}});
   slotViews.push({el,key:'',phase:''});
   }
@@ -868,7 +868,7 @@ function renderSlot(v,slot,i,age,elapsed,m){
   }
   if(phase==='build'){el.querySelector('.mg-build-fill').style.transform='scaleY('+p+')';setText(el.querySelector('.mg-sub'),Math.floor(p*100)+'%');return}
   if(phase==='offer'){
-    const d=missionDefinition(slot.mission.logic),allowed=canAccept(state,i,Math.floor(elapsed))&&fundAt(m,Math.floor(elapsed))>=slot.mission.cost;
+    const d=missionDefinition(slot.mission.logic),allowed=canAccept(state,i,Math.floor(elapsed))&&canAffordDisplayed(m,slot.mission.cost,Math.floor(elapsed));
     el.setAttribute('aria-disabled',String(!allowed));el.setAttribute('aria-label',d.name+(allowed?' 수락':' 자금 부족'));
     setText(el.querySelector('.mission-name'),missionName(d,slot.mission));setText(el.querySelector('.mg-expire'),compactTime(slot.end-elapsed));
     setText(el.querySelector('.mg-duration'),(d.kind==='facility'||(d.kind==='logistics'&&slot.mission.duration>=86400))?formatMissionTime(slot.mission.duration):compactTime(slot.mission.duration));
@@ -1007,35 +1007,24 @@ function sortOfferViews(slots){
     else offerList.insertBefore(el,current||null);
   }
 }
-// Balance display only; the management engine continues crediting every tick.
-const FUND_EFFECT_SECONDS=2;
+// Display settled support in two-second steps; transactions are reflected immediately.
+// Manual acceptance uses the same displayed balance as the offer's enabled state.
+const FUND_REFRESH_SECONDS=2;
 let fundDisplay=null;
-function fundDisplayValue(v,t){
-  if(t>=v.end)return v.target;
-  const p=clamp((t-v.start)/FUND_EFFECT_SECONDS);
-  return Math.round(v.from+(v.target-v.from)*(1-Math.pow(1-p,3)));
-}
 function updateFundDisplay(v,m,epoch,elapsed,instant=false){
-  const t=v?Math.max(v.time,elapsed):elapsed;
-  const minute=Math.floor((epoch/1000+t)/60),net=m.balance-m.grantPaid;
-  if(!v||instant||t-v.time>FUND_EFFECT_SECONDS){
-    return {minute,time:t,net,grant:m.grantPaid,from:m.balance,target:m.balance,start:t,end:t};
-  }
-  // Batch support at wall-clock minutes. Catch up if a purchase uses undisplayed support.
-  const grant=minute>v.minute||v.grant+net<0?m.grantPaid:v.grant;
-  const shift=grant-v.grant;
-  const next={...v,minute,time:t,grant,net,from:v.from+shift,target:v.target+shift};
-  if(net!==v.net){
-    next.from=fundDisplayValue(next,t);next.target=net+grant;
-    next.start=t;next.end=t+FUND_EFFECT_SECONDS;
-  }
-  return next;
+  const time=v?Math.max(v.time,elapsed):elapsed;
+  const period=Math.floor((epoch/1000+time)/FUND_REFRESH_SECONDS);
+  const net=m.balance-m.grantPaid;
+  const balance=!v||instant||period!==v.period||net!==v.net?m.balance:v.balance;
+  return {time,period,net,balance};
+}
+function canAffordDisplayed(m,cost,t){
+  return fundDisplay!==null&&fundDisplay.balance>=cost&&fundAt(m,t)>=cost;
 }
 function renderFundValue(m,age,elapsed){
   if(age<BUILD_STEP){fundDisplay=null;setText(fundValue,Math.floor(clamp(age/BUILD_STEP)*100)+'%');return}
-  const reduced=typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   fundDisplay=updateFundDisplay(fundDisplay,m,state.epoch,elapsed,document.hidden);
-  setText(fundValue,moneyText(reduced?fundDisplay.target:fundDisplayValue(fundDisplay,fundDisplay.time)));
+  setText(fundValue,moneyText(fundDisplay.balance));
 }
 function renderManagement(elapsed){
   const m=state.management;
