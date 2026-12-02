@@ -312,6 +312,48 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 @keyframes mg-x-disassemble{0%,30%{transform:translate(0,0);opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(50deg);opacity:0}}
 @keyframes mg-x-fade{0%,20%{opacity:1;transform:scaleY(1)}100%{opacity:0;transform:scaleY(.05)}}
 
+
+/* Completion feedback is home-only; settlement stays in the management engine. */
+.mg-complete{position:relative;overflow:hidden;isolation:isolate;--fx:#eac16d;--aura:#eac16d24;border-color:#77603a;background:#1d1d20;box-shadow:inset 0 0 20px var(--aura);gap:7px}
+.mg-complete .mission-tag{background:#3b3022;color:var(--fx)}
+.mg-complete .mission-time,.mg-complete .mg-fare{color:var(--fx)}
+.mg-complete .mission-fill{background:var(--fx)}
+.mg-complete .mg-fx-row{min-height:44px}
+.mg-complete .mg-fx-title{overflow-wrap:anywhere}
+.mg-c-icon{width:44px;height:44px;flex:0 0 44px;position:relative;display:grid;place-items:center;overflow:hidden;color:var(--fx);pointer-events:none}
+.mg-c-icon i{display:block;font-style:normal}
+.mg-c-rings i{position:absolute;inset:5px;border:1px solid currentColor;border-radius:50%;animation:mg-c-ring 1.8s infinite;animation-delay:calc(var(--i)*.4s + var(--c-offset,0s))}
+.mg-c-check{font-size:27px;font-weight:700;text-shadow:0 0 10px currentColor;animation:mg-c-check 5s both;animation-delay:var(--c-offset,0s)}
+.mg-c-coins i{position:absolute;left:calc(50% + var(--dx));width:9px;height:9px;border:1px solid #ffe3a0;border-radius:50%;background:#ab813a;animation:mg-c-coin 2s infinite;animation-delay:calc(var(--i)*.17s + var(--c-offset,0s))}
+.mg-c-burst i{position:absolute;left:50%;top:50%;width:3px;height:3px;background:currentColor;box-shadow:0 0 5px currentColor;animation:mg-c-burst 2.5s infinite;animation-delay:var(--c-offset,0s)}
+.mg-c-seal{border:1px solid currentColor;border-radius:3px;padding:3px;text-align:center;font:bold 12px/13px monospace;animation:mg-c-seal 5s both;animation-delay:var(--c-offset,0s)}
+.mg-c-seal small{display:block;font:6px/9px monospace}
+.mg-c-bars{height:35px;display:flex;align-items:flex-end;gap:3px}
+.mg-c-bars i{width:5px;height:calc(7px + var(--i)*6px);background:currentColor;transform-origin:bottom;animation:mg-c-bars 2s infinite;animation-delay:calc(var(--i)*.12s + var(--c-offset,0s))}
+.mg-c-beam{width:21px;height:40px;position:relative;background:linear-gradient(90deg,transparent,var(--aura),transparent);animation:mg-c-beam 2s infinite;animation-delay:var(--c-offset,0s)}
+.mg-c-beam:after{content:'▲';position:absolute;left:4px;animation:mg-c-rise 2s infinite;animation-delay:var(--c-offset,0s)}
+.mg-c-orb{width:28px;height:28px;border-radius:50%;background:radial-gradient(circle,#fff4cc,#eac16d 35%,#8b612d 65%,transparent 72%);animation:mg-c-orb 2.5s infinite;animation-delay:var(--c-offset,0s)}
+.mg-c-orbit{position:absolute;width:40px;height:16px;border:1px solid currentColor;border-radius:50%;transform-origin:center;animation:mg-rotate 2s linear infinite;animation-delay:var(--c-offset,0s)}
+.mg-c-data{display:grid;grid-template-columns:repeat(4,7px);gap:2px}
+.mg-c-data i{height:7px;border:1px solid currentColor;animation:mg-c-data 2.5s infinite;animation-delay:calc(var(--i)*.08s + var(--c-offset,0s))}
+.mg-c-scan{width:40px;height:30px;border:1px solid currentColor;position:relative;display:grid;place-items:center;font:bold 9px monospace}
+.mg-c-scan:after{content:'';position:absolute;left:0;right:0;height:2px;background:currentColor;box-shadow:0 0 6px currentColor;animation:mg-c-scan 2s infinite;animation-delay:var(--c-offset,0s)}
+.mg-c-income{font:bold 20px monospace;text-align:center;text-shadow:0 0 8px currentColor;animation:mg-c-income 2.5s infinite;animation-delay:var(--c-offset,0s)}
+.mg-c-income small{display:block;font:7px monospace;margin-top:2px}
+@keyframes mg-c-ring{from{transform:scale(.3);opacity:1}to{transform:scale(1.5);opacity:0}}
+@keyframes mg-c-check{0%{transform:scale(.1);opacity:0}20%,85%{transform:scale(1);opacity:1}100%{opacity:.2}}
+@keyframes mg-c-coin{0%{top:40px;opacity:0;transform:rotateY(0)}30%{opacity:1}100%{top:-4px;opacity:0;transform:rotateY(540deg)}}
+@keyframes mg-c-burst{0%,15%{transform:translate(0,0);opacity:1}95%,100%{transform:translate(var(--dx),var(--dy));opacity:0}}
+@keyframes mg-c-seal{0%{opacity:0;transform:scale(1.5) rotate(-12deg)}25%,85%{opacity:1;transform:scale(1)}100%{opacity:.2}}
+@keyframes mg-c-bars{0%{transform:scaleY(.1);opacity:.4}55%,85%{transform:scaleY(1);opacity:1}100%{opacity:.2}}
+@keyframes mg-c-beam{0%,100%{opacity:.2}50%{opacity:1;box-shadow:0 0 10px currentColor}}
+@keyframes mg-c-rise{from{bottom:0;opacity:1}to{bottom:40px;opacity:0}}
+@keyframes mg-c-orb{0%{transform:scale(.2);opacity:.4}65%{transform:scale(1.1);opacity:1}100%{transform:scale(.1);opacity:0}}
+@keyframes mg-c-data{0%{background:transparent}35%,75%{background:currentColor;box-shadow:0 0 4px currentColor}100%{opacity:.2}}
+@keyframes mg-c-scan{from{top:0;opacity:1}to{top:100%;opacity:0}}
+@keyframes mg-c-income{0%{transform:translateY(9px);opacity:0}30%,70%{opacity:1;transform:translateY(0)}100%{transform:translateY(-12px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.mg-complete *,.mg-complete *:after{animation:none!important}}
+
 </style>
 </head>
 <body>
@@ -801,16 +843,61 @@ function renderSlot(v,slot,i,age,elapsed,m){
   setText(el.querySelector('.mg-stage'),stage);setText(el.querySelector('.mg-fx-time'),phase==='calculate'&&slot.end-slot.start>GENERATE_DELAY?compactTime(slot.end-elapsed):Math.floor(progress*100)+'%');
   const seg=el.querySelectorAll('.mg-segments i');seg.forEach((e,j)=>{const c=j<Math.floor(progress*20)?'done':j===Math.floor(progress*20)?'live':'';if(e.className!==c)e.className=c});
 }
+// Transient completion views: never persisted or settled again.
+const COMPLETE_EFFECT=5;
+const COMPLETE_NAMES=[
+  ['MISSION COMPLETE','임무 완료'],['FUND COLLECTION','자금 회수 완료'],['SUCCESS BURST','임무 성공'],
+  ['VERIFIED','완료 인증'],['REVENUE REPORT','수익 집계 완료'],['FUND UPLINK','정산 전송 완료'],
+  ['REWARD CORE','수익 결정체 회수'],['RECORD SAVED','실적 기록 완료'],['SETTLEMENT SCAN','정산 확인 완료'],['REWARD RECEIVED','수익 지급 완료']
+];
+function completionIcon(variant,research=false){
+  const bits=(name,n)=>'<div class="mg-c-'+name+'">'+fxPieces(n)+'</div>';
+  const check='<span class="mg-c-check">✓</span>';
+  const icons=[
+    bits('rings',3)+check,
+    '<div class="mg-c-coins">'+Array.from({length:9},(_,i)=>'<i style="--i:'+i+';--dx:'+((i%5-2)*7-4)+'px"></i>').join('')+'</div>',
+    '<div class="mg-c-burst">'+Array.from({length:24},(_,i)=>'<i style="--dx:'+Math.cos(i*2.4)*24+'px;--dy:'+Math.sin(i*2.4)*23+'px"></i>').join('')+'</div>'+check,
+    '<div class="mg-c-seal">OK<small>COMPLETE</small></div>',
+    bits('bars',5),'<div class="mg-c-beam"></div>',
+    '<div class="mg-c-orb"></div><div class="mg-c-orbit"></div>',
+    bits('data',16),'<div class="mg-c-scan">SUCCESS</div>',
+    '<div class="mg-c-income">'+(research?'✓<small>RESEARCH</small>':'+M<small>RECEIVED</small>')+'</div>'
+  ];
+  return '<div class="mg-c-icon" aria-hidden="true">'+icons[variant]+'</div>';
+}
+function completionMarkup(variant,research){
+  const name=COMPLETE_NAMES[variant];
+  return '<div class="mg-fx-grid"></div><div class="mg-fx-aura"></div><div class="mission-row mg-front"><div class="mission-info"><span class="mission-tag">'+(research?'연구':'경영')+'</span><span class="mission-name"></span></div><span class="mission-time">완료</span></div><div class="mg-fx-row">'+completionIcon(variant,research)+'<div style="flex:1;min-width:0"><div class="mg-signal">'+(research?'RESEARCH COMPLETE':name[0])+'</div><div class="mg-fx-title">'+(research?'연구 완료':name[1])+'</div><div class="mg-fare"></div></div></div><div class="mission-track mg-front"><div class="mission-fill"></div></div>';
+}
+let completionHiddenSince=null;
+function canShowCompletion(a,elapsed,hidden,hiddenSince){
+  return !hidden&&elapsed>=a.end&&elapsed<a.end+COMPLETE_EFFECT&&(hiddenSince===null||a.end<hiddenSince);
+}
+function startCompletion(v,elapsed){
+  const a=v.mission,d=missionDefinition(a.logic),research=d.kind==='research';
+  const variant=fxVariant(state.epoch,a.id,'complete',a.end);
+  v.completed=true;v.card.className='mission mg-complete';v.card.removeAttribute('data-research');
+  v.card.dataset.fx=String(variant);
+  v.card.style.setProperty('--c-offset',(-Math.max(0,elapsed-a.end))+'s');
+  v.card.innerHTML=completionMarkup(variant,research);
+  setText(v.card.querySelector('.mission-name'),missionName(d,a));
+  setText(v.card.querySelector('.mg-fare'),research?'연구 효과 적용 완료':'+'+moneyText(d.settlement(a)));
+  v.fill=v.card.querySelector('.mission-fill');
+}
 const activeViews=new Map();
 function renderActive(elapsed){
   const active=state.management?state.management.active:[],ids=new Set(active.map(a=>a.id));
-  for(const [id,v] of activeViews)if(!ids.has(id)){v.card.remove();activeViews.delete(id)}
+  for(const [id,v] of activeViews)if(!ids.has(id)){
+    if(!canShowCompletion(v.mission,elapsed,document.hidden,completionHiddenSince)){v.card.remove();activeViews.delete(id);continue}
+    if(!v.completed)startCompletion(v,elapsed);
+    v.fill.style.transform='scaleX('+clamp((elapsed-v.mission.end)/COMPLETE_EFFECT)+')';
+  }
   for(const a of active){
     let v=activeViews.get(a.id);const d=missionDefinition(a.logic);
     if(!v){
       const card=document.createElement('article');card.className='mission mg-running';
       card.innerHTML='<div class="mission-row"><div class="mission-info"><span class="mission-tag">경영</span><span class="mission-name"></span></div><span class="mission-time"></span></div><div class="mission-row" style="justify-content:flex-end"><span class="mg-fare"></span></div><div class="mission-track"><div class="mission-fill"></div></div>';
-      card.querySelector('.mission-name').textContent=missionName(d,a);if(d.kind==='research'){card.dataset.research='true';card.querySelector('.mission-tag').textContent='연구';card.querySelector('.mg-fare').parentElement.hidden=true}list.append(card);v={card,time:card.querySelector('.mission-time'),fare:card.querySelector('.mg-fare'),fill:card.querySelector('.mission-fill')};activeViews.set(a.id,v);
+      card.querySelector('.mission-name').textContent=missionName(d,a);if(d.kind==='research'){card.dataset.research='true';card.querySelector('.mission-tag').textContent='연구';card.querySelector('.mg-fare').parentElement.hidden=true}list.append(card);v={card,time:card.querySelector('.mission-time'),fare:card.querySelector('.mg-fare'),fill:card.querySelector('.mission-fill'),mission:a,completed:false};activeViews.set(a.id,v);
     }
     setText(v.time,formatMissionTime(a.end-elapsed));setText(v.fare,moneyText(typeof d.fare==='function'?d.fare(Math.min(a.duration,Math.max(0,Math.floor(elapsed-a.start)))):d.settlement(a)));v.fill.style.transform='scaleX('+clamp((elapsed-a.start)/a.duration)+')';
   }
@@ -824,6 +911,8 @@ function sortHome(elapsed){
     else locked.push(v.card);
   });
   if(state.management)state.management.active.forEach(a=>{const v=activeViews.get(a.id);if(v)active.push({end:a.end,nodes:[v.card]})});
+  // Keep completed management cards in deadline order only until their effect ends.
+  for(const v of activeViews.values())if(v.completed)active.push({end:v.mission.end,nodes:[v.card]});
   active.sort((a,b)=>a.end-b.end);
   const desired=[...(summaryShell.isConnected?[summaryShell]:[]),...active.flatMap(a=>a.nodes),...researchOnly,...retiring,...locked];
   // Existing hidden research nodes need not move; only reorder when the visible order changes.
@@ -895,7 +984,7 @@ function begin(saved){
 }
 start.addEventListener('click',()=>begin(readSession()));
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){update();saveSession()}else{update();checkUpdate(true)}
+  if(document.hidden){completionHiddenSince=state?Math.max(0,(performance.now()-startedAt)/1000):null;update();saveSession()}else{update();completionHiddenSince=null;checkUpdate(true)}
 });
 window.addEventListener('focus',()=>{if(!document.hidden)checkUpdate(true)});
 window.addEventListener('online',()=>checkUpdate(true));
