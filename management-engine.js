@@ -4,10 +4,16 @@ const BUILD_STEP=7200,BUILD_TOTAL=86400,GRANT_TOTAL=10000000,GRANT_DURATION=8640
 const OFFER_LIFE=3600,ACCEPT_DELAY=600,GENERATE_DELAY=5,TRANSFER_EFFECT=5,PURGE_EFFECT=5;
 const moneyText=n=>Math.floor(n).toLocaleString('ko-KR')+' M';
 function makeManagement(start=null){
-  return {constructionStart:start,grantPaid:0,balance:0,rank:1000,rankDelta:0,nextRank:null,slots:Array(10).fill(null),active:[],nextId:1};
+  return {constructionStart:start,grantPaid:0,balance:0,rank:1000,rankDelta:0,nextRank:null,slots:Array(10).fill(null),slotBuildEnds:Array(10).fill(null),upgrades:{auto:0,autoEnabled:false,expansion:0,availableAt:start},active:[],nextId:1};
 }
 function initManagement(s,elapsed){
   if(s.management===undefined){const r=s.research&&s.research[0];s.management=makeManagement(r&&elapsed>=r.end?elapsed:null)}
+  const m=s.management;
+  if(m.processedAt===undefined)m.processedAt=s.tick;
+  // Additive migration: preserve all existing management data and begin new research at update.
+  if(m.upgrades===undefined)m.upgrades={auto:0,autoEnabled:false,expansion:0,availableAt:elapsed};
+  if(m.slotBuildEnds===undefined)m.slotBuildEnds=Array(10).fill(null);
+  if(m.upgrades.availableAt===null)m.upgrades.availableAt=elapsed;
 }
 function grantAt(m,t){return m.constructionStart===null?0:Math.floor(GRANT_TOTAL*clamp((t-m.constructionStart-BUILD_STEP)/GRANT_DURATION))}
 function fundAt(m,t){return m.balance+grantAt(m,t)-m.grantPaid}
@@ -22,12 +28,40 @@ function rankStep(m,rng=randomInt,roll=Math.random){
   m.rank=Math.max(1,Math.min(1000,before+delta));m.rankDelta=before-m.rank;
 }
 function nextHour(s,t){const origin=Math.floor(s.epoch/1000);return (Math.floor((origin+t)/3600)+1)*3600-origin}
-function eligibleDefinitions(s,t){return MISSION_LOGIC_LIST.filter(d=>s.research[d.researchIndex]&&s.research[d.researchIndex].end<=t)}
+function slotReadyAt(m,i){return m.slotBuildEnds[i]===null?m.constructionStart+(i+3)*BUILD_STEP:m.slotBuildEnds[i]}
+function researchAvailable(s,d,t,exclude=-1){
+  const m=s.management,u=m.upgrades;
+  return !!u&&t>=u.availableAt&&(d.maxStage===undefined||u[d.family]<d.maxStage)&&
+    !m.active.some(a=>a.logic===d.id)&&!m.slots.some((v,i)=>i!==exclude&&v&&v.phase==='offer'&&v.mission.logic===d.id);
+}
+function eligibleDefinitions(s,t){return MISSION_LOGIC_LIST.filter(d=>d.eligible?d.eligible(s,t):s.research[d.researchIndex]&&s.research[d.researchIndex].end<=t)}
+function autoDelay(m){return m.upgrades&&m.upgrades.autoEnabled&&m.upgrades.auto>0?(7-m.upgrades.auto)*300:null}
+function canAccept(s,i,t){
+  const m=s.management,v=m.slots[i],d=v&&v.mission&&missionDefinition(v.mission.logic);
+  return !!(v&&v.phase==='offer'&&t<v.end&&d&&(d.kind!=='research'||(v.mission.stage===m.upgrades[d.family]+1&&researchAvailable(s,d,t,i))));
+}
+// Earliest affordable tick under the initial grant. Other credits are handled as events.
+function affordableAt(m,cost,from){
+  if(fundAt(m,from)>=cost)return from;
+  const end=m.constructionStart+BUILD_STEP+GRANT_DURATION;
+  if(end<from||fundAt(m,end)<cost)return Infinity;
+  let lo=from+1,hi=end;
+  while(lo<hi){const mid=Math.floor((lo+hi)/2);if(fundAt(m,mid)>=cost)hi=mid;else lo=mid+1}
+  return lo;
+}
+function nextAutoAt(s,i,cursor){
+  const m=s.management,v=m.slots[i],delay=autoDelay(m);
+  if(delay===null||!v||v.phase!=='offer')return Infinity;
+  const from=Math.max(cursor,v.start+delay);
+  if(!canAccept(s,i,from))return Infinity;
+  const at=affordableAt(m,v.mission.cost,from);
+  return at<v.end?at:Infinity;
+}
 function generateOffer(s,t,rng,roll){
   const defs=eligibleDefinitions(s,t);
   if(!defs.length)return {phase:'calculate',start:t,end:t+ACCEPT_DELAY};
-  const d=defs[rng(0,defs.length-1)],spec=d.create(rng,roll);
-  return {phase:'offer',start:t,end:t+OFFER_LIFE,mission:{logic:d.id,duration:spec.duration,cost:spec.cost}};
+  const d=defs[rng(0,defs.length-1)],spec=d.create(rng,roll,s);
+  return {phase:'offer',start:t,end:t+OFFER_LIFE,mission:{logic:d.id,...spec}};
 }
 function advanceManagement(s,t,rng=randomInt,roll=Math.random){
   const m=s.management;if(!m)return false;
@@ -37,6 +71,7 @@ function advanceManagement(s,t,rng=randomInt,roll=Math.random){
     m.constructionStart=r.end;changed=true;
   }
   const origin=m.constructionStart,rankReady=origin+2*BUILD_STEP;
+  let cursor=Math.max(origin,m.processedAt??Math.min(t,s.tick));
   if(m.nextRank===null&&t>=rankReady){m.nextRank=nextHour(s,rankReady);changed=true}
   // Replay event deadlines chronologically, including offline completions and hourly ranking.
   for(;;){
@@ -44,13 +79,16 @@ function advanceManagement(s,t,rng=randomInt,roll=Math.random){
     const consider=(when,k,i=-1)=>{if(when<=t&&when<at){at=when;kind=k;index=i}};
     if(m.nextRank!==null)consider(m.nextRank,'rank');
     m.active.forEach((a,i)=>consider(a.end,'complete',i));
-    m.slots.forEach((v,i)=>consider(v?v.end:origin+(i+3)*BUILD_STEP,'slot',i));
+    m.slots.forEach((v,i)=>consider(v?v.end:slotReadyAt(m,i),'slot',i));
+    m.slots.forEach((v,i)=>consider(nextAutoAt(s,i,cursor),'auto',i));
     if(!kind)break;
-    creditGrant(m,at);
+    creditGrant(m,at);cursor=at;
     if(kind==='rank'){rankStep(m,rng,roll);m.nextRank+=3600}
     else if(kind==='complete'){
-      const a=m.active[index],d=missionDefinition(a.logic);if(d)m.balance+=d.settlement(a);
+      const a=m.active[index],d=missionDefinition(a.logic);if(d){m.balance+=d.settlement(a);if(d.complete)d.complete(s,a,at)}
       m.active.splice(index,1);
+    }else if(kind==='auto'){
+      if(!acceptManagement(s,index,at))throw Error('Invalid automatic acceptance');
     }else{
       const v=m.slots[index];
       if(!v)m.slots[index]={phase:'calculate',start:at,end:at+GENERATE_DELAY};
@@ -62,11 +100,11 @@ function advanceManagement(s,t,rng=randomInt,roll=Math.random){
     changed=true;
   }
   // Credit only at an event or the current tick, never double-pay the initial grant.
-  creditGrant(m,t);return changed;
+  creditGrant(m,t);m.processedAt=t;return changed;
 }
 function acceptManagement(s,i,t=s.tick){
   const m=s.management,v=m&&m.slots[i];
-  if(!v||v.phase!=='offer'||t>=v.end||!missionDefinition(v.mission.logic))return false;
+  if(!m||!canAccept(s,i,t))return false;
   creditGrant(m,t);
   if(m.balance<v.mission.cost)return false;
   m.balance-=v.mission.cost;
@@ -77,7 +115,11 @@ function acceptManagement(s,i,t=s.tick){
 function validManagement(s){
   const m=s.management;if(m===undefined)return true;
   const n=v=>Number.isSafeInteger(v)&&v>=0, time=v=>n(v)&&v<=s.tick;
-  if(!m||!(m.constructionStart===null||time(m.constructionStart))||!n(m.grantPaid)||m.grantPaid>GRANT_TOTAL||!n(m.balance)||!n(m.rank)||m.rank<1||m.rank>1000||!Number.isSafeInteger(m.rankDelta)||Math.abs(m.rankDelta)>300||!(m.nextRank===null||n(m.nextRank)&&m.nextRank>s.tick)||!n(m.nextId)||m.nextId<1||!Array.isArray(m.slots)||m.slots.length!==10||!Array.isArray(m.active))return false;
-  const validMission=v=>v&&!!missionDefinition(v.logic)&&n(v.duration)&&v.duration>0&&n(v.cost);
+  if(!m||!(m.constructionStart===null||time(m.constructionStart))||!n(m.grantPaid)||m.grantPaid>GRANT_TOTAL||!n(m.balance)||!n(m.rank)||m.rank<1||m.rank>1000||!Number.isSafeInteger(m.rankDelta)||Math.abs(m.rankDelta)>300||!(m.nextRank===null||n(m.nextRank)&&m.nextRank>s.tick)||!n(m.nextId)||m.nextId<1||!Array.isArray(m.slots)||m.slots.length<10||m.slots.length%10!==0||!Array.isArray(m.active))return false;
+  if(m.upgrades!==undefined){
+    const u=m.upgrades;
+    if(!u||!n(u.auto)||u.auto>7||typeof u.autoEnabled!=='boolean'||(u.auto===0&&u.autoEnabled)||!n(u.expansion)||m.slots.length!==10+10*u.expansion||!(u.availableAt===null||n(u.availableAt))||!Array.isArray(m.slotBuildEnds)||m.slotBuildEnds.length!==m.slots.length||!m.slotBuildEnds.every((v,i)=>i<10?v===null:n(v)&&(i===10||v>=m.slotBuildEnds[i-1]+BUILD_STEP))||!(m.processedAt===undefined||time(m.processedAt)))return false;
+  }else if(m.slots.length!==10)return false;
+  const validMission=v=>{const d=v&&missionDefinition(v.logic);return !!d&&n(v.duration)&&v.duration>0&&n(v.cost)&&(d.kind!=='research'||n(v.stage)&&v.stage>0&&(d.maxStage===undefined||v.stage<=d.maxStage))};
   return m.slots.every(v=>v===null||(v&&['offer','calculate','purge','transfer'].includes(v.phase)&&time(v.start)&&n(v.end)&&v.end>s.tick&&v.end>v.start&&(v.phase==='calculate'||validMission(v.mission))&&(v.phase!=='transfer'||n(v.next)&&v.next>v.end)))&&m.active.every(v=>validMission(v)&&n(v.id)&&v.id<m.nextId&&time(v.start)&&v.end===v.start+v.duration&&v.end>s.tick)&&new Set(m.active.map(v=>v.id)).size===m.active.length;
 }

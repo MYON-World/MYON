@@ -213,6 +213,14 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 @media(prefers-reduced-motion:reduce){.mg-slot *, .mg-slot:after{animation:none!important}.mg-packet,.mg-fragment{display:none}}
 .observation-retiring{overflow:hidden;flex-shrink:0;min-width:0}
 
+
+.mg-offer-controls{display:flex;align-items:center;gap:8px}
+#auto-accept-toggle{min-height:0;padding:4px 7px;font-size:11px;white-space:nowrap}
+#auto-accept-toggle[aria-pressed="true"]{color:#81c995;border-color:#365d4c}
+.mg-running[data-research="true"] .mission-tag{background:#3b3022;color:#eab76c}
+.mg-running[data-research="true"] .mission-fill,.mg-running[data-research="true"] .mission-time{color:#eab76c}
+.mg-running[data-research="true"] .mission-fill{background:#eab76c}
+.mg-research-offer{color:#eab76c}
 </style>
 </head>
 <body>
@@ -243,7 +251,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
   <section id="management-panel" class="management-content" aria-label="경영" hidden>
     <article id="fund-card" class="mission mg-build" hidden><div class="mg-build-fill"></div><div class="mission-row mg-front"><span class="mission-name">자금</span><span id="fund-value" class="mg-value">0%</span></div></article>
     <article id="rank-card" class="mission mg-build" hidden><div class="mg-build-fill"></div><div class="mg-rank mg-front"><span class="mission-name">순위</span><span id="rank-delta"></span><span id="rank-value" class="mg-value">0%</span></div></article>
-    <div id="offer-area" hidden><div class="mission-row mg-section"><span class="mission-name">진행 가능 임무</span><span id="offer-count">0 / 10</span></div><div id="offer-slots"></div></div>
+    <div id="offer-area" hidden><div class="mission-row mg-section"><span class="mission-name">진행 가능 임무</span><div class="mg-offer-controls"><button id="auto-accept-toggle" class="mission-select" type="button" hidden></button><span id="offer-count">0 / 10</span></div></div><div id="offer-slots"></div></div>
   </section>
   <nav id="management-nav" class="management-nav" aria-label="하단 메뉴" hidden>
     <button id="menu-home" class="construction-menu" type="button" disabled aria-label="홈 잠금"><span class="construction-fill"></span><span class="construction-label"><svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg><span class="construction-text">홈 0%</span></span></button>
@@ -592,12 +600,21 @@ function renderCards(elapsed){
 
 const fundCard=document.getElementById('fund-card'),rankCard=document.getElementById('rank-card'),offerArea=document.getElementById('offer-area'),offerList=document.getElementById('offer-slots');
 const fundValue=document.getElementById('fund-value'),rankValue=document.getElementById('rank-value'),rankDelta=document.getElementById('rank-delta'),offerCount=document.getElementById('offer-count');
-const slotViews=Array.from({length:10},(_,i)=>{
-  const el=document.createElement('article');el.className='mission mg-slot';el.hidden=true;offerList.append(el);
-  const accept=()=>{update();if(acceptManagement(state,i)){saveSession();renderManagement(state.tick);sortHome(state.tick)}};
-  el.addEventListener('click',accept);el.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&el.dataset.phase==='offer'){e.preventDefault();accept()}});
-  return {el,key:'',phase:''};
+const autoToggle=document.getElementById('auto-accept-toggle');
+autoToggle.addEventListener('click',()=>{
+  update();const m=state.management;if(!m||!m.upgrades.auto)return;
+  m.upgrades.autoEnabled=!m.upgrades.autoEnabled;
+  advanceManagement(state,state.tick);saveSession();renderManagement(state.tick);
 });
+const slotViews=[];
+function ensureSlotViews(count){
+  while(slotViews.length<count){const i=slotViews.length;
+  const el=document.createElement('article');el.className='mission mg-slot';el.hidden=true;offerList.append(el);
+  const accept=()=>{const selected=state&&state.management&&state.management.slots[i];update();if(selected===state.management.slots[i]&&acceptManagement(state,i)){advanceManagement(state,state.tick);saveSession();renderManagement(state.tick)}};
+  el.addEventListener('click',accept);el.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&el.dataset.phase==='offer'){e.preventDefault();accept()}});
+  slotViews.push({el,key:'',phase:''});
+  }
+}
 const radarMarkup='<div class="mg-radar"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28" fill="none" stroke="currentColor" opacity=".2"/><g class="mg-outer" stroke="currentColor" opacity=".6" fill="none"><circle cx="30" cy="30" r="25" stroke-dasharray="2 5"/><path d="M30 2V9 M30 51V58 M2 30H9 M51 30H58"/></g><g class="mg-inner" stroke="currentColor" stroke-width="1.5" fill="none"><circle cx="30" cy="30" r="19" stroke-dasharray="27 13 7 20"/></g><circle cx="30" cy="30" r="12" stroke="currentColor" opacity=".35" fill="none"/><g class="mg-beam" fill="currentColor"><path d="M30 30L30 8A22 22 0 0 1 46 15Z" opacity=".2"/><path d="M30 30V8" stroke="currentColor"/><circle cx="30" cy="8" r="2"/></g><circle class="mg-core" cx="30" cy="30" r="4" fill="currentColor"/></svg></div>';
 function setText(el,t){if(el.textContent!==t)el.textContent=t}
 function buildCard(el,p,visible){el.hidden=!visible;el.querySelector('.mg-build-fill').style.transform='scaleY('+(p>=1?0:p)+')'}
@@ -607,7 +624,7 @@ function fxMarkup(phase){
   return '<div class="mg-fx-grid"></div><div class="mg-fx-aura"></div><div class="mg-fx-row">'+radarMarkup+'<div style="flex:1;min-width:0"><div class="mg-signal">'+names[phase][0]+'</div><div class="mg-fx-title">'+names[phase][1]+'</div><div class="mg-sub mg-stage"></div></div><span class="mg-fx-time"></span></div><div class="mg-segments">'+Array.from({length:20},()=>'<i></i>').join('')+'</div>';
 }
 function renderSlot(v,slot,i,age,elapsed,m){
-  const el=v.el,begin=(i+2)*BUILD_STEP,p=clamp((age-begin)/BUILD_STEP);
+  const el=v.el,begin=slotReadyAt(m,i)-m.constructionStart-BUILD_STEP,p=clamp((age-begin)/BUILD_STEP);
   el.hidden=age<begin;if(el.hidden)return;
   const phase=slot?slot.phase:'build',key=phase+':'+(slot?slot.start:'');
   if(v.key!==key){
@@ -626,11 +643,11 @@ function renderSlot(v,slot,i,age,elapsed,m){
   }
   if(phase==='build'){el.querySelector('.mg-build-fill').style.transform='scaleY('+p+')';setText(el.querySelector('.mg-sub'),Math.floor(p*100)+'%');return}
   if(phase==='offer'){
-    const d=missionDefinition(slot.mission.logic),allowed=fundAt(m,Math.floor(elapsed))>=slot.mission.cost;
+    const d=missionDefinition(slot.mission.logic),allowed=canAccept(state,i,Math.floor(elapsed))&&fundAt(m,Math.floor(elapsed))>=slot.mission.cost;
     el.setAttribute('aria-disabled',String(!allowed));el.setAttribute('aria-label',d.name+(allowed?' 수락':' 자금 부족'));
-    setText(el.querySelector('.mission-name'),d.name);setText(el.querySelector('.mg-expire'),compactTime(slot.end-elapsed));
+    setText(el.querySelector('.mission-name'),missionName(d,slot.mission));setText(el.querySelector('.mg-expire'),compactTime(slot.end-elapsed));
     setText(el.querySelector('.mg-duration'),compactTime(slot.mission.duration));
-    setText(el.querySelector('.mg-fare'),(slot.mission.cost?moneyText(slot.mission.cost)+' → ':'')+moneyText(d.settlement(slot.mission)));
+    const fare=el.querySelector('.mg-fare');fare.classList.toggle('mg-research-offer',d.kind==='research');setText(fare,d.kind==='research'?moneyText(slot.mission.cost):(slot.mission.cost?moneyText(slot.mission.cost)+' → ':'')+moneyText(d.settlement(slot.mission)));
     el.querySelector('.mission-fill').style.transform='scaleX('+clamp((slot.end-elapsed)/OFFER_LIFE)+')';return;
   }
   const progress=clamp((elapsed-slot.start)/(slot.end-slot.start)),stage=phase==='calculate'?(progress<.3?'임무 데이터 탐색':progress<.65?'임무 조건 계산':progress<.9?'데이터 구성':'수신 완료'):phase==='transfer'?(progress<.3?'임무 데이터 확인':progress<.55?'데이터 패키징':'홈 전송'):(progress<.3?'임무 유효기간 만료':progress<.55?'데이터 연결 해제':'데이터 분해');
@@ -646,7 +663,7 @@ function renderActive(elapsed){
     if(!v){
       const card=document.createElement('article');card.className='mission mg-running';
       card.innerHTML='<div class="mission-row"><div class="mission-info"><span class="mission-tag">경영</span><span class="mission-name"></span></div><span class="mission-time"></span></div><div class="mission-row" style="justify-content:flex-end"><span class="mg-fare"></span></div><div class="mission-track"><div class="mission-fill"></div></div>';
-      card.querySelector('.mission-name').textContent=d.name;list.append(card);v={card,time:card.querySelector('.mission-time'),fare:card.querySelector('.mg-fare'),fill:card.querySelector('.mission-fill')};activeViews.set(a.id,v);
+      card.querySelector('.mission-name').textContent=missionName(d,a);if(d.kind==='research'){card.dataset.research='true';card.querySelector('.mission-tag').textContent='연구';card.querySelector('.mg-fare').parentElement.hidden=true}list.append(card);v={card,time:card.querySelector('.mission-time'),fare:card.querySelector('.mg-fare'),fill:card.querySelector('.mission-fill')};activeViews.set(a.id,v);
     }
     setText(v.time,formatMissionTime(a.end-elapsed));setText(v.fare,moneyText(typeof d.fare==='function'?d.fare(Math.min(a.duration,Math.max(0,Math.floor(elapsed-a.start)))):d.settlement(a)));v.fill.style.transform='scaleX('+clamp((elapsed-a.start)/a.duration)+')';
   }
@@ -675,7 +692,9 @@ function renderManagement(elapsed){
     const ready=age>=2*BUILD_STEP;setText(rankValue,ready?m.rank.toLocaleString('ko-KR')+'위':Math.floor(clamp((age-BUILD_STEP)/BUILD_STEP)*100)+'%');
     setText(rankDelta,ready?(m.rankDelta>0?'▲ '+m.rankDelta:m.rankDelta<0?'▼ '+Math.abs(m.rankDelta):'―'):'');rankDelta.style.color=m.rankDelta>0?'#81c995':m.rankDelta<0?'#ed9292':'#778393';
     offerArea.hidden=age<2*BUILD_STEP;
-    setText(offerCount,m.slots.filter(v=>v&&v.phase==='offer').length+' / 10');
+    autoToggle.hidden=m.upgrades.auto===0;autoToggle.setAttribute('aria-pressed',String(m.upgrades.autoEnabled));setText(autoToggle,'자동수락 '+(m.upgrades.autoEnabled?'ON':'OFF'));
+    setText(offerCount,m.slots.filter(v=>v&&v.phase==='offer').length+' / '+m.slots.length);
+    ensureSlotViews(m.slots.length);
     slotViews.forEach((v,i)=>renderSlot(v,m.slots[i],i,age,elapsed,m));
   }
   renderActive(elapsed);sortHome(elapsed);
