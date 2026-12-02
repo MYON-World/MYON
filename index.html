@@ -687,7 +687,7 @@ function renderManagement(elapsed){
   const m=state.management;
   if(m&&m.constructionStart!==null){
     const age=elapsed-m.constructionStart;
-    buildCard(fundCard,clamp(age/BUILD_STEP),age>=0);setText(fundValue,age>=BUILD_STEP?moneyText(fundAt(m,Math.floor(elapsed))):Math.floor(clamp(age/BUILD_STEP)*100)+'%');
+    buildCard(fundCard,clamp(age/BUILD_STEP),age>=0);setText(fundValue,age>=BUILD_STEP?moneyText(fundAt(m,elapsed)):Math.floor(clamp(age/BUILD_STEP)*100)+'%');
     buildCard(rankCard,clamp((age-BUILD_STEP)/BUILD_STEP),age>=BUILD_STEP);
     const ready=age>=2*BUILD_STEP;setText(rankValue,ready?m.rank.toLocaleString('ko-KR')+'위':Math.floor(clamp((age-BUILD_STEP)/BUILD_STEP)*100)+'%');
     setText(rankDelta,ready?(m.rankDelta>0?'▲ '+m.rankDelta:m.rankDelta<0?'▼ '+Math.abs(m.rankDelta):'―'):'');rankDelta.style.color=m.rankDelta>0?'#81c995':m.rankDelta<0?'#ed9292':'#778393';
