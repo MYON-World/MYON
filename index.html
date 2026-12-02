@@ -987,6 +987,26 @@ function sortHome(elapsed){
   const visible=[...list.children].filter(el=>!el.hidden);
   if(visible.length!==desired.length||visible.some((el,i)=>el!==desired[i]))desired.forEach(el=>list.append(el));
 }
+// Display order only: slot indices remain stable for acceptance, construction and saving.
+function offerDisplayOrder(slots){
+  const group=v=>!v?2:v.phase==='offer'?0:1;
+  return slots.map((v,i)=>i).sort((i,j)=>{
+    const a=slots[i],b=slots[j],g=group(a)-group(b);
+    if(g)return g;
+    if(group(a)===0)return a.mission.duration-b.mission.duration||a.start-b.start||i-j;
+    return i-j;
+  });
+}
+function sortOfferViews(slots){
+  const desired=offerDisplayOrder(slots).map(i=>slotViews[i].el);
+  // Do not detach/recreate cards every frame. Preserve their phase animations and event handlers.
+  for(let i=0;i<desired.length;i++){
+    const current=offerList.children[i],el=desired[i];
+    if(current===el)continue;
+    if(typeof offerList.moveBefore==='function')offerList.moveBefore(el,current||null);
+    else offerList.insertBefore(el,current||null);
+  }
+}
 function renderManagement(elapsed){
   const m=state.management;
   if(m&&m.constructionStart!==null){
@@ -1000,6 +1020,7 @@ function renderManagement(elapsed){
     setText(offerCount,m.slots.filter(v=>v&&v.phase==='offer').length+' / '+m.slots.length);
     ensureSlotViews(m.slots.length);
     slotViews.forEach((v,i)=>renderSlot(v,m.slots[i],i,age,elapsed,m));
+    sortOfferViews(m.slots);
   }
   renderActive(elapsed);sortHome(elapsed);
 }
