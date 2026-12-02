@@ -221,6 +221,34 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 .mg-running[data-research="true"] .mission-fill,.mg-running[data-research="true"] .mission-time{color:#eab76c}
 .mg-running[data-research="true"] .mission-fill{background:#eab76c}
 .mg-research-offer{color:#eab76c}
+
+/* Additional visual variants. The existing radar, packet and particle effects remain variant 0. */
+.mg-variant{width:44px;height:44px;flex:0 0 44px;position:relative;color:var(--fx);overflow:hidden;display:grid;place-items:center;pointer-events:none}
+.mg-code{font:8px/10px monospace;white-space:pre;color:var(--fx);text-shadow:0 0 6px var(--fx);animation:mg-code .8s steps(4) infinite}
+.mg-modules{display:grid;grid-template-columns:repeat(4,8px);gap:2px}
+.mg-modules i{width:8px;height:8px;border:1px solid var(--fx);animation:mg-module 1.8s infinite;animation-delay:calc(var(--i)*.09s)}
+.mg-scanner{position:absolute;inset:4px;border:1px solid var(--fx);background:repeating-linear-gradient(0deg,transparent 0 7px,var(--aura) 7px 8px)}
+.mg-scanner:after{content:'';position:absolute;left:0;right:0;top:0;height:2px;background:var(--fx);box-shadow:0 0 10px 2px var(--fx);animation:mg-sweep 1.5s linear infinite}
+.mg-slot[data-phase="transfer"][data-fx="1"] .mg-fx-row,.mg-slot[data-phase="transfer"][data-fx="2"] .mg-fx-row,.mg-slot[data-phase="transfer"][data-fx="3"] .mg-fx-row,.mg-slot[data-phase="purge"][data-fx="1"] .mg-fx-row,.mg-slot[data-phase="purge"][data-fx="2"] .mg-fx-row,.mg-slot[data-phase="purge"][data-fx="3"] .mg-fx-row{animation:none}
+.mg-laser{position:absolute;left:4px;right:4px;height:3px;top:20px;background:var(--fx);box-shadow:0 0 9px var(--fx);transform-origin:left;animation:mg-laser 1.5s ease-out infinite}
+.mg-waves i{position:absolute;inset:4px;border:1px solid var(--fx);border-radius:50%;animation:mg-wave 1.5s ease-out infinite;animation-delay:calc(var(--i)*.4s)}
+.mg-stream{display:grid;grid-template-columns:repeat(4,7px);gap:3px}
+.mg-stream i{width:7px;height:7px;background:var(--fx);animation:mg-stream 1.3s infinite;animation-delay:calc(var(--i)*.08s)}
+.mg-collapse{width:32px;height:32px;border:1px solid var(--fx);background:var(--aura);box-shadow:0 0 10px var(--fx);animation:mg-collapse var(--fx-duration,5s) both;animation-delay:var(--fx-offset,0s)}
+.mg-erase{display:grid;grid-template-columns:repeat(4,7px);gap:2px}
+.mg-erase i{width:7px;height:7px;background:var(--fx);animation:mg-erase .5s both;animation-delay:calc(var(--i)*.25s + var(--fx-offset,0s))}
+.mg-glitch{font:8px/10px monospace;white-space:pre;text-shadow:2px 0 var(--aura);animation:mg-glitch 1.1s steps(3) infinite}
+.mg-slot[data-phase="purge"][data-fx="3"] .mg-variant{animation:mg-glitch-out var(--fx-duration,5s) both;animation-delay:var(--fx-offset,0s)}
+@keyframes mg-code{50%{opacity:.45;transform:translateY(-2px)}}
+@keyframes mg-module{0%,100%{background:transparent}50%{background:var(--fx);box-shadow:0 0 5px var(--fx)}}
+@keyframes mg-sweep{from{top:0}to{top:100%}}
+@keyframes mg-laser{0%{transform:scaleX(0);opacity:1}80%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+@keyframes mg-wave{from{transform:scale(.15);opacity:1}to{transform:scale(1.3);opacity:0}}
+@keyframes mg-stream{0%,100%{opacity:.15;transform:translateX(-3px)}50%{opacity:1;transform:translateX(3px)}}
+@keyframes mg-collapse{0%,20%{transform:scale(1);opacity:1}85%{transform:scale(.05);opacity:1}100%{transform:scale(.05);opacity:0}}
+@keyframes mg-erase{0%{opacity:1}100%{opacity:0;transform:scale(.1)}}
+@keyframes mg-glitch{0%,100%{transform:translateX(0);opacity:1}35%{transform:translateX(3px);opacity:.55}70%{transform:translateX(-3px);opacity:.8}}
+@keyframes mg-glitch-out{0%,70%{opacity:1}100%{opacity:0}}
 </style>
 </head>
 <body>
@@ -619,9 +647,33 @@ const radarMarkup='<div class="mg-radar"><svg viewBox="0 0 60 60" aria-hidden="t
 function setText(el,t){if(el.textContent!==t)el.textContent=t}
 function buildCard(el,p,visible){el.hidden=!visible;el.querySelector('.mg-build-fill').style.transform='scaleY('+(p>=1?0:p)+')'}
 function compactTime(n){n=Math.max(0,Math.ceil(n));const pad=v=>String(v).padStart(2,'0');return n>=3600?pad(Math.floor(n/3600))+':'+pad(Math.floor(n%3600/60))+':'+pad(n%60):pad(Math.floor(n/60))+':'+pad(n%60)}
-function fxMarkup(phase){
-  const names={calculate:['MISSION LINK','다음 임무 계산 중'],transfer:['MISSION TRANSFER','임무 전송 중'],purge:['MISSION PURGE','임무 폐기 중']};
-  return '<div class="mg-fx-grid"></div><div class="mg-fx-aura"></div><div class="mg-fx-row">'+radarMarkup+'<div style="flex:1;min-width:0"><div class="mg-signal">'+names[phase][0]+'</div><div class="mg-fx-title">'+names[phase][1]+'</div><div class="mg-sub mg-stage"></div></div><span class="mg-fx-time"></span></div><div class="mg-segments">'+Array.from({length:20},()=>'<i></i>').join('')+'</div>';
+// Visual-only seeded random choice: stable for a slot/phase/start, including reloads.
+// Do not consume the economic simulation's random numbers or change its save format.
+function fxVariant(epoch,i,phase,start){
+  const s=String(epoch)+':'+i+':'+phase+':'+start;
+  let h=2166136261;
+  for(let j=0;j<s.length;j++)h=Math.imul(h^s.charCodeAt(j),16777619);
+  h^=h>>>16;h=Math.imul(h,0x7feb352d);h^=h>>>15;h=Math.imul(h,0x846ca68b);h^=h>>>16;
+  return (h>>>0)%4;
+}
+const FX_NAMES={
+  calculate:[['MISSION LINK','다음 임무 계산 중'],['DATA ANALYSIS','임무 조건 분석 중'],['ASSEMBLY','임무 데이터 조립 중'],['SCANNING','신규 임무 스캔 중']],
+  transfer:[['MISSION TRANSFER','임무 전송 중'],['DIRECT TRANSMISSION','광선 전송 중'],['SIGNAL TRANSFER','파동 전송 중'],['DATA STREAM','분할 데이터 전송 중']],
+  purge:[['MISSION PURGE','임무 폐기 중'],['DATA COLLAPSE','데이터 압축 소멸 중'],['ERASING DATA','데이터 순차 삭제 중'],['SIGNAL LOST','신호 붕괴 중']]
+};
+function fxPieces(n){return Array.from({length:n},(_,i)=>'<i style="--i:'+i+'"></i>').join('')}
+function fxIcon(phase,variant){
+  if(variant===0)return radarMarkup;
+  const icons={
+    calculate:['<div class="mg-code">10100101\n01011010\n11010010\n00110101</div>','<div class="mg-modules">'+fxPieces(16)+'</div>','<div class="mg-scanner"></div>'],
+    transfer:['<i class="mg-laser"></i>','<div class="mg-waves">'+fxPieces(3)+'</div>','<div class="mg-stream">'+fxPieces(12)+'</div>'],
+    purge:['<div class="mg-collapse"></div>','<div class="mg-erase">'+fxPieces(16)+'</div>','<div class="mg-glitch">ERR_0101\n####_01\n00_NULL\n-------</div>']
+  };
+  return '<div class="mg-variant" aria-hidden="true">'+icons[phase][variant-1]+'</div>';
+}
+function fxMarkup(phase,variant=0){
+  const names=FX_NAMES[phase][variant];
+  return '<div class="mg-fx-grid"></div><div class="mg-fx-aura"></div><div class="mg-fx-row">'+fxIcon(phase,variant)+'<div style="flex:1;min-width:0"><div class="mg-signal">'+names[0]+'</div><div class="mg-fx-title">'+names[1]+'</div><div class="mg-sub mg-stage"></div></div><span class="mg-fx-time"></span></div><div class="mg-segments">'+Array.from({length:20},()=>'<i></i>').join('')+'</div>';
 }
 function renderSlot(v,slot,i,age,elapsed,m){
   const el=v.el,begin=slotReadyAt(m,i)-m.constructionStart-BUILD_STEP,p=clamp((age-begin)/BUILD_STEP);
@@ -629,16 +681,18 @@ function renderSlot(v,slot,i,age,elapsed,m){
   const phase=slot?slot.phase:'build',key=phase+':'+(slot?slot.start:'');
   if(v.key!==key){
     const previous=v.phase;v.key=key;v.phase=phase;el.dataset.phase=phase;el.classList.remove('mg-arrival');
-    el.removeAttribute('role');el.removeAttribute('tabindex');el.removeAttribute('aria-disabled');
+    el.removeAttribute('role');el.removeAttribute('tabindex');el.removeAttribute('aria-disabled');el.removeAttribute('data-fx');
     if(phase==='build')el.innerHTML='<div class="mg-build-fill"></div><div class="mission-row mg-front"><span class="mission-name">임무 '+String(i+1).padStart(2,'0')+'</span><span class="mg-sub"></span></div>';
     else if(phase==='offer'){
       el.innerHTML='<div class="mission-row mg-front"><span class="mission-name"></span><span class="mg-sub mg-expire"></span></div><div class="mission-row mg-front"><span class="mg-sub mg-duration"></span><span class="mg-fare"></span></div><div class="mission-track mg-front"><div class="mission-fill"></div></div>';
       el.setAttribute('role','button');el.tabIndex=0;
       if(previous==='calculate'&&elapsed-slot.start<2.4)el.classList.add('mg-arrival');
     }else{
-      el.innerHTML=fxMarkup(phase);
-      if(phase==='transfer'){const packet=document.createElement('i');packet.className='mg-packet';el.append(packet)}
-      if(phase==='purge'){for(let j=0;j<50;j++){const f=document.createElement('i');f.className='mg-fragment';f.style.left=(8+(j*37%84))+'%';f.style.top=(10+(j*19%80))+'%';f.style.setProperty('--dx',(j*29%220-110)+'px');f.style.setProperty('--dy',(j*47%160-80)+'px');el.append(f)}}
+      const variant=fxVariant(state.epoch,i,phase,slot.start);el.dataset.fx=String(variant);
+      el.style.setProperty('--fx-duration',(slot.end-slot.start)+'s');el.style.setProperty('--fx-offset',(-Math.max(0,elapsed-slot.start))+'s');
+      el.innerHTML=fxMarkup(phase,variant);
+      if(phase==='transfer'&&variant===0){const packet=document.createElement('i');packet.className='mg-packet';el.append(packet)}
+      if(phase==='purge'&&variant===0){for(let j=0;j<50;j++){const f=document.createElement('i');f.className='mg-fragment';f.style.left=(8+(j*37%84))+'%';f.style.top=(10+(j*19%80))+'%';f.style.setProperty('--dx',(j*29%220-110)+'px');f.style.setProperty('--dy',(j*47%160-80)+'px');el.append(f)}}
     }
   }
   if(phase==='build'){el.querySelector('.mg-build-fill').style.transform='scaleY('+p+')';setText(el.querySelector('.mg-sub'),Math.floor(p*100)+'%');return}
@@ -646,7 +700,7 @@ function renderSlot(v,slot,i,age,elapsed,m){
     const d=missionDefinition(slot.mission.logic),allowed=canAccept(state,i,Math.floor(elapsed))&&fundAt(m,Math.floor(elapsed))>=slot.mission.cost;
     el.setAttribute('aria-disabled',String(!allowed));el.setAttribute('aria-label',d.name+(allowed?' 수락':' 자금 부족'));
     setText(el.querySelector('.mission-name'),missionName(d,slot.mission));setText(el.querySelector('.mg-expire'),compactTime(slot.end-elapsed));
-    setText(el.querySelector('.mg-duration'),d.kind==='facility'?formatMissionTime(slot.mission.duration):compactTime(slot.mission.duration));
+    setText(el.querySelector('.mg-duration'),(d.kind==='facility'||(d.kind==='logistics'&&slot.mission.duration>=86400))?formatMissionTime(slot.mission.duration):compactTime(slot.mission.duration));
     const fare=el.querySelector('.mg-fare');fare.classList.toggle('mg-research-offer',d.kind==='research');setText(fare,d.kind==='research'?moneyText(slot.mission.cost):(slot.mission.cost?moneyText(slot.mission.cost)+' → ':'')+moneyText(d.settlement(slot.mission)));
     el.querySelector('.mission-fill').style.transform='scaleX('+clamp((slot.end-elapsed)/OFFER_LIFE)+')';return;
   }

@@ -16,6 +16,11 @@ function facilityContract(id,name,baseCost,hours,baseRevenue){
     }
   });
 }
+// Delivery contracts use the same proportional scale and immutable payment snapshot.
+// Their upfront cost represents fuel and tolls, not facility materials.
+function logisticsContract(id,name,cost,hours,revenue){
+  return Object.freeze({...facilityContract(id,name,cost,hours,revenue),kind:'logistics'});
+}
 const MISSION_LOGIC_LIST=Object.freeze([
   Object.freeze({
     id:'taxi-transport',name:'택시 운송',researchIndex:0,
@@ -63,7 +68,15 @@ const MISSION_LOGIC_LIST=Object.freeze([
   facilityContract('facility-energy-install','에너지시설 설치',20000000,1440,32000000),
   facilityContract('facility-energy-maintenance','에너지시설 유지보수',2000000,72,4000000),
   facilityContract('facility-environment-install','환경시설 설치',30000000,2160,48000000),
-  facilityContract('facility-environment-maintenance','환경시설 유지보수',3000000,120,6000000)
+  facilityContract('facility-environment-maintenance','환경시설 유지보수',3000000,120,6000000),
+  // Logistics delivery; base cost, hours, contract revenue.
+  logisticsContract('logistics-parcel-small','소화물 배송',1500,0.5,8000),
+  logisticsContract('logistics-parcel','택배 배송',15000,4,100000),
+  logisticsContract('logistics-local-freight','근거리 화물운송',20000,2,80000),
+  logisticsContract('logistics-regional-freight','광역 화물운송',50000,4,180000),
+  logisticsContract('logistics-long-freight','장거리 화물운송',120000,8,400000),
+  logisticsContract('logistics-heavy-freight','대형 화물운송',250000,12,700000),
+  logisticsContract('logistics-special-freight','특수 화물운송',500000,24,1500000)
 ]);
 const missionDefinition=id=>MISSION_LOGIC_LIST.find(m=>m.id===id);
 const missionName=(d,m)=>d.name+(d.kind==='research'?' '+m.stage+'단계':'');
