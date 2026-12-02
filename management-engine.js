@@ -4,19 +4,28 @@ const BUILD_STEP=7200,BUILD_TOTAL=86400,GRANT_TOTAL=10000000,GRANT_DURATION=8640
 const OFFER_LIFE=3600,ACCEPT_DELAY=600,GENERATE_DELAY=5,TRANSFER_EFFECT=5,PURGE_EFFECT=5;
 const moneyText=n=>Math.floor(n).toLocaleString('ko-KR')+' M';
 function makeManagement(start=null){
-  return {constructionStart:start,grantPaid:0,balance:0,rank:1000,rankDelta:0,nextRank:null,slots:Array(10).fill(null),slotBuildEnds:Array(10).fill(null),upgrades:{auto:0,autoEnabled:false,expansion:0,availableAt:start},active:[],nextId:1};
+  return {constructionStart:start,grantPaid:0,grantLumpAt:null,balance:0,rank:1000,rankDelta:0,nextRank:null,slots:Array(10).fill(null),slotBuildEnds:Array(10).fill(null),upgrades:{auto:0,autoEnabled:false,expansion:0,availableAt:start},active:[],nextId:1};
 }
 function initManagement(s,elapsed){
   if(s.management===undefined){const r=s.research&&s.research[0];s.management=makeManagement(r&&elapsed>=r.end?elapsed:null)}
   const m=s.management;
   if(m.processedAt===undefined)m.processedAt=s.tick;
+  // Existing saves keep historical credits until the update; pay only the outstanding remainder then.
+  if(m.grantLumpAt===undefined)m.grantLumpAt=m.constructionStart!==null&&elapsed>=m.constructionStart+BUILD_STEP?elapsed:null;
   // Additive migration: preserve all existing management data and begin new research at update.
   if(m.upgrades===undefined)m.upgrades={auto:0,autoEnabled:false,expansion:0,availableAt:elapsed};
   if(m.slotBuildEnds===undefined)m.slotBuildEnds=Array(10).fill(null);
   if(m.upgrades.availableAt===null)m.upgrades.availableAt=elapsed;
   if(m.observationPurgeAvailableAt===undefined)m.observationPurgeAvailableAt=elapsed;
 }
-function grantAt(m,t){return m.constructionStart===null?0:Math.floor(GRANT_TOTAL*clamp((t-m.constructionStart-BUILD_STEP)/GRANT_DURATION))}
+function grantAt(m,t){
+  if(m.constructionStart===null)return 0;
+  const ready=m.constructionStart+BUILD_STEP;
+  if(t<ready)return 0;
+  // Historical split payments are replayed only for the pre-update portion of migrated saves.
+  if(m.grantLumpAt!=null&&t<m.grantLumpAt)return Math.floor(GRANT_TOTAL*clamp((t-ready)/GRANT_DURATION));
+  return GRANT_TOTAL;
+}
 function fundAt(m,t){return m.balance+grantAt(m,t)-m.grantPaid}
 function creditGrant(m,t){const n=grantAt(m,t);m.balance+=n-m.grantPaid;m.grantPaid=n}
 function rankStep(m,rng=randomInt,roll=Math.random){
@@ -50,7 +59,7 @@ function canAccept(s,i,t){
 // Earliest affordable tick under the initial grant. Other credits are handled as events.
 function affordableAt(m,cost,from){
   if(fundAt(m,from)>=cost)return from;
-  const end=m.constructionStart+BUILD_STEP+GRANT_DURATION;
+  const end=Math.max(m.constructionStart+BUILD_STEP,m.grantLumpAt??0);
   if(end<from||fundAt(m,end)<cost)return Infinity;
   let lo=from+1,hi=end;
   while(lo<hi){const mid=Math.floor((lo+hi)/2);if(fundAt(m,mid)>=cost)hi=mid;else lo=mid+1}
@@ -107,7 +116,7 @@ function advanceManagement(s,t,rng=randomInt,roll=Math.random){
     changed=true;
   }
   // Credit only at an event or the current tick, never double-pay the initial grant.
-  creditGrant(m,t);m.processedAt=t;return changed;
+  const paid=m.grantPaid;creditGrant(m,t);m.processedAt=t;return changed||m.grantPaid!==paid;
 }
 function acceptManagement(s,i,t=s.tick){
   const m=s.management,v=m&&m.slots[i];
@@ -127,6 +136,7 @@ function validManagement(s){
     const u=m.upgrades;
     if(!u||!n(u.auto)||u.auto>7||typeof u.autoEnabled!=='boolean'||(u.auto===0&&u.autoEnabled)||!n(u.expansion)||m.slots.length!==10+10*u.expansion||!(u.availableAt===null||n(u.availableAt))||!Array.isArray(m.slotBuildEnds)||m.slotBuildEnds.length!==m.slots.length||!m.slotBuildEnds.every((v,i)=>i<10?v===null:n(v)&&(i===10||v>=m.slotBuildEnds[i-1]+BUILD_STEP))||!(m.processedAt===undefined||time(m.processedAt)))return false;
   }else if(m.slots.length!==10)return false;
+  if(m.grantLumpAt!==undefined&&m.grantLumpAt!==null&&!time(m.grantLumpAt))return false;
   if(m.observationPurgeAvailableAt!==undefined&&!n(m.observationPurgeAvailableAt))return false;
   const purgeOffers=m.slots.filter(v=>v&&v.phase==='offer'&&v.mission?.logic==='observation-purge').length;
   const purgeActive=m.active.filter(v=>v.logic==='observation-purge').length;

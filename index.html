@@ -1007,33 +1007,30 @@ function sortOfferViews(slots){
     else offerList.insertBefore(el,current||null);
   }
 }
-// Grant credits are displayed directly, never starting or extending a counting animation.
-// Animate only transaction changes, using an absolute two-second deadline.
-const FUND_EFFECT_SECONDS=2;
+// All actual balance changes use the same fixed five-second animation deadline.
+const FUND_EFFECT_SECONDS=5;
 let fundDisplay=null;
 function updateFundDisplay(v,m,elapsed,instant=false){
-  const time=v?Math.max(v.time,elapsed):elapsed;
-  const grant=m.grantPaid,target=m.balance-grant;
-  const settled=()=>({time,balance:m.balance,net:target,target,from:target,start:time,end:time});
+  const time=v?Math.max(v.time,elapsed):elapsed,target=m.balance;
+  const settled=()=>({time,balance:target,target,from:target,start:time,end:time});
   if(!v||instant||time-v.time>=FUND_EFFECT_SECONDS)return settled();
   const running=v.end>v.start;
-  // Always show the exact live balance at the first frame on/after the fixed deadline.
   if(running&&time>=v.end)return settled();
   if(!running){
-    if(target===v.target)return settled();
-    return {time,balance:Math.max(0,Math.round(grant+v.net)),net:v.net,target,from:v.net,start:time,end:time+FUND_EFFECT_SECONDS};
+    if(target===v.balance)return settled();
+    return {time,balance:v.balance,target,from:v.balance,start:time,end:time+FUND_EFFECT_SECONDS};
   }
-  const p=clamp((time-v.start)/(v.end-v.start));
-  const net=v.from+(v.target-v.from)*p;
-  const balance=Math.max(0,Math.round(grant+net));
-  if(target!==v.target)return {time,balance,net,target,from:net,start:time,end:v.end};
-  return {...v,time,balance,net};
+  const progress=clamp((time-v.start)/(v.end-v.start));
+  const current=v.from+(v.target-v.from)*progress;
+  const balance=Math.round(current);
+  if(target!==v.target)return {time,balance,target,from:current,start:time,end:v.end};
+  return {...v,time,balance};
 }
 function canAffordDisplayed(m,cost,t){
   return fundDisplay!==null&&fundDisplay.balance>=cost&&fundAt(m,t)>=cost;
 }
 function renderFundValue(m,age,elapsed){
-  if(age<BUILD_STEP){fundDisplay=null;setText(fundValue,Math.floor(clamp(age/BUILD_STEP)*100)+'%');return}
+  if(age<BUILD_STEP){fundDisplay=updateFundDisplay(null,m,elapsed,true);setText(fundValue,Math.floor(clamp(age/BUILD_STEP)*100)+'%');return}
   const reduced=typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   fundDisplay=updateFundDisplay(fundDisplay,m,elapsed,document.hidden||reduced);
   setText(fundValue,moneyText(fundDisplay.balance));
