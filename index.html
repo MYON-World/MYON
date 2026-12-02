@@ -158,6 +158,61 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 .construction-menu:not(:disabled) .construction-fill{opacity:0}
 .construction-menu:not(:disabled)[aria-current="page"]{background:#26394a;border-color:#639ab0;color:#91def4}
 .construction-menu .development-tag{font-size:10px;padding:2px 4px}
+
+/* Management-only styles. Existing observation card styling is unchanged. */
+.management-content,#offer-slots{display:flex;flex-direction:column;gap:12px}
+.mg-build,.mg-slot{position:relative;overflow:hidden;isolation:isolate}
+.mg-build-fill{position:absolute;inset:0;background:#26394a;transform-origin:top;transform:scaleY(0);pointer-events:none}
+.mg-front{position:relative;z-index:1}
+.mg-value{color:#91def4;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.mg-rank{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;gap:6px}
+#rank-delta{text-align:center;font-variant-numeric:tabular-nums;font-size:13px}
+.mg-section{margin:3px 0 12px}
+#offer-count{font-size:12px;color:#a3afc3}
+.mg-slot{min-height:76px;gap:6px;padding:10px 12px;--fx:#91def4;--aura:#91def420}
+.mg-slot[data-phase="offer"]{cursor:pointer}
+.mg-slot[data-phase="offer"][aria-disabled="true"]{cursor:default;color:#778393}
+.mg-slot[data-phase="offer"]:focus-visible{outline:2px solid #91def4}
+.mg-sub{font-size:12px;color:#a3afc3;font-variant-numeric:tabular-nums}
+.mg-fare{color:#81c995;font-weight:650;font-variant-numeric:tabular-nums}
+.mg-slot .mission-track{height:3px}
+.mg-slot .mission-fill{background:#619eb4}
+.mg-slot[data-phase="transfer"]{--fx:#81c995;--aura:#81c99530}
+.mg-slot[data-phase="purge"]{--fx:#ed9292;--aura:#ed929230}
+.mg-slot[data-phase="calculate"],.mg-slot[data-phase="transfer"],.mg-slot[data-phase="purge"]{min-height:76px;background:#101824}
+.mg-fx-grid{position:absolute;inset:0;background-image:linear-gradient(#91def40b 1px,transparent 1px),linear-gradient(90deg,#91def40b 1px,transparent 1px);background-size:16px 16px;mask-image:linear-gradient(90deg,#000,transparent);animation:mg-flow 4s linear infinite;pointer-events:none}
+.mg-fx-aura{position:absolute;inset:0;background:radial-gradient(ellipse at 13% 40%,var(--aura),transparent 65%);animation:mg-breathe 3s infinite;pointer-events:none}
+.mg-fx-row{display:flex;align-items:center;gap:8px;position:relative;min-width:0}
+.mg-radar{width:44px;height:44px;flex-shrink:0;color:var(--fx)}
+.mg-radar svg{width:100%;height:100%}
+.mg-outer,.mg-inner,.mg-beam{transform-origin:30px 30px}
+.mg-outer{animation:mg-rotate 5s linear infinite}.mg-inner{animation:mg-rotate 2.6s linear infinite reverse}.mg-beam{animation:mg-rotate 1.8s linear infinite}
+.mg-core{animation:mg-breathe 1.8s infinite}
+.mg-signal{font-size:9px;letter-spacing:1.5px;color:var(--fx);opacity:.7}
+.mg-fx-title{font-size:13px;font-weight:650;color:var(--fx)}
+.mg-fx-time{color:var(--fx);font-size:15px;font-weight:650;margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mg-segments{position:relative;display:flex;gap:3px;height:4px}
+.mg-segments i{flex:1;background:#263243;border-radius:1px}
+.mg-segments i.done{background:var(--fx);opacity:.65}.mg-segments i.live{background:var(--fx);box-shadow:0 0 8px var(--fx);animation:mg-breathe .8s infinite}
+.mg-slot.mg-arrival .mg-front{animation:mg-reveal 2.4s both}
+.mg-slot.mg-arrival:after{content:'';position:absolute;left:0;right:0;height:2px;background:#baf6ff;box-shadow:0 0 15px 4px #91def4;animation:mg-scan 2s both;pointer-events:none}
+.mg-slot[data-phase="transfer"],.mg-slot[data-phase="purge"]{border-color:var(--fx);box-shadow:inset 0 0 24px var(--aura)}
+.mg-slot[data-phase="transfer"] .mg-fx-row{animation:mg-transfer 5s both}
+.mg-slot[data-phase="purge"] .mg-fx-row{animation:mg-purge 5s both}
+.mg-packet{position:absolute;left:48%;top:35%;width:24px;height:24px;border:1px solid var(--fx);background:var(--aura);box-shadow:0 0 16px var(--fx);animation:mg-packet 5s both;pointer-events:none}
+.mg-fragment{position:absolute;width:3px;height:3px;background:var(--fx);box-shadow:0 0 5px var(--fx);animation:mg-fragment 5s both;pointer-events:none}
+.mg-running .mission-tag{background:#203c35;color:#81c995}
+.mg-running .mission-fill{background:#81c995}
+@keyframes mg-rotate{to{transform:rotate(360deg)}}@keyframes mg-breathe{50%{opacity:.35}}@keyframes mg-flow{to{background-position:16px 16px}}
+@keyframes mg-reveal{0%{clip-path:inset(0 0 100% 0);opacity:0;filter:brightness(1.8)}85%{clip-path:inset(0);filter:brightness(1.2)}100%{opacity:1;filter:none}}
+@keyframes mg-scan{0%{top:0;opacity:0}12%{opacity:1}90%{top:100%;opacity:1}100%{top:100%;opacity:0}}
+@keyframes mg-transfer{0%,55%{opacity:1}80%,100%{transform:scale(.08);opacity:0}}
+@keyframes mg-purge{0%,55%{opacity:1}85%,100%{opacity:0;filter:brightness(1.5);transform:scale(.9)}}
+@keyframes mg-packet{0%,55%{opacity:0;transform:scale(.1) rotate(45deg)}68%{opacity:1;transform:scale(1) rotate(135deg)}100%{opacity:0;transform:translateX(130px) scale(.1) rotate(405deg)}}
+@keyframes mg-fragment{0%,55%{opacity:0;transform:translate(0,0)}65%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(150deg) scale(.1)}}
+@media(prefers-reduced-motion:reduce){.mg-slot *, .mg-slot:after{animation:none!important}.mg-packet,.mg-fragment{display:none}}
+.observation-retiring{overflow:hidden;flex-shrink:0;min-width:0}
+
 </style>
 </head>
 <body>
@@ -185,16 +240,18 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
       <div class="summary-detail"><span id="summary-next">다음 해금 · 시내버스</span><span id="summary-progress">0 / 100</span></div>
     </article></div>
   </section>
-  <section id="management-panel" aria-label="경영" hidden>
-    <article class="mission management-heading">
-      <div class="mission-row"><h2>경영</h2><span class="development-tag">개발 중</span></div>
-    </article>
+  <section id="management-panel" class="management-content" aria-label="경영" hidden>
+    <article id="fund-card" class="mission mg-build" hidden><div class="mg-build-fill"></div><div class="mission-row mg-front"><span class="mission-name">자금</span><span id="fund-value" class="mg-value">0%</span></div></article>
+    <article id="rank-card" class="mission mg-build" hidden><div class="mg-build-fill"></div><div class="mg-rank mg-front"><span class="mission-name">순위</span><span id="rank-delta"></span><span id="rank-value" class="mg-value">0%</span></div></article>
+    <div id="offer-area" hidden><div class="mission-row mg-section"><span class="mission-name">진행 가능 임무</span><span id="offer-count">0 / 10</span></div><div id="offer-slots"></div></div>
   </section>
   <nav id="management-nav" class="management-nav" aria-label="하단 메뉴" hidden>
     <button id="menu-home" class="construction-menu" type="button" disabled aria-label="홈 잠금"><span class="construction-fill"></span><span class="construction-label"><svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg><span class="construction-text">홈 0%</span></span></button>
     <button id="menu-management" class="construction-menu" type="button" disabled aria-label="경영 잠금" style="visibility:hidden"><span class="construction-fill"></span><span class="construction-label"><svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg><span class="construction-text">경영 0%</span><span class="development-tag" hidden>개발 중</span></span></button>
   </nav>
 </main>
+<script src="mission-logic-list.js"></script>
+<script src="management-engine.js"></script>
 <script>
 'use strict';
 const home=document.getElementById('home'),world=document.getElementById('world'),start=document.getElementById('start'),list=document.getElementById('missions');
@@ -238,7 +295,7 @@ function waiting(i,tick,origin,leg='out',duration=null,waitSeconds=OBSERVATION[i
 function waitForState(s,i,tick,leg='out',duration=null){
   return waiting(i,tick,s.epoch,leg,duration,s.waitRule===WAIT_RULE?OBSERVATION[i].wait:LEGACY_WAIT);
 }
-const RESEARCH_TIME=24*HOUR,RESEARCH_NOTICE=HOUR;
+const RESEARCH_TIME=24*HOUR;
 function initResearch(s){
   s.fieldCounts=OBSERVATION.map(()=>0);
   s.research=OBSERVATION.map(()=>null);
@@ -256,7 +313,7 @@ function researchPhase(s,i,tick=s.tick){
   const r=s.research[i];
   if(r===null)return 'ready';
   if(tick<r.end)return 'running';
-  return tick<r.end+RESEARCH_NOTICE?'complete':'expired';
+  return 'expired';
 }
 function startResearch(s,i,tick=s.tick){
   if(!Number.isInteger(i)||i<0||i>=OBSERVATION.length||tick!==s.tick||researchPhase(s,i,tick)!=='ready')return false;
@@ -268,14 +325,21 @@ function validResearch(s){
   const n=v=>Number.isSafeInteger(v)&&v>=0;
   return Array.isArray(s.fieldCounts)&&s.fieldCounts.length===OBSERVATION.length&&s.fieldCounts.every((v,i)=>n(v)&&(s.cards[i]!==null||v===0))&&(s.count===TOTAL_CAP||s.fieldCounts.reduce((a,b)=>a+b,0)<=s.count)&&Array.isArray(s.research)&&s.research.length===OBSERVATION.length&&s.research.every((r,i)=>r===null||(researchEligible(s,i)&&r&&n(r.start)&&r.start<=s.tick&&r.end===r.start+RESEARCH_TIME));
 }
-function advance(state,tick,rng=randomInt){
+// Retire only after BOTH 900 cumulative observation completions and individual research eligibility.
+function retireWaiting(s,t){
+  if(!s.retiredAt||s.count<TOTAL_CAP)return false;
   let changed=false;
+  s.cards.forEach((m,i)=>{if(m&&m.phase==='wait'&&s.retiredAt[i]===null&&researchEligible(s,i)){s.retiredAt[i]=t;changed=true}});
+  return changed;
+}
+function advance(state,tick,rng=randomInt){
+  let changed=retireWaiting(state,state.tick);
   // Process transitions in timestamp order so offline unlocks occur at the exact completion tick.
   for(;;){
     let i=-1,event=Infinity;
     for(let j=0;j<state.cards.length;j++){
       const card=state.cards[j];
-      if(card&&card.end<=tick&&card.end<event){i=j;event=card.end}
+      if(card&&!(state.retiredAt&&state.retiredAt[j]!==null)&&card.end<=tick&&card.end<event){i=j;event=card.end}
     }
     if(i<0)break;
     const c=OBSERVATION[i],card=state.cards[i];
@@ -295,6 +359,7 @@ function advance(state,tick,rng=randomInt){
         state.cards[unlock]=waitForState(state,unlock,event);
       }
     }
+    retireWaiting(state,event);
     changed=true;
   }
   state.tick=tick;
@@ -308,10 +373,11 @@ function validState(s){
     if(s.count>TOTAL_CAP)return false;
     if(s.count<TOTAL_CAP?s.summaryCompletedAt!==null:!n(s.summaryCompletedAt)||s.summaryCompletedAt>s.tick)return false;
   }
-  return validResearch(s)&&s.cards.every((m,i)=>{
+  if(s.retiredAt!==undefined&&(!Array.isArray(s.retiredAt)||s.retiredAt.length!==OBSERVATION.length||!s.retiredAt.every((t,i)=>t===null||(n(t)&&t<=s.tick&&s.count>=TOTAL_CAP&&researchEligible(s,i)&&s.cards[i].phase==='wait'))))return false;
+  return validManagement(s)&&validResearch(s)&&s.cards.every((m,i)=>{
     if(i*UNLOCK_STEP>s.count)return m===null;
     const c=OBSERVATION[i];
-    if(!m||!n(m.start)||!n(m.end)||m.start>s.tick||m.end<=s.tick||m.end<=m.start||!['wait','run'].includes(m.phase)||!['out','back'].includes(m.leg)||(m.leg==='back'&&!c.back))return false;
+    if(!m||!n(m.start)||!n(m.end)||m.start>s.tick||(!(s.retiredAt&&s.retiredAt[i]!==null)&&m.end<=s.tick)||m.end<=m.start||!['wait','run'].includes(m.phase)||!['out','back'].includes(m.leg)||(m.leg==='back'&&!c.back))return false;
     const durationOK=n(m.duration)&&m.duration>=c.min&&m.duration<=c.max;
     if(m.phase==='run')return durationOK&&m.end-m.start===m.duration;
     // Historical waits are immutable snapshots; old saves implicitly used 60 seconds.
@@ -388,7 +454,7 @@ applyButton.addEventListener('click',()=>{
   update();if(!saveSession())return;
   const url=new URL(location.href);
   url.searchParams.set('update',availableRevision);url.searchParams.set('_',String(Date.now()));
-  try{sessionStorage.setItem(UPDATE_SCROLL_KEY,String(window.scrollY));sessionStorage.setItem(UPDATE_RESUME_KEY,availableRevision)}
+  try{sessionStorage.setItem(UPDATE_SCROLL_KEY,String(window.scrollY));sessionStorage.setItem(UPDATE_VIEW_KEY,currentPage);sessionStorage.setItem(UPDATE_RESUME_KEY,availableRevision)}
   catch(error){showSaveError('현재 화면을 유지할 수 없어 업데이트를 적용하지 않았습니다.');return}
   applying=true;applyButton.disabled=true;location.replace(url.href);
 });
@@ -416,7 +482,7 @@ function renderMenu(v,p,label,unlocked){
   v.button.disabled=!unlocked;
   const ariaLabel=unlocked?(v.tag?label+' 개발 중':label):label+' 잠금';
   if(v.button.getAttribute('aria-label')!==ariaLabel)v.button.setAttribute('aria-label',ariaLabel);
-  if(v.tag)v.tag.hidden=!unlocked;
+  if(v.tag){const m=state.management,finished=m&&m.constructionStart!==null&&state.tick>=m.constructionStart+BUILD_TOTAL;v.tag.hidden=!unlocked||finished;if(finished)v.button.setAttribute('aria-label',label)}
 }
 function selectPage(page){
   if(!menusUnlocked||!['home','management'].includes(page))return false;
@@ -520,19 +586,122 @@ function renderCards(elapsed){
       v.researchFill.style.transform='scaleX('+progress+')';
       v.researchTrack.setAttribute('aria-valuenow',String(Math.floor(progress*100)));
     }
+    renderRetirement(v,i,elapsed);
   }
 }
+
+const fundCard=document.getElementById('fund-card'),rankCard=document.getElementById('rank-card'),offerArea=document.getElementById('offer-area'),offerList=document.getElementById('offer-slots');
+const fundValue=document.getElementById('fund-value'),rankValue=document.getElementById('rank-value'),rankDelta=document.getElementById('rank-delta'),offerCount=document.getElementById('offer-count');
+const slotViews=Array.from({length:10},(_,i)=>{
+  const el=document.createElement('article');el.className='mission mg-slot';el.hidden=true;offerList.append(el);
+  const accept=()=>{update();if(acceptManagement(state,i)){saveSession();renderManagement(state.tick);sortHome(state.tick)}};
+  el.addEventListener('click',accept);el.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&el.dataset.phase==='offer'){e.preventDefault();accept()}});
+  return {el,key:'',phase:''};
+});
+const radarMarkup='<div class="mg-radar"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28" fill="none" stroke="currentColor" opacity=".2"/><g class="mg-outer" stroke="currentColor" opacity=".6" fill="none"><circle cx="30" cy="30" r="25" stroke-dasharray="2 5"/><path d="M30 2V9 M30 51V58 M2 30H9 M51 30H58"/></g><g class="mg-inner" stroke="currentColor" stroke-width="1.5" fill="none"><circle cx="30" cy="30" r="19" stroke-dasharray="27 13 7 20"/></g><circle cx="30" cy="30" r="12" stroke="currentColor" opacity=".35" fill="none"/><g class="mg-beam" fill="currentColor"><path d="M30 30L30 8A22 22 0 0 1 46 15Z" opacity=".2"/><path d="M30 30V8" stroke="currentColor"/><circle cx="30" cy="8" r="2"/></g><circle class="mg-core" cx="30" cy="30" r="4" fill="currentColor"/></svg></div>';
+function setText(el,t){if(el.textContent!==t)el.textContent=t}
+function buildCard(el,p,visible){el.hidden=!visible;el.querySelector('.mg-build-fill').style.transform='scaleY('+(p>=1?0:p)+')'}
+function compactTime(n){n=Math.max(0,Math.ceil(n));const pad=v=>String(v).padStart(2,'0');return n>=3600?pad(Math.floor(n/3600))+':'+pad(Math.floor(n%3600/60))+':'+pad(n%60):pad(Math.floor(n/60))+':'+pad(n%60)}
+function fxMarkup(phase){
+  const names={calculate:['MISSION LINK','다음 임무 계산 중'],transfer:['MISSION TRANSFER','임무 전송 중'],purge:['MISSION PURGE','임무 폐기 중']};
+  return '<div class="mg-fx-grid"></div><div class="mg-fx-aura"></div><div class="mg-fx-row">'+radarMarkup+'<div style="flex:1;min-width:0"><div class="mg-signal">'+names[phase][0]+'</div><div class="mg-fx-title">'+names[phase][1]+'</div><div class="mg-sub mg-stage"></div></div><span class="mg-fx-time"></span></div><div class="mg-segments">'+Array.from({length:20},()=>'<i></i>').join('')+'</div>';
+}
+function renderSlot(v,slot,i,age,elapsed,m){
+  const el=v.el,begin=(i+2)*BUILD_STEP,p=clamp((age-begin)/BUILD_STEP);
+  el.hidden=age<begin;if(el.hidden)return;
+  const phase=slot?slot.phase:'build',key=phase+':'+(slot?slot.start:'');
+  if(v.key!==key){
+    const previous=v.phase;v.key=key;v.phase=phase;el.dataset.phase=phase;el.classList.remove('mg-arrival');
+    el.removeAttribute('role');el.removeAttribute('tabindex');el.removeAttribute('aria-disabled');
+    if(phase==='build')el.innerHTML='<div class="mg-build-fill"></div><div class="mission-row mg-front"><span class="mission-name">임무 '+String(i+1).padStart(2,'0')+'</span><span class="mg-sub"></span></div>';
+    else if(phase==='offer'){
+      el.innerHTML='<div class="mission-row mg-front"><span class="mission-name"></span><span class="mg-sub mg-expire"></span></div><div class="mission-row mg-front"><span class="mg-sub mg-duration"></span><span class="mg-fare"></span></div><div class="mission-track mg-front"><div class="mission-fill"></div></div>';
+      el.setAttribute('role','button');el.tabIndex=0;
+      if(previous==='calculate'&&elapsed-slot.start<2.4)el.classList.add('mg-arrival');
+    }else{
+      el.innerHTML=fxMarkup(phase);
+      if(phase==='transfer'){const packet=document.createElement('i');packet.className='mg-packet';el.append(packet)}
+      if(phase==='purge'){for(let j=0;j<50;j++){const f=document.createElement('i');f.className='mg-fragment';f.style.left=(8+(j*37%84))+'%';f.style.top=(10+(j*19%80))+'%';f.style.setProperty('--dx',(j*29%220-110)+'px');f.style.setProperty('--dy',(j*47%160-80)+'px');el.append(f)}}
+    }
+  }
+  if(phase==='build'){el.querySelector('.mg-build-fill').style.transform='scaleY('+p+')';setText(el.querySelector('.mg-sub'),Math.floor(p*100)+'%');return}
+  if(phase==='offer'){
+    const d=missionDefinition(slot.mission.logic),allowed=fundAt(m,Math.floor(elapsed))>=slot.mission.cost;
+    el.setAttribute('aria-disabled',String(!allowed));el.setAttribute('aria-label',d.name+(allowed?' 수락':' 자금 부족'));
+    setText(el.querySelector('.mission-name'),d.name);setText(el.querySelector('.mg-expire'),compactTime(slot.end-elapsed));
+    setText(el.querySelector('.mg-duration'),compactTime(slot.mission.duration));
+    setText(el.querySelector('.mg-fare'),(slot.mission.cost?moneyText(slot.mission.cost)+' → ':'')+moneyText(d.settlement(slot.mission)));
+    el.querySelector('.mission-fill').style.transform='scaleX('+clamp((slot.end-elapsed)/OFFER_LIFE)+')';return;
+  }
+  const progress=clamp((elapsed-slot.start)/(slot.end-slot.start)),stage=phase==='calculate'?(progress<.3?'임무 데이터 탐색':progress<.65?'임무 조건 계산':progress<.9?'데이터 구성':'수신 완료'):phase==='transfer'?(progress<.3?'임무 데이터 확인':progress<.55?'데이터 패키징':'홈 전송'):(progress<.3?'임무 유효기간 만료':progress<.55?'데이터 연결 해제':'데이터 분해');
+  setText(el.querySelector('.mg-stage'),stage);setText(el.querySelector('.mg-fx-time'),phase==='calculate'&&slot.end-slot.start>GENERATE_DELAY?compactTime(slot.end-elapsed):Math.floor(progress*100)+'%');
+  const seg=el.querySelectorAll('.mg-segments i');seg.forEach((e,j)=>{const c=j<Math.floor(progress*20)?'done':j===Math.floor(progress*20)?'live':'';if(e.className!==c)e.className=c});
+}
+const activeViews=new Map();
+function renderActive(elapsed){
+  const active=state.management?state.management.active:[],ids=new Set(active.map(a=>a.id));
+  for(const [id,v] of activeViews)if(!ids.has(id)){v.card.remove();activeViews.delete(id)}
+  for(const a of active){
+    let v=activeViews.get(a.id);const d=missionDefinition(a.logic);
+    if(!v){
+      const card=document.createElement('article');card.className='mission mg-running';
+      card.innerHTML='<div class="mission-row"><div class="mission-info"><span class="mission-tag">경영</span><span class="mission-name"></span></div><span class="mission-time"></span></div><div class="mission-row" style="justify-content:flex-end"><span class="mg-fare"></span></div><div class="mission-track"><div class="mission-fill"></div></div>';
+      card.querySelector('.mission-name').textContent=d.name;list.append(card);v={card,time:card.querySelector('.mission-time'),fare:card.querySelector('.mg-fare'),fill:card.querySelector('.mission-fill')};activeViews.set(a.id,v);
+    }
+    setText(v.time,formatMissionTime(a.end-elapsed));setText(v.fare,moneyText(typeof d.fare==='function'?d.fare(Math.min(a.duration,Math.max(0,Math.floor(elapsed-a.start)))):d.settlement(a)));v.fill.style.transform='scaleX('+clamp((elapsed-a.start)/a.duration)+')';
+  }
+}
+function sortHome(elapsed){
+  const active=[],retiring=[],locked=[],researchOnly=[];
+  views.forEach((v,i)=>{
+    const c=state.cards[i],r=state.retiredAt&&state.retiredAt[i];
+    if(r!==null&&r!==undefined){if(v.shell&&v.shell.isConnected)retiring.push(v.shell);if(!v.research.hidden)researchOnly.push(v.research)}
+    else if(c)active.push({end:c.end,nodes:[v.card,...(!v.research.hidden?[v.research]:[])]});
+    else locked.push(v.card);
+  });
+  if(state.management)state.management.active.forEach(a=>{const v=activeViews.get(a.id);if(v)active.push({end:a.end,nodes:[v.card]})});
+  active.sort((a,b)=>a.end-b.end);
+  const desired=[...(summaryShell.isConnected?[summaryShell]:[]),...active.flatMap(a=>a.nodes),...researchOnly,...retiring,...locked];
+  // Existing hidden research nodes need not move; only reorder when the visible order changes.
+  const visible=[...list.children].filter(el=>!el.hidden);
+  if(visible.length!==desired.length||visible.some((el,i)=>el!==desired[i]))desired.forEach(el=>list.append(el));
+}
+function renderManagement(elapsed){
+  const m=state.management;
+  if(m&&m.constructionStart!==null){
+    const age=elapsed-m.constructionStart;
+    buildCard(fundCard,clamp(age/BUILD_STEP),age>=0);setText(fundValue,age>=BUILD_STEP?moneyText(fundAt(m,Math.floor(elapsed))):Math.floor(clamp(age/BUILD_STEP)*100)+'%');
+    buildCard(rankCard,clamp((age-BUILD_STEP)/BUILD_STEP),age>=BUILD_STEP);
+    const ready=age>=2*BUILD_STEP;setText(rankValue,ready?m.rank.toLocaleString('ko-KR')+'위':Math.floor(clamp((age-BUILD_STEP)/BUILD_STEP)*100)+'%');
+    setText(rankDelta,ready?(m.rankDelta>0?'▲ '+m.rankDelta:m.rankDelta<0?'▼ '+Math.abs(m.rankDelta):'―'):'');rankDelta.style.color=m.rankDelta>0?'#81c995':m.rankDelta<0?'#ed9292':'#778393';
+    offerArea.hidden=age<2*BUILD_STEP;
+    setText(offerCount,m.slots.filter(v=>v&&v.phase==='offer').length+' / 10');
+    slotViews.forEach((v,i)=>renderSlot(v,m.slots[i],i,age,elapsed,m));
+  }
+  renderActive(elapsed);sortHome(elapsed);
+}
+function renderRetirement(v,i,elapsed){
+  const at=state.retiredAt&&state.retiredAt[i];if(at===null||at===undefined)return;
+  const left=1-clamp((elapsed-at)/DAY);
+  if(left<=0){if(v.shell)v.shell.remove();else v.card.remove();return}
+  if(!v.shell){v.shell=document.createElement('div');v.shell.className='observation-retiring';v.card.before(v.shell);v.shell.append(v.card)}
+  const h=v.card.getBoundingClientRect().height;if(h>0)v.shell.style.height=h*left+'px';
+  v.shell.style.marginBottom=(-12*(1-left))+'px';v.card.style.opacity=String(left);
+  v.fill.style.transform='scaleX('+left+')';setText(v.time,formatMissionTime(DAY*left));
+}
+
 function update(){
   if(!state)return;
   const elapsed=Math.max(0,(performance.now()-startedAt)/1000),tick=Math.floor(elapsed);
   if(tick!==lastTick){
     const first=lastTick<0;lastTick=tick;
-    const changed=advance(state,tick);
+    const observed=advance(state,tick),managed=advanceManagement(state,tick),changed=observed||managed;
     updateClock();
     if(first||changed)renderSummary();
-    if(changed)saveSession();
+    if(changed||tick%30===0)saveSession();
   }
   renderCards(elapsed);
+  renderManagement(elapsed);
   renderManagementNav(elapsed);
   renderSummaryFade(elapsed);
 }
@@ -548,6 +717,9 @@ function begin(saved){
   // Settle time under the old rule until the update is first applied.
   // Preserve every in-progress wait/run, and use new waits for subsequent transitions.
   if(state.waitRule!==WAIT_RULE){advance(state,elapsed);state.waitRule=WAIT_RULE}
+  // Old saves settle existing observation progress before the new retirement rule takes effect.
+  if(!state.retiredAt){advance(state,elapsed);state.retiredAt=OBSERVATION.map(()=>null);retireWaiting(state,elapsed)}
+  initManagement(state,elapsed);
   startedAt=performance.now()-elapsed*1000;
   home.hidden=true;world.hidden=false;createCards();document.getElementById('clock').focus();
   update();saveSession();checkUpdate();
@@ -562,11 +734,12 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('focus',()=>{if(!document.hidden)checkUpdate(true)});
 window.addEventListener('online',()=>checkUpdate(true));
 window.addEventListener('pagehide',()=>{update();saveSession()});
-let resumeAfterUpdate=false,resumeInTab=false,resumeScroll=0;
+let resumeAfterUpdate=false,resumeInTab=false,resumeScroll=0,resumeView='home';
 try{
   resumeInTab=sessionStorage.getItem(TAB_STARTED_KEY)==='1';
   const pending=sessionStorage.getItem(UPDATE_RESUME_KEY);
   resumeScroll=Math.max(0,Number(sessionStorage.getItem(UPDATE_SCROLL_KEY))||0);
+  resumeView=sessionStorage.getItem(UPDATE_VIEW_KEY)||'home';
   sessionStorage.removeItem(UPDATE_RESUME_KEY);sessionStorage.removeItem(UPDATE_SCROLL_KEY);sessionStorage.removeItem(UPDATE_VIEW_KEY);
   resumeAfterUpdate=!!pending&&pending===new URL(location.href).searchParams.get('update');
 }catch(error){}
@@ -574,7 +747,7 @@ if(resumeAfterUpdate||resumeInTab){
   const saved=readSession();
   if(saved){
     begin(saved);
-    if(resumeAfterUpdate)window.requestAnimationFrame(()=>window.scrollTo(0,resumeScroll));
+    if(resumeAfterUpdate){selectPage(resumeView);window.requestAnimationFrame(()=>window.scrollTo(0,resumeScroll));}
   }
 }
 </script>
