@@ -249,6 +249,69 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 @keyframes mg-erase{0%{opacity:1}100%{opacity:0;transform:scale(.1)}}
 @keyframes mg-glitch{0%,100%{transform:translateX(0);opacity:1}35%{transform:translateX(3px);opacity:.55}70%{transform:translateX(-3px);opacity:.8}}
 @keyframes mg-glitch-out{0%,70%{opacity:1}100%{opacity:0}}
+
+/* Variants 4–9: compact icons, with the original card dimensions and colors. */
+.mg-slot[data-phase="transfer"][data-fx]:not([data-fx="0"]) .mg-fx-row,.mg-slot[data-phase="purge"][data-fx]:not([data-fx="0"]) .mg-fx-row{animation:none}
+.mg-x-orbit{position:absolute;width:40px;height:40px;border:1px dashed currentColor;border-radius:50%;animation:mg-rotate 2s linear infinite;transform-origin:center}
+.mg-x-orbit i{position:absolute;top:-2px;left:17px;width:5px;height:5px;border-radius:50%;background:currentColor;box-shadow:0 0 6px currentColor}
+.mg-x-orbit-inner{width:25px;height:25px;animation-direction:reverse;animation-duration:1.3s}
+.mg-x-orbit-inner i{left:9px}
+.mg-x-core{width:9px;height:9px;background:currentColor;border-radius:50%;box-shadow:0 0 8px currentColor;animation:mg-breathe 1s infinite}
+.mg-x-dot{width:4px;height:4px}
+.mg-x-spectrum{display:flex;align-items:center;gap:2px;height:40px}
+.mg-x-spectrum i{width:3px;height:33px;background:currentColor;animation:mg-x-spectrum .8s ease-in-out infinite alternate;animation-delay:calc(var(--i)*-.13s)}
+.mg-x-hex{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;font:9px monospace}
+.mg-x-hex i{font-style:normal;animation:mg-x-decode 1.7s infinite;animation-delay:calc(var(--i)*.12s)}
+.mg-x-tri,.mg-x-circuit{width:42px;height:42px}
+.mg-x-tri{animation:mg-rotate 4s linear infinite;transform-origin:center}
+.mg-x-tri path{fill:var(--aura);stroke:currentColor;stroke-dasharray:9 6;animation:mg-x-dash 1s linear infinite}
+.mg-x-circuit path{fill:none;stroke:currentColor;stroke-width:1.6;stroke-dasharray:18 100;animation:mg-x-trace 2s linear infinite}
+.mg-x-target{position:absolute;inset:2px;border:1px dashed currentColor;border-radius:50%}
+.mg-x-target:before,.mg-x-target:after{content:'';position:absolute;inset:7px;border:1px solid currentColor;animation:mg-x-lock 2s infinite}
+.mg-x-target:after{inset:14px;border-radius:50%;animation:mg-breathe 1s infinite}
+.mg-x-tunnel i{position:absolute;left:50%;top:50%;width:38px;height:38px;border:1px solid currentColor;animation:mg-x-tunnel 1.8s linear infinite;animation-delay:calc(var(--i)*-.3s)}
+.mg-x-relay{display:flex;gap:3px;align-items:center}
+.mg-x-relay i{width:5px;height:5px;border:1px solid currentColor;border-radius:50%;animation:mg-x-relay 1.5s infinite;animation-delay:calc(var(--i)*.2s)}
+.mg-x-gate{position:absolute;right:4px;width:12px;height:36px;border:1.5px solid currentColor;border-radius:50%;box-shadow:0 0 7px currentColor;animation:mg-breathe 1.5s infinite}
+.mg-x-enter{position:absolute;left:3px;top:19px;width:7px;height:7px;background:currentColor;box-shadow:0 0 6px currentColor;animation:mg-x-enter 1.5s infinite}
+.mg-x-stamp{border:1px solid currentColor;padding:3px 2px;text-align:center;font:bold 14px/15px monospace;animation:mg-x-stamp 2.5s infinite}
+.mg-x-stamp small{display:block;font:6px/8px monospace}
+.mg-x-bridge{width:36px;height:1px;background:currentColor;position:relative;opacity:.9}
+.mg-x-bridge:before,.mg-x-bridge:after{content:'';position:absolute;width:7px;height:7px;top:-3px;border:1px solid currentColor;background:#101824;z-index:1}
+.mg-x-bridge:after{right:0}
+.mg-x-bridge i{position:absolute;left:0;top:-1px;height:3px;background:currentColor;box-shadow:0 0 5px currentColor;animation:mg-x-link 2s infinite}
+.mg-x-uplink{width:26px;height:39px;border-bottom:1px solid currentColor;position:relative;overflow:hidden;background:linear-gradient(90deg,transparent,var(--aura),transparent)}
+.mg-x-uplink i{position:absolute;left:5px;width:16px;height:8px;background:currentColor;clip-path:polygon(50% 0,100% 100%,50% 45%,0 100%);animation:mg-x-uplink 1.4s linear infinite;animation-delay:calc(var(--i)*.3s)}
+.mg-x-pixel{display:grid;grid-template-columns:repeat(5,5px);gap:2px}
+.mg-x-pixel i{height:5px;background:currentColor;animation:mg-x-pixel 1.7s both;animation-delay:calc(var(--i)*.12s + var(--fx-offset,0s))}
+.mg-x-shred{display:flex;gap:2px}
+.mg-x-shred i{width:4px;height:30px;background:currentColor;animation:mg-x-shred 2.7s both;animation-delay:calc(var(--i)*.25s + var(--fx-offset,0s))}
+.mg-x-vortex{width:36px;height:36px;border-radius:50%;background:repeating-conic-gradient(transparent 0 22deg,currentColor 22deg 33deg);animation:mg-x-vortex var(--fx-duration,5s) both;animation-delay:var(--fx-offset,0s)}
+.mg-x-wipe{position:relative;width:37px;height:28px;border:1px solid currentColor;background:repeating-linear-gradient(0deg,var(--aura) 0 4px,transparent 4px 7px);animation:mg-x-wipe var(--fx-duration,5s) both;animation-delay:var(--fx-offset,0s)}
+.mg-x-wipe:after{content:'';position:absolute;left:0;right:0;top:0;height:2px;background:currentColor;box-shadow:0 0 6px currentColor;animation:mg-x-sweep var(--fx-duration,5s) both;animation-delay:var(--fx-offset,0s)}
+.mg-x-blocks{display:grid;grid-template-columns:repeat(3,9px);gap:2px}
+.mg-x-blocks i{height:9px;border:1px solid currentColor;background:var(--aura);animation:mg-x-disassemble 3s both;animation-delay:calc(var(--i)*.2s + var(--fx-offset,0s))}
+.mg-x-fade{display:flex;gap:2px}
+.mg-x-fade i{height:29px;width:3px;background:currentColor;animation:mg-x-fade 2.9s both;animation-delay:calc(var(--i)*.23s + var(--fx-offset,0s))}
+@keyframes mg-x-spectrum{from{transform:scaleY(.2)}to{transform:scaleY(1)}}
+@keyframes mg-x-decode{0%,100%{opacity:.2}50%{opacity:1;text-shadow:0 0 5px currentColor}}
+@keyframes mg-x-dash{to{stroke-dashoffset:-30}}
+@keyframes mg-x-trace{from{stroke-dashoffset:110}to{stroke-dashoffset:0}}
+@keyframes mg-x-lock{0%{transform:scale(1.5) rotate(90deg);opacity:.3}70%,100%{transform:scale(.7);opacity:1}}
+@keyframes mg-x-tunnel{0%{transform:translate(-50%,-50%) scale(1.5);opacity:0}20%{opacity:1}100%{transform:translate(-50%,-50%) scale(.05);opacity:0}}
+@keyframes mg-x-relay{0%,100%{opacity:.25}35%{opacity:1;background:currentColor;box-shadow:0 0 6px currentColor}}
+@keyframes mg-x-enter{0%{left:3px;opacity:1}80%{left:31px;opacity:1}100%{left:33px;transform:scale(.05);opacity:0}}
+@keyframes mg-x-stamp{0%{transform:scale(1.5) rotate(-10deg);opacity:0}25%,75%{transform:scale(1);opacity:1}100%{opacity:0}}
+@keyframes mg-x-link{0%{width:0}80%{width:100%;opacity:1}100%{width:100%;opacity:0}}
+@keyframes mg-x-uplink{from{bottom:-8px;opacity:1}to{bottom:39px;opacity:0}}
+@keyframes mg-x-pixel{0%,30%{opacity:1}100%{opacity:0;transform:scale(.1)}}
+@keyframes mg-x-shred{0%,25%{transform:translateY(0);opacity:1}100%{transform:translateY(36px) scaleY(.4);opacity:0}}
+@keyframes mg-x-vortex{0%{transform:rotate(0) scale(1);opacity:1}100%{transform:rotate(540deg) scale(.05);opacity:0}}
+@keyframes mg-x-wipe{0%,20%{clip-path:inset(0)}100%{clip-path:inset(100% 0 0 0)}}
+@keyframes mg-x-sweep{0%,20%{top:0}100%{top:100%}}
+@keyframes mg-x-disassemble{0%,30%{transform:translate(0,0);opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(50deg);opacity:0}}
+@keyframes mg-x-fade{0%,20%{opacity:1;transform:scaleY(1)}100%{opacity:0;transform:scaleY(.05)}}
+
 </style>
 </head>
 <body>
@@ -654,16 +717,46 @@ function fxVariant(epoch,i,phase,start){
   let h=2166136261;
   for(let j=0;j<s.length;j++)h=Math.imul(h^s.charCodeAt(j),16777619);
   h^=h>>>16;h=Math.imul(h,0x7feb352d);h^=h>>>15;h=Math.imul(h,0x846ca68b);h^=h>>>16;
-  return (h>>>0)%4;
+  return Math.floor((h>>>0)/4294967296*10);
 }
 const FX_NAMES={
-  calculate:[['MISSION LINK','다음 임무 계산 중'],['DATA ANALYSIS','임무 조건 분석 중'],['ASSEMBLY','임무 데이터 조립 중'],['SCANNING','신규 임무 스캔 중']],
-  transfer:[['MISSION TRANSFER','임무 전송 중'],['DIRECT TRANSMISSION','광선 전송 중'],['SIGNAL TRANSFER','파동 전송 중'],['DATA STREAM','분할 데이터 전송 중']],
-  purge:[['MISSION PURGE','임무 폐기 중'],['DATA COLLAPSE','데이터 압축 소멸 중'],['ERASING DATA','데이터 순차 삭제 중'],['SIGNAL LOST','신호 붕괴 중']]
+  calculate:[['MISSION LINK','다음 임무 계산 중'],['DATA ANALYSIS','임무 조건 분석 중'],['ASSEMBLY','임무 데이터 조립 중'],['SCANNING','신규 임무 스캔 중'],["ORBIT ANALYSIS","궤도 분석 중"],["FREQUENCY SCAN","주파수 탐색 중"],["HEX DECODING","코드 해독 중"],["TRIANGULATION","좌표 계산 중"],["CIRCUIT LINK","회로 연결 중"],["TARGET LOCK","목표 포착 중"]],
+  transfer:[['MISSION TRANSFER','임무 전송 중'],['DIRECT TRANSMISSION','광선 전송 중'],['SIGNAL TRANSFER','파동 전송 중'],['DATA STREAM','분할 데이터 전송 중'],["DATA WARP","공간 터널 전송 중"],["RELAY TRANSFER","중계 전송 중"],["PORTAL TRANSFER","포털 진입 중"],["ACCESS GRANTED","수락 인증 중"],["LINK ESTABLISHED","연결 통로 전송 중"],["UPLINK TRANSFER","수직 송신 중"]],
+  purge:[['MISSION PURGE','임무 폐기 중'],['DATA COLLAPSE','데이터 압축 소멸 중'],['ERASING DATA','데이터 순차 삭제 중'],['SIGNAL LOST','신호 붕괴 중'],["PIXEL DELETION","픽셀 소실 중"],["DATA SHREDDING","데이터 파쇄 중"],["VORTEX PURGE","소용돌이 흡수 중"],["SYSTEM WIPE","소거 스캔 중"],["DISASSEMBLY","모듈 해체 중"],["SIGNAL FADE","파동 소멸 중"]]
 };
 function fxPieces(n){return Array.from({length:n},(_,i)=>'<i style="--i:'+i+'"></i>').join('')}
+
+function fxExtraIcon(phase,variant){
+  const wrap=(name,n)=>'<div class="mg-x-'+name+'">'+fxPieces(n)+'</div>';
+  const icons={
+    calculate:[
+      '<div class="mg-x-orbit"><i></i></div><div class="mg-x-orbit mg-x-orbit-inner"><i></i></div><i class="mg-x-core"></i>',
+      wrap('spectrum',9),
+      '<div class="mg-x-hex">'+['A1','F0','B2','C9','01','D4','7F','E8','9A'].map((v,i)=>'<i style="--i:'+i+'">'+v+'</i>').join('')+'</div>',
+      '<svg class="mg-x-tri" viewBox="0 0 44 44"><path d="M22 3L41 35H3Z M22 41L3 9H41Z"/><circle cx="22" cy="22" r="3" fill="currentColor"/></svg>',
+      '<svg class="mg-x-circuit" viewBox="0 0 44 44"><path d="M0 6H13V20H29V38H44 M0 38H9V28H23V8H44 M0 13H20V3H35V29H44"/></svg>',
+      '<div class="mg-x-target"></div><i class="mg-x-core mg-x-dot"></i>'
+    ],
+    transfer:[
+      wrap('tunnel',5),wrap('relay',5),
+      '<div class="mg-x-gate"></div><i class="mg-x-enter"></i>',
+      '<div class="mg-x-stamp">OK<small>ACCEPTED</small></div>',
+      '<div class="mg-x-bridge"><i></i></div>',
+      wrap('uplink',4)
+    ],
+    purge:[
+      wrap('pixel',25),wrap('shred',7),
+      '<div class="mg-x-vortex"></div>',
+      '<div class="mg-x-wipe"></div>',
+      '<div class="mg-x-blocks">'+Array.from({length:9},(_,i)=>'<i style="--i:'+i+';--dx:'+((i%3-1)*24)+'px;--dy:'+((Math.floor(i/3)-1)*24)+'px"></i>').join('')+'</div>',
+      wrap('fade',9)
+    ]
+  };
+  return icons[phase][variant-4];
+}
 function fxIcon(phase,variant){
   if(variant===0)return radarMarkup;
+  if(variant>=4)return '<div class="mg-variant" aria-hidden="true">'+fxExtraIcon(phase,variant)+'</div>';
   const icons={
     calculate:['<div class="mg-code">10100101\n01011010\n11010010\n00110101</div>','<div class="mg-modules">'+fxPieces(16)+'</div>','<div class="mg-scanner"></div>'],
     transfer:['<i class="mg-laser"></i>','<div class="mg-waves">'+fxPieces(3)+'</div>','<div class="mg-stream">'+fxPieces(12)+'</div>'],
