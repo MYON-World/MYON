@@ -17,6 +17,7 @@ function initManagement(s,elapsed){
   if(m.slotBuildEnds===undefined)m.slotBuildEnds=Array(10).fill(null);
   if(m.upgrades.availableAt===null)m.upgrades.availableAt=elapsed;
   if(m.observationPurgeAvailableAt===undefined)m.observationPurgeAvailableAt=elapsed;
+  if(m.missionMixAt===undefined)m.missionMixAt=elapsed;
 }
 function grantAt(m,t){
   if(m.constructionStart===null)return 0;
@@ -50,7 +51,7 @@ function observationPurgeAvailable(s,t,exclude=-1){
     !m.active.some(a=>a.logic==='observation-purge')&&
     !m.slots.some((v,i)=>i!==exclude&&v&&v.phase==='offer'&&v.mission.logic==='observation-purge');
 }
-function eligibleDefinitions(s,t){return MISSION_LOGIC_LIST.filter(d=>d.eligible?d.eligible(s,t):s.research[d.researchIndex]&&s.research[d.researchIndex].end<=t)}
+function eligibleDefinitions(s,t){return MISSION_LOGIC_LIST.filter(d=>(!d.newMix||t>=(s.management.missionMixAt??0))&&(d.eligible?d.eligible(s,t):s.research[d.researchIndex]&&s.research[d.researchIndex].end<=t))}
 function autoDelay(m){return m.upgrades&&m.upgrades.autoEnabled&&m.upgrades.auto>0?(7-m.upgrades.auto)*300:null}
 function canAccept(s,i,t){
   const m=s.management,v=m.slots[i],d=v&&v.mission&&missionDefinition(v.mission.logic);
@@ -73,11 +74,46 @@ function nextAutoAt(s,i,cursor){
   const at=affordableAt(m,v.mission.cost,from);
   return at<v.end?at:Infinity;
 }
+// New offers use the player's liquid cash. Existing snapshots and pre-update replay are untouched.
+function missionCandidate(d,s,lo,hi,rng,roll){
+  return d.createInRange?d.createInRange(lo,hi,rng,roll):fixedCostCandidate(d,s,lo,hi,rng,roll);
+}
+function chooseMission(s,t,defs,rng,roll){
+  if(t<(s.management.missionMixAt??0)){const d=defs[rng(0,defs.length-1)];return {logic:d.id,...d.create(rng,roll,s)}}
+  const funds=Math.max(0,fundAt(s.management,t)),half=Math.floor(funds/2),twice=Math.min(Number.MAX_SAFE_INTEGER,funds*2);
+  const candidate=(d,lo,hi)=>{const spec=missionCandidate(d,s,lo,hi,rng,roll);return spec?{logic:d.id,...spec}:null};
+  const collect=(pool,lo,hi)=>lo>hi?[]:pool.map(d=>candidate(d,lo,hi)).filter(Boolean);
+  const pick=pool=>pool[rng(0,pool.length-1)];
+  // When no paid mission can be afforded, guarantee a zero-cost income opportunity.
+  const paid=collect(defs,1,funds);
+  if(!paid.length){const recovery=collect(defs.filter(d=>d.recovery),0,0);if(recovery.length)return pick(recovery)}
+  // 70%,20%,9%,1%: disjoint regular bands, plus a genuinely unrestricted draw.
+  const bands=[[0,half,70],[half+1,funds,20],[funds+1,twice,9],[0,Infinity,1]];
+  let n=rng(1,100);
+  for(const [lo,hi,w] of bands){
+    n-=w;if(n<=0){
+      if(hi===Infinity){const d=pick(defs);return {logic:d.id,...d.create(rng,roll,s)}}
+      const pool=collect(defs,lo,hi);if(pool.length)return pick(pool);
+      break;
+    }
+  }
+  // Empty bands: reroll among the remaining nonempty bands, keeping relative weights.
+  const pools=bands.map(([lo,hi,w])=>({pool:collect(defs,lo,hi),w})).filter(x=>x.pool.length);
+  let ticket=rng(1,pools.reduce((a,x)=>a+x.w,0));
+  for(const x of pools){ticket-=x.w;if(ticket<=0)return pick(x.pool)}
+  throw Error('No eligible mission candidate');
+}
 function generateOffer(s,t,rng,roll){
   const defs=eligibleDefinitions(s,t);
   if(!defs.length)return {phase:'calculate',start:t,end:t+ACCEPT_DELAY};
-  const d=defs[rng(0,defs.length-1)],spec=d.create(rng,roll,s);
-  return {phase:'offer',start:t,end:t+OFFER_LIFE,mission:{logic:d.id,...spec}};
+  return {phase:'offer',start:t,end:t+OFFER_LIFE,mission:chooseMission(s,t,defs,rng,roll)};
+}
+// Instant rewards are settled atomically at acceptance. This transient queue is UI-only.
+const instantCompletions=new WeakMap();
+function takeInstantCompletions(m){const events=instantCompletions.get(m)||[];instantCompletions.delete(m);return events}
+function recordInstantCompletion(m,a){
+  const events=(instantCompletions.get(m)||[]).filter(v=>v.end+5>a.end);
+  events.push(a);instantCompletions.set(m,events);
 }
 function advanceManagement(s,t,rng=randomInt,roll=Math.random){
   const m=s.management;if(!m)return false;
@@ -124,7 +160,9 @@ function acceptManagement(s,i,t=s.tick){
   creditGrant(m,t);
   if(m.balance<v.mission.cost)return false;
   m.balance-=v.mission.cost;
-  m.active.push({...v.mission,id:m.nextId++,start:t,end:t+v.mission.duration});
+  const a={...v.mission,id:m.nextId++,start:t,end:t+v.mission.duration},d=missionDefinition(a.logic);
+  if(d.instant){m.balance+=d.settlement(a);recordInstantCompletion(m,a)}
+  else m.active.push(a);
   m.slots[i]={phase:'transfer',start:t,end:t+TRANSFER_EFFECT,next:t+ACCEPT_DELAY,mission:v.mission};
   return true;
 }
@@ -138,9 +176,10 @@ function validManagement(s){
   }else if(m.slots.length!==10)return false;
   if(m.grantLumpAt!==undefined&&m.grantLumpAt!==null&&!time(m.grantLumpAt))return false;
   if(m.observationPurgeAvailableAt!==undefined&&!n(m.observationPurgeAvailableAt))return false;
+  if(m.missionMixAt!==undefined&&!time(m.missionMixAt))return false;
   const purgeOffers=m.slots.filter(v=>v&&v.phase==='offer'&&v.mission?.logic==='observation-purge').length;
   const purgeActive=m.active.filter(v=>v.logic==='observation-purge').length;
   if(purgeOffers+purgeActive>1||(s.observationPurgeAt!=null&&purgeOffers+purgeActive>0))return false;
-  const validMission=v=>{const d=v&&missionDefinition(v.logic);return !!d&&n(v.duration)&&v.duration>0&&n(v.cost)&&(d.kind!=='research'||n(v.stage)&&v.stage>0&&(d.maxStage===undefined||v.stage<=d.maxStage))&&(d.id!=='observation-purge'||v.duration===86400&&v.cost===0)};
-  return m.slots.every(v=>v===null||(v&&['offer','calculate','purge','transfer'].includes(v.phase)&&time(v.start)&&n(v.end)&&v.end>s.tick&&v.end>v.start&&(v.phase==='calculate'||validMission(v.mission))&&(v.phase!=='transfer'||n(v.next)&&v.next>v.end)))&&m.active.every(v=>validMission(v)&&n(v.id)&&v.id<m.nextId&&time(v.start)&&v.end===v.start+v.duration&&v.end>s.tick)&&new Set(m.active.map(v=>v.id)).size===m.active.length;
+  const validMission=v=>{const d=v&&missionDefinition(v.logic);return !!d&&n(v.duration)&&(d.instant?v.duration===0:v.duration>0)&&n(v.cost)&&(!d.recovery||v.cost===0&&n(v.revenue)&&(d.instant?v.revenue>=100&&v.revenue<=100000000:v.revenue===d.create().revenue&&v.duration===d.create().duration))&&(d.kind!=='research'||n(v.stage)&&v.stage>0&&(d.maxStage===undefined||v.stage<=d.maxStage))&&(d.id!=='observation-purge'||v.duration===86400&&v.cost===0)};
+  return m.slots.every(v=>v===null||(v&&['offer','calculate','purge','transfer'].includes(v.phase)&&time(v.start)&&n(v.end)&&v.end>s.tick&&v.end>v.start&&(v.phase==='calculate'||validMission(v.mission))&&(v.phase!=='transfer'||n(v.next)&&v.next>v.end)))&&m.active.every(v=>validMission(v)&&!missionDefinition(v.logic).instant&&n(v.id)&&v.id<m.nextId&&time(v.start)&&v.end===v.start+v.duration&&v.end>s.tick)&&new Set(m.active.map(v=>v.id)).size===m.active.length;
 }

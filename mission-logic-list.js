@@ -1,5 +1,25 @@
 'use strict';
 // Register independent missions here; the common engine owns slots, timing, saving and settlement.
+// Return the exact integer parameter interval whose monotone cost fits a band.
+function parameterInterval(min,max,cost,lo,hi){
+  let a=min,b=max+1;
+  while(a<b){const mid=Math.floor((a+b)/2);if(cost(mid)<lo)a=mid+1;else b=mid}
+  const first=a;a=min;b=max+1;
+  while(a<b){const mid=Math.floor((a+b)/2);if(cost(mid)<=hi)a=mid+1;else b=mid}
+  return first<a?[first,a-1]:null;
+}
+// Preserve the original 99/1 parameter distribution, conditional on the selected cost band.
+function rangedParameter(ranges,cost,lo,hi,rng,roll){
+  const choices=ranges.map(([min,max,p])=>{const x=parameterInterval(min,max,cost,lo,hi);return x?{x,w:p*(x[1]-x[0]+1)/(max-min+1)}:null}).filter(Boolean);
+  if(!choices.length)return null;
+  let n=roll()*choices.reduce((s,c)=>s+c.w,0);
+  for(const c of choices){n-=c.w;if(n<0)return rng(c.x[0],c.x[1])}
+  const c=choices[choices.length-1];return rng(c.x[0],c.x[1]);
+}
+function fixedCostCandidate(d,s,lo,hi,rng,roll){
+  const spec=d.create(rng,roll,s);
+  return spec.cost>=lo&&spec.cost<=hi?spec:null;
+}
 // Facility contracts: material costs at acceptance, contract payment at completion.
 // Each generated contract snapshots all three economic terms; no owned-facility system.
 function facilityContract(id,name,baseCost,hours,baseRevenue){
@@ -9,6 +29,10 @@ function facilityContract(id,name,baseCost,hours,baseRevenue){
     create(rng,roll){
       const scale=roll()<0.01?rng(200,300):rng(50,150);
       return {duration:Math.round(baseDuration*scale/100),cost:Math.ceil(baseCost*scale/100),revenue:Math.round(baseRevenue*scale/100)};
+    },
+    createInRange(lo,hi,rng,roll){
+      const scale=rangedParameter([[50,150,.99],[200,300,.01]],x=>Math.ceil(baseCost*x/100),lo,hi,rng,roll);
+      return scale===null?null:{duration:Math.round(baseDuration*scale/100),cost:Math.ceil(baseCost*scale/100),revenue:Math.round(baseRevenue*scale/100)};
     },
     settlement(m){
       // The accepted contract keeps its original payment if the reference rates change later.
@@ -21,6 +45,13 @@ function facilityContract(id,name,baseCost,hours,baseRevenue){
 function logisticsContract(id,name,cost,hours,revenue){
   return Object.freeze({...facilityContract(id,name,cost,hours,revenue),kind:'logistics'});
 }
+function surveyContract(id,name,duration,revenue){
+  return Object.freeze({id,name,kind:'survey',researchIndex:0,recovery:true,newMix:true,
+    create(){return {duration,cost:0,revenue}},
+    settlement(m){return m.revenue}
+  });
+}
+const REWARD_BANDS=Object.freeze([[100,1000,500],[1001,10000,300],[10001,100000,150],[100001,1000000,40],[1000001,10000000,9],[10000001,100000000,1]]);
 const MISSION_LOGIC_LIST=Object.freeze([
   Object.freeze({
     id:'taxi-transport',name:'택시 운송',researchIndex:0,
@@ -28,6 +59,10 @@ const MISSION_LOGIC_LIST=Object.freeze([
     // Fuel: 10 km/L, 1,700 M/L, 50 km/h. Round up to whole M.
     fuelCost(duration){return Math.ceil(duration*85/36)},
     create(rng,roll){const duration=roll()<this.longChance?7200:rng(240,1800);return {duration,cost:this.fuelCost(duration)}},
+    createInRange(lo,hi,rng,roll){
+      const duration=rangedParameter([[240,1800,.99],[7200,7200,.01]],x=>this.fuelCost(x),lo,hi,rng,roll);
+      return duration===null?null:{duration,cost:this.fuelCost(duration)};
+    },
     // 50 km/h; 1.6 km base, 100 M per completed 100 m; integer ticks.
     fare(elapsed){return 4800+100*Math.max(0,Math.floor((Math.max(0,Math.floor(elapsed))*5-576)/36))},
     settlement(m){return this.fare(m.duration)}
@@ -59,6 +94,17 @@ const MISSION_LOGIC_LIST=Object.freeze([
     create(){return {duration:86400,cost:0}},
     settlement(){return 0},
     complete(s,a,t){if(s.observationPurgeAt==null)s.observationPurgeAt=t}
+  }),
+  // Capital-free recovery contracts and repeatable instant reward.
+  surveyContract('survey-market','시장 조사',600,1000),
+  surveyContract('survey-traffic','교통량 조사',1800,3500),
+  surveyContract('survey-facility','시설 현황 조사',3600,8000),
+  surveyContract('survey-logistics','물류 수요 조사',7200,18000),
+  surveyContract('survey-feasibility','사업 타당성 조사',21600,60000),
+  Object.freeze({
+    id:'myon-fund-reward',name:'마이온 자금보상',kind:'reward',researchIndex:0,recovery:true,newMix:true,instant:true,
+    create(rng){let n=rng(1,1000);for(const [min,max,w] of REWARD_BANDS){n-=w;if(n<=0)return {duration:0,cost:0,revenue:rng(min,max)}}throw Error('Invalid reward roll')},
+    settlement(m){return m.revenue}
   }),
   // Facility installation and maintenance; add new categories here.
   facilityContract('facility-transport-install','교통시설 설치',500000,48,800000),

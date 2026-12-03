@@ -871,8 +871,8 @@ function renderSlot(v,slot,i,age,elapsed,m){
     const d=missionDefinition(slot.mission.logic),allowed=canAccept(state,i,Math.floor(elapsed))&&canAffordDisplayed(m,slot.mission.cost,Math.floor(elapsed));
     el.setAttribute('aria-disabled',String(!allowed));el.setAttribute('aria-label',d.name+(allowed?' 수락':' 자금 부족'));
     setText(el.querySelector('.mission-name'),missionName(d,slot.mission));setText(el.querySelector('.mg-expire'),compactTime(slot.end-elapsed));
-    setText(el.querySelector('.mg-duration'),(d.kind==='facility'||(d.kind==='logistics'&&slot.mission.duration>=86400))?formatMissionTime(slot.mission.duration):compactTime(slot.mission.duration));
-    const fare=el.querySelector('.mg-fare');fare.classList.toggle('mg-research-offer',d.kind==='research');setText(fare,d.kind==='research'?moneyText(slot.mission.cost):(slot.mission.cost||d.kind==='special'?moneyText(slot.mission.cost)+' → ':'')+moneyText(d.settlement(slot.mission)));
+    setText(el.querySelector('.mg-duration'),d.instant?'즉시 완료':(d.kind==='facility'||(d.kind==='logistics'&&slot.mission.duration>=86400))?formatMissionTime(slot.mission.duration):compactTime(slot.mission.duration));
+    const fare=el.querySelector('.mg-fare');fare.classList.toggle('mg-research-offer',d.kind==='research');setText(fare,d.kind==='research'?moneyText(slot.mission.cost):(slot.mission.cost||d.kind==='special'||d.recovery?moneyText(slot.mission.cost)+' → ':'')+moneyText(d.settlement(slot.mission)));
     el.querySelector('.mission-fill').style.transform='scaleX('+clamp((slot.end-elapsed)/OFFER_LIFE)+')';return;
   }
   const progress=clamp((elapsed-slot.start)/(slot.end-slot.start)),stage=phase==='calculate'?(progress<.3?'임무 데이터 탐색':progress<.65?'임무 조건 계산':progress<.9?'데이터 구성':'수신 완료'):phase==='transfer'?(progress<.3?'임무 데이터 확인':progress<.55?'데이터 패키징':'홈 전송'):(progress<.3?'임무 유효기간 만료':progress<.55?'데이터 연결 해제':'데이터 분해');
@@ -950,6 +950,10 @@ function renderObservationExit(v,i,at,elapsed){
 const activeViews=new Map();
 function renderActive(elapsed){
   const active=state.management?state.management.active:[],ids=new Set(active.map(a=>a.id));
+  if(state.management)for(const a of takeInstantCompletions(state.management)){
+    if(!canShowCompletion(a,elapsed,document.hidden,completionHiddenSince))continue;
+    const card=document.createElement('article'),v={card,mission:a,completed:false};list.append(card);activeViews.set(a.id,v);startCompletion(v,elapsed);
+  }
   for(const [id,v] of activeViews)if(!ids.has(id)){
     if(!canShowCompletion(v.mission,elapsed,document.hidden,completionHiddenSince)){v.card.remove();activeViews.delete(id);continue}
     if(!v.completed)startCompletion(v,elapsed);
