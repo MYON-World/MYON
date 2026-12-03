@@ -51,6 +51,13 @@ function surveyContract(id,name,duration,revenue){
     settlement(m){return m.revenue}
   });
 }
+// Fixed-duration and fixed-price contracts, with a departure reservation for selected passenger services.
+function commerceContract(kind,id,name,duration,cost,revenue,scheduled=false){
+  return Object.freeze({id,name,kind,scheduled,commerce:true,researchIndex:0,
+    create(){return {duration,cost,revenue}},
+    settlement(m){return m.revenue}
+  });
+}
 const REWARD_BANDS=Object.freeze([[100,1000,500],[1001,10000,300],[10001,100000,150],[100001,1000000,40],[1000001,10000000,9],[10000001,100000000,1]]);
 const MISSION_LOGIC_LIST=Object.freeze([
   Object.freeze({
@@ -106,6 +113,27 @@ const MISSION_LOGIC_LIST=Object.freeze([
     create(rng){let n=rng(1,1000);for(const [min,max,w] of REWARD_BANDS){n-=w;if(n<=0)return {duration:0,cost:0,revenue:rng(min,max)}}throw Error('Invalid reward roll')},
     settlement(m){return m.revenue}
   }),
+  // Passenger transport and distribution contracts use their agreed fixed economics.
+  commerceContract('passenger',"passenger-city-bus","시내버스 운행",1800,5000,15000,true),
+  commerceContract('passenger',"passenger-express-bus","광역버스 운행",4200,15000,45000,true),
+  commerceContract('passenger',"passenger-subway","지하철 운행",10800,100000,250000,false),
+  commerceContract('passenger',"passenger-rail","일반열차 운행",21600,300000,750000,false),
+  commerceContract('passenger',"passenger-highspeed-rail","고속열차 운행",14400,500000,1200000,false),
+  commerceContract('passenger',"passenger-domestic-air","국내선 항공",5400,5000000,12500000,true),
+  commerceContract('passenger',"passenger-international-air","국제선 항공",50400,50000000,125000000,false),
+  commerceContract('passenger',"passenger-domestic-ferry","국내 여객선",43200,10000000,24000000,false),
+  commerceContract('passenger',"passenger-international-ferry","국제 여객선",604800,300000000,900000000,false),
+  commerceContract('passenger',"passenger-space","우주 여객운송",2592000,10000000000,30000000000,false),
+  commerceContract('distribution',"distribution-household","생활용품 유통",7200,100000,120000),
+  commerceContract('distribution',"distribution-food","식품 유통",14400,300000,360000),
+  commerceContract('distribution',"distribution-clothes","의류 유통",43200,1000000,1300000),
+  commerceContract('distribution',"distribution-electronics","전자제품 유통",86400,5000000,6000000),
+  commerceContract('distribution',"distribution-appliances","가전제품 유통",172800,10000000,12500000),
+  commerceContract('distribution',"distribution-car","자동차 유통",259200,50000000,60000000),
+  commerceContract('distribution',"distribution-equipment","산업장비 유통",604800,100000000,130000000),
+  commerceContract('distribution',"distribution-materials","원자재 유통",1209600,500000000,600000000),
+  commerceContract('distribution',"distribution-energy","에너지 자원 유통",2592000,1000000000,1300000000),
+  commerceContract('distribution',"distribution-advanced","첨단소재 유통",5184000,5000000000,6500000000),
   // Facility installation and maintenance; add new categories here.
   facilityContract('facility-transport-install','교통시설 설치',500000,48,800000),
   facilityContract('facility-transport-maintenance','교통시설 유지보수',50000,4,150000),

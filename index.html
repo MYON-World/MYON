@@ -787,6 +787,10 @@ function ensureSlotViews(count){
 const radarMarkup='<div class="mg-radar"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28" fill="none" stroke="currentColor" opacity=".2"/><g class="mg-outer" stroke="currentColor" opacity=".6" fill="none"><circle cx="30" cy="30" r="25" stroke-dasharray="2 5"/><path d="M30 2V9 M30 51V58 M2 30H9 M51 30H58"/></g><g class="mg-inner" stroke="currentColor" stroke-width="1.5" fill="none"><circle cx="30" cy="30" r="19" stroke-dasharray="27 13 7 20"/></g><circle cx="30" cy="30" r="12" stroke="currentColor" opacity=".35" fill="none"/><g class="mg-beam" fill="currentColor"><path d="M30 30L30 8A22 22 0 0 1 46 15Z" opacity=".2"/><path d="M30 30V8" stroke="currentColor"/><circle cx="30" cy="8" r="2"/></g><circle class="mg-core" cx="30" cy="30" r="4" fill="currentColor"/></svg></div>';
 function setText(el,t){if(el.textContent!==t)el.textContent=t}
 function buildCard(el,p,visible){el.hidden=!visible;el.querySelector('.mg-build-fill').style.transform='scaleY('+(p>=1?0:p)+')'}
+function departureText(t){
+  const p=Object.fromEntries(clockFormat.formatToParts(new Date((Math.floor(state.epoch/1000)+t)*1000)).map(x=>[x.type,x.value]));
+  return Number(p.month)+'월 '+Number(p.day)+'일 '+p.hour+':'+p.minute;
+}
 function compactTime(n){n=Math.max(0,Math.ceil(n));const pad=v=>String(v).padStart(2,'0');return n>=3600?pad(Math.floor(n/3600))+':'+pad(Math.floor(n%3600/60))+':'+pad(n%60):pad(Math.floor(n/60))+':'+pad(n%60)}
 // Visual-only seeded random choice: stable for a slot/phase/start, including reloads.
 // Do not consume the economic simulation's random numbers or change its save format.
@@ -856,6 +860,7 @@ function renderSlot(v,slot,i,age,elapsed,m){
     if(phase==='build')el.innerHTML='<div class="mg-build-fill"></div><div class="mission-row mg-front"><span class="mission-name">임무 '+String(i+1).padStart(2,'0')+'</span><span class="mg-sub"></span></div>';
     else if(phase==='offer'){
       el.innerHTML='<div class="mission-row mg-front"><span class="mission-name"></span><span class="mg-sub mg-expire"></span></div><div class="mission-row mg-front"><span class="mg-sub mg-duration"></span><span class="mg-fare"></span></div><div class="mission-track mg-front"><div class="mission-fill"></div></div>';
+      if(missionDefinition(slot.mission.logic).scheduled){const row=document.createElement('div');row.className='mission-row mg-front mg-sub';row.textContent='출발 · '+departureText(slot.mission.departure);el.insertBefore(row,el.children[1])}
       el.setAttribute('role','button');el.tabIndex=0;
       if(previous==='calculate'&&elapsed-slot.start<2.4)el.classList.add('mg-arrival');
     }else{
@@ -871,7 +876,7 @@ function renderSlot(v,slot,i,age,elapsed,m){
     const d=missionDefinition(slot.mission.logic),allowed=canAccept(state,i,Math.floor(elapsed))&&canAffordDisplayed(m,slot.mission.cost,Math.floor(elapsed));
     el.setAttribute('aria-disabled',String(!allowed));el.setAttribute('aria-label',d.name+(allowed?' 수락':' 자금 부족'));
     setText(el.querySelector('.mission-name'),missionName(d,slot.mission));setText(el.querySelector('.mg-expire'),compactTime(slot.end-elapsed));
-    setText(el.querySelector('.mg-duration'),d.instant?'즉시 완료':(d.kind==='facility'||(d.kind==='logistics'&&slot.mission.duration>=86400))?formatMissionTime(slot.mission.duration):compactTime(slot.mission.duration));
+    setText(el.querySelector('.mg-duration'),d.instant?'즉시 완료':(d.kind==='facility'||((d.kind==='logistics'||d.commerce)&&slot.mission.duration>=86400))?formatMissionTime(slot.mission.duration):compactTime(slot.mission.duration));
     const fare=el.querySelector('.mg-fare');fare.classList.toggle('mg-research-offer',d.kind==='research');setText(fare,d.kind==='research'?moneyText(slot.mission.cost):(slot.mission.cost||d.kind==='special'||d.recovery?moneyText(slot.mission.cost)+' → ':'')+moneyText(d.settlement(slot.mission)));
     el.querySelector('.mission-fill').style.transform='scaleX('+clamp((slot.end-elapsed)/OFFER_LIFE)+')';return;
   }
@@ -964,9 +969,11 @@ function renderActive(elapsed){
     if(!v){
       const card=document.createElement('article');card.className='mission mg-running';
       card.innerHTML='<div class="mission-row"><div class="mission-info"><span class="mission-tag">경영</span><span class="mission-name"></span></div><span class="mission-time"></span></div><div class="mission-row" style="justify-content:flex-end"><span class="mg-fare"></span></div><div class="mission-track"><div class="mission-fill"></div></div>';
+      if(d.scheduled){const row=document.createElement('div');row.className='mission-row mg-sub';row.textContent='출발 · '+departureText(a.departure);card.insertBefore(row,card.children[1])}
       card.querySelector('.mission-name').textContent=missionName(d,a);if(d.kind==='research'){card.dataset.research='true';card.querySelector('.mission-tag').textContent='연구';card.querySelector('.mg-fare').parentElement.hidden=true}list.append(card);v={card,time:card.querySelector('.mission-time'),fare:card.querySelector('.mg-fare'),fill:card.querySelector('.mission-fill'),mission:a,completed:false};activeViews.set(a.id,v);
     }
-    setText(v.time,formatMissionTime(a.end-elapsed));setText(v.fare,moneyText(typeof d.fare==='function'?d.fare(Math.min(a.duration,Math.max(0,Math.floor(elapsed-a.start)))):d.settlement(a)));v.fill.style.transform='scaleX('+clamp((elapsed-a.start)/a.duration)+')';
+    const runStart=d.scheduled?a.departure:a.start,waiting=d.scheduled&&elapsed<runStart;
+    setText(v.time,waiting?'대기 '+formatMissionTime(runStart-elapsed):formatMissionTime(a.end-elapsed));setText(v.fare,moneyText(typeof d.fare==='function'?d.fare(Math.min(a.duration,Math.max(0,Math.floor(elapsed-runStart)))):d.settlement(a)));v.fill.style.transform='scaleX('+clamp(waiting?(elapsed-a.start)/(runStart-a.start):(elapsed-runStart)/a.duration)+')';
   }
 }
 function sortHome(elapsed){

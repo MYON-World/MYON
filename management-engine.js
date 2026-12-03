@@ -18,6 +18,7 @@ function initManagement(s,elapsed){
   if(m.upgrades.availableAt===null)m.upgrades.availableAt=elapsed;
   if(m.observationPurgeAvailableAt===undefined)m.observationPurgeAvailableAt=elapsed;
   if(m.missionMixAt===undefined)m.missionMixAt=elapsed;
+  if(m.commerceAvailableAt===undefined)m.commerceAvailableAt=elapsed;
 }
 function grantAt(m,t){
   if(m.constructionStart===null)return 0;
@@ -51,11 +52,11 @@ function observationPurgeAvailable(s,t,exclude=-1){
     !m.active.some(a=>a.logic==='observation-purge')&&
     !m.slots.some((v,i)=>i!==exclude&&v&&v.phase==='offer'&&v.mission.logic==='observation-purge');
 }
-function eligibleDefinitions(s,t){return MISSION_LOGIC_LIST.filter(d=>(!d.newMix||t>=(s.management.missionMixAt??0))&&(d.eligible?d.eligible(s,t):s.research[d.researchIndex]&&s.research[d.researchIndex].end<=t))}
+function eligibleDefinitions(s,t){return MISSION_LOGIC_LIST.filter(d=>(!d.newMix||t>=(s.management.missionMixAt??0))&&(!d.commerce||t>=(s.management.commerceAvailableAt??0))&&(d.eligible?d.eligible(s,t):s.research[d.researchIndex]&&s.research[d.researchIndex].end<=t))}
 function autoDelay(m){return m.upgrades&&m.upgrades.autoEnabled&&m.upgrades.auto>0?(7-m.upgrades.auto)*300:null}
 function canAccept(s,i,t){
   const m=s.management,v=m.slots[i],d=v&&v.mission&&missionDefinition(v.mission.logic);
-  return !!(v&&v.phase==='offer'&&t<v.end&&d&&(d.kind!=='research'||(v.mission.stage===m.upgrades[d.family]+1&&researchAvailable(s,d,t,i)))&&(!d.manualOnly||d.eligible(s,t,i)));
+  return !!(v&&v.phase==='offer'&&t<v.end&&d&&(d.kind!=='research'||(v.mission.stage===m.upgrades[d.family]+1&&researchAvailable(s,d,t,i)))&&(!d.manualOnly||d.eligible(s,t,i))&&(!d.scheduled||t<v.mission.departure));
 }
 // Earliest affordable tick under the initial grant. Other credits are handled as events.
 function affordableAt(m,cost,from){
@@ -103,10 +104,24 @@ function chooseMission(s,t,defs,rng,roll){
   for(const x of pools){ticket-=x.w;if(ticket<=0)return pick(x.pool)}
   throw Error('No eligible mission candidate');
 }
+// Seoul calendar, independent of browser timezone. Tomorrow's departure, inclusive 05:00–23:00.
+function passengerDeparture(s,t,rng){
+  const origin=Math.floor(s.epoch/1000),local=origin+t+9*3600;
+  return (Math.floor(local/86400)+1)*86400+rng(300,1380)*60-9*3600-origin;
+}
+function validPassengerSchedule(s,v){
+  const n=x=>Number.isSafeInteger(x)&&x>=0;
+  if(!n(v.dispatchAt)||v.dispatchAt>s.tick||!n(v.departure))return false;
+  const origin=Math.floor(s.epoch/1000),local=origin+v.departure+9*3600;
+  const minute=local%86400;
+  return Math.floor(local/86400)===Math.floor((origin+v.dispatchAt+9*3600)/86400)+1&&minute>=5*3600&&minute<=23*3600&&minute%60===0;
+}
 function generateOffer(s,t,rng,roll){
   const defs=eligibleDefinitions(s,t);
   if(!defs.length)return {phase:'calculate',start:t,end:t+ACCEPT_DELAY};
-  return {phase:'offer',start:t,end:t+OFFER_LIFE,mission:chooseMission(s,t,defs,rng,roll)};
+  const mission=chooseMission(s,t,defs,rng,roll);
+  if(missionDefinition(mission.logic).scheduled){mission.dispatchAt=t;mission.departure=passengerDeparture(s,t,rng)}
+  return {phase:'offer',start:t,end:t+OFFER_LIFE,mission};
 }
 // Instant rewards are settled atomically at acceptance. This transient queue is UI-only.
 const instantCompletions=new WeakMap();
@@ -160,7 +175,7 @@ function acceptManagement(s,i,t=s.tick){
   creditGrant(m,t);
   if(m.balance<v.mission.cost)return false;
   m.balance-=v.mission.cost;
-  const a={...v.mission,id:m.nextId++,start:t,end:t+v.mission.duration},d=missionDefinition(a.logic);
+  const d=missionDefinition(v.mission.logic),a={...v.mission,id:m.nextId++,start:t,end:(d.scheduled?v.mission.departure:t)+v.mission.duration};
   if(d.instant){m.balance+=d.settlement(a);recordInstantCompletion(m,a)}
   else m.active.push(a);
   m.slots[i]={phase:'transfer',start:t,end:t+TRANSFER_EFFECT,next:t+ACCEPT_DELAY,mission:v.mission};
@@ -177,9 +192,10 @@ function validManagement(s){
   if(m.grantLumpAt!==undefined&&m.grantLumpAt!==null&&!time(m.grantLumpAt))return false;
   if(m.observationPurgeAvailableAt!==undefined&&!n(m.observationPurgeAvailableAt))return false;
   if(m.missionMixAt!==undefined&&!time(m.missionMixAt))return false;
+  if(m.commerceAvailableAt!==undefined&&!time(m.commerceAvailableAt))return false;
   const purgeOffers=m.slots.filter(v=>v&&v.phase==='offer'&&v.mission?.logic==='observation-purge').length;
   const purgeActive=m.active.filter(v=>v.logic==='observation-purge').length;
   if(purgeOffers+purgeActive>1||(s.observationPurgeAt!=null&&purgeOffers+purgeActive>0))return false;
-  const validMission=v=>{const d=v&&missionDefinition(v.logic);return !!d&&n(v.duration)&&(d.instant?v.duration===0:v.duration>0)&&n(v.cost)&&(!d.recovery||v.cost===0&&n(v.revenue)&&(d.instant?v.revenue>=100&&v.revenue<=100000000:v.revenue===d.create().revenue&&v.duration===d.create().duration))&&(d.kind!=='research'||n(v.stage)&&v.stage>0&&(d.maxStage===undefined||v.stage<=d.maxStage))&&(d.id!=='observation-purge'||v.duration===86400&&v.cost===0)};
-  return m.slots.every(v=>v===null||(v&&['offer','calculate','purge','transfer'].includes(v.phase)&&time(v.start)&&n(v.end)&&v.end>s.tick&&v.end>v.start&&(v.phase==='calculate'||validMission(v.mission))&&(v.phase!=='transfer'||n(v.next)&&v.next>v.end)))&&m.active.every(v=>validMission(v)&&!missionDefinition(v.logic).instant&&n(v.id)&&v.id<m.nextId&&time(v.start)&&v.end===v.start+v.duration&&v.end>s.tick)&&new Set(m.active.map(v=>v.id)).size===m.active.length;
+  const validMission=v=>{const d=v&&missionDefinition(v.logic);return !!d&&n(v.duration)&&(d.instant?v.duration===0:v.duration>0)&&n(v.cost)&&(!d.recovery||v.cost===0&&n(v.revenue)&&(d.instant?v.revenue>=100&&v.revenue<=100000000:v.revenue===d.create().revenue&&v.duration===d.create().duration))&&(d.kind!=='research'||n(v.stage)&&v.stage>0&&(d.maxStage===undefined||v.stage<=d.maxStage))&&(d.id!=='observation-purge'||v.duration===86400&&v.cost===0)&&(!d.commerce||v.cost===d.create().cost&&v.duration===d.create().duration&&v.revenue===d.create().revenue&&(!d.scheduled||validPassengerSchedule(s,v)))};
+  return m.slots.every(v=>v===null||(v&&['offer','calculate','purge','transfer'].includes(v.phase)&&time(v.start)&&n(v.end)&&v.end>s.tick&&v.end>v.start&&(v.phase==='calculate'||validMission(v.mission)&&(!missionDefinition(v.mission.logic).scheduled||v.phase!=='offer'||v.mission.dispatchAt===v.start))&&(v.phase!=='transfer'||n(v.next)&&v.next>v.end)))&&m.active.every(v=>validMission(v)&&!missionDefinition(v.logic).instant&&n(v.id)&&v.id<m.nextId&&time(v.start)&&v.end===(missionDefinition(v.logic).scheduled?v.departure:v.start)+v.duration&&(!missionDefinition(v.logic).scheduled||v.start>=v.dispatchAt&&v.start<v.dispatchAt+OFFER_LIFE&&v.start<v.departure)&&v.end>s.tick)&&new Set(m.active.map(v=>v.id)).size===m.active.length;
 }
