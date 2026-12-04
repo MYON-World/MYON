@@ -393,7 +393,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
     </section>
   </section>
   <section id="management-panel" class="management-content" aria-label="경영" hidden>
-    <article id="rank-card" class="mission mg-build" hidden><div class="mg-build-fill"></div><div class="mg-rank mg-front"><span class="mission-name">순위</span><span id="rank-delta"></span><span id="rank-value" class="mg-value">0%</span></div></article>
+    <article id="rank-card" class="mission" hidden><div class="mg-rank"><span class="mission-name">순위</span><span id="rank-delta"></span><span id="rank-value" class="mg-value">1,000위</span></div></article>
   </section>
   <nav id="management-nav" class="management-nav" aria-label="하단 메뉴">
     <button id="menu-home" class="construction-menu" type="button" data-complete="true" aria-current="page" aria-label="방치형"><span class="construction-label"><span class="construction-text">방치형</span></span></button>
@@ -525,7 +525,7 @@ menuViews[1].addEventListener('click',()=>selectPage('management'));
 function renderManagementNav(elapsed){
   if(menuViews[1].disabled){developmentTag.hidden=true;menuViews[1].setAttribute('aria-label','경영 잠김');return}
   const m=state.management;
-  const finished=m&&m.constructionStart!==null&&elapsed>=m.constructionStart+BUILD_TOTAL;
+  const finished=m&&m.constructionStart!==null;
   developmentTag.hidden=!!finished;
   menuViews[1].setAttribute('aria-label',finished?'경영':'경영 개발 중');
 }
@@ -549,7 +549,6 @@ function ensureSlotViews(count){
 }
 const radarMarkup='<div class="mg-radar"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="28" fill="none" stroke="currentColor" opacity=".2"/><g class="mg-outer" stroke="currentColor" opacity=".6" fill="none"><circle cx="30" cy="30" r="25" stroke-dasharray="2 5"/><path d="M30 2V9 M30 51V58 M2 30H9 M51 30H58"/></g><g class="mg-inner" stroke="currentColor" stroke-width="1.5" fill="none"><circle cx="30" cy="30" r="19" stroke-dasharray="27 13 7 20"/></g><circle cx="30" cy="30" r="12" stroke="currentColor" opacity=".35" fill="none"/><g class="mg-beam" fill="currentColor"><path d="M30 30L30 8A22 22 0 0 1 46 15Z" opacity=".2"/><path d="M30 30V8" stroke="currentColor"/><circle cx="30" cy="8" r="2"/></g><circle class="mg-core" cx="30" cy="30" r="4" fill="currentColor"/></svg></div>';
 function setText(el,t){if(el.textContent!==t)el.textContent=t}
-function buildCard(el,p,visible){el.hidden=!visible;el.querySelector('.mg-build-fill').style.transform='scaleY('+(p>=1?0:p)+')'}
 function departureText(t){
   const p=Object.fromEntries(clockFormat.formatToParts(new Date((Math.floor(state.epoch/1000)+t)*1000)).map(x=>[x.type,x.value]));
   return Number(p.month)+'월 '+Number(p.day)+'일 '+p.hour+':'+p.minute;
@@ -613,15 +612,13 @@ function fxMarkup(phase,variant=0){
   const names=FX_NAMES[phase][variant];
   return '<div class="mg-fx-grid"></div><div class="mg-fx-aura"></div><div class="mg-fx-row">'+fxIcon(phase,variant)+'<div style="flex:1;min-width:0"><div class="mg-signal">'+names[0]+'</div><div class="mg-fx-title">'+names[1]+'</div><div class="mg-sub mg-stage"></div></div><span class="mg-fx-time"></span></div><div class="mg-segments">'+Array.from({length:20},()=>'<i></i>').join('')+'</div>';
 }
-function renderSlot(v,slot,i,age,elapsed,m){
-  const el=v.el,begin=slotReadyAt(m,i)-m.constructionStart-BUILD_STEP,p=clamp((age-begin)/BUILD_STEP);
-  el.hidden=age<begin;if(el.hidden)return;
-  const phase=slot?slot.phase:'build',key=phase+':'+(slot?slot.start:'');
+function renderSlot(v,slot,i,elapsed,m){
+  const el=v.el;el.hidden=!slot;if(!slot)return;
+  const phase=slot.phase,key=phase+':'+slot.start;
   if(v.key!==key){
     const previous=v.phase;v.key=key;v.phase=phase;el.dataset.phase=phase;el.classList.remove('mg-arrival');el.classList.toggle('idle-mission-card',phase==='offer'&&slot.mission.logic==='idle-income');
     el.removeAttribute('role');el.removeAttribute('tabindex');el.removeAttribute('aria-disabled');el.removeAttribute('data-fx');
-    if(phase==='build')el.innerHTML='<div class="mg-build-fill"></div><div class="mission-row mg-front"><span class="mission-name">임무 '+String(i+1).padStart(2,'0')+'</span><span class="mg-sub"></span></div>';
-    else if(phase==='offer'){
+    if(phase==='offer'){
       if(slot.mission.logic==='idle-income')el.innerHTML='<div class="mission-row mg-front"><span class="mission-name"></span></div><div class="mission-row mg-front"><span class="mission-time mg-duration"></span><span class="mg-fare"></span></div><div class="mission-track mg-front"><div class="mission-fill"></div></div>';
       else el.innerHTML='<div class="mission-row mg-front"><span class="mission-name"></span><span class="mg-sub mg-expire"></span></div><div class="mission-row mg-front"><span class="mg-sub mg-duration"></span><span class="mg-fare"></span></div><div class="mission-track mg-front"><div class="mission-fill"></div></div>';
       if(missionDefinition(slot.mission.logic).scheduled){const row=document.createElement('div');row.className='mission-row mg-front mg-sub';row.textContent='출발 · '+departureText(slot.mission.departure);el.insertBefore(row,el.children[1])}
@@ -635,7 +632,6 @@ function renderSlot(v,slot,i,age,elapsed,m){
       if(phase==='purge'&&variant===0){for(let j=0;j<50;j++){const f=document.createElement('i');f.className='mg-fragment';f.style.left=(8+(j*37%84))+'%';f.style.top=(10+(j*19%80))+'%';f.style.setProperty('--dx',(j*29%220-110)+'px');f.style.setProperty('--dy',(j*47%160-80)+'px');el.append(f)}}
     }
   }
-  if(phase==='build'){el.querySelector('.mg-build-fill').style.transform='scaleY('+p+')';setText(el.querySelector('.mg-sub'),Math.floor(p*100)+'%');return}
   if(phase==='offer'){
     const d=missionDefinition(slot.mission.logic),allowed=canAccept(state,i,Math.floor(elapsed))&&canAffordDisplayed(m,slot.mission.cost,Math.floor(elapsed));
     el.setAttribute('aria-disabled',String(!allowed));el.setAttribute('aria-label',d.name+(allowed?' 수락':' 자금 부족'));
@@ -784,7 +780,7 @@ function offerDisplayOrder(m,t){
     if(g)return g;
     if(groups[i]<2){const x=totals[i],y=totals[j];if(x!==y)return x<y?-1:1;}
     if(a&&b)return a.end-b.end||a.start-b.start||i-j;
-    return slotReadyAt(m,i)-slotReadyAt(m,j)||i-j;
+    return i-j;
   });
 }
 function sortOfferViews(m,t){
@@ -827,17 +823,15 @@ function renderFundValue(m,elapsed){
 function renderManagement(elapsed){
   const m=state.management;
   if(m&&m.constructionStart!==null){
-    const age=elapsed-m.constructionStart;
     fundCard.hidden=false;renderFundValue(m,elapsed);
     setText(idleIncomeValue,'+'+moneyText(minuteIncome(m,state.tick)));
-    buildCard(rankCard,clamp((age-BUILD_STEP)/BUILD_STEP),age>=BUILD_STEP);
-    const ready=age>=2*BUILD_STEP;setText(rankValue,ready?m.rank.toLocaleString('ko-KR')+'위':Math.floor(clamp((age-BUILD_STEP)/BUILD_STEP)*100)+'%');
-    setText(rankDelta,ready?(m.rankDelta>0?'▲ '+m.rankDelta:m.rankDelta<0?'▼ '+Math.abs(m.rankDelta):'―'):'');rankDelta.style.color=m.rankDelta>0?'#81c995':m.rankDelta<0?'#ed9292':'#778393';
-    offerArea.hidden=age<2*BUILD_STEP;
+    rankCard.hidden=false;setText(rankValue,m.rank.toLocaleString('ko-KR')+'위');
+    setText(rankDelta,m.rankDelta>0?'▲ '+m.rankDelta:m.rankDelta<0?'▼ '+Math.abs(m.rankDelta):'―');rankDelta.style.color=m.rankDelta>0?'#81c995':m.rankDelta<0?'#ed9292':'#778393';
+    offerArea.hidden=false;
     autoToggle.hidden=m.upgrades.auto===0;autoToggle.setAttribute('aria-pressed',String(m.upgrades.autoEnabled));setText(autoToggle,'자동수락 '+(m.upgrades.autoEnabled?'ON':'OFF'));
     setText(offerCount,m.slots.filter(v=>v&&v.phase==='offer').length+' / '+m.slots.length);
     ensureSlotViews(m.slots.length);
-    slotViews.forEach((v,i)=>renderSlot(v,m.slots[i],i,age,elapsed,m));
+    slotViews.forEach((v,i)=>renderSlot(v,m.slots[i],i,elapsed,m));
     sortOfferViews(m,Math.floor(elapsed));
   }
   renderUpgrades(elapsed);renderActive(elapsed);sortHome(elapsed);

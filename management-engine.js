@@ -1,6 +1,6 @@
 'use strict';
 // Persistent management state. No direct dependency between individual mission definitions.
-const BUILD_STEP=7200,BUILD_TOTAL=86400,GRANT_TOTAL=10000000; // Historical grant limit, for save validation only.
+const GRANT_TOTAL=10000000; // Historical grant limit, for save validation only.
 const OFFER_LIFE=3600,ACCEPT_DELAY=600,GENERATE_DELAY=5,TRANSFER_EFFECT=5,PURGE_EFFECT=5;
 // Keep ordinary saves numeric; store larger integers as decimal strings for JSON compatibility.
 const MAX_MONEY=BigInt(Number.MAX_SAFE_INTEGER);
@@ -99,7 +99,6 @@ function rankStep(m,rng=randomInt,roll=Math.random){
   m.rank=Math.max(1,Math.min(1000,before+delta));m.rankDelta=before-m.rank;
 }
 function nextHour(s,t){const origin=Math.floor(s.epoch/1000);return (Math.floor((origin+t)/3600)+1)*3600-origin}
-function slotReadyAt(m,i){return m.slotBuildEnds[i]===null?m.constructionStart+(i+3)*BUILD_STEP:m.slotBuildEnds[i]}
 function researchAvailable(s,d,t,exclude=-1){
   const m=s.management,u=m.upgrades;
   return !!u&&t>=u.availableAt&&(d.maxStage===undefined||u[d.family]<d.maxStage)&&
@@ -163,16 +162,17 @@ function advanceManagement(s,t,rng=randomInt,roll=Math.random){
   const m=s.management;if(!m)return false;
   let changed=false;
   if(m.constructionStart===null){m.constructionStart=t;changed=true}
-  const origin=m.constructionStart,rankReady=origin+2*BUILD_STEP;
+  const origin=m.constructionStart;
   let cursor=Math.max(origin,m.processedAt??Math.min(t,s.tick));
-  if(m.nextRank===null&&t>=rankReady){m.nextRank=nextHour(s,rankReady);changed=true}
+  if(m.nextRank===null){m.nextRank=nextHour(s,t);changed=true}
   // Replay event deadlines chronologically, including offline completions and hourly ranking.
   for(;;){
     let at=Infinity,kind='',index=-1;
     const consider=(when,k,i=-1)=>{if(when<=t&&when<at){at=when;kind=k;index=i}};
     if(m.nextRank!==null)consider(m.nextRank,'rank');
     m.active.forEach((a,i)=>consider(a.end,'complete',i));
-    m.slots.forEach((v,i)=>consider(v?v.end:slotReadyAt(m,i),'slot',i));
+    // Open previously unbuilt slots at this session's current tick, never retroactively.
+    m.slots.forEach((v,i)=>consider(v?v.end:t,'slot',i));
     m.slots.forEach((v,i)=>consider(nextAutoAt(s,i,cursor),'auto',i));
     if(!kind)break;
     creditMissionIncome(m,at);cursor=at;
@@ -184,7 +184,7 @@ function advanceManagement(s,t,rng=randomInt,roll=Math.random){
       if(!acceptManagement(s,index,at))throw Error('Invalid automatic acceptance');
     }else{
       const v=m.slots[index];
-      if(!v)m.slots[index]={phase:'calculate',start:at,end:at+GENERATE_DELAY};
+      if(!v)m.slots[index]=generateOffer(s,at,rng,roll);
       else if(v.phase==='calculate')m.slots[index]=generateOffer(s,at,rng,roll);
       else if(v.phase==='offer')m.slots[index]={phase:'purge',start:at,end:at+PURGE_EFFECT,mission:v.mission};
       else if(v.phase==='purge')m.slots[index]={phase:'calculate',start:at,end:at+GENERATE_DELAY};
