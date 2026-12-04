@@ -76,7 +76,7 @@ const MISSION_LOGIC_LIST=Object.freeze([
   }),
   // Two designated board slots generate this unnamed, free-to-accept idle contract.
   Object.freeze({
-    id:'idle-income',name:'',kind:'idle',
+    id:'idle-income',name:'자원 탐사',kind:'idle',
     create(rng,roll,s){
       const minutes=roll()<.01?rng(2880,10080):rng(60,1440);
       return {duration:minutes*60,cost:0,rateLevel:s.management.upgrades.rate??0};
