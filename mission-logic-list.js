@@ -25,7 +25,7 @@ function fixedCostCandidate(d,s,lo,hi,rng,roll){
 function facilityContract(id,name,baseCost,hours,baseRevenue){
   const baseDuration=hours*3600;
   return Object.freeze({
-    id,name,kind:'facility',researchIndex:0,
+    id,name,kind:'facility',
     create(rng,roll){
       const scale=roll()<0.01?rng(200,300):rng(50,150);
       return {duration:Math.round(baseDuration*scale/100),cost:Math.ceil(baseCost*scale/100),revenue:Math.round(baseRevenue*scale/100)};
@@ -46,14 +46,14 @@ function logisticsContract(id,name,cost,hours,revenue){
   return Object.freeze({...facilityContract(id,name,cost,hours,revenue),kind:'logistics'});
 }
 function surveyContract(id,name,duration,revenue){
-  return Object.freeze({id,name,kind:'survey',researchIndex:0,recovery:true,newMix:true,
+  return Object.freeze({id,name,kind:'survey',recovery:true,newMix:true,
     create(){return {duration,cost:0,revenue}},
     settlement(m){return m.revenue}
   });
 }
 // Fixed-duration and fixed-price contracts, with a departure reservation for selected passenger services.
 function commerceContract(kind,id,name,duration,cost,revenue,scheduled=false){
-  return Object.freeze({id,name,kind,scheduled,commerce:true,researchIndex:0,
+  return Object.freeze({id,name,kind,scheduled,commerce:true,
     create(){return {duration,cost,revenue}},
     settlement(m){return m.revenue}
   });
@@ -61,7 +61,7 @@ function commerceContract(kind,id,name,duration,cost,revenue,scheduled=false){
 const REWARD_BANDS=Object.freeze([[100,1000,500],[1001,10000,300],[10001,100000,150],[100001,1000000,40],[1000001,10000000,9],[10000001,100000000,1]]);
 const MISSION_LOGIC_LIST=Object.freeze([
   Object.freeze({
-    id:'taxi-transport',name:'택시 운송',researchIndex:0,
+    id:'taxi-transport',name:'택시 운송',
     longChance:0.01,
     // Fuel: 10 km/L, 1,700 M/L, 50 km/h. Round up to whole M.
     fuelCost(duration){return Math.ceil(duration*85/36)},
@@ -94,14 +94,6 @@ const MISSION_LOGIC_LIST=Object.freeze([
       for(let i=1;i<=10;i++){m.slots.push(null);m.slotBuildEnds.push(start+i*BUILD_STEP)}
     }
   }),
-  // One-time, irreversible observation retirement. Manual acceptance only.
-  Object.freeze({
-    id:'observation-purge',name:'관전임무 전체폐기',kind:'special',manualOnly:true,
-    eligible(s,t,exclude=-1){return observationPurgeAvailable(s,t,exclude)},
-    create(){return {duration:86400,cost:0}},
-    settlement(){return 0},
-    complete(s,a,t){if(s.observationPurgeAt==null)s.observationPurgeAt=t}
-  }),
   // Capital-free recovery contracts and repeatable instant reward.
   surveyContract('survey-market','시장 조사',600,1000),
   surveyContract('survey-traffic','교통량 조사',1800,3500),
@@ -109,7 +101,7 @@ const MISSION_LOGIC_LIST=Object.freeze([
   surveyContract('survey-logistics','물류 수요 조사',7200,18000),
   surveyContract('survey-feasibility','사업 타당성 조사',21600,60000),
   Object.freeze({
-    id:'myon-fund-reward',name:'마이온 자금보상',kind:'reward',researchIndex:0,recovery:true,newMix:true,instant:true,
+    id:'myon-fund-reward',name:'마이온 자금보상',kind:'reward',recovery:true,newMix:true,instant:true,
     create(rng){let n=rng(1,1000);for(const [min,max,w] of REWARD_BANDS){n-=w;if(n<=0)return {duration:0,cost:0,revenue:rng(min,max)}}throw Error('Invalid reward roll')},
     settlement(m){return m.revenue}
   }),

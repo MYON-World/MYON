@@ -7,8 +7,9 @@ function makeManagement(start=null){
   return {constructionStart:start,grantPaid:0,grantLumpAt:null,balance:0,rank:1000,rankDelta:0,nextRank:null,slots:Array(10).fill(null),slotBuildEnds:Array(10).fill(null),upgrades:{auto:0,autoEnabled:false,expansion:0,availableAt:start},active:[],nextId:1};
 }
 function initManagement(s,elapsed){
-  if(s.management===undefined){const r=s.research&&s.research[0];s.management=makeManagement(r&&elapsed>=r.end?elapsed:null)}
+  if(s.management===undefined)s.management=makeManagement(elapsed);
   const m=s.management;
+  if(m.constructionStart===null)m.constructionStart=elapsed;
   if(m.processedAt===undefined)m.processedAt=s.tick;
   // Existing saves keep historical credits until the update; pay only the outstanding remainder then.
   if(m.grantLumpAt===undefined)m.grantLumpAt=m.constructionStart!==null&&elapsed>=m.constructionStart+BUILD_STEP?elapsed:null;
@@ -16,7 +17,6 @@ function initManagement(s,elapsed){
   if(m.upgrades===undefined)m.upgrades={auto:0,autoEnabled:false,expansion:0,availableAt:elapsed};
   if(m.slotBuildEnds===undefined)m.slotBuildEnds=Array(10).fill(null);
   if(m.upgrades.availableAt===null)m.upgrades.availableAt=elapsed;
-  if(m.observationPurgeAvailableAt===undefined)m.observationPurgeAvailableAt=elapsed;
   if(m.missionMixAt===undefined)m.missionMixAt=elapsed;
   if(m.commerceAvailableAt===undefined)m.commerceAvailableAt=elapsed;
 }
@@ -46,13 +46,7 @@ function researchAvailable(s,d,t,exclude=-1){
   return !!u&&t>=u.availableAt&&(d.maxStage===undefined||u[d.family]<d.maxStage)&&
     !m.active.some(a=>a.logic===d.id)&&!m.slots.some((v,i)=>i!==exclude&&v&&v.phase==='offer'&&v.mission.logic===d.id);
 }
-function observationPurgeAvailable(s,t,exclude=-1){
-  const m=s.management;
-  return s.observationPurgeAt==null&&t>=(m.observationPurgeAvailableAt??0)&&
-    !m.active.some(a=>a.logic==='observation-purge')&&
-    !m.slots.some((v,i)=>i!==exclude&&v&&v.phase==='offer'&&v.mission.logic==='observation-purge');
-}
-function eligibleDefinitions(s,t){return MISSION_LOGIC_LIST.filter(d=>(!d.newMix||t>=(s.management.missionMixAt??0))&&(!d.commerce||t>=(s.management.commerceAvailableAt??0))&&(d.eligible?d.eligible(s,t):s.research[d.researchIndex]&&s.research[d.researchIndex].end<=t))}
+function eligibleDefinitions(s,t){return MISSION_LOGIC_LIST.filter(d=>(!d.newMix||t>=(s.management.missionMixAt??0))&&(!d.commerce||t>=(s.management.commerceAvailableAt??0))&&(!d.eligible||d.eligible(s,t)))}
 function autoDelay(m){return m.upgrades&&m.upgrades.autoEnabled&&m.upgrades.auto>0?(7-m.upgrades.auto)*300:null}
 function canAccept(s,i,t){
   const m=s.management,v=m.slots[i],d=v&&v.mission&&missionDefinition(v.mission.logic);
@@ -133,10 +127,7 @@ function recordInstantCompletion(m,a){
 function advanceManagement(s,t,rng=randomInt,roll=Math.random){
   const m=s.management;if(!m)return false;
   let changed=false;
-  if(m.constructionStart===null){
-    const r=s.research[0];if(!r||r.end>t)return false;
-    m.constructionStart=r.end;changed=true;
-  }
+  if(m.constructionStart===null){m.constructionStart=t;changed=true}
   const origin=m.constructionStart,rankReady=origin+2*BUILD_STEP;
   let cursor=Math.max(origin,m.processedAt??Math.min(t,s.tick));
   if(m.nextRank===null&&t>=rankReady){m.nextRank=nextHour(s,rankReady);changed=true}
@@ -190,12 +181,8 @@ function validManagement(s){
     if(!u||!n(u.auto)||u.auto>7||typeof u.autoEnabled!=='boolean'||(u.auto===0&&u.autoEnabled)||!n(u.expansion)||m.slots.length!==10+10*u.expansion||!(u.availableAt===null||n(u.availableAt))||!Array.isArray(m.slotBuildEnds)||m.slotBuildEnds.length!==m.slots.length||!m.slotBuildEnds.every((v,i)=>i<10?v===null:n(v)&&(i===10||v>=m.slotBuildEnds[i-1]+BUILD_STEP))||!(m.processedAt===undefined||time(m.processedAt)))return false;
   }else if(m.slots.length!==10)return false;
   if(m.grantLumpAt!==undefined&&m.grantLumpAt!==null&&!time(m.grantLumpAt))return false;
-  if(m.observationPurgeAvailableAt!==undefined&&!n(m.observationPurgeAvailableAt))return false;
   if(m.missionMixAt!==undefined&&!time(m.missionMixAt))return false;
   if(m.commerceAvailableAt!==undefined&&!time(m.commerceAvailableAt))return false;
-  const purgeOffers=m.slots.filter(v=>v&&v.phase==='offer'&&v.mission?.logic==='observation-purge').length;
-  const purgeActive=m.active.filter(v=>v.logic==='observation-purge').length;
-  if(purgeOffers+purgeActive>1||(s.observationPurgeAt!=null&&purgeOffers+purgeActive>0))return false;
-  const validMission=v=>{const d=v&&missionDefinition(v.logic);return !!d&&n(v.duration)&&(d.instant?v.duration===0:v.duration>0)&&n(v.cost)&&(!d.recovery||v.cost===0&&n(v.revenue)&&(d.instant?v.revenue>=100&&v.revenue<=100000000:v.revenue===d.create().revenue&&v.duration===d.create().duration))&&(d.kind!=='research'||n(v.stage)&&v.stage>0&&(d.maxStage===undefined||v.stage<=d.maxStage))&&(d.id!=='observation-purge'||v.duration===86400&&v.cost===0)&&(!d.commerce||v.cost===d.create().cost&&v.duration===d.create().duration&&v.revenue===d.create().revenue&&(!d.scheduled||validPassengerSchedule(s,v)))};
+  const validMission=v=>{const d=v&&missionDefinition(v.logic);return !!d&&n(v.duration)&&(d.instant?v.duration===0:v.duration>0)&&n(v.cost)&&(!d.recovery||v.cost===0&&n(v.revenue)&&(d.instant?v.revenue>=100&&v.revenue<=100000000:v.revenue===d.create().revenue&&v.duration===d.create().duration))&&(d.kind!=='research'||n(v.stage)&&v.stage>0&&(d.maxStage===undefined||v.stage<=d.maxStage))&&(!d.commerce||v.cost===d.create().cost&&v.duration===d.create().duration&&v.revenue===d.create().revenue&&(!d.scheduled||validPassengerSchedule(s,v)))};
   return m.slots.every(v=>v===null||(v&&['offer','calculate','purge','transfer'].includes(v.phase)&&time(v.start)&&n(v.end)&&v.end>s.tick&&v.end>v.start&&(v.phase==='calculate'||validMission(v.mission)&&(!missionDefinition(v.mission.logic).scheduled||v.phase!=='offer'||v.mission.dispatchAt===v.start))&&(v.phase!=='transfer'||n(v.next)&&v.next>v.end)))&&m.active.every(v=>validMission(v)&&!missionDefinition(v.logic).instant&&n(v.id)&&v.id<m.nextId&&time(v.start)&&v.end===(missionDefinition(v.logic).scheduled?v.departure:v.start)+v.duration&&(!missionDefinition(v.logic).scheduled||v.start>=v.dispatchAt&&v.start<v.dispatchAt+OFFER_LIFE&&v.start<v.departure)&&v.end>s.tick)&&new Set(m.active.map(v=>v.id)).size===m.active.length;
 }

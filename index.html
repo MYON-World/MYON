@@ -30,7 +30,6 @@ header{display:flex;align-items:center;justify-content:space-between;border-bott
 .clock-date{font-size:11px;color:#a3afc3;margin-top:2px}
 .section-title{font-size:15px;font-weight:700;margin:0 0 12px}
 .mission-tag{display:inline-flex;align-items:center;flex-shrink:0;padding:3px 7px;border-radius:5px;font-size:11px;line-height:1.25;font-weight:650;white-space:nowrap;background:#263243;color:#a3afc3}
-.mission-tag[data-style="관전형"]{background:#182e3c;color:#91def4}
 .mission-tag[data-style="방치형"]{background:#19352b;color:#a6ddb5}
 .mission-tag[data-style="운영형"]{background:#302744;color:#c4b5fd}
 .mission-tag[data-style="운전형"]{background:#3b3022;color:#f2cd91}
@@ -114,27 +113,9 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 
 .world{padding-bottom:max(20px,env(safe-area-inset-bottom,0px))}
 .mission{background:#131d2b}
-.mission[data-phase="locked"]{background:#101824;color:#778393}
-.mission[data-phase="locked"] .mission-tag{color:#536777;background:#182330}
-.mission[data-phase="locked"] .mission-time{color:#778393;display:flex;align-items:center;gap:5px}
-.mission[data-phase="locked"] .mission-track{background:#202a38}
-.mission[data-phase="wait"] .mission-time{color:#eab76c}
-.mission[data-phase="wait"] .mission-fill{background:#eab76c}
-.mission[data-phase="run"] .mission-time{color:#91def4}
 .lock-icon{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.summary-row{display:flex;align-items:center;gap:8px;min-width:0}
-.summary-count{margin-left:auto;color:#91def4;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
-.summary-detail{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#a3afc3}
-.summary-detail span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
-.summary .mission-fill{transition:transform .2s}
 
 
-.research-card .research-tag{background:#3b3022;color:#eab76c}
-.research-card .mission-time{color:#eab76c}
-.research-card .mission-fill{background:#eab76c}
-.research-card[data-phase="complete"] .mission-time,.research-card[data-phase="complete"] .mission-fill{color:#86efac}
-.research-card[data-phase="complete"] .mission-fill{background:#86efac}
-.research-start{font-size:12px;padding:4px 8px;color:#eab76c;border-color:#735a38}
 
 /* Only reserve space once taxi management research has started. */
 .world.has-management-nav{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
@@ -148,8 +129,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 .construction-menu[data-complete="true"] .lock-icon{display:inline-block}
 @media(max-width:360px){.management-nav{padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}}
 
-.summary-shell{overflow:hidden;flex-shrink:0;min-width:0}
-.summary-shell[data-retiring="true"] .summary .mission-fill{transition:none}
 
 .management-heading h2{margin:0;font-size:24px;font-weight:750}
 .development-tag{display:inline-flex;align-items:center;flex-shrink:0;white-space:nowrap;padding:3px 6px;border-radius:5px;background:#3b3022;color:#eab76c;font-size:11px;font-weight:650;line-height:1.25}
@@ -161,6 +140,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 
 /* Management-only styles. Existing observation card styling is unchanged. */
 .management-content,#offer-slots{display:flex;flex-direction:column;gap:12px}
+#fund-card{margin-bottom:12px}
 .mg-build,.mg-slot{position:relative;overflow:hidden;isolation:isolate}
 .mg-build-fill{position:absolute;inset:0;background:#26394a;transform-origin:top;transform:scaleY(0);pointer-events:none}
 .mg-front{position:relative;z-index:1}
@@ -211,7 +191,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 @keyframes mg-packet{0%,55%{opacity:0;transform:scale(.1) rotate(45deg)}68%{opacity:1;transform:scale(1) rotate(135deg)}100%{opacity:0;transform:translateX(130px) scale(.1) rotate(405deg)}}
 @keyframes mg-fragment{0%,55%{opacity:0;transform:translate(0,0)}65%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(150deg) scale(.1)}}
 @media(prefers-reduced-motion:reduce){.mg-slot *, .mg-slot:after{animation:none!important}.mg-packet,.mg-fragment{display:none}}
-.observation-retiring{overflow:hidden;flex-shrink:0;min-width:0}
 
 
 .mg-offer-controls{display:flex;align-items:center;gap:8px}
@@ -369,26 +348,20 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
     <button id="start" class="start" type="button">게임 시작</button>
   </section>
 </main>
-<main id="world" class="world" hidden>
+<main id="world" class="world has-management-nav" hidden>
   <header><span class="brand">MYON</span><div id="clock" class="clock" tabindex="-1"><div id="clock-time" class="clock-time"></div><div id="clock-date" class="clock-date"></div></div></header>
+  <article id="fund-card" class="mission mg-build" hidden><div class="mg-build-fill"></div><div class="mission-row mg-front"><span class="mission-name">자금</span><span id="fund-value" class="mg-value">0%</span></div></article>
   <section id="update-notice" class="update-notice" aria-label="게임 업데이트" hidden><span role="status">신규 업데이트 있음</span><button id="apply-update" class="mission-select" type="button">적용</button></section>
   <p id="save-error" class="save-error" role="alert" hidden></p>
 
-  <section id="missions" class="missions" aria-label="관전 임무">
-    <div id="summary-shell" class="summary-shell"><article class="mission summary">
-      <div class="summary-row"><svg class="growth-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8M9 3h6v4H9zM7 5H5v16h14V5h-2M8 11h8M8 15h8M8 18h5"/></svg><span class="mission-name">임무</span><span id="summary-count" class="summary-count">0회</span></div>
-      <div id="summary-track" class="mission-track" role="progressbar" aria-label="다음 임무 해금 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="summary-fill" class="mission-fill"></div></div>
-      <div class="summary-detail"><span id="summary-next">다음 해금 · 시내버스</span><span id="summary-progress">0 / 100</span></div>
-    </article></div>
-  </section>
+  <section id="missions" class="missions" aria-label="방치형"></section>
   <section id="management-panel" class="management-content" aria-label="경영" hidden>
-    <article id="fund-card" class="mission mg-build" hidden><div class="mg-build-fill"></div><div class="mission-row mg-front"><span class="mission-name">자금</span><span id="fund-value" class="mg-value">0%</span></div></article>
     <article id="rank-card" class="mission mg-build" hidden><div class="mg-build-fill"></div><div class="mg-rank mg-front"><span class="mission-name">순위</span><span id="rank-delta"></span><span id="rank-value" class="mg-value">0%</span></div></article>
     <div id="offer-area" hidden><div class="mission-row mg-section"><span class="mission-name">진행 가능 임무</span><div class="mg-offer-controls"><button id="auto-accept-toggle" class="mission-select" type="button" hidden></button><span id="offer-count">0 / 10</span></div></div><div id="offer-slots"></div></div>
   </section>
-  <nav id="management-nav" class="management-nav" aria-label="하단 메뉴" hidden>
-    <button id="menu-home" class="construction-menu" type="button" disabled aria-label="홈 잠금"><span class="construction-fill"></span><span class="construction-label"><svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg><span class="construction-text">홈 0%</span></span></button>
-    <button id="menu-management" class="construction-menu" type="button" disabled aria-label="경영 잠금" style="visibility:hidden"><span class="construction-fill"></span><span class="construction-label"><svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg><span class="construction-text">경영 0%</span><span class="development-tag" hidden>개발 중</span></span></button>
+  <nav id="management-nav" class="management-nav" aria-label="하단 메뉴">
+    <button id="menu-home" class="construction-menu" type="button" data-complete="true" aria-current="page" aria-label="방치형"><span class="construction-label"><span class="construction-text">방치형</span></span></button>
+    <button id="menu-management" class="construction-menu" type="button" data-complete="true" aria-label="경영"><span class="construction-label"><span class="construction-text">경영</span><span class="development-tag" hidden>개발 중</span></span></button>
   </nav>
 </main>
 <script src="mission-logic-list.js"></script>
@@ -405,161 +378,30 @@ const notice=document.getElementById('update-notice'),applyButton=document.getEl
 let availableRevision=null,checking=false,lastCheck=-Infinity,saveBlocked=false,applying=false;
 let state=null,startedAt=null,lastTick=-1;
 
-const MINUTE=60,HOUR=3600,DAY=86400,LEGACY_WAIT=60,UNLOCK_STEP=100;
-const WAIT_RULE='field-wait-v1';
-const OBSERVATION=Object.freeze([
-  {content:'택시',wait:MINUTE,source:'택시',min:4*MINUTE,max:13*MINUTE,durationText:'4~13분 랜덤'},
-  {content:'시내버스',wait:5*MINUTE,source:'버스',min:30*MINUTE,max:30*MINUTE,durationText:'30분'},
-  {content:'광역버스',wait:10*MINUTE,source:'버스',min:70*MINUTE,max:70*MINUTE,durationText:'70분'},
-  {content:'지하철',wait:10*MINUTE,source:'철도',min:90*MINUTE,max:90*MINUTE,durationText:'편도 1시간 30분',out:'하행',back:'상행'},
-  {content:'일반열차',wait:30*MINUTE,source:'철도',min:3*HOUR,max:3*HOUR,durationText:'편도 3시간',out:'하행',back:'상행'},
-  {content:'고속열차',wait:20*MINUTE,source:'철도',min:2*HOUR,max:2*HOUR,durationText:'편도 2시간',out:'하행',back:'상행'},
-  {content:'국내선',wait:30*MINUTE,source:'항공',min:90*MINUTE,max:90*MINUTE,durationText:'편도 1시간 30분',out:'출발편',back:'복귀편'},
-  {content:'국제선',wait:2*HOUR,source:'항공',min:14*HOUR,max:14*HOUR,durationText:'편도 14시간',out:'출발편',back:'복귀편'},
-  {content:'선박',wait:DAY,source:'선박',min:14*HOUR,max:40*DAY,durationText:'편도 14시간~40일 랜덤',out:'출발편',back:'복귀편'},
-  {content:'우주',wait:7*DAY,source:'우주',min:30*DAY,max:365*DAY,durationText:'편도 30~365일 랜덤',out:'출발편',back:'복귀편'}
-].map(x=>Object.freeze(x)));
-const TOTAL_CAP=(OBSERVATION.length-1)*UNLOCK_STEP,SUMMARY_FADE_TIME=DAY;
+const MINUTE=60,HOUR=3600,DAY=86400;
 const clamp=n=>Math.max(0,Math.min(1,n));
-function hasServiceWindow(c){return c.source==='버스'||c.source==='철도'||c.content==='국내선'}
-function nextServiceTick(tick,origin){
-  const localSeconds=((Math.floor(origin/1000)+tick+9*HOUR)%DAY+DAY)%DAY;
-  if(localSeconds<5*HOUR)return tick+5*HOUR-localSeconds;
-  if(localSeconds>=23*HOUR)return tick+DAY-localSeconds+5*HOUR;
-  return tick;
-}
 function randomInt(min,max){return min+Math.floor(Math.random()*(max-min+1))}
-function waiting(i,tick,origin,leg='out',duration=null,waitSeconds=OBSERVATION[i].wait){
-  const c=OBSERVATION[i],ready=tick+waitSeconds;
-  return {phase:'wait',start:tick,end:hasServiceWindow(c)?nextServiceTick(ready,origin):ready,leg,duration,waitSeconds};
-}
-function waitForState(s,i,tick,leg='out',duration=null){
-  return waiting(i,tick,s.epoch,leg,duration,s.waitRule===WAIT_RULE?OBSERVATION[i].wait:LEGACY_WAIT);
-}
-const RESEARCH_TIME=24*HOUR;
-function initResearch(s){
-  s.fieldCounts=OBSERVATION.map(()=>0);
-  s.research=OBSERVATION.map(()=>null);
+const SAVE_RULE='management-v1';
+function fresh(origin){return {epoch:origin,tick:0,management:makeManagement(0)}}
+// One-way migration: preserve the existing save key, clock and economic state.
+// Remove only retired observation fields and their obsolete zero-cost contract.
+function migrateSave(s){
+  if(!s||s.rule!=='fixed-observation-v1')return s;
+  const m=s.management;
+  if(m&&Array.isArray(m.active)&&Array.isArray(m.slots)){
+    m.active=m.active.filter(a=>a?.logic!=='observation-purge');
+    m.slots=m.slots.map(v=>v?.mission?.logic==='observation-purge'
+      ?{phase:'calculate',start:s.tick,end:v.phase==='transfer'?Math.max(s.tick+1,v.next):s.tick+GENERATE_DELAY}
+      :v);
+    delete m.observationPurgeAvailableAt;
+  }
+  for(const key of ['count','summaryCompletedAt','waitRule','cards','fieldCounts','research','retiredAt','observationPurgeAt'])delete s[key];
+  s.rule=SAVE_RULE;
   return s;
-}
-function fresh(origin){return initResearch({epoch:origin,tick:0,count:0,summaryCompletedAt:null,waitRule:WAIT_RULE,cards:OBSERVATION.map((c,i)=>i===0?waiting(i,0,origin):null)})}
-function researchEligible(s,i){
-  if(!s.fieldCounts||!s.cards[i]||!OBSERVATION[i])return false;
-  const source=OBSERVATION[i].source;
-  const required=source==='택시'||source==='버스'?100:source==='철도'?50:0;
-  return s.fieldCounts[i]>=required;
-}
-function researchPhase(s,i,tick=s.tick){
-  if(!researchEligible(s,i))return 'hidden';
-  const r=s.research[i];
-  if(r===null)return 'ready';
-  if(tick<r.end)return 'running';
-  return 'expired';
-}
-function startResearch(s,i,tick=s.tick){
-  if(!Number.isInteger(i)||i<0||i>=OBSERVATION.length||tick!==s.tick||researchPhase(s,i,tick)!=='ready')return false;
-  s.research[i]={start:tick,end:tick+RESEARCH_TIME};
-  return true;
-}
-function validResearch(s){
-  if(s.fieldCounts===undefined&&s.research===undefined)return true;
-  const n=v=>Number.isSafeInteger(v)&&v>=0;
-  return Array.isArray(s.fieldCounts)&&s.fieldCounts.length===OBSERVATION.length&&s.fieldCounts.every((v,i)=>n(v)&&(s.cards[i]!==null||v===0))&&(s.count===TOTAL_CAP||s.fieldCounts.reduce((a,b)=>a+b,0)<=s.count)&&Array.isArray(s.research)&&s.research.length===OBSERVATION.length&&s.research.every((r,i)=>r===null||(researchEligible(s,i)&&r&&n(r.start)&&r.start<=s.tick&&r.end===r.start+RESEARCH_TIME));
-}
-// Retire only after BOTH 900 cumulative observation completions and individual research eligibility.
-function retireWaiting(s,t){
-  if(!s.retiredAt||s.count<TOTAL_CAP)return false;
-  let changed=false;
-  s.cards.forEach((m,i)=>{if(m&&m.phase==='wait'&&s.retiredAt[i]===null&&researchEligible(s,i)){s.retiredAt[i]=t;changed=true}});
-  return changed;
-}
-// The special mission's known deadline is a hard boundary even during offline replay.
-// Preserve observation snapshots for existing research; do not schedule another run.
-function observationPurgeDeadline(s){
-  return s.observationPurgeAt??s.management?.active.find(a=>a.logic==='observation-purge')?.end??null;
-}
-function observationExitAt(s,i){
-  const at=s.observationPurgeAt;
-  if(at==null)return null;
-  const c=s.cards[i],retired=s.retiredAt?.[i];
-  return retired!=null?at:c?.phase==='run'?Math.max(at,c.end):at;
-}
-function countFinalObservation(s,i,event){
-  if(s.count<TOTAL_CAP){s.count++;if(s.count===TOTAL_CAP)s.summaryCompletedAt=event}
-  if(s.fieldCounts)s.fieldCounts[i]++;
-}
-function advance(state,tick,rng=randomInt){
-  const oldTick=state.tick,cutoff=observationPurgeDeadline(state);
-  const until=cutoff===null?tick:Math.min(tick,cutoff-1);
-  let changed=state.observationPurgeAt==null&&retireWaiting(state,oldTick);
-  // Process transitions in timestamp order so offline unlocks occur at the exact completion tick.
-  for(;;){
-    let i=-1,event=Infinity;
-    for(let j=0;j<state.cards.length;j++){
-      const card=state.cards[j];
-      if(state.observationPurgeAt==null&&card&&!(state.retiredAt&&state.retiredAt[j]!==null)&&card.end<=until&&card.end<event){i=j;event=card.end}
-    }
-    if(i<0)break;
-    const c=OBSERVATION[i],card=state.cards[i];
-    if(card.phase==='wait'){
-      const duration=card.leg==='back'?card.duration:rng(c.min,c.max);
-      state.cards[i]={phase:'run',start:event,end:event+duration,leg:card.leg,duration};
-    }else{
-      if(state.count<TOTAL_CAP){
-        state.count++;
-        if(state.count===TOTAL_CAP)state.summaryCompletedAt=event;
-      }
-      if(state.fieldCounts)state.fieldCounts[i]++;
-      const back=!!c.back&&card.leg==='out';
-      state.cards[i]=waitForState(state,i,event,back?'back':'out',back?card.duration:null);
-      const unlock=state.count/UNLOCK_STEP;
-      if(Number.isInteger(unlock)&&unlock>0&&unlock<OBSERVATION.length&&!state.cards[unlock]){
-        state.cards[unlock]=waitForState(state,unlock,event);
-      }
-    }
-    retireWaiting(state,event);
-    changed=true;
-  }
-  if(cutoff!==null&&tick>=cutoff){
-    if(state.observationPurgeAt==null){state.observationPurgeAt=cutoff;changed=true}
-    // Each final run is counted once, including a run ending exactly at the purge deadline.
-    const finalRuns=state.cards.map((c,i)=>({c,i})).filter(({c,i})=>c?.phase==='run'&&state.retiredAt?.[i]==null&&c.end>=cutoff&&c.end>oldTick&&c.end<=tick).sort((a,b)=>a.c.end-b.c.end);
-    for(const {c,i} of finalRuns){countFinalObservation(state,i,c.end);changed=true}
-  }
-  state.tick=tick;
-  return changed;
 }
 function validState(s){
   const n=v=>Number.isSafeInteger(v)&&v>=0;
-  if(!s||s.rule!=='fixed-observation-v1'||!n(s.epoch)||!n(s.tick)||!n(s.count)||!Array.isArray(s.cards)||s.cards.length!==OBSERVATION.length)return false;
-  if(s.observationPurgeAt!==undefined&&s.observationPurgeAt!==null&&(!n(s.observationPurgeAt)||s.observationPurgeAt>s.tick))return false;
-  // Older saves did not record the exact 900th completion.
-  if(s.summaryCompletedAt!==undefined){
-    if(s.count>TOTAL_CAP)return false;
-    if(s.count<TOTAL_CAP?s.summaryCompletedAt!==null:!n(s.summaryCompletedAt)||s.summaryCompletedAt>s.tick)return false;
-  }
-  if(s.retiredAt!==undefined&&(!Array.isArray(s.retiredAt)||s.retiredAt.length!==OBSERVATION.length||!s.retiredAt.every((t,i)=>t===null||(n(t)&&t<=s.tick&&s.count>=TOTAL_CAP&&researchEligible(s,i)&&s.cards[i].phase==='wait'))))return false;
-  return validManagement(s)&&validResearch(s)&&s.cards.every((m,i)=>{
-    if(i*UNLOCK_STEP>s.count)return m===null;
-    if(s.observationPurgeAt!=null&&m===null)return true;
-    const c=OBSERVATION[i];
-    if(!m||!n(m.start)||!n(m.end)||m.start>s.tick||(s.observationPurgeAt==null&&!(s.retiredAt&&s.retiredAt[i]!==null)&&m.end<=s.tick)||m.end<=m.start||!['wait','run'].includes(m.phase)||!['out','back'].includes(m.leg)||(m.leg==='back'&&!c.back))return false;
-    const durationOK=n(m.duration)&&m.duration>=c.min&&m.duration<=c.max;
-    if(m.phase==='run')return durationOK&&m.end-m.start===m.duration;
-    // Historical waits are immutable snapshots; old saves implicitly used 60 seconds.
-    const waitSeconds=m.waitSeconds===undefined?LEGACY_WAIT:m.waitSeconds;
-    return n(waitSeconds)&&waitSeconds>0&&(waitSeconds===LEGACY_WAIT||waitSeconds===c.wait)&&m.end===waiting(i,m.start,s.epoch,m.leg,m.duration,waitSeconds).end&&(m.leg==='back'?durationOK:m.duration===null);
-  });
-}
-function migrateSummary(s,elapsed){
-  if(s.summaryCompletedAt!==undefined)return;
-  // Already-unlocked old saves lack the exact crossing time.
-  s.summaryCompletedAt=s.count>=TOTAL_CAP?elapsed:null;
-  s.count=Math.min(s.count,TOTAL_CAP);
-}
-function summaryRemaining(s,elapsed){
-  if(s.summaryCompletedAt===null||s.summaryCompletedAt===undefined)return null;
-  return 1-clamp((elapsed-s.summaryCompletedAt)/SUMMARY_FADE_TIME);
+  return !!s&&s.rule===SAVE_RULE&&n(s.epoch)&&n(s.tick)&&validManagement(s);
 }
 function formatMissionTime(seconds){
   seconds=Math.max(0,Math.ceil(seconds));
@@ -583,14 +425,14 @@ function updateClock(){
 function showSaveError(message){saveError.textContent=message;saveError.hidden=!message}
 function saveSession(){
   if(!state||saveBlocked)return false;
-  try{localStorage.setItem(SAVE_KEY,JSON.stringify({...state,rule:'fixed-observation-v1',revision:BUILD_REVISION}));showSaveError('');return true}
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify({...state,rule:SAVE_RULE,revision:BUILD_REVISION}));showSaveError('');return true}
   catch(error){showSaveError('저장할 수 없습니다. 브라우저 저장 공간을 확인해 주세요.');return false}
 }
 function readSession(){
   try{
     const raw=localStorage.getItem(SAVE_KEY);
     if(raw===null)return null;
-    const saved=JSON.parse(raw);
+    const saved=migrateSave(JSON.parse(raw));
     if(!validState(saved))throw Error('Invalid save');
     return saved;
   }catch(error){saveBlocked=true;showSaveError('저장 데이터를 읽을 수 없습니다. 덮어쓰지 않고 보존합니다.');return null}
@@ -624,149 +466,31 @@ applyButton.addEventListener('click',()=>{
   catch(error){showSaveError('현재 화면을 유지할 수 없어 업데이트를 적용하지 않았습니다.');return}
   applying=true;applyButton.disabled=true;location.replace(url.href);
 });
-const views=[];
-const managementNav=document.getElementById('management-nav');
 const managementPanel=document.getElementById('management-panel');
-let currentPage='home',menusUnlocked=false;
-const menuViews=['menu-home','menu-management'].map(id=>{
-  const button=document.getElementById(id);
-  return {button,fill:button.querySelector('.construction-fill'),text:button.querySelector('.construction-text'),tag:button.querySelector('.development-tag')};
-});
-// Derive construction from the permanent taxi research record. No new save fields.
-function menuProgress(s,elapsed){
-  const r=s.research&&s.research[0];
-  if(!r)return null;
-  const age=Math.max(0,elapsed-r.start),half=RESEARCH_TIME/2;
-  return {home:clamp(age/half),management:clamp((age-half)/half),managementVisible:age>=half,unlocked:age>=RESEARCH_TIME};
-}
-function renderMenu(v,p,label,unlocked){
-  const done=p>=1;
-  v.fill.style.transform='scaleX('+p+')';
-  const text=done?label:label+' '+Math.floor(p*100)+'%';
-  if(v.text.textContent!==text)v.text.textContent=text;
-  if(v.button.dataset.complete!==String(done))v.button.dataset.complete=String(done);
-  v.button.disabled=!unlocked;
-  const ariaLabel=unlocked?(v.tag?label+' 개발 중':label):label+' 잠금';
-  if(v.button.getAttribute('aria-label')!==ariaLabel)v.button.setAttribute('aria-label',ariaLabel);
-  if(v.tag){const m=state.management,finished=m&&m.constructionStart!==null&&state.tick>=m.constructionStart+BUILD_TOTAL;v.tag.hidden=!unlocked||finished;if(finished)v.button.setAttribute('aria-label',label)}
-}
+let currentPage='home'; // Retain the internal page ID for update-resume compatibility.
+const menuViews=['menu-home','menu-management'].map(id=>document.getElementById(id));
+const developmentTag=menuViews[1].querySelector('.development-tag');
 function selectPage(page){
-  if(!menusUnlocked||!['home','management'].includes(page))return false;
+  if(!['home','management'].includes(page))return false;
   if(currentPage===page)return true;
   currentPage=page;
   list.hidden=page!=='home';
   managementPanel.hidden=page!=='management';
-  menuViews.forEach((v,i)=>{
-    if((i===0?'home':'management')===page)v.button.setAttribute('aria-current','page');
-    else v.button.removeAttribute('aria-current');
+  menuViews.forEach((button,i)=>{
+    if((i===0?'home':'management')===page)button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
   });
   window.scrollTo(0,0);
   return true;
 }
-menuViews[0].button.addEventListener('click',()=>selectPage('home'));
-menuViews[1].button.addEventListener('click',()=>selectPage('management'));
+menuViews[0].addEventListener('click',()=>selectPage('home'));
+menuViews[1].addEventListener('click',()=>selectPage('management'));
 function renderManagementNav(elapsed){
-  const p=menuProgress(state,elapsed),visible=p!==null;
-  if(managementNav.hidden===visible)managementNav.hidden=!visible;
-  world.classList.toggle('has-management-nav',visible);
-  if(!p)return;
-  renderMenu(menuViews[0],p.home,'홈',p.unlocked);
-  menuViews[1].button.style.visibility=p.managementVisible?'visible':'hidden';
-  renderMenu(menuViews[1],p.management,'경영',p.unlocked);
-  if(p.unlocked&&!menusUnlocked){
-    menusUnlocked=true;
-    menuViews[0].button.setAttribute('aria-current','page');
-  }
+  const m=state.management;
+  const finished=m&&m.constructionStart!==null&&elapsed>=m.constructionStart+BUILD_TOTAL;
+  developmentTag.hidden=!!finished;
+  menuViews[1].setAttribute('aria-label',finished?'경영':'경영 개발 중');
 }
-function createCards(){
-  OBSERVATION.forEach((c,i)=>{
-    const card=document.createElement('article');card.className='mission';card.dataset.content=c.content;
-    card.innerHTML='<div class="mission-row"><div class="mission-info"><span class="mission-tag" data-style="관전형">관전</span><span class="mission-name"></span></div><span class="mission-time"><svg class="lock-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg><span class="time-text"></span></span></div><div class="mission-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="mission-fill"></div></div>';
-    const name=card.querySelector('.mission-name'),time=card.querySelector('.time-text'),lock=card.querySelector('.lock-icon'),track=card.querySelector('.mission-track'),fill=card.querySelector('.mission-fill');
-    name.textContent=c.content;track.setAttribute('aria-label',c.content+' 진행률');
-    const research=document.createElement('article');research.className='mission research-card';research.hidden=true;
-    research.innerHTML='<div class="mission-row"><div class="mission-info"><span class="mission-tag research-tag">연구</span><span class="mission-name"></span></div><button type="button" class="mission-select research-start">연구 시작</button><span class="mission-time research-time" hidden></span></div><div class="mission-track" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="mission-fill"></div></div>';
-    research.querySelector('.mission-name').textContent=c.content+' 경영형';
-    const researchButton=research.querySelector('.research-start'),researchTime=research.querySelector('.research-time'),researchTrack=research.querySelector('.mission-track'),researchFill=research.querySelector('.mission-fill');
-    researchTrack.setAttribute('aria-label',c.content+' 경영형 연구 진행률');
-    researchButton.addEventListener('click',()=>{
-      update();
-      if(startResearch(state,i)){saveSession();renderCards(Math.max(0,(performance.now()-startedAt)/1000));}
-    });
-    list.append(card,research);views.push({card,name,time,lock,track,fill,research,researchButton,researchTime,researchTrack,researchFill});
-  });
-}
-const summaryShell=document.getElementById('summary-shell');
-const summaryCard=summaryShell.querySelector('.summary');
-const summaryCount=document.getElementById('summary-count'),summaryFill=document.getElementById('summary-fill'),summaryTrack=document.getElementById('summary-track'),summaryNext=document.getElementById('summary-next'),summaryProgress=document.getElementById('summary-progress');
-function renderSummary(){
-  if(!summaryShell.isConnected||state.observationPurgeAt!=null)return;
-  const count=state.count,all=count>=TOTAL_CAP,progress=all?100:count%UNLOCK_STEP;
-  summaryCount.textContent=count.toLocaleString('ko-KR')+'회';
-  summaryNext.textContent=all?'모든 관전 임무 해금':'다음 해금 · '+OBSERVATION[Math.floor(count/UNLOCK_STEP)+1].content;
-  if(!all){
-    summaryFill.style.transform='scaleX('+(progress/100)+')';
-    summaryTrack.setAttribute('aria-valuenow',String(progress));
-    summaryProgress.textContent=progress+' / '+UNLOCK_STEP;
-  }
-}
-function renderSummaryFade(elapsed){
-  if(!summaryShell.isConnected)return;
-  if(state.observationPurgeAt!=null){
-    const at=state.observationPurgeAt;
-    if(state.summaryCompletedAt!=null&&state.summaryCompletedAt+SUMMARY_FADE_TIME<=at){summaryShell.remove();return}
-    if(!canShowCompletion({end:at},elapsed,document.hidden,completionHiddenSince)){summaryShell.remove();return}
-    summaryShell.style.height='';summaryShell.style.marginBottom='';summaryShell.removeAttribute('data-retiring');
-    renderObservationCompletion(summaryCard,'관전임무 누적횟수','summary',at,elapsed);
-    return;
-  }
-  const left=summaryRemaining(state,elapsed);
-  if(left===null)return;
-  if(left<=0){summaryShell.remove();return;}
-  if(summaryShell.dataset.retiring!=='true'){
-    summaryShell.dataset.retiring='true';
-    summaryTrack.setAttribute('aria-label','임무카드 소멸 남은 비율');
-  }
-  summaryShell.style.height=(summaryCard.getBoundingClientRect().height*left)+'px';
-  summaryShell.style.marginBottom=(-12*(1-left))+'px';
-  summaryCard.style.opacity=String(left);
-  summaryFill.style.transform='scaleX('+left+')';
-  summaryTrack.setAttribute('aria-valuenow',String(Math.ceil(left*100)));
-  const text=formatMissionTime(SUMMARY_FADE_TIME*left);
-  if(summaryProgress.textContent!==text)summaryProgress.textContent=text;
-}
-function renderCards(elapsed){
-  for(let i=0;i<views.length;i++){
-    const v=views[i],c=OBSERVATION[i],m=state.cards[i],phase=m?m.phase:'locked';
-    const exitAt=observationExitAt(state,i),exiting=exitAt!==null&&elapsed>=exitAt;
-    if(!exiting){
-    if(v.card.dataset.phase!==phase)v.card.dataset.phase=phase;
-    v.lock.hidden=!!m;
-    const name=c.content+(m&&c.back?' · '+(m.leg==='back'?c.back:c.out):'');
-    if(v.name.textContent!==name)v.name.textContent=name;
-    const time=m?(m.phase==='wait'?'대기 ':'')+formatMissionTime(m.end-elapsed):'잠금';
-    if(v.time.textContent!==time)v.time.textContent=time;
-    const p=m?clamp((elapsed-m.start)/(m.end-m.start)):0;
-    v.fill.style.transform='scaleX('+p+')';
-    const val=String(Math.floor(p*100));if(v.track.getAttribute('aria-valuenow')!==val)v.track.setAttribute('aria-valuenow',val);
-    }
-    const rp=researchPhase(state,i,Math.floor(elapsed)),done=rp==='complete'||rp==='expired';
-    v.research.hidden=rp==='hidden'||rp==='expired';
-    if(!v.research.hidden){
-      v.research.dataset.phase=rp;
-      v.researchButton.hidden=rp!=='ready';
-      v.researchTime.hidden=rp==='ready';
-      const r=state.research[i];
-      const progress=done?1:rp==='running'?clamp((elapsed-r.start)/RESEARCH_TIME):0;
-      const label=done?'연구 완료':rp==='running'?formatMissionTime(r.end-elapsed):'';
-      if(v.researchTime.textContent!==label)v.researchTime.textContent=label;
-      v.researchFill.style.transform='scaleX('+progress+')';
-      v.researchTrack.setAttribute('aria-valuenow',String(Math.floor(progress*100)));
-    }
-    if(exiting)renderObservationExit(v,i,exitAt,elapsed);else renderRetirement(v,i,elapsed);
-  }
-}
-
 const fundCard=document.getElementById('fund-card'),rankCard=document.getElementById('rank-card'),offerArea=document.getElementById('offer-area'),offerList=document.getElementById('offer-slots');
 const fundValue=document.getElementById('fund-value'),rankValue=document.getElementById('rank-value'),rankDelta=document.getElementById('rank-delta'),offerCount=document.getElementById('offer-count');
 const autoToggle=document.getElementById('auto-accept-toggle');
@@ -877,10 +601,10 @@ function renderSlot(v,slot,i,age,elapsed,m){
     el.setAttribute('aria-disabled',String(!allowed));el.setAttribute('aria-label',d.name+(allowed?' 수락':' 자금 부족'));
     setText(el.querySelector('.mission-name'),missionName(d,slot.mission));setText(el.querySelector('.mg-expire'),compactTime(slot.end-elapsed));
     setText(el.querySelector('.mg-duration'),d.instant?'즉시 완료':(d.kind==='facility'||((d.kind==='logistics'||d.commerce)&&slot.mission.duration>=86400))?formatMissionTime(slot.mission.duration):compactTime(slot.mission.duration));
-    const fare=el.querySelector('.mg-fare');fare.classList.toggle('mg-research-offer',d.kind==='research');setText(fare,d.kind==='research'?moneyText(slot.mission.cost):(slot.mission.cost||d.kind==='special'||d.recovery?moneyText(slot.mission.cost)+' → ':'')+moneyText(d.settlement(slot.mission)));
+    const fare=el.querySelector('.mg-fare');fare.classList.toggle('mg-research-offer',d.kind==='research');setText(fare,d.kind==='research'?moneyText(slot.mission.cost):(slot.mission.cost||d.recovery?moneyText(slot.mission.cost)+' → ':'')+moneyText(d.settlement(slot.mission)));
     el.querySelector('.mission-fill').style.transform='scaleX('+clamp((slot.end-elapsed)/OFFER_LIFE)+')';return;
   }
-  const progress=clamp((elapsed-slot.start)/(slot.end-slot.start)),stage=phase==='calculate'?(progress<.3?'임무 데이터 탐색':progress<.65?'임무 조건 계산':progress<.9?'데이터 구성':'수신 완료'):phase==='transfer'?(progress<.3?'임무 데이터 확인':progress<.55?'데이터 패키징':'홈 전송'):(progress<.3?'임무 유효기간 만료':progress<.55?'데이터 연결 해제':'데이터 분해');
+  const progress=clamp((elapsed-slot.start)/(slot.end-slot.start)),stage=phase==='calculate'?(progress<.3?'임무 데이터 탐색':progress<.65?'임무 조건 계산':progress<.9?'데이터 구성':'수신 완료'):phase==='transfer'?(progress<.3?'임무 데이터 확인':progress<.55?'데이터 패키징':'방치형 전송'):(progress<.3?'임무 유효기간 만료':progress<.55?'데이터 연결 해제':'데이터 분해');
   setText(el.querySelector('.mg-stage'),stage);setText(el.querySelector('.mg-fx-time'),phase==='calculate'&&slot.end-slot.start>GENERATE_DELAY?compactTime(slot.end-elapsed):Math.floor(progress*100)+'%');
   const seg=el.querySelectorAll('.mg-segments i');seg.forEach((e,j)=>{const c=j<Math.floor(progress*20)?'done':j===Math.floor(progress*20)?'live':'';if(e.className!==c)e.className=c});
 }
@@ -917,40 +641,13 @@ function canShowCompletion(a,elapsed,hidden,hiddenSince){
 function startCompletion(v,elapsed){
   const a=v.mission,d=missionDefinition(a.logic),research=d.kind==='research';
   const variant=fxVariant(state.epoch,a.id,'complete',a.end);
-  const special=d.kind==='special';
   v.completed=true;v.card.className='mission mg-complete';v.card.removeAttribute('data-research');
   v.card.dataset.fx=String(variant);
   v.card.style.setProperty('--c-offset',(-Math.max(0,elapsed-a.end))+'s');
-  v.card.innerHTML=completionMarkup(variant,research||special);
+  v.card.innerHTML=completionMarkup(variant,research);
   setText(v.card.querySelector('.mission-name'),missionName(d,a));
-  if(special){setText(v.card.querySelector('.mission-tag'),'경영');setText(v.card.querySelector('.mg-signal'),'MISSION COMPLETE');setText(v.card.querySelector('.mg-fx-title'),'임무 완료')}
-  setText(v.card.querySelector('.mg-fare'),special?'관전임무 폐기 시작':research?'연구 효과 적용 완료':'+'+moneyText(d.settlement(a)));
+  setText(v.card.querySelector('.mg-fare'),research?'연구 효과 적용 완료':'+'+moneyText(d.settlement(a)));
   v.fill=v.card.querySelector('.mission-fill');
-}
-function renderObservationCompletion(card,name,id,at,elapsed){
-  if(card.dataset.observationComplete!=='true'){
-    const variant=fxVariant(state.epoch,id,'observation-complete',at);
-    card.className='mission mg-complete';card.removeAttribute('data-phase');
-    card.dataset.observationComplete='true';card.dataset.fx=String(variant);
-    card.style.opacity='';card.style.setProperty('--c-offset',(-Math.max(0,elapsed-at))+'s');
-    card.innerHTML=completionMarkup(variant,true);
-    setText(card.querySelector('.mission-tag'),'관전');
-    setText(card.querySelector('.mission-name'),name);
-    setText(card.querySelector('.mg-signal'),'OBSERVATION COMPLETE');
-    setText(card.querySelector('.mg-fx-title'),'관전 종료');
-    setText(card.querySelector('.mg-fare'),'폐기 완료');
-  }
-  card.querySelector('.mission-fill').style.transform='scaleX('+clamp((elapsed-at)/COMPLETE_EFFECT)+')';
-}
-function renderObservationExit(v,i,at,elapsed){
-  const retired=state.retiredAt?.[i];
-  if((retired!=null&&retired+DAY<=at)||!canShowCompletion({end:at},elapsed,document.hidden,completionHiddenSince)){
-    if(v.shell)v.shell.remove();else v.card.remove();
-    return;
-  }
-  // A pre-existing retirement fade may be in progress. Replace it without reviving removed cards.
-  if(v.shell){if(!v.shell.isConnected)return;v.shell.before(v.card);v.shell.remove();v.shell=null}
-  if(v.card.isConnected)renderObservationCompletion(v.card,OBSERVATION[i].content,'observation-'+i,at,elapsed);
 }
 const activeViews=new Map();
 function renderActive(elapsed){
@@ -976,26 +673,12 @@ function renderActive(elapsed){
     setText(v.time,waiting?'대기 '+formatMissionTime(runStart-elapsed):formatMissionTime(a.end-elapsed));setText(v.fare,moneyText(typeof d.fare==='function'?d.fare(Math.min(a.duration,Math.max(0,Math.floor(elapsed-runStart)))):d.settlement(a)));v.fill.style.transform='scaleX('+clamp(waiting?(elapsed-a.start)/(runStart-a.start):(elapsed-runStart)/a.duration)+')';
   }
 }
-function sortHome(elapsed){
-  const active=[],retiring=[],locked=[],researchOnly=[];
-  views.forEach((v,i)=>{
-    const c=state.cards[i],r=state.retiredAt&&state.retiredAt[i],exitAt=observationExitAt(state,i);
-    if(exitAt!==null&&elapsed>=exitAt){
-      if(v.card.isConnected)active.push({end:exitAt,nodes:[v.card]});
-      if(!v.research.hidden)researchOnly.push(v.research);
-      return;
-    }
-    if(r!==null&&r!==undefined){if(v.shell&&v.shell.isConnected)retiring.push(v.shell);if(!v.research.hidden)researchOnly.push(v.research)}
-    else if(c)active.push({end:c.end,nodes:[v.card,...(!v.research.hidden?[v.research]:[])]});
-    else locked.push(v.card);
-  });
-  if(state.management)state.management.active.forEach(a=>{const v=activeViews.get(a.id);if(v)active.push({end:a.end,nodes:[v.card]})});
-  // Keep completed management cards in deadline order only until their effect ends.
-  for(const v of activeViews.values())if(v.completed)active.push({end:v.mission.end,nodes:[v.card]});
+function sortHome(){
+  const active=[];
+  if(state.management)state.management.active.forEach(a=>{const v=activeViews.get(a.id);if(v)active.push({end:a.end,card:v.card})});
+  for(const v of activeViews.values())if(v.completed)active.push({end:v.mission.end,card:v.card});
   active.sort((a,b)=>a.end-b.end);
-  const desired=[...(summaryShell.isConnected?[summaryShell]:[]),...active.flatMap(a=>a.nodes),...researchOnly,...retiring,...locked];
-  // Existing hidden research nodes need not move; only reorder when the visible order changes.
-  const visible=[...list.children].filter(el=>!el.hidden);
+  const desired=active.map(a=>a.card),visible=[...list.children];
   if(visible.length!==desired.length||visible.some((el,i)=>el!==desired[i]))desired.forEach(el=>list.append(el));
 }
 // Display order only: slot indices remain stable for acceptance, construction and saving.
@@ -1065,48 +748,26 @@ function renderManagement(elapsed){
   }
   renderActive(elapsed);sortHome(elapsed);
 }
-function renderRetirement(v,i,elapsed){
-  const at=state.retiredAt&&state.retiredAt[i];if(at===null||at===undefined)return;
-  const left=1-clamp((elapsed-at)/DAY);
-  if(left<=0){if(v.shell)v.shell.remove();else v.card.remove();return}
-  if(!v.shell){v.shell=document.createElement('div');v.shell.className='observation-retiring';v.card.before(v.shell);v.shell.append(v.card)}
-  const h=v.card.getBoundingClientRect().height;if(h>0)v.shell.style.height=h*left+'px';
-  v.shell.style.marginBottom=(-12*(1-left))+'px';v.card.style.opacity=String(left);
-  v.fill.style.transform='scaleX('+left+')';setText(v.time,formatMissionTime(DAY*left));
-}
-
 function update(){
   if(!state)return;
   const elapsed=Math.max(0,(performance.now()-startedAt)/1000),tick=Math.floor(elapsed);
   if(tick!==lastTick){
-    const first=lastTick<0;lastTick=tick;
-    const observed=advance(state,tick),managed=advanceManagement(state,tick),changed=observed||managed;
+    lastTick=tick;state.tick=tick;
+    const changed=advanceManagement(state,tick);
     updateClock();
-    if(first||changed)renderSummary();
     if(changed||tick%30===0)saveSession();
   }
-  renderCards(elapsed);
   renderManagement(elapsed);
   renderManagementNav(elapsed);
-  renderSummaryFade(elapsed);
 }
 function frame(){if(!state)return;update();window.requestAnimationFrame(frame)}
 function begin(saved){
   if(state)return;
   state=saved||fresh(Date.now());
   const elapsed=Math.max(state.tick,Math.floor((Date.now()-state.epoch)/1000),0);
-  migrateSummary(state,elapsed);
-  // Old saves contain only an aggregate, not a per-field history.
-  // Settle existing offline progress before beginning individual research tracking.
-  if(!state.fieldCounts){advance(state,elapsed);initResearch(state)}
-  // Settle time under the old rule until the update is first applied.
-  // Preserve every in-progress wait/run, and use new waits for subsequent transitions.
-  if(state.waitRule!==WAIT_RULE){advance(state,elapsed);state.waitRule=WAIT_RULE}
-  // Old saves settle existing observation progress before the new retirement rule takes effect.
-  if(!state.retiredAt){advance(state,elapsed);state.retiredAt=OBSERVATION.map(()=>null);retireWaiting(state,elapsed)}
   initManagement(state,elapsed);
   startedAt=performance.now()-elapsed*1000;
-  home.hidden=true;world.hidden=false;createCards();document.getElementById('clock').focus();
+  home.hidden=true;world.hidden=false;document.getElementById('clock').focus();
   update();saveSession();checkUpdate();
   // A tab-local flag survives reloads but normally disappears when the tab closes.
   try{sessionStorage.setItem(TAB_STARTED_KEY,'1')}catch(error){/* Manual entry remains available. */}
