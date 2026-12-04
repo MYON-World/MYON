@@ -456,7 +456,7 @@ function readSession(){
   try{
     const raw=localStorage.getItem(SAVE_KEY);
     if(raw===null)return null;
-    const saved=migrateSave(JSON.parse(raw));
+    const saved=migrateFixedSlots(migrateSave(JSON.parse(raw)));
     if(!validState(saved))throw Error('Invalid save');
     return saved;
   }catch(error){saveBlocked=true;showSaveError('저장 데이터를 읽을 수 없습니다. 덮어쓰지 않고 보존합니다.');return null}
@@ -685,7 +685,6 @@ function upgradeEffect(d,spec){
     const after=spec.stage===7?'즉시 수락':(7-spec.stage)*5+'분';
     return '자동수락 '+before+' → '+after;
   }
-  if(d.family==='expansion')return '임무 슬롯 '+spec.stage*10+'개 → '+(spec.stage+1)*10+'개';
   return '';
 }
 function renderUpgrades(elapsed){

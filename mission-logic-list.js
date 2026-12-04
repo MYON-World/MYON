@@ -82,18 +82,6 @@ const MISSION_LOGIC_LIST=Object.freeze([
     settlement(){return 0},
     complete(s,a){s.management.upgrades.auto=a.stage;if(a.stage===1)s.management.upgrades.autoEnabled=true}
   }),
-  Object.freeze({
-    id:'slot-expansion-research',name:'임무판 증설',kind:'research',family:'expansion',
-    eligible(s,t){return researchAvailable(s,this,t)},
-    create(rng,roll,s){const stage=s.management.upgrades.expansion+1;return {duration:7200,cost:stage*2000000,stage}},
-    settlement(){return 0},
-    complete(s,a,t){
-      const m=s.management;m.upgrades.expansion=a.stage;
-      const previous=m.slotBuildEnds[m.slotBuildEnds.length-1];
-      const start=Math.max(t,previous===null?m.constructionStart+BUILD_TOTAL:previous);
-      for(let i=1;i<=10;i++){m.slots.push(null);m.slotBuildEnds.push(start+i*BUILD_STEP)}
-    }
-  }),
   // Capital-free recovery contracts and repeatable instant reward.
   surveyContract('survey-market','시장 조사',600,1000),
   surveyContract('survey-traffic','교통량 조사',1800,3500),

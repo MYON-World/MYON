@@ -6,6 +6,27 @@ const moneyText=n=>Math.floor(n).toLocaleString('ko-KR')+' M';
 function makeManagement(start=null){
   return {constructionStart:start,grantPaid:0,grantLumpAt:null,balance:0,rank:1000,rankDelta:0,nextRank:null,slots:Array(10).fill(null),slotBuildEnds:Array(10).fill(null),upgrades:{auto:0,autoEnabled:false,expansion:0,availableAt:start},active:[],nextId:1};
 }
+// Retire expansion without resetting the save or touching accepted ordinary contracts.
+function migrateFixedSlots(s){
+  const m=s?.management;
+  if(!m||!Array.isArray(m.slots)||!Array.isArray(m.active))return s;
+  const removed='slot-expansion-research';
+  const cancelled=m.active.filter(a=>a?.logic===removed);
+  if(cancelled.length){
+    // Only unfinished, paid expansion research is cancelled and refunded once.
+    if(!Number.isSafeInteger(m.balance)||m.balance<0||cancelled.some(a=>!Number.isSafeInteger(a.cost)||a.cost<0))throw Error('Invalid retired research');
+    const balance=m.balance+cancelled.reduce((n,a)=>n+a.cost,0);
+    if(!Number.isSafeInteger(balance))throw Error('Invalid refunded balance');
+    m.balance=balance;
+    m.active=m.active.filter(a=>a?.logic!==removed);
+  }
+  m.slots=m.slots.slice(0,10).map(v=>v?.mission?.logic===removed
+    ?{phase:'calculate',start:s.tick,end:v.phase==='transfer'?Math.max(s.tick+1,v.next):s.tick+GENERATE_DELAY}
+    :v);
+  if(Array.isArray(m.slotBuildEnds))m.slotBuildEnds=m.slotBuildEnds.slice(0,10);
+  if(m.upgrades)m.upgrades.expansion=0; // Retain the old field for compatibility only.
+  return s;
+}
 function initManagement(s,elapsed){
   if(s.management===undefined)s.management=makeManagement(elapsed);
   const m=s.management;
@@ -223,10 +244,10 @@ function acceptManagement(s,i,t=s.tick){
 function validManagement(s){
   const m=s.management;if(m===undefined)return true;
   const n=v=>Number.isSafeInteger(v)&&v>=0, time=v=>n(v)&&v<=s.tick;
-  if(!m||!(m.constructionStart===null||time(m.constructionStart))||!n(m.grantPaid)||m.grantPaid>GRANT_TOTAL||!n(m.balance)||!n(m.rank)||m.rank<1||m.rank>1000||!Number.isSafeInteger(m.rankDelta)||Math.abs(m.rankDelta)>300||!(m.nextRank===null||n(m.nextRank)&&m.nextRank>s.tick)||!n(m.nextId)||m.nextId<1||!Array.isArray(m.slots)||m.slots.length<10||m.slots.length%10!==0||!Array.isArray(m.active))return false;
+  if(!m||!(m.constructionStart===null||time(m.constructionStart))||!n(m.grantPaid)||m.grantPaid>GRANT_TOTAL||!n(m.balance)||!n(m.rank)||m.rank<1||m.rank>1000||!Number.isSafeInteger(m.rankDelta)||Math.abs(m.rankDelta)>300||!(m.nextRank===null||n(m.nextRank)&&m.nextRank>s.tick)||!n(m.nextId)||m.nextId<1||!Array.isArray(m.slots)||m.slots.length!==10||!Array.isArray(m.active))return false;
   if(m.upgrades!==undefined){
     const u=m.upgrades;
-    if(!u||!n(u.auto)||u.auto>7||typeof u.autoEnabled!=='boolean'||(u.auto===0&&u.autoEnabled)||!n(u.expansion)||m.slots.length!==10+10*u.expansion||!(u.availableAt===null||n(u.availableAt))||!Array.isArray(m.slotBuildEnds)||m.slotBuildEnds.length!==m.slots.length||!m.slotBuildEnds.every((v,i)=>i<10?v===null:n(v)&&(i===10||v>=m.slotBuildEnds[i-1]+BUILD_STEP))||!(m.processedAt===undefined||time(m.processedAt)))return false;
+    if(!u||!n(u.auto)||u.auto>7||typeof u.autoEnabled!=='boolean'||(u.auto===0&&u.autoEnabled)||u.expansion!==0||!(u.availableAt===null||n(u.availableAt))||!Array.isArray(m.slotBuildEnds)||m.slotBuildEnds.length!==m.slots.length||!m.slotBuildEnds.every(v=>v===null)||!(m.processedAt===undefined||time(m.processedAt)))return false;
   }else if(m.slots.length!==10)return false;
   if(m.grantLumpAt!==undefined&&m.grantLumpAt!==null&&!time(m.grantLumpAt))return false;
   if(m.missionMixAt!==undefined&&!time(m.missionMixAt))return false;
