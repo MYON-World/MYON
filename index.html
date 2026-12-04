@@ -616,7 +616,7 @@ function fxMarkup(phase,variant=0){
 function renderSlot(v,slot,i,age,elapsed,m){
   const el=v.el,begin=slotReadyAt(m,i)-m.constructionStart-BUILD_STEP,p=clamp((age-begin)/BUILD_STEP);
   el.hidden=age<begin;if(el.hidden)return;
-  const phase=slot?slot.phase:'build',waiting=phase==='calculate'&&slot.end-elapsed>GENERATE_DELAY,key=phase+':'+(slot?slot.start:'')+(waiting?':wait':'');
+  const phase=slot?slot.phase:'build',key=phase+':'+(slot?slot.start:'');
   if(v.key!==key){
     const previous=v.phase;v.key=key;v.phase=phase;el.dataset.phase=phase;el.classList.remove('mg-arrival');el.classList.toggle('idle-mission-card',phase==='offer'&&slot.mission.logic==='idle-income');
     el.removeAttribute('role');el.removeAttribute('tabindex');el.removeAttribute('aria-disabled');el.removeAttribute('data-fx');
@@ -627,12 +627,9 @@ function renderSlot(v,slot,i,age,elapsed,m){
       if(missionDefinition(slot.mission.logic).scheduled){const row=document.createElement('div');row.className='mission-row mg-front mg-sub';row.textContent='출발 · '+departureText(slot.mission.departure);el.insertBefore(row,el.children[1])}
       el.setAttribute('role','button');el.tabIndex=0;
       if(previous==='calculate'&&elapsed-slot.start<2.4)el.classList.add('mg-arrival');
-    }else if(waiting){
-      el.innerHTML='<div class="mission-row mg-front"><span class="mission-name">임무 갱신 대기</span><span class="mg-sub mg-fx-time"></span></div><div class="mission-track mg-front"><div class="mission-fill"></div></div>';
     }else{
       const variant=fxVariant(state.epoch,i,phase,slot.start);el.dataset.fx=String(variant);
-      const fxStart=phase==='calculate'?Math.max(slot.start,slot.end-GENERATE_DELAY):slot.start;
-      el.style.setProperty('--fx-duration',(slot.end-fxStart)+'s');el.style.setProperty('--fx-offset',(-Math.max(0,elapsed-fxStart))+'s');
+      el.style.setProperty('--fx-duration',(slot.end-slot.start)+'s');el.style.setProperty('--fx-offset',(-Math.max(0,elapsed-slot.start))+'s');
       el.innerHTML=fxMarkup(phase,variant);
       if(phase==='transfer'&&variant===0){const packet=document.createElement('i');packet.className='mg-packet';el.append(packet)}
       if(phase==='purge'&&variant===0){for(let j=0;j<50;j++){const f=document.createElement('i');f.className='mg-fragment';f.style.left=(8+(j*37%84))+'%';f.style.top=(10+(j*19%80))+'%';f.style.setProperty('--dx',(j*29%220-110)+'px');f.style.setProperty('--dy',(j*47%160-80)+'px');el.append(f)}}
@@ -653,10 +650,8 @@ function renderSlot(v,slot,i,age,elapsed,m){
     const fare=el.querySelector('.mg-fare');fare.classList.toggle('mg-research-offer',d.kind==='research');setText(fare,d.kind==='research'?moneyText(slot.mission.cost):(slot.mission.cost||d.recovery?moneyText(slot.mission.cost)+' → ':'')+moneyText(d.settlement(slot.mission)));
     el.querySelector('.mission-fill').style.transform='scaleX('+clamp((slot.end-elapsed)/OFFER_LIFE)+')';return;
   }
-  if(waiting){const remaining=slot.end-GENERATE_DELAY-elapsed;setText(el.querySelector('.mg-fx-time'),compactTime(remaining));el.querySelector('.mission-fill').style.transform='scaleX('+clamp(remaining/Math.max(1,slot.end-GENERATE_DELAY-slot.start))+')';return}
-  const fxStart=phase==='calculate'?Math.max(slot.start,slot.end-GENERATE_DELAY):slot.start;
-  const progress=clamp((elapsed-fxStart)/(slot.end-fxStart)),stage=phase==='calculate'?(progress<.3?'임무 데이터 탐색':progress<.65?'임무 조건 계산':progress<.9?'데이터 구성':'수신 완료'):phase==='transfer'?(progress<.3?'임무 데이터 확인':progress<.55?'데이터 패키징':'방치형 전송'):(progress<.3?'임무 유효기간 만료':progress<.55?'데이터 연결 해제':'데이터 분해');
-  setText(el.querySelector('.mg-stage'),stage);setText(el.querySelector('.mg-fx-time'),Math.floor(progress*100)+'%');
+  const progress=clamp((elapsed-slot.start)/(slot.end-slot.start)),stage=phase==='calculate'?(progress<.3?'임무 데이터 탐색':progress<.65?'임무 조건 계산':progress<.9?'데이터 구성':'수신 완료'):phase==='transfer'?(progress<.3?'임무 데이터 확인':progress<.55?'데이터 패키징':'방치형 전송'):(progress<.3?'임무 유효기간 만료':progress<.55?'데이터 연결 해제':'데이터 분해');
+  setText(el.querySelector('.mg-stage'),stage);setText(el.querySelector('.mg-fx-time'),phase==='calculate'&&slot.end-slot.start>GENERATE_DELAY?compactTime(slot.end-elapsed):Math.floor(progress*100)+'%');
   const seg=el.querySelectorAll('.mg-segments i');seg.forEach((e,j)=>{const c=j<Math.floor(progress*20)?'done':j===Math.floor(progress*20)?'live':'';if(e.className!==c)e.className=c});
 }
 // Transient completion views: never persisted or settled again.
