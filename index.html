@@ -141,6 +141,8 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 /* Management-only styles. Existing observation card styling is unchanged. */
 .management-content,#offer-slots{display:flex;flex-direction:column;gap:12px}
 #fund-card{margin-bottom:12px}
+.idle-income{font-size:12px;color:#a3afc3}
+.idle-income-value{color:#81c995;font-weight:650;font-variant-numeric:tabular-nums}
 .idle-content{display:flex;flex-direction:column;gap:12px;min-width:0}
 .idle-section-title{font-size:15px;font-weight:700;margin:0 0 12px}
 .idle-upgrades{border-bottom:1px solid #263243;padding-bottom:12px}
@@ -355,7 +357,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 </main>
 <main id="world" class="world has-management-nav" hidden>
   <header><span class="brand">MYON</span><div id="clock" class="clock" tabindex="-1"><div id="clock-time" class="clock-time"></div><div id="clock-date" class="clock-date"></div></div></header>
-  <article id="fund-card" class="mission mg-build" hidden><div class="mg-build-fill"></div><div class="mission-row mg-front"><span class="mission-name">자금</span><span id="fund-value" class="mg-value">0%</span></div></article>
+  <article id="fund-card" class="mission mg-build" hidden><div class="mg-build-fill"></div><div class="mission-row mg-front"><span class="mission-name">자금</span><span id="fund-value" class="mg-value">0%</span></div><div id="idle-income-row" class="mission-row mg-front idle-income"><span>분당 수입</span><span id="idle-income-value" class="idle-income-value">+0 M</span></div></article>
   <section id="update-notice" class="update-notice" aria-label="게임 업데이트" hidden><span role="status">신규 업데이트 있음</span><button id="apply-update" class="mission-select" type="button">적용</button></section>
   <p id="save-error" class="save-error" role="alert" hidden></p>
 
@@ -489,6 +491,7 @@ function selectPage(page){
   if(currentPage===page)return true;
   currentPage=page;
   document.getElementById('idle-panel').hidden=page!=='home';
+  document.getElementById('idle-income-row').hidden=page!=='home';
   managementPanel.hidden=page!=='management';
   menuViews.forEach((button,i)=>{
     if((i===0?'home':'management')===page)button.setAttribute('aria-current','page');
@@ -508,6 +511,7 @@ function renderManagementNav(elapsed){
 const fundCard=document.getElementById('fund-card'),rankCard=document.getElementById('rank-card'),offerArea=document.getElementById('offer-area'),offerList=document.getElementById('offer-slots');
 const fundValue=document.getElementById('fund-value'),rankValue=document.getElementById('rank-value'),rankDelta=document.getElementById('rank-delta'),offerCount=document.getElementById('offer-count');
 const autoToggle=document.getElementById('auto-accept-toggle');
+const idleIncomeValue=document.getElementById('idle-income-value');
 autoToggle.addEventListener('click',()=>{
   update();const m=state.management;if(!m||!m.upgrades.auto)return;
   m.upgrades.autoEnabled=!m.upgrades.autoEnabled;
@@ -660,7 +664,7 @@ function startCompletion(v,elapsed){
   v.card.style.setProperty('--c-offset',(-Math.max(0,elapsed-a.end))+'s');
   v.card.innerHTML=completionMarkup(variant,research);
   setText(v.card.querySelector('.mission-name'),missionName(d,a));
-  setText(v.card.querySelector('.mg-fare'),research?'연구 효과 적용 완료':'+'+moneyText(d.settlement(a)));
+  setText(v.card.querySelector('.mg-fare'),research?'연구 효과 적용 완료':d.instant?'+'+moneyText(d.settlement(a)):a.finalPayment>0?'+'+moneyText(a.finalPayment):'정산 완료');
   v.fill=v.card.querySelector('.mission-fill');
 }
 const activeViews=new Map();
@@ -679,12 +683,12 @@ function renderActive(elapsed){
     let v=activeViews.get(a.id);const d=missionDefinition(a.logic);
     if(!v){
       const card=document.createElement('article');card.className='mission mg-running';
-      card.innerHTML='<div class="mission-row"><div class="mission-info"><span class="mission-tag">경영</span><span class="mission-name"></span></div><span class="mission-time"></span></div><div class="mission-row" style="justify-content:flex-end"><span class="mg-fare"></span></div><div class="mission-track"><div class="mission-fill"></div></div>';
+      card.innerHTML='<div class="mission-row"><div class="mission-info"><span class="mission-tag">경영</span><span class="mission-name"></span></div><span class="mission-time"></span></div><div class="mission-row"><span class="mg-sub">남은 정산금</span><span class="mg-fare"></span></div><div class="mission-track"><div class="mission-fill"></div></div>';
       if(d.scheduled){const row=document.createElement('div');row.className='mission-row mg-sub';row.textContent='출발 · '+departureText(a.departure);card.insertBefore(row,card.children[1])}
       card.querySelector('.mission-name').textContent=missionName(d,a);if(d.kind==='research'){card.dataset.research='true';card.querySelector('.mission-tag').textContent='연구';card.querySelector('.mg-fare').parentElement.hidden=true}list.append(card);v={card,time:card.querySelector('.mission-time'),fare:card.querySelector('.mg-fare'),fill:card.querySelector('.mission-fill'),mission:a,completed:false};activeViews.set(a.id,v);
     }
     const runStart=d.scheduled?a.departure:a.start,waiting=d.scheduled&&elapsed<runStart;
-    setText(v.time,waiting?'대기 '+formatMissionTime(runStart-elapsed):formatMissionTime(a.end-elapsed));setText(v.fare,moneyText(typeof d.fare==='function'?d.fare(Math.min(a.duration,Math.max(0,Math.floor(elapsed-runStart)))):d.settlement(a)));v.fill.style.transform='scaleX('+clamp(waiting?(elapsed-a.start)/(runStart-a.start):(elapsed-runStart)/a.duration)+')';
+    setText(v.time,waiting?'대기 '+formatMissionTime(runStart-elapsed):formatMissionTime(a.end-elapsed));setText(v.fare,moneyText(missionRemaining(a)));v.fill.style.transform='scaleX('+clamp(waiting?(elapsed-a.start)/(runStart-a.start):(elapsed-runStart)/a.duration)+')';
   }
 }
 function sortHome(){
@@ -750,6 +754,7 @@ function renderManagement(elapsed){
   if(m&&m.constructionStart!==null){
     const age=elapsed-m.constructionStart;
     buildCard(fundCard,clamp(age/BUILD_STEP),age>=0);renderFundValue(m,age,elapsed);
+    setText(idleIncomeValue,'+'+moneyText(minuteIncome(m,Math.floor(elapsed))));
     buildCard(rankCard,clamp((age-BUILD_STEP)/BUILD_STEP),age>=BUILD_STEP);
     const ready=age>=2*BUILD_STEP;setText(rankValue,ready?m.rank.toLocaleString('ko-KR')+'위':Math.floor(clamp((age-BUILD_STEP)/BUILD_STEP)*100)+'%');
     setText(rankDelta,ready?(m.rankDelta>0?'▲ '+m.rankDelta:m.rankDelta<0?'▼ '+Math.abs(m.rankDelta):'―'):'');rankDelta.style.color=m.rankDelta>0?'#81c995':m.rankDelta<0?'#ed9292':'#778393';

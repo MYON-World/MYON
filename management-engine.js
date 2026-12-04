@@ -19,6 +19,8 @@ function initManagement(s,elapsed){
   if(m.upgrades.availableAt===null)m.upgrades.availableAt=elapsed;
   if(m.missionMixAt===undefined)m.missionMixAt=elapsed;
   if(m.commerceAvailableAt===undefined)m.commerceAvailableAt=elapsed;
+  // Old active contracts have received no installments; preserve their full unpaid entitlement.
+  for(const a of m.active)if(a.paid===undefined)a.paid=0;
 }
 function grantAt(m,t){
   if(m.constructionStart===null)return 0;
@@ -28,7 +30,36 @@ function grantAt(m,t){
   if(m.grantLumpAt!=null&&t<m.grantLumpAt)return Math.floor(GRANT_TOTAL*clamp((t-ready)/GRANT_DURATION));
   return GRANT_TOTAL;
 }
-function fundAt(m,t){return m.balance+grantAt(m,t)-m.grantPaid}
+// Each contract pays a fixed whole-M installment every 60 elapsed run seconds.
+const missionRunStart=a=>missionDefinition(a.logic).scheduled?a.departure:a.start;
+const missionTotal=a=>missionDefinition(a.logic).settlement(a);
+function missionMinuteIncome(a){
+  if(a.duration<60)return 0;
+  const total=missionTotal(a);
+  return total<=Number.MAX_SAFE_INTEGER/60?Math.floor(total*60/a.duration):Number(BigInt(total)*60n/BigInt(a.duration));
+}
+function missionEarned(a,t){
+  if(t>=a.end)return missionTotal(a);
+  const minutes=Math.max(0,Math.floor((t-missionRunStart(a))/60));
+  return minutes?missionMinuteIncome(a)*minutes:0;
+}
+function missionRemaining(a){return Math.max(0,missionTotal(a)-(a.paid??0))}
+function missionIncomeDue(a,t){return Math.max(0,missionEarned(a,t)-(a.paid??0))}
+function pendingMissionIncome(m,t){return m.active.reduce((sum,a)=>sum+missionIncomeDue(a,t),0)}
+function minuteIncome(m,t){
+  return m.active.reduce((sum,a)=>sum+(t>=missionRunStart(a)&&t<a.end?missionMinuteIncome(a):0),0);
+}
+function creditMissionIncome(m,t){
+  let changed=false;
+  for(const a of m.active){
+    const delta=missionIncomeDue(a,t);
+    if(delta){a.paid=(a.paid??0)+delta;m.balance+=delta;changed=true}
+    // Transient: the card's completion animation must show only the final payment.
+    if(t===a.end&&a.finalPayment===undefined)a.finalPayment=delta;
+  }
+  return changed;
+}
+function fundAt(m,t){return m.balance+grantAt(m,t)-m.grantPaid+pendingMissionIncome(m,t)}
 function creditGrant(m,t){const n=grantAt(m,t);m.balance+=n-m.grantPaid;m.grantPaid=n}
 function rankStep(m,rng=randomInt,roll=Math.random){
   const before=m.rank,up=.35+.25*before/1000,hold=.25,choice=roll(),rare=roll()<.01;
@@ -52,11 +83,12 @@ function canAccept(s,i,t){
   const m=s.management,v=m.slots[i],d=v&&v.mission&&missionDefinition(v.mission.logic);
   return !!(v&&v.phase==='offer'&&t<v.end&&d&&(d.kind!=='research'||(v.mission.stage===m.upgrades[d.family]+1&&researchAvailable(s,d,t,i)))&&(!d.manualOnly||d.eligible(s,t,i))&&(!d.scheduled||t<v.mission.departure));
 }
-// Earliest affordable tick under the initial grant. Other credits are handled as events.
-function affordableAt(m,cost,from){
+// Project the monotone grant and installment income until the offer expires.
+ // Event replay re-evaluates affordability after every intervening economic event.
+function affordableAt(m,cost,from,end){
+  if(end<from)return Infinity;
   if(fundAt(m,from)>=cost)return from;
-  const end=Math.max(m.constructionStart+BUILD_STEP,m.grantLumpAt??0);
-  if(end<from||fundAt(m,end)<cost)return Infinity;
+  if(fundAt(m,end)<cost)return Infinity;
   let lo=from+1,hi=end;
   while(lo<hi){const mid=Math.floor((lo+hi)/2);if(fundAt(m,mid)>=cost)hi=mid;else lo=mid+1}
   return lo;
@@ -66,7 +98,7 @@ function nextAutoAt(s,i,cursor){
   if(delay===null||!v||v.phase!=='offer'||missionDefinition(v.mission.logic)?.manualOnly)return Infinity;
   const from=Math.max(cursor,v.start+delay);
   if(!canAccept(s,i,from))return Infinity;
-  const at=affordableAt(m,v.mission.cost,from);
+  const at=affordableAt(m,v.mission.cost,from,v.end-1);
   return at<v.end?at:Infinity;
 }
 // New offers use the player's liquid cash. Existing snapshots and pre-update replay are untouched.
@@ -140,10 +172,10 @@ function advanceManagement(s,t,rng=randomInt,roll=Math.random){
     m.slots.forEach((v,i)=>consider(v?v.end:slotReadyAt(m,i),'slot',i));
     m.slots.forEach((v,i)=>consider(nextAutoAt(s,i,cursor),'auto',i));
     if(!kind)break;
-    creditGrant(m,at);cursor=at;
+    creditGrant(m,at);creditMissionIncome(m,at);cursor=at;
     if(kind==='rank'){rankStep(m,rng,roll);m.nextRank+=3600}
     else if(kind==='complete'){
-      const a=m.active[index],d=missionDefinition(a.logic);if(d){m.balance+=d.settlement(a);if(d.complete)d.complete(s,a,at)}
+      const a=m.active[index],d=missionDefinition(a.logic);if(d&&d.complete)d.complete(s,a,at);
       m.active.splice(index,1);
     }else if(kind==='auto'){
       if(!acceptManagement(s,index,at))throw Error('Invalid automatic acceptance');
@@ -157,18 +189,18 @@ function advanceManagement(s,t,rng=randomInt,roll=Math.random){
     }
     changed=true;
   }
-  // Credit only at an event or the current tick, never double-pay the initial grant.
-  const paid=m.grantPaid;creditGrant(m,t);m.processedAt=t;return changed||m.grantPaid!==paid;
+  // Batch elapsed installments without a per-minute replay loop; persist every balance change.
+  const paid=m.grantPaid;creditGrant(m,t);const incomeChanged=creditMissionIncome(m,t);m.processedAt=t;return changed||m.grantPaid!==paid||incomeChanged;
 }
 function acceptManagement(s,i,t=s.tick){
   const m=s.management,v=m&&m.slots[i];
   if(!m||!canAccept(s,i,t))return false;
-  creditGrant(m,t);
+  creditGrant(m,t);creditMissionIncome(m,t);
   if(m.balance<v.mission.cost)return false;
   m.balance-=v.mission.cost;
   const d=missionDefinition(v.mission.logic),a={...v.mission,id:m.nextId++,start:t,end:(d.scheduled?v.mission.departure:t)+v.mission.duration};
   if(d.instant){m.balance+=d.settlement(a);recordInstantCompletion(m,a)}
-  else m.active.push(a);
+  else {a.paid=0;m.active.push(a)}
   m.slots[i]={phase:'transfer',start:t,end:t+TRANSFER_EFFECT,next:t+ACCEPT_DELAY,mission:v.mission};
   return true;
 }
@@ -184,5 +216,5 @@ function validManagement(s){
   if(m.missionMixAt!==undefined&&!time(m.missionMixAt))return false;
   if(m.commerceAvailableAt!==undefined&&!time(m.commerceAvailableAt))return false;
   const validMission=v=>{const d=v&&missionDefinition(v.logic);return !!d&&n(v.duration)&&(d.instant?v.duration===0:v.duration>0)&&n(v.cost)&&(!d.recovery||v.cost===0&&n(v.revenue)&&(d.instant?v.revenue>=100&&v.revenue<=100000000:v.revenue===d.create().revenue&&v.duration===d.create().duration))&&(d.kind!=='research'||n(v.stage)&&v.stage>0&&(d.maxStage===undefined||v.stage<=d.maxStage))&&(!d.commerce||v.cost===d.create().cost&&v.duration===d.create().duration&&v.revenue===d.create().revenue&&(!d.scheduled||validPassengerSchedule(s,v)))};
-  return m.slots.every(v=>v===null||(v&&['offer','calculate','purge','transfer'].includes(v.phase)&&time(v.start)&&n(v.end)&&v.end>s.tick&&v.end>v.start&&(v.phase==='calculate'||validMission(v.mission)&&(!missionDefinition(v.mission.logic).scheduled||v.phase!=='offer'||v.mission.dispatchAt===v.start))&&(v.phase!=='transfer'||n(v.next)&&v.next>v.end)))&&m.active.every(v=>validMission(v)&&!missionDefinition(v.logic).instant&&n(v.id)&&v.id<m.nextId&&time(v.start)&&v.end===(missionDefinition(v.logic).scheduled?v.departure:v.start)+v.duration&&(!missionDefinition(v.logic).scheduled||v.start>=v.dispatchAt&&v.start<v.dispatchAt+OFFER_LIFE&&v.start<v.departure)&&v.end>s.tick)&&new Set(m.active.map(v=>v.id)).size===m.active.length;
+  return m.slots.every(v=>v===null||(v&&['offer','calculate','purge','transfer'].includes(v.phase)&&time(v.start)&&n(v.end)&&v.end>s.tick&&v.end>v.start&&(v.phase==='calculate'||validMission(v.mission)&&(!missionDefinition(v.mission.logic).scheduled||v.phase!=='offer'||v.mission.dispatchAt===v.start))&&(v.phase!=='transfer'||n(v.next)&&v.next>v.end)))&&m.active.every(v=>validMission(v)&&!missionDefinition(v.logic).instant&&(v.paid===undefined||(n(v.paid)&&v.paid<=missionEarned(v,s.tick)))&&n(v.id)&&v.id<m.nextId&&time(v.start)&&v.end===(missionDefinition(v.logic).scheduled?v.departure:v.start)+v.duration&&(!missionDefinition(v.logic).scheduled||v.start>=v.dispatchAt&&v.start<v.dispatchAt+OFFER_LIFE&&v.start<v.departure)&&v.end>s.tick)&&new Set(m.active.map(v=>v.id)).size===m.active.length;
 }

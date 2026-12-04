@@ -20,7 +20,7 @@ function fixedCostCandidate(d,s,lo,hi,rng,roll){
   const spec=d.create(rng,roll,s);
   return spec.cost>=lo&&spec.cost<=hi?spec:null;
 }
-// Facility contracts: material costs at acceptance, contract payment at completion.
+// Facility contracts: material costs at acceptance, installments during operation.
 // Each generated contract snapshots all three economic terms; no owned-facility system.
 function facilityContract(id,name,baseCost,hours,baseRevenue){
   const baseDuration=hours*3600;
