@@ -60,21 +60,7 @@ function commerceContract(kind,id,name,duration,cost,revenue,scheduled=false){
 }
 const REWARD_BANDS=Object.freeze([[100,1000,500],[1001,10000,300],[10001,100000,150],[100001,1000000,40],[1000001,10000000,9],[10000001,100000000,1]]);
 const MISSION_LOGIC_LIST=Object.freeze([
-  Object.freeze({
-    id:'taxi-transport',name:'택시 운송',
-    longChance:0.01,
-    // Fuel: 10 km/L, 1,700 M/L, 50 km/h. Round up to whole M.
-    fuelCost(duration){return Math.ceil(duration*85/36)},
-    create(rng,roll){const duration=roll()<this.longChance?7200:rng(240,1800);return {duration,cost:this.fuelCost(duration)}},
-    createInRange(lo,hi,rng,roll){
-      const duration=rangedParameter([[240,1800,.99],[7200,7200,.01]],x=>this.fuelCost(x),lo,hi,rng,roll);
-      return duration===null?null:{duration,cost:this.fuelCost(duration)};
-    },
-    // 50 km/h; 1.6 km base, 100 M per completed 100 m; integer ticks.
-    fare(elapsed){return 4800+100*Math.max(0,Math.floor((Math.max(0,Math.floor(elapsed))*5-576)/36))},
-    settlement(m){return this.fare(m.duration)}
-  }),
-  // Two designated board slots generate this unnamed, free-to-accept idle contract.
+  // All newly generated ordinary missions use this free-to-accept idle contract.
   Object.freeze({
     id:'idle-income',name:'자원 탐사',kind:'idle',
     create(rng,roll,s){
@@ -100,6 +86,33 @@ const MISSION_LOGIC_LIST=Object.freeze([
     create(rng,roll,s){const stage=s.management.upgrades.auto+1;return {duration:86400,cost:stage*1000000,stage}},
     settlement(){return 0},
     complete(s,a){s.management.upgrades.auto=a.stage;if(a.stage===1)s.management.upgrades.autoEnabled=true}
+  }),
+  Object.freeze({
+    id:'mission-refresh-research',name:'임무 갱신',kind:'research',family:'refresh',maxStage:10,
+    eligible(s,t){return researchAvailable(s,this,t)},
+    create(rng,roll,s){
+      const stage=(s.management.upgrades.refresh??0)+1;
+      return {stage,duration:stage*600,cost:100000*2**(stage-1)};
+    },
+    settlement(){return 0},
+    complete(s,a){s.management.upgrades.refresh=a.stage}
+  })
+]);
+// Retired definitions are retained only for settlement, acceptance and validation of saved missions.
+const LEGACY_MISSION_LOGIC_LIST=Object.freeze([
+  Object.freeze({
+    id:'taxi-transport',name:'택시 운송',
+    longChance:0.01,
+    // Fuel: 10 km/L, 1,700 M/L, 50 km/h. Round up to whole M.
+    fuelCost(duration){return Math.ceil(duration*85/36)},
+    create(rng,roll){const duration=roll()<this.longChance?7200:rng(240,1800);return {duration,cost:this.fuelCost(duration)}},
+    createInRange(lo,hi,rng,roll){
+      const duration=rangedParameter([[240,1800,.99],[7200,7200,.01]],x=>this.fuelCost(x),lo,hi,rng,roll);
+      return duration===null?null:{duration,cost:this.fuelCost(duration)};
+    },
+    // 50 km/h; 1.6 km base, 100 M per completed 100 m; integer ticks.
+    fare(elapsed){return 4800+100*Math.max(0,Math.floor((Math.max(0,Math.floor(elapsed))*5-576)/36))},
+    settlement(m){return this.fare(m.duration)}
   }),
   // Capital-free recovery contracts and repeatable instant reward.
   surveyContract('survey-market','시장 조사',600,1000),
@@ -159,5 +172,5 @@ const MISSION_LOGIC_LIST=Object.freeze([
   logisticsContract('logistics-heavy-freight','대형 화물운송',250000,12,700000),
   logisticsContract('logistics-special-freight','특수 화물운송',500000,24,1500000)
 ]);
-const missionDefinition=id=>MISSION_LOGIC_LIST.find(m=>m.id===id);
+const missionDefinition=id=>MISSION_LOGIC_LIST.find(m=>m.id===id)||LEGACY_MISSION_LOGIC_LIST.find(m=>m.id===id);
 const missionName=(d,m)=>d.name+(d.kind==='research'?' '+m.stage+'단계':'');
