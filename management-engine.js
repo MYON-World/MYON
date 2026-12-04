@@ -30,7 +30,7 @@ function grantAt(m,t){
   if(m.grantLumpAt!=null&&t<m.grantLumpAt)return Math.floor(GRANT_TOTAL*clamp((t-ready)/GRANT_DURATION));
   return GRANT_TOTAL;
 }
-// Each contract pays a fixed whole-M installment every 60 elapsed run seconds.
+// Pay at each remaining-time minute boundary (00 seconds), not at acceptance.
 const missionRunStart=a=>missionDefinition(a.logic).scheduled?a.departure:a.start;
 const missionTotal=a=>missionDefinition(a.logic).settlement(a);
 function missionMinuteIncome(a){
@@ -40,8 +40,10 @@ function missionMinuteIncome(a){
 }
 function missionEarned(a,t){
   if(t>=a.end)return missionTotal(a);
-  const minutes=Math.max(0,Math.floor((t-missionRunStart(a))/60));
-  return minutes?missionMinuteIncome(a)*minutes:0;
+  if(t<=missionRunStart(a))return 0;
+  const remaining=Math.max(0,a.end-t);
+  const minutes=Math.max(0,Math.ceil(a.duration/60)-Math.ceil(remaining/60));
+  return Math.min(missionTotal(a),missionMinuteIncome(a)*minutes);
 }
 function missionRemaining(a){return Math.max(0,missionTotal(a)-(a.paid??0))}
 function missionIncomeDue(a,t){return Math.max(0,missionEarned(a,t)-(a.paid??0))}

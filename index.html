@@ -380,8 +380,8 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
     <button id="menu-management" class="construction-menu" type="button" data-complete="true" aria-label="경영"><span class="construction-label"><span class="construction-text">경영</span><span class="development-tag" hidden>개발 중</span></span></button>
   </nav>
 </main>
-<script src="mission-logic-list.js"></script>
-<script src="management-engine.js"></script>
+<script src="mission-logic-list.js?v=__MYON_BUILD_REVISION__"></script>
+<script src="management-engine.js?v=__MYON_BUILD_REVISION__"></script>
 <script>
 'use strict';
 const home=document.getElementById('home'),world=document.getElementById('world'),start=document.getElementById('start'),list=document.getElementById('missions');
@@ -688,7 +688,8 @@ function renderActive(elapsed){
       card.querySelector('.mission-name').textContent=missionName(d,a);if(d.kind==='research'){card.dataset.research='true';card.querySelector('.mission-tag').textContent='연구';card.querySelector('.mg-fare').parentElement.hidden=true}list.append(card);v={card,time:card.querySelector('.mission-time'),fare:card.querySelector('.mg-fare'),fill:card.querySelector('.mission-fill'),mission:a,completed:false};activeViews.set(a.id,v);
     }
     const runStart=d.scheduled?a.departure:a.start,waiting=d.scheduled&&elapsed<runStart;
-    setText(v.time,waiting?'대기 '+formatMissionTime(runStart-elapsed):formatMissionTime(a.end-elapsed));setText(v.fare,moneyText(missionRemaining(a)));v.fill.style.transform='scaleX('+clamp(waiting?(elapsed-a.start)/(runStart-a.start):(elapsed-runStart)/a.duration)+')';
+    const remainingTime=waiting?runStart-state.tick:a.end-state.tick;
+    setText(v.time,(waiting?'대기 ':'')+formatMissionTime(remainingTime));setText(v.fare,moneyText(missionRemaining(a)));v.fill.style.transform='scaleX('+clamp(waiting?(elapsed-a.start)/(runStart-a.start):(elapsed-runStart)/a.duration)+')';
   }
 }
 function sortHome(){
@@ -754,7 +755,7 @@ function renderManagement(elapsed){
   if(m&&m.constructionStart!==null){
     const age=elapsed-m.constructionStart;
     buildCard(fundCard,clamp(age/BUILD_STEP),age>=0);renderFundValue(m,age,elapsed);
-    setText(idleIncomeValue,'+'+moneyText(minuteIncome(m,Math.floor(elapsed))));
+    setText(idleIncomeValue,'+'+moneyText(minuteIncome(m,state.tick)));
     buildCard(rankCard,clamp((age-BUILD_STEP)/BUILD_STEP),age>=BUILD_STEP);
     const ready=age>=2*BUILD_STEP;setText(rankValue,ready?m.rank.toLocaleString('ko-KR')+'위':Math.floor(clamp((age-BUILD_STEP)/BUILD_STEP)*100)+'%');
     setText(rankDelta,ready?(m.rankDelta>0?'▲ '+m.rankDelta:m.rankDelta<0?'▼ '+Math.abs(m.rankDelta):'―'):'');rankDelta.style.color=m.rankDelta>0?'#81c995':m.rankDelta<0?'#ed9292':'#778393';
