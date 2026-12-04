@@ -21,6 +21,8 @@ function initManagement(s,elapsed){
   if(m.commerceAvailableAt===undefined)m.commerceAvailableAt=elapsed;
   // Old active contracts have received no installments; preserve their full unpaid entitlement.
   for(const a of m.active)if(a.paid===undefined)a.paid=0;
+  // Move unaccepted legacy research offers out of the mission board. Keep accepted research and transfer deadlines.
+  m.slots=m.slots.map(v=>v?.phase==='offer'&&missionDefinition(v.mission.logic)?.kind==='research'?{phase:'calculate',start:s.tick,end:s.tick+GENERATE_DELAY}:v);
 }
 function grantAt(m,t){
   if(m.constructionStart===null)return 0;
@@ -79,11 +81,23 @@ function researchAvailable(s,d,t,exclude=-1){
   return !!u&&t>=u.availableAt&&(d.maxStage===undefined||u[d.family]<d.maxStage)&&
     !m.active.some(a=>a.logic===d.id)&&!m.slots.some((v,i)=>i!==exclude&&v&&v.phase==='offer'&&v.mission.logic===d.id);
 }
-function eligibleDefinitions(s,t){return MISSION_LOGIC_LIST.filter(d=>(!d.newMix||t>=(s.management.missionMixAt??0))&&(!d.commerce||t>=(s.management.commerceAvailableAt??0))&&(!d.eligible||d.eligible(s,t)))}
+function eligibleDefinitions(s,t){return MISSION_LOGIC_LIST.filter(d=>d.kind!=='research'&&(!d.newMix||t>=(s.management.missionMixAt??0))&&(!d.commerce||t>=(s.management.commerceAvailableAt??0))&&(!d.eligible||d.eligible(s,t)))}
+function nextUpgrade(s,d,t){
+  if(d?.kind!=='research'||!researchAvailable(s,d,t))return null;
+  return {logic:d.id,...d.create(randomInt,Math.random,s)};
+}
+function startUpgrade(s,id,t=s.tick){
+  const m=s.management,d=missionDefinition(id),spec=nextUpgrade(s,d,t);
+  if(!spec||fundAt(m,t)<spec.cost)return false;
+  creditGrant(m,t);creditMissionIncome(m,t);
+  m.balance-=spec.cost;
+  m.active.push({...spec,id:m.nextId++,start:t,end:t+spec.duration,paid:0});
+  return true;
+}
 function autoDelay(m){return m.upgrades&&m.upgrades.autoEnabled&&m.upgrades.auto>0?(7-m.upgrades.auto)*300:null}
 function canAccept(s,i,t){
   const m=s.management,v=m.slots[i],d=v&&v.mission&&missionDefinition(v.mission.logic);
-  return !!(v&&v.phase==='offer'&&t<v.end&&d&&(d.kind!=='research'||(v.mission.stage===m.upgrades[d.family]+1&&researchAvailable(s,d,t,i)))&&(!d.manualOnly||d.eligible(s,t,i))&&(!d.scheduled||t<v.mission.departure));
+  return !!(v&&v.phase==='offer'&&t<v.end&&d&&d.kind!=='research'&&(!d.manualOnly||d.eligible(s,t,i))&&(!d.scheduled||t<v.mission.departure));
 }
 // Project the monotone grant and installment income until the offer expires.
  // Event replay re-evaluates affordability after every intervening economic event.

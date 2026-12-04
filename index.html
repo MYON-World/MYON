@@ -148,6 +148,11 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 .idle-upgrades{border-bottom:1px solid #263243;padding-bottom:12px}
 .idle-upgrades .idle-section-title{margin-bottom:0}
 #idle-upgrades:not(:empty){margin-top:12px}
+.idle-upgrade-card{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;border-color:#365a6d}
+.idle-upgrade-card:disabled{cursor:default;border-color:#263243}
+.idle-upgrade-card[data-running="true"]{border-color:#365a6d}
+.idle-upgrade-card:focus-visible{outline:2px solid #91def4}
+.idle-upgrade-cost{color:#ed9292;font-variant-numeric:tabular-nums;font-weight:650}
 #idle-panel #offer-area:not([hidden]){margin-bottom:12px}
 .idle-running-title{font-size:14px}
 .mg-build,.mg-slot{position:relative;overflow:hidden;isolation:isolate}
@@ -671,9 +676,51 @@ function startCompletion(v,elapsed){
   setText(v.card.querySelector('.mg-fare'),research?'연구 효과 적용 완료':d.instant?'+'+moneyText(d.settlement(a)):a.finalPayment>0?'+'+moneyText(a.finalPayment):'정산 완료');
   v.fill=v.card.querySelector('.mission-fill');
 }
+const upgradeList=document.getElementById('idle-upgrades');
+const upgradeViews=new Map();
+const researchDefs=MISSION_LOGIC_LIST.filter(d=>d.kind==='research');
+function upgradeEffect(d,spec){
+  if(d.family==='auto'){
+    const before=spec.stage===1?'수동 수락':(8-spec.stage)*5+'분';
+    const after=spec.stage===7?'즉시 수락':(7-spec.stage)*5+'분';
+    return '자동수락 '+before+' → '+after;
+  }
+  if(d.family==='expansion')return '임무 슬롯 '+spec.stage*10+'개 → '+(spec.stage+1)*10+'개';
+  return '';
+}
+function renderUpgrades(elapsed){
+  const m=state.management;if(!m)return;
+  for(const d of researchDefs){
+    const running=m.active.find(a=>a.logic===d.id);
+    const spec=running||nextUpgrade(state,d,state.tick);
+    let v=upgradeViews.get(d.id);
+    if(!spec){if(v){v.el.remove();upgradeViews.delete(d.id)}continue}
+    if(!v){
+      const el=document.createElement('button');el.type='button';el.className='mission idle-upgrade-card';
+      el.innerHTML='<span class="mission-row"><span class="mission-name"></span><span class="mission-time"></span></span><span class="mg-sub idle-upgrade-effect"></span><span class="mission-row" style="justify-content:flex-end"><span class="idle-upgrade-cost"></span></span><span class="mission-track"><span class="mission-fill" style="display:block"></span></span>';
+      el.addEventListener('click',()=>{
+        update();const m=state.management,spec=nextUpgrade(state,d,state.tick);
+        if(spec&&canAffordDisplayed(m,spec.cost,state.tick)&&startUpgrade(state,d.id)){saveSession();renderManagement(state.tick)}
+      });
+      v={el,name:el.querySelector('.mission-name'),time:el.querySelector('.mission-time'),effect:el.querySelector('.idle-upgrade-effect'),cost:el.querySelector('.idle-upgrade-cost'),fill:el.querySelector('.mission-fill')};
+      const later=researchDefs.slice(researchDefs.indexOf(d)+1).map(x=>upgradeViews.get(x.id)).find(Boolean);
+      upgradeList.insertBefore(el,later?.el||null);upgradeViews.set(d.id,v);
+    }
+    const allowed=!running&&canAffordDisplayed(m,spec.cost,state.tick);
+    v.el.disabled=!allowed;v.el.dataset.running=String(!!running);
+    setText(v.name,d.name+' Lv.'+spec.stage);
+    setText(v.time,running?formatMissionTime(running.end-state.tick):formatMissionTime(spec.duration));
+    setText(v.effect,upgradeEffect(d,spec));
+    setText(v.cost,running?'연구 중':moneyText(spec.cost));
+    v.cost.style.color=running?'#91def4':'';
+    v.fill.parentElement.hidden=!running;
+    if(running)v.fill.style.transform='scaleX('+clamp((elapsed-running.start)/running.duration)+')';
+    v.el.setAttribute('aria-label',v.name.textContent+(running?' 연구 중':allowed?' 연구 시작':' 자금 부족'));
+  }
+}
 const activeViews=new Map();
 function renderActive(elapsed){
-  const active=state.management?state.management.active:[],ids=new Set(active.map(a=>a.id));
+  const active=state.management?state.management.active.filter(a=>missionDefinition(a.logic).kind!=='research'):[],ids=new Set(active.map(a=>a.id));
   if(state.management)for(const a of takeInstantCompletions(state.management)){
     if(!canShowCompletion(a,elapsed,document.hidden,completionHiddenSince))continue;
     const card=document.createElement('article'),v={card,mission:a,completed:false};list.append(card);activeViews.set(a.id,v);startCompletion(v,elapsed);
@@ -770,7 +817,7 @@ function renderManagement(elapsed){
     slotViews.forEach((v,i)=>renderSlot(v,m.slots[i],i,age,elapsed,m));
     sortOfferViews(m,Math.floor(elapsed));
   }
-  renderActive(elapsed);sortHome(elapsed);
+  renderUpgrades(elapsed);renderActive(elapsed);sortHome(elapsed);
 }
 function update(){
   if(!state)return;
