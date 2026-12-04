@@ -148,6 +148,8 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 .idle-upgrades{border-bottom:1px solid #263243;padding-bottom:12px}
 .idle-upgrades .idle-section-title{margin-bottom:0}
 #idle-upgrades:not(:empty){margin-top:12px}
+#idle-panel #offer-area:not([hidden]){margin-bottom:12px}
+.idle-running-title{font-size:14px}
 .mg-build,.mg-slot{position:relative;overflow:hidden;isolation:isolate}
 .mg-build-fill{position:absolute;inset:0;background:#26394a;transform-origin:top;transform:scaleY(0);pointer-events:none}
 .mg-front{position:relative;z-index:1}
@@ -368,16 +370,17 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
     </section>
     <section aria-labelledby="idle-mission-title">
       <h2 id="idle-mission-title" class="idle-section-title">임무</h2>
+      <div id="offer-area" hidden><div class="mission-row mg-section"><span class="mission-name">진행 가능 임무</span><div class="mg-offer-controls"><button id="auto-accept-toggle" class="mission-select" type="button" hidden></button><span id="offer-count">0 / 10</span></div></div><div id="offer-slots"></div></div>
+      <h3 class="idle-section-title idle-running-title">진행 임무</h3>
       <div id="missions" class="missions" aria-label="진행 임무"></div>
     </section>
   </section>
   <section id="management-panel" class="management-content" aria-label="경영" hidden>
     <article id="rank-card" class="mission mg-build" hidden><div class="mg-build-fill"></div><div class="mg-rank mg-front"><span class="mission-name">순위</span><span id="rank-delta"></span><span id="rank-value" class="mg-value">0%</span></div></article>
-    <div id="offer-area" hidden><div class="mission-row mg-section"><span class="mission-name">진행 가능 임무</span><div class="mg-offer-controls"><button id="auto-accept-toggle" class="mission-select" type="button" hidden></button><span id="offer-count">0 / 10</span></div></div><div id="offer-slots"></div></div>
   </section>
   <nav id="management-nav" class="management-nav" aria-label="하단 메뉴">
     <button id="menu-home" class="construction-menu" type="button" data-complete="true" aria-current="page" aria-label="방치형"><span class="construction-label"><span class="construction-text">방치형</span></span></button>
-    <button id="menu-management" class="construction-menu" type="button" data-complete="true" aria-label="경영"><span class="construction-label"><span class="construction-text">경영</span><span class="development-tag" hidden>개발 중</span></span></button>
+    <button id="menu-management" class="construction-menu" type="button" data-complete="true" aria-label="경영 잠김" disabled><span class="construction-label"><svg class="lock-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg><span class="construction-text">경영</span><span class="development-tag" hidden>개발 중</span></span></button>
   </nav>
 </main>
 <script src="mission-logic-list.js?v=__MYON_BUILD_REVISION__"></script>
@@ -487,7 +490,7 @@ let currentPage='home'; // Retain the internal page ID for update-resume compati
 const menuViews=['menu-home','menu-management'].map(id=>document.getElementById(id));
 const developmentTag=menuViews[1].querySelector('.development-tag');
 function selectPage(page){
-  if(!['home','management'].includes(page))return false;
+  if(!['home','management'].includes(page)||page==='management'&&menuViews[1].disabled)return false;
   if(currentPage===page)return true;
   currentPage=page;
   document.getElementById('idle-panel').hidden=page!=='home';
@@ -503,6 +506,7 @@ function selectPage(page){
 menuViews[0].addEventListener('click',()=>selectPage('home'));
 menuViews[1].addEventListener('click',()=>selectPage('management'));
 function renderManagementNav(elapsed){
+  if(menuViews[1].disabled){developmentTag.hidden=true;menuViews[1].setAttribute('aria-label','경영 잠김');return}
   const m=state.management;
   const finished=m&&m.constructionStart!==null&&elapsed>=m.constructionStart+BUILD_TOTAL;
   developmentTag.hidden=!!finished;
