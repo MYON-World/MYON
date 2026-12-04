@@ -1,6 +1,6 @@
 'use strict';
 // Persistent management state. No direct dependency between individual mission definitions.
-const BUILD_STEP=7200,BUILD_TOTAL=86400,GRANT_TOTAL=10000000,GRANT_DURATION=86400;
+const BUILD_STEP=7200,BUILD_TOTAL=86400,GRANT_TOTAL=10000000; // Historical grant limit, for save validation only.
 const OFFER_LIFE=3600,ACCEPT_DELAY=600,GENERATE_DELAY=5,TRANSFER_EFFECT=5,PURGE_EFFECT=5;
 // Keep ordinary saves numeric; store larger integers as decimal strings for JSON compatibility.
 const MAX_MONEY=BigInt(Number.MAX_SAFE_INTEGER);
@@ -42,8 +42,7 @@ function initManagement(s,elapsed){
   const m=s.management;
   if(m.constructionStart===null)m.constructionStart=elapsed;
   if(m.processedAt===undefined)m.processedAt=s.tick;
-  // Existing saves keep historical credits until the update; pay only the outstanding remainder then.
-  if(m.grantLumpAt===undefined)m.grantLumpAt=m.constructionStart!==null&&elapsed>=m.constructionStart+BUILD_STEP?elapsed:null;
+  // Preserve already credited historical grants; no further grant payments are made.
   // Additive migration: preserve all existing management data and begin new research at update.
   if(m.upgrades===undefined)m.upgrades={auto:0,autoEnabled:false,expansion:0,rate:0,refresh:0,availableAt:elapsed};
   if(m.slotBuildEnds===undefined)m.slotBuildEnds=Array(10).fill(null);
@@ -56,14 +55,6 @@ function initManagement(s,elapsed){
   for(const a of m.active)if(a.paid===undefined)a.paid=0;
   // Move unaccepted legacy research offers out of the mission board. Keep accepted research and transfer deadlines.
   m.slots=m.slots.map(v=>v?.phase==='offer'&&missionDefinition(v.mission.logic)?.kind==='research'?{phase:'calculate',start:s.tick,end:s.tick+GENERATE_DELAY}:v);
-}
-function grantAt(m,t){
-  if(m.constructionStart===null)return 0;
-  const ready=m.constructionStart+BUILD_STEP;
-  if(t<ready)return 0;
-  // Historical split payments are replayed only for the pre-update portion of migrated saves.
-  if(m.grantLumpAt!=null&&t<m.grantLumpAt)return Math.floor(GRANT_TOTAL*clamp((t-ready)/GRANT_DURATION));
-  return GRANT_TOTAL;
 }
 // Pay at each remaining-time minute boundary (00 seconds), not at acceptance.
 const missionRunStart=a=>missionDefinition(a.logic).scheduled?a.departure:a.start;
@@ -97,8 +88,7 @@ function creditMissionIncome(m,t){
   }
   return changed;
 }
-function fundAt(m,t){return addMoney(addMoney(m.balance,grantAt(m,t)-m.grantPaid),pendingMissionIncome(m,t))}
-function creditGrant(m,t){const n=grantAt(m,t);m.balance=addMoney(m.balance,n-m.grantPaid);m.grantPaid=n}
+function fundAt(m,t){return addMoney(m.balance,pendingMissionIncome(m,t))}
 function rankStep(m,rng=randomInt,roll=Math.random){
   const before=m.rank,up=.35+.25*before/1000,hold=.25,choice=roll(),rare=roll()<.01;
   let delta=0;
@@ -122,7 +112,7 @@ function nextUpgrade(s,d,t){
 function startUpgrade(s,id,t=s.tick){
   const m=s.management,d=missionDefinition(id),spec=nextUpgrade(s,d,t);
   if(!spec||!geMoney(fundAt(m,t),spec.cost))return false;
-  creditGrant(m,t);creditMissionIncome(m,t);
+  creditMissionIncome(m,t);
   m.balance=subMoney(m.balance,spec.cost);
   m.active.push({...spec,id:m.nextId++,start:t,end:t+spec.duration,paid:0});
   return true;
@@ -132,7 +122,7 @@ function canAccept(s,i,t){
   const m=s.management,v=m.slots[i],d=v&&v.mission&&missionDefinition(v.mission.logic);
   return !!(v&&v.phase==='offer'&&t<v.end&&d&&d.kind!=='research'&&(!d.manualOnly||d.eligible(s,t,i))&&(!d.scheduled||t<v.mission.departure));
 }
-// Project the monotone grant and installment income until the offer expires.
+// Project monotone installment income until the offer expires.
  // Event replay re-evaluates affordability after every intervening economic event.
 function affordableAt(m,cost,from,end){
   if(end<from)return Infinity;
@@ -185,7 +175,7 @@ function advanceManagement(s,t,rng=randomInt,roll=Math.random){
     m.slots.forEach((v,i)=>consider(v?v.end:slotReadyAt(m,i),'slot',i));
     m.slots.forEach((v,i)=>consider(nextAutoAt(s,i,cursor),'auto',i));
     if(!kind)break;
-    creditGrant(m,at);creditMissionIncome(m,at);cursor=at;
+    creditMissionIncome(m,at);cursor=at;
     if(kind==='rank'){rankStep(m,rng,roll);m.nextRank+=3600}
     else if(kind==='complete'){
       const a=m.active[index],d=missionDefinition(a.logic);if(d&&d.complete)d.complete(s,a,at);
@@ -203,12 +193,12 @@ function advanceManagement(s,t,rng=randomInt,roll=Math.random){
     changed=true;
   }
   // Batch elapsed installments without a per-minute replay loop; persist every balance change.
-  const paid=m.grantPaid;creditGrant(m,t);const incomeChanged=creditMissionIncome(m,t);m.processedAt=t;return changed||m.grantPaid!==paid||incomeChanged;
+  const incomeChanged=creditMissionIncome(m,t);m.processedAt=t;return changed||incomeChanged;
 }
 function acceptManagement(s,i,t=s.tick){
   const m=s.management,v=m&&m.slots[i];
   if(!m||!canAccept(s,i,t))return false;
-  creditGrant(m,t);creditMissionIncome(m,t);
+  creditMissionIncome(m,t);
   if(!geMoney(m.balance,v.mission.cost))return false;
   m.balance=subMoney(m.balance,v.mission.cost);
   const d=missionDefinition(v.mission.logic),a={...v.mission,id:m.nextId++,start:t,end:(d.scheduled?v.mission.departure:t)+v.mission.duration};
