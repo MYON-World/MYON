@@ -777,9 +777,11 @@ function offerDisplayOrder(m,t){
   const slots=m.slots;
   // Match the actual enabled state of the offer cards, including the displayed balance.
   const groups=slots.map((v,i)=>!v?3:v.phase==='offer'?(canAccept(state,i,t)&&canAffordDisplayed(m,v.mission.cost,t)?0:1):2);
+  const totals=slots.map(v=>v?.phase==='offer'?moneyBig(missionTotal(v.mission)):null);
   return slots.map((v,i)=>i).sort((i,j)=>{
     const a=slots[i],b=slots[j],g=groups[i]-groups[j];
     if(g)return g;
+    if(groups[i]<2){const x=totals[i],y=totals[j];if(x!==y)return x<y?-1:1;}
     if(a&&b)return a.end-b.end||a.start-b.start||i-j;
     return slotReadyAt(m,i)-slotReadyAt(m,j)||i-j;
   });
