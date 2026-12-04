@@ -141,6 +141,11 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 /* Management-only styles. Existing observation card styling is unchanged. */
 .management-content,#offer-slots{display:flex;flex-direction:column;gap:12px}
 #fund-card{margin-bottom:12px}
+.idle-content{display:flex;flex-direction:column;gap:12px;min-width:0}
+.idle-section-title{font-size:15px;font-weight:700;margin:0 0 12px}
+.idle-upgrades{border-bottom:1px solid #263243;padding-bottom:12px}
+.idle-upgrades .idle-section-title{margin-bottom:0}
+#idle-upgrades:not(:empty){margin-top:12px}
 .mg-build,.mg-slot{position:relative;overflow:hidden;isolation:isolate}
 .mg-build-fill{position:absolute;inset:0;background:#26394a;transform-origin:top;transform:scaleY(0);pointer-events:none}
 .mg-front{position:relative;z-index:1}
@@ -354,7 +359,16 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
   <section id="update-notice" class="update-notice" aria-label="게임 업데이트" hidden><span role="status">신규 업데이트 있음</span><button id="apply-update" class="mission-select" type="button">적용</button></section>
   <p id="save-error" class="save-error" role="alert" hidden></p>
 
-  <section id="missions" class="missions" aria-label="방치형"></section>
+  <section id="idle-panel" class="idle-content" aria-label="방치형">
+    <section class="idle-upgrades" aria-labelledby="idle-upgrade-title">
+      <h2 id="idle-upgrade-title" class="idle-section-title">업그레이드</h2>
+      <div id="idle-upgrades" class="missions"></div>
+    </section>
+    <section aria-labelledby="idle-mission-title">
+      <h2 id="idle-mission-title" class="idle-section-title">임무</h2>
+      <div id="missions" class="missions" aria-label="진행 임무"></div>
+    </section>
+  </section>
   <section id="management-panel" class="management-content" aria-label="경영" hidden>
     <article id="rank-card" class="mission mg-build" hidden><div class="mg-build-fill"></div><div class="mg-rank mg-front"><span class="mission-name">순위</span><span id="rank-delta"></span><span id="rank-value" class="mg-value">0%</span></div></article>
     <div id="offer-area" hidden><div class="mission-row mg-section"><span class="mission-name">진행 가능 임무</span><div class="mg-offer-controls"><button id="auto-accept-toggle" class="mission-select" type="button" hidden></button><span id="offer-count">0 / 10</span></div></div><div id="offer-slots"></div></div>
@@ -474,7 +488,7 @@ function selectPage(page){
   if(!['home','management'].includes(page))return false;
   if(currentPage===page)return true;
   currentPage=page;
-  list.hidden=page!=='home';
+  document.getElementById('idle-panel').hidden=page!=='home';
   managementPanel.hidden=page!=='management';
   menuViews.forEach((button,i)=>{
     if((i===0?'home':'management')===page)button.setAttribute('aria-current','page');
