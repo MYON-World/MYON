@@ -74,6 +74,25 @@ const MISSION_LOGIC_LIST=Object.freeze([
     fare(elapsed){return 4800+100*Math.max(0,Math.floor((Math.max(0,Math.floor(elapsed))*5-576)/36))},
     settlement(m){return this.fare(m.duration)}
   }),
+  // Two designated board slots generate this unnamed, free-to-accept idle contract.
+  Object.freeze({
+    id:'idle-income',name:'',kind:'idle',
+    create(rng,roll,s){
+      const minutes=roll()<.01?rng(2880,10080):rng(60,1440);
+      return {duration:minutes*60,cost:0,rateLevel:s.management.upgrades.rate??0};
+    },
+    settlement(a){return packMoney(idleRate(a.rateLevel)*BigInt(a.duration/60))}
+  }),
+  Object.freeze({
+    id:'idle-rate-research',name:'임무 단가',kind:'research',family:'rate',
+    eligible(s,t){return researchAvailable(s,this,t)},
+    create(rng,roll,s){
+      const stage=(s.management.upgrades.rate??0)+1;
+      return {stage,duration:Math.min(stage*600,86400),cost:packMoney(idleRate(stage-1)*600n)};
+    },
+    settlement(){return 0},
+    complete(s,a){s.management.upgrades.rate=a.stage}
+  }),
   // Research missions use the same registry as transport missions.
   Object.freeze({
     id:'auto-accept-research',name:'임무 자동수락',kind:'research',family:'auto',maxStage:7,

@@ -610,7 +610,8 @@ function renderSlot(v,slot,i,age,elapsed,m){
     el.removeAttribute('role');el.removeAttribute('tabindex');el.removeAttribute('aria-disabled');el.removeAttribute('data-fx');
     if(phase==='build')el.innerHTML='<div class="mg-build-fill"></div><div class="mission-row mg-front"><span class="mission-name">임무 '+String(i+1).padStart(2,'0')+'</span><span class="mg-sub"></span></div>';
     else if(phase==='offer'){
-      el.innerHTML='<div class="mission-row mg-front"><span class="mission-name"></span><span class="mg-sub mg-expire"></span></div><div class="mission-row mg-front"><span class="mg-sub mg-duration"></span><span class="mg-fare"></span></div><div class="mission-track mg-front"><div class="mission-fill"></div></div>';
+      if(slot.mission.logic==='idle-income')el.innerHTML='<div class="mission-row mg-front"><span class="mission-time mg-duration"></span><span class="mg-fare"></span></div><div class="mission-track mg-front"><div class="mission-fill"></div></div>';
+      else el.innerHTML='<div class="mission-row mg-front"><span class="mission-name"></span><span class="mg-sub mg-expire"></span></div><div class="mission-row mg-front"><span class="mg-sub mg-duration"></span><span class="mg-fare"></span></div><div class="mission-track mg-front"><div class="mission-fill"></div></div>';
       if(missionDefinition(slot.mission.logic).scheduled){const row=document.createElement('div');row.className='mission-row mg-front mg-sub';row.textContent='출발 · '+departureText(slot.mission.departure);el.insertBefore(row,el.children[1])}
       el.setAttribute('role','button');el.tabIndex=0;
       if(previous==='calculate'&&elapsed-slot.start<2.4)el.classList.add('mg-arrival');
@@ -625,7 +626,12 @@ function renderSlot(v,slot,i,age,elapsed,m){
   if(phase==='build'){el.querySelector('.mg-build-fill').style.transform='scaleY('+p+')';setText(el.querySelector('.mg-sub'),Math.floor(p*100)+'%');return}
   if(phase==='offer'){
     const d=missionDefinition(slot.mission.logic),allowed=canAccept(state,i,Math.floor(elapsed))&&canAffordDisplayed(m,slot.mission.cost,Math.floor(elapsed));
-    el.setAttribute('aria-disabled',String(!allowed));el.setAttribute('aria-label',d.name+(allowed?' 수락':' 자금 부족'));
+    el.setAttribute('aria-disabled',String(!allowed));el.setAttribute('aria-label',(d.kind==='idle'?'방치형 임무':d.name)+(allowed?' 수락':' 자금 부족'));
+    if(d.kind==='idle'){
+      setText(el.querySelector('.mg-duration'),formatMissionTime(slot.mission.duration));
+      setText(el.querySelector('.mg-fare'),moneyText(d.settlement(slot.mission)));
+      el.querySelector('.mission-fill').style.transform='scaleX('+clamp((slot.end-elapsed)/OFFER_LIFE)+')';return;
+    }
     setText(el.querySelector('.mission-name'),missionName(d,slot.mission));setText(el.querySelector('.mg-expire'),compactTime(slot.end-elapsed));
     setText(el.querySelector('.mg-duration'),d.instant?'즉시 완료':(d.kind==='facility'||((d.kind==='logistics'||d.commerce)&&slot.mission.duration>=86400))?formatMissionTime(slot.mission.duration):compactTime(slot.mission.duration));
     const fare=el.querySelector('.mg-fare');fare.classList.toggle('mg-research-offer',d.kind==='research');setText(fare,d.kind==='research'?moneyText(slot.mission.cost):(slot.mission.cost||d.recovery?moneyText(slot.mission.cost)+' → ':'')+moneyText(d.settlement(slot.mission)));
@@ -673,6 +679,7 @@ function startCompletion(v,elapsed){
   v.card.style.setProperty('--c-offset',(-Math.max(0,elapsed-a.end))+'s');
   v.card.innerHTML=completionMarkup(variant,research);
   setText(v.card.querySelector('.mission-name'),missionName(d,a));
+  if(d.kind==='idle')v.card.querySelector('.mission-tag').hidden=true;
   setText(v.card.querySelector('.mg-fare'),research?'연구 효과 적용 완료':d.instant?'+'+moneyText(d.settlement(a)):a.finalPayment>0?'+'+moneyText(a.finalPayment):'정산 완료');
   v.fill=v.card.querySelector('.mission-fill');
 }
@@ -680,6 +687,7 @@ const upgradeList=document.getElementById('idle-upgrades');
 const upgradeViews=new Map();
 const researchDefs=MISSION_LOGIC_LIST.filter(d=>d.kind==='research');
 function upgradeEffect(d,spec){
+  if(d.family==='rate')return moneyText(idleRate(spec.stage-1))+' → '+moneyText(idleRate(spec.stage))+' / min';
   if(d.family==='auto'){
     const before=spec.stage===1?'수동 수락':(8-spec.stage)*5+'분';
     const after=spec.stage===7?'즉시 수락':(7-spec.stage)*5+'분';
@@ -733,9 +741,10 @@ function renderActive(elapsed){
     let v=activeViews.get(a.id);const d=missionDefinition(a.logic);
     if(!v){
       const card=document.createElement('article');card.className='mission mg-running';
-      card.innerHTML='<div class="mission-row"><div class="mission-info"><span class="mission-tag">경영</span><span class="mission-name"></span></div><span class="mission-time"></span></div><div class="mission-row"><span class="mg-sub">남은 정산금</span><span class="mg-fare"></span></div><div class="mission-track"><div class="mission-fill"></div></div>';
+      if(d.kind==='idle')card.innerHTML='<div class="mission-row"><span class="mission-time"></span><span class="mg-fare"></span></div><div class="mission-track"><div class="mission-fill"></div></div>';
+      else card.innerHTML='<div class="mission-row"><div class="mission-info"><span class="mission-tag">경영</span><span class="mission-name"></span></div><span class="mission-time"></span></div><div class="mission-row"><span class="mg-sub">남은 정산금</span><span class="mg-fare"></span></div><div class="mission-track"><div class="mission-fill"></div></div>';
       if(d.scheduled){const row=document.createElement('div');row.className='mission-row mg-sub';row.textContent='출발 · '+departureText(a.departure);card.insertBefore(row,card.children[1])}
-      card.querySelector('.mission-name').textContent=missionName(d,a);if(d.kind==='research'){card.dataset.research='true';card.querySelector('.mission-tag').textContent='연구';card.querySelector('.mg-fare').parentElement.hidden=true}list.append(card);v={card,time:card.querySelector('.mission-time'),fare:card.querySelector('.mg-fare'),fill:card.querySelector('.mission-fill'),mission:a,completed:false};activeViews.set(a.id,v);
+      if(d.kind!=='idle')card.querySelector('.mission-name').textContent=missionName(d,a);if(d.kind==='research'){card.dataset.research='true';card.querySelector('.mission-tag').textContent='연구';card.querySelector('.mg-fare').parentElement.hidden=true}list.append(card);v={card,time:card.querySelector('.mission-time'),fare:card.querySelector('.mg-fare'),fill:card.querySelector('.mission-fill'),mission:a,completed:false};activeViews.set(a.id,v);
     }
     const runStart=d.scheduled?a.departure:a.start,waiting=d.scheduled&&elapsed<runStart;
     const remainingTime=waiting?runStart-state.tick:a.end-state.tick;
@@ -778,7 +787,7 @@ let fundDisplay=null;
 function updateFundDisplay(v,m,elapsed,instant=false){
   const time=v?Math.max(v.time,elapsed):elapsed,target=m.balance;
   const settled=()=>({time,balance:target,target,from:target,start:time,end:time});
-  if(!v||instant||time-v.time>=FUND_EFFECT_SECONDS)return settled();
+  if(!v||instant||time-v.time>=FUND_EFFECT_SECONDS||typeof target==='string'||typeof v.balance==='string'||typeof v.target==='string')return settled();
   const running=v.end>v.start;
   if(running&&time>=v.end)return settled();
   if(!running){
@@ -792,7 +801,7 @@ function updateFundDisplay(v,m,elapsed,instant=false){
   return {...v,time,balance};
 }
 function canAffordDisplayed(m,cost,t){
-  return fundDisplay!==null&&fundDisplay.balance>=cost&&fundAt(m,t)>=cost;
+  return fundDisplay!==null&&geMoney(fundDisplay.balance,cost)&&geMoney(fundAt(m,t),cost);
 }
 function renderFundValue(m,age,elapsed){
   if(age<BUILD_STEP){fundDisplay=updateFundDisplay(null,m,elapsed,true);setText(fundValue,Math.floor(clamp(age/BUILD_STEP)*100)+'%');return}
