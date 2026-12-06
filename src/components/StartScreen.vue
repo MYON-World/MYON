@@ -1,5 +1,6 @@
 <script setup>
 const devPage = import.meta.env.BASE_URL + 'dev/'
+function openDevPage() { window.location.assign(devPage) }
 </script>
 <template>
 <main id="home" class="screen">
@@ -13,11 +14,8 @@ const devPage = import.meta.env.BASE_URL + 'dev/'
     <h1 id="game-title">MYON</h1>
     <p class="subtitle ui0-only">새로운 시작</p><p class="subtitle ui1-only">거대한 서막</p><p class="broken ui1-only">망가진 마이온</p>
     <button id="start" class="start" type="button">게임 시작</button>
-    <a :href="devPage" class="start dev-start">개발페이지</a>
+    <button class="start" type="button" @click="openDevPage">개발페이지</button>
   </section>
 </main>
 </template>
 
-<style scoped>
-.dev-start{display:block;text-decoration:none;text-align:center;margin-top:10px;box-sizing:border-box}
-</style>
