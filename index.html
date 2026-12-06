@@ -335,6 +335,13 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 @keyframes mg-c-income{0%{transform:translateY(9px);opacity:0}30%,70%{opacity:1;transform:translateY(0)}100%{transform:translateY(-12px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.mg-complete *,.mg-complete *:after{animation:none!important}}
 
+/* System RION: no navigation or idle layout changes. */
+.rion-special{border-color:#52798a}
+.rion-special .mission-name{color:#91def4}
+#rion-dialogue{position:fixed;left:0;right:0;bottom:0;z-index:100;background:#070b12;color:#dce8ef;padding:20px max(18px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom));text-align:center;box-shadow:0 -8px 32px #0006}
+#rion-dialogue[hidden]{display:none}
+#rion-dialogue button{margin-top:10px}
+#rion-analysis{margin-top:8px}
 </style>
 </head>
 <body>
@@ -363,15 +370,18 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
     </section>
     <section aria-labelledby="idle-mission-title">
       <h2 id="idle-mission-title" class="idle-section-title">임무</h2>
-      <div id="offer-area" hidden><div class="mission-row mg-section"><span class="mission-name">진행 가능 임무</span><div class="mg-offer-controls"><button id="auto-accept-toggle" class="mission-select" type="button" hidden></button><span id="offer-count">0 / 10</span></div></div><div id="offer-slots"></div></div>
+      <div id="offer-area" hidden><div class="mission-row mg-section"><span class="mission-name">진행 가능 임무</span><div class="mg-offer-controls"><button id="auto-accept-toggle" class="mission-select" type="button" hidden></button><span id="offer-count">0 / 10</span></div></div><div id="rion-offers"></div><div id="offer-slots"></div></div>
       <h3 class="idle-section-title idle-running-title">진행 임무</h3>
-      <div id="missions" class="missions" aria-label="진행 임무"></div>
+      <div id="missions" class="missions" aria-label="진행 임무"></div><article id="rion-analysis" class="mission rion-special" hidden></article>
     </section>
   </section>
   <section id="management-panel" class="management-content" aria-label="경영" hidden>
     <article id="rank-card" class="mission" hidden><div class="mg-rank"><span class="mission-name">순위</span><span id="rank-delta"></span><span id="rank-value" class="mg-value">1,000위</span></div></article>
   </section>
 </main>
+<aside id="rion-dialogue" role="status" hidden><div id="rion-message"></div><button id="rion-approve" class="mission-select" type="button" hidden>수락</button></aside>
+<script src="rion/catalog.js?v=__MYON_BUILD_REVISION__"></script>
+<script src="rion/engine.js?v=__MYON_BUILD_REVISION__"></script>
 <script src="mission-logic-list.js?v=__MYON_BUILD_REVISION__"></script>
 <script src="management-engine.js?v=__MYON_BUILD_REVISION__"></script>
 <script>
@@ -390,7 +400,7 @@ const MINUTE=60,HOUR=3600,DAY=86400;
 const clamp=n=>Math.max(0,Math.min(1,n));
 function randomInt(min,max){return min+Math.floor(Math.random()*(max-min+1))}
 const SAVE_RULE='management-v1';
-function fresh(origin){return {epoch:origin,tick:0,management:makeManagement(0)}}
+function fresh(origin){return {epoch:origin,tick:0,management:makeManagement(0),rion:Rion.fresh()}}
 // One-way migration: preserve the existing save key, clock and economic state.
 // Remove only retired observation fields and their obsolete zero-cost contract.
 function migrateSave(s){
@@ -409,7 +419,7 @@ function migrateSave(s){
 }
 function validState(s){
   const n=v=>Number.isSafeInteger(v)&&v>=0;
-  return !!s&&s.rule===SAVE_RULE&&n(s.epoch)&&n(s.tick)&&validManagement(s);
+  return !!s&&s.rule===SAVE_RULE&&n(s.epoch)&&n(s.tick)&&validManagement(s)&&(s.rion===undefined||Rion.valid(s.rion));
 }
 function formatMissionTime(seconds){
   seconds=Math.max(0,Math.ceil(seconds));
@@ -714,6 +724,7 @@ function sortHome(){
   const active=[];
   if(state.management)state.management.active.forEach(a=>{const v=activeViews.get(a.id);if(v)active.push({end:a.end,card:v.card})});
   for(const v of activeViews.values())if(v.completed)active.push({end:v.mission.end,card:v.card});
+  for(const v of rionRunning.values())active.push(v);
   active.sort((a,b)=>a.end-b.end);
   const desired=active.map(a=>a.card),visible=[...list.children];
   if(visible.length!==desired.length||visible.some((el,i)=>el!==desired[i]))desired.forEach(el=>list.append(el));
@@ -783,8 +794,72 @@ function renderManagement(elapsed){
     slotViews.forEach((v,i)=>renderSlot(v,m.slots[i],i,elapsed,m));
     sortOfferViews(m,Math.floor(elapsed));
   }
-  renderUpgrades(elapsed);renderActive(elapsed);sortHome(elapsed);
+  renderUpgrades(elapsed);renderActive(elapsed);renderRion(elapsed);sortHome(elapsed);
 }
+
+const rionOffers=document.getElementById('rion-offers'),rionAnalysis=document.getElementById('rion-analysis'),rionDialog=document.getElementById('rion-dialogue'),rionMessage=document.getElementById('rion-message'),rionApprove=document.getElementById('rion-approve');
+const rionRunning=new Map(),rionOfferViews=new Map();
+let introPlaying=false,announced=new Set(),promptJob=null;
+const rionKey=j=>j.id+':'+j.level;
+const rionLabel=j=>j.level===0?'신규 리온 발견':(Rion.definition(j.id,j.level)?.name||j.id)+' 리온 업그레이드';
+function closeRionDialog(){rionDialog.hidden=true;rionApprove.hidden=true;promptJob=null}
+function introRion(){
+ if(!state||!Rion.discover(state.rion,state.tick,state.epoch))return;
+ saveSession();introPlaying=true;rionApprove.hidden=true;rionDialog.hidden=false;
+ const lines=Rion.definition('system',0).dialogue;let i=0;
+ const next=()=>{if(i===lines.length){introPlaying=false;closeRionDialog();return}setText(rionMessage,lines[i++]);setTimeout(next,2200)};
+ next();
+}
+function acceptRion(j){
+ if(!state)return;update();
+ if(Rion.accept(state.rion,j.id,j.level,state.tick)){saveSession();if(promptJob&&rionKey(promptJob)===rionKey(j))closeRionDialog();renderRion(state.tick)}
+}
+rionApprove.addEventListener('click',()=>{if(promptJob)acceptRion(promptJob)});
+function renderRion(elapsed){
+ const r=state.rion,has=Object.hasOwn(r.levels,'system'),pending=r.jobs.filter(j=>j.start===null),running=r.jobs.filter(j=>j.start!==null);
+ const offers=has?pending:[{id:'system',level:0,start:null}];
+ const ids=new Set(offers.map(rionKey));
+ for(const [k,v] of rionOfferViews)if(!ids.has(k)){v.remove();rionOfferViews.delete(k)}
+ for(const j of offers){
+  const k=rionKey(j);if(rionOfferViews.has(k))continue;
+  const card=document.createElement('article');card.className='mission rion-special';
+  card.innerHTML='<div class="mission-row"><span class="mission-name"></span><button class="mission-select" type="button">수락</button></div><div class="mission-row"><span class="mission-time"></span><span class="mg-fare"></span></div>';
+  setText(card.querySelector('.mission-name'),has?rionLabel(j):'????????');
+  setText(card.querySelector('.mission-time'),has?'24:00:00':'--:--:--');
+  setText(card.querySelector('.mg-fare'),has?'':'??? M');
+  card.querySelector('button').addEventListener('click',()=>j.id==='system'&&j.level===0?introRion():acceptRion(j));
+  if(!has)card.addEventListener('click',e=>{if(e.target.tagName!=='BUTTON')introRion()});
+  rionOffers.append(card);rionOfferViews.set(k,card);
+ }
+ if(!has)return;
+ const d=Rion.definition('system',0),age=elapsed-r.analysis.system;
+ const entries=running.map(j=>({key:rionKey(j),label:rionLabel(j),start:j.start}));
+ if(age<86400)entries.push({key:'initial-analysis',label:'시스템 리온 분석',start:r.analysis.system});
+ const runningIds=new Set(entries.map(j=>j.key));
+ for(const [k,v] of rionRunning)if(!runningIds.has(k)){v.card.remove();rionRunning.delete(k)}
+ for(const j of entries){
+  let v=rionRunning.get(j.key);
+  if(!v){const card=document.createElement('article');card.className='mission mg-running rion-special';card.innerHTML='<div class="mission-row"><span class="mission-name"></span><span class="mission-time"></span></div><div class="mission-track"><div class="mission-fill"></div></div>';setText(card.querySelector('.mission-name'),j.label);list.append(card);v={card,end:j.start+86400,time:card.querySelector('.mission-time'),fill:card.querySelector('.mission-fill')};rionRunning.set(j.key,v)}
+  setText(v.time,formatMissionTime(v.end-state.tick));v.fill.style.transform='scaleX('+clamp((elapsed-j.start)/86400)+')';
+ }
+ rionAnalysis.hidden=false;
+ if(!rionAnalysis.firstChild){
+  rionAnalysis.innerHTML='<div class="mission-row"><span class="mission-name" id="rion-level"></span><span id="rion-analysis-status"></span></div><div class="mission-row" data-reveal="0" hidden><span>활성 리온</span><span>방치형</span></div><div class="mission-row" data-reveal="1" hidden><span>진행 임무</span><span id="rion-active-count"></span></div><div class="mission-row" data-reveal="2" hidden><span>자금 분석</span></div><div class="mission-row" data-reveal="3" hidden><span>현재 자금 현황</span><span id="rion-funds"></span></div><div class="mission-row" data-reveal="4" hidden><span>분당 수입</span><span id="rion-income"></span></div>';
+ }
+ setText(document.getElementById('rion-level'),'시스템 Lv. '+r.levels.system);
+ setText(document.getElementById('rion-analysis-status'),age>=86400?'분석 완료':'분석 중');
+ for(const el of rionAnalysis.querySelectorAll('[data-reveal]'))el.hidden=age<d.analysis[Number(el.dataset.reveal)];
+ setText(document.getElementById('rion-active-count'),String(state.management.active.filter(a=>missionDefinition(a.logic).kind!=='research').length+entries.length)+'개');
+ setText(document.getElementById('rion-funds'),fundValue.textContent);
+ setText(document.getElementById('rion-income'),idleIncomeValue.textContent);
+ if(!introPlaying&&!promptJob){
+  const j=pending.find(j=>!announced.has(rionKey(j)));
+  if(j){announced.add(rionKey(j));promptJob=j;setText(rionMessage,j.level===0?'새로운 리온을 감지했습니다.':rionLabel(j)+' 가능성을 감지했습니다.');rionDialog.hidden=false;rionApprove.hidden=false;
+   const key=rionKey(j);setTimeout(()=>{if(promptJob&&rionKey(promptJob)===key)closeRionDialog()},12000);
+  }
+ }
+}
+
 function update(){
   if(!state)return;
   const elapsed=Math.max(0,(performance.now()-startedAt)/1000),tick=Math.floor(elapsed);
@@ -792,7 +867,8 @@ function update(){
     lastTick=tick;state.tick=tick;
     const changed=advanceManagement(state,tick);
     updateClock();
-    if(changed||tick%30===0)saveSession();
+    const rionChanged=Rion.advance(state.rion,tick,state.epoch);
+    if(changed||rionChanged||tick%30===0)saveSession();
   }
   renderManagement(elapsed);
 }
@@ -800,6 +876,7 @@ function frame(){if(!state)return;update();window.requestAnimationFrame(frame)}
 function begin(saved){
   if(state)return;
   state=saved||fresh(Date.now());
+  if(!state.rion)state.rion=Rion.fresh();
   const elapsed=Math.max(state.tick,Math.floor((Date.now()-state.epoch)/1000),0);
   initManagement(state,elapsed);
   startedAt=performance.now()-elapsed*1000;
