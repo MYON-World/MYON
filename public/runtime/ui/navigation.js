@@ -7,7 +7,7 @@ function selectPage(page){
   if(!hasUiRion())return page==='home';
   if(page!=='home'&&page!=='rion'&&!(page.startsWith('rion:')&&Object.hasOwn(state.rion.levels,page.slice(5))))return false;
   currentPage=page;
-  idlePanel.hidden=page!=='home';
+  idlePanel.hidden=page!=='home'||!!state.storyCollapse?.retired;
   rionMenuPanel.hidden=page!=='rion';
   rionDetailPanel.hidden=!page.startsWith('rion:');
   if(page.startsWith('rion:'))renderRionDetail(page.slice(5),true);
@@ -18,7 +18,7 @@ function selectPage(page){
 }
 document.getElementById('rion-nav-button').addEventListener('click',()=>selectPage('rion'));
 function rionMenuItems(levels){
-  const items=[...(Object.hasOwn(levels,'idle')?[]:[{id:'idle',name:'방치형',level:null}]),...Object.entries(levels).map(([id,level])=>({id,name:Rion.definition(id,level)?.name||id,level}))];
+  const items=[...(Object.hasOwn(levels,'idle')||state?.storyCollapse?.retired?[]:[{id:'idle',name:'방치형',level:null}]),...Object.entries(levels).map(([id,level])=>({id,name:Rion.definition(id,level)?.name||id,level}))];
   const group=name=>/^[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(name)?0:1;
   return items.sort((a,b)=>group(a.name)-group(b.name)||a.name.localeCompare(b.name,group(a.name)===0?'ko':'en'));
 }
@@ -31,9 +31,10 @@ function renderRionDetail(id,force=false){
   if(id==='system'){
     const age=state.tick-state.rion.analysis.system,definition=Rion.definition('system',0);
     Object.assign(detail,{active:Rion.activeLevels(state.rion,state.tick),age:Math.min(age,DAY),reveal:definition.analysis,status:age>=DAY?'분석 완료':'분석 중',
-      count:String(state.management.active.filter(a=>missionDefinition(a.logic).kind!=='research').length+rionRunning.size)+'개',
+      collapsed:!!state.storyCollapse?.fundGone,count:state.storyCollapse?.retired?(state.storyCollapse.phase==='ready'?'1개':'0개'):String(state.management.active.filter(a=>missionDefinition(a.logic).kind!=='research').length+rionRunning.size)+'개',
       fund:fundValue.textContent,income:idleIncomeValue.textContent});
   }
+  if(id==='mission')detail.story=state.rion.levels.story;
   window.MYON_RION_VIEWS.detail(detail);
 }
 function syncGlobalRionOffers(){

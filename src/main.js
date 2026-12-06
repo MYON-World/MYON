@@ -22,6 +22,7 @@ const scripts = [
   "ui/navigation.js",
   "content/idle/view.js",
   "ui/rion-jobs.js",
+  "core/story-collapse.js",
   "core/runtime.js"
 ]
 const start = document.getElementById('start')

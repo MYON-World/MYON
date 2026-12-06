@@ -13,7 +13,10 @@ function formatMissionTime(seconds){
 
 const clockFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function updateClock(){
-  const p=Object.fromEntries(clockFormat.formatToParts(new Date()).map(x=>[x.type,x.value]));
+  if(state?.storyCollapse?.clockGone)return;
+  const broken=state?.storyCollapse?.retired;
+  const d=broken?new Date(Date.now()+Math.floor(Math.sin(Math.floor(state.tick/4)*8)*172800000)):new Date();
+  const p=Object.fromEntries(clockFormat.formatToParts(d).map(x=>[x.type,x.value]));
   document.getElementById('clock-time').textContent=p.hour+':'+p.minute;
   document.getElementById('clock-date').textContent=p.year+'.'+p.month+'.'+p.day;
 }

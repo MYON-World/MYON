@@ -16,14 +16,15 @@ function update(){
   const elapsed=Math.max(0,(performance.now()-startedAt)/1000),tick=Math.floor(elapsed);
   if(tick!==lastTick){
     lastTick=tick;state.tick=tick;
-    const rionChanged=Rion.advance(state.rion,tick,state.epoch);
+    const rionChanged=state.storyCollapse?false:Rion.advance(state.rion,tick,state.epoch);
     window.MYON_STORY_THEME?.(state);
-    if(Object.hasOwn(state.rion.levels,'story')&&!state.story0Seen){state.story0Seen=true;saveSession();window.MYON_STORY_PROLOGUE?.();}
-    const changed=advanceIdleTimeline(state,tick);
+    const changed=state.storyCollapse?.retired?false:advanceIdleTimeline(state,tick);
+    updateStoryCollapse();
     updateClock();
     if(changed||rionChanged||tick%30===0)saveSession();
   }
   renderManagement(elapsed);
+  renderStoryCollapse();
 }
 function frame(){if(!state)return;update();window.requestAnimationFrame(frame)}
 function begin(saved){

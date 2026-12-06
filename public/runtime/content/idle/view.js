@@ -293,6 +293,7 @@ function renderFundValue(m,elapsed){
   setText(fundValue,moneyText(fundDisplay.balance));
 }
 function renderManagement(elapsed){
+  if(state.storyCollapse?.retired){fundCard.hidden=!!state.storyCollapse.fundGone;rankCard.hidden=true;idlePanel.hidden=true;renderUiRion();return;}
   const m=state.management;
   if(m&&m.constructionStart!==null){
     fundCard.hidden=false;renderFundValue(m,elapsed);

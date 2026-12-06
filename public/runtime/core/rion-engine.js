@@ -19,7 +19,7 @@ function makeRionEngine(catalog){
  }
  function eligible(r,d,t=Infinity){
   if(!(d.requires||[]).every(q=>Object.hasOwn(r.levels,q.id)&&r.levels[q.id]>=q.level&&r.analysis[q.id]<=t))return false;
-  if(d.id==="system"&&d.level===0)return false;
+  if((d.id==="system"&&d.level===0)||d.id==="mission")return false;
   const has=Object.hasOwn(r.levels,d.id);
   return d.level===(has?r.levels[d.id]+1:0)&&!r.jobs.some(j=>j.id===d.id);
  }
