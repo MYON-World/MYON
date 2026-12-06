@@ -56,11 +56,6 @@ header{display:flex;align-items:center;justify-content:space-between;border-bott
 .auto-row{display:flex;align-items:center;gap:8px}
 .auto-row .mission-track{flex:1;min-width:0}
 .auto-label{font-size:10px;color:#a3afc3;font-variant-numeric:tabular-nums;white-space:nowrap}
-.world{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
-.bottom-nav{position:fixed;z-index:10;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,680px);display:grid;grid-template-columns:1fr 1fr;background:#0b101b;border-top:1px solid #263243;padding:5px clamp(16px,5vw,32px) calc(5px + env(safe-area-inset-bottom,0px))}
-.nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:transparent;border:0;color:#a3afc3;font-size:12px;min-height:49px;border-radius:6px}
-.nav-item[aria-current="page"]{color:#91def4}
-.nav-item svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .play-settings{display:flex;flex-direction:column;gap:8px}
 .style-group{background:#111b2a;border:1px solid #263243;border-radius:10px;overflow:hidden}
 .style-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;background:transparent;color:#edf3ff;border:0;padding:12px;min-height:44px;font-size:15px}
@@ -91,7 +86,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 @supports(overflow:clip){html,body{overflow-x:clip}}
 .screen,.intro,.world,#home-panel,#play-panel,.missions,.play-settings,.mission,.growth-card{min-width:0;max-width:100%}
 .world{padding-left:max(clamp(16px,5vw,32px),env(safe-area-inset-left,0px));padding-right:max(clamp(16px,5vw,32px),env(safe-area-inset-right,0px))}
-.bottom-nav{left:0;right:0;margin-inline:auto;transform:none;max-width:100%;padding-left:max(clamp(16px,5vw,32px),env(safe-area-inset-left,0px));padding-right:max(clamp(16px,5vw,32px),env(safe-area-inset-right,0px));grid-template-columns:repeat(2,minmax(0,1fr))}
 .mission-row,.growth-row,.update-notice,header{min-width:0;max-width:100%;flex-wrap:wrap}
 .mission-info{flex:1 1 auto;max-width:100%}
 .mission-name{min-width:0;max-width:100%;overflow-wrap:anywhere}
@@ -104,7 +98,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 .growth-card .receive-control{margin-left:auto}
 .growth-card .receive-control input{flex-shrink:0}
 @media(max-width:360px){
-  .world,.bottom-nav{padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
+  .world{padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
   .growth-row,.mission-row,.mission-info{gap:5px}
   .growth-card{padding-inline:9px}
   .mission{padding-inline:9px}
@@ -113,30 +107,12 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 
 .world{padding-bottom:max(20px,env(safe-area-inset-bottom,0px))}
 .mission{background:#131d2b}
-.lock-icon{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
 
 
-/* Only reserve space once taxi management research has started. */
-.world.has-management-nav{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
-.management-nav{position:fixed;z-index:10;bottom:0;left:0;right:0;margin-inline:auto;width:min(100%,680px);max-width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;background:#0b101b;border-top:1px solid #263243;padding:10px max(clamp(16px,5vw,32px),env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(clamp(16px,5vw,32px),env(safe-area-inset-right,0px))}
-.management-nav{padding-left:max(clamp(16px,5vw,32px),env(safe-area-inset-left,0px));padding-right:max(clamp(16px,5vw,32px),env(safe-area-inset-right,0px))}
-.construction-menu{position:relative;overflow:hidden;min-width:0;width:100%;height:44px;min-height:44px;padding:0 4px;border:1px solid #263243;border-radius:8px;background:#131d2b;color:#a3afc3;opacity:1;cursor:default}
-.construction-fill{position:absolute;inset:0;background:#26394a;transform:scaleX(0);transform-origin:left center;will-change:transform}
-.construction-label{position:relative;display:flex;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:650;white-space:nowrap}
-.construction-menu .lock-icon{display:none;flex-shrink:0}
-.construction-menu[data-complete="true"]{border-color:#365a6d;color:#778393}
-.construction-menu[data-complete="true"] .lock-icon{display:inline-block}
-@media(max-width:360px){.management-nav{padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}}
 
 
 .management-heading h2{margin:0;font-size:24px;font-weight:750}
-.development-tag{display:inline-flex;align-items:center;flex-shrink:0;white-space:nowrap;padding:3px 6px;border-radius:5px;background:#3b3022;color:#eab76c;font-size:11px;font-weight:650;line-height:1.25}
-.construction-menu[data-complete="true"]:not(:disabled){cursor:pointer;color:#a3afc3}
-.construction-menu[data-complete="true"]:not(:disabled) .lock-icon{display:none}
-.construction-menu:not(:disabled) .construction-fill{opacity:0}
-.construction-menu:not(:disabled)[aria-current="page"]{background:#26394a;border-color:#639ab0;color:#91def4}
-.construction-menu .development-tag{font-size:10px;padding:2px 4px}
 
 /* Management-only styles. Existing observation card styling is unchanged. */
 .management-content,#offer-slots{display:flex;flex-direction:column;gap:12px}
@@ -374,7 +350,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
     <button id="start" class="start" type="button">게임 시작</button>
   </section>
 </main>
-<main id="world" class="world has-management-nav" hidden>
+<main id="world" class="world" hidden>
   <header><span class="brand">MYON</span><div id="clock" class="clock" tabindex="-1"><div id="clock-time" class="clock-time"></div><div id="clock-date" class="clock-date"></div></div></header>
   <article id="fund-card" class="mission" hidden><div class="mission-row"><span class="mission-name">자금</span><span id="fund-value" class="mg-value">0 M</span></div><div id="idle-income-row" class="mission-row mg-front idle-income"><span>분당 수입</span><span id="idle-income-value" class="idle-income-value">+0 M</span></div></article>
   <section id="update-notice" class="update-notice" aria-label="게임 업데이트" hidden><span role="status">신규 업데이트 있음</span><button id="apply-update" class="mission-select" type="button">적용</button></section>
@@ -395,10 +371,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
   <section id="management-panel" class="management-content" aria-label="경영" hidden>
     <article id="rank-card" class="mission" hidden><div class="mg-rank"><span class="mission-name">순위</span><span id="rank-delta"></span><span id="rank-value" class="mg-value">1,000위</span></div></article>
   </section>
-  <nav id="management-nav" class="management-nav" aria-label="하단 메뉴">
-    <button id="menu-home" class="construction-menu" type="button" data-complete="true" aria-current="page" aria-label="방치형"><span class="construction-label"><span class="construction-text">방치형</span></span></button>
-    <button id="menu-management" class="construction-menu" type="button" data-complete="true" aria-label="경영 잠김" disabled><span class="construction-label"><svg class="lock-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg><span class="construction-text">경영</span><span class="development-tag" hidden>개발 중</span></span></button>
-  </nav>
 </main>
 <script src="mission-logic-list.js?v=__MYON_BUILD_REVISION__"></script>
 <script src="management-engine.js?v=__MYON_BUILD_REVISION__"></script>
@@ -502,32 +474,9 @@ applyButton.addEventListener('click',()=>{
   catch(error){showSaveError('현재 화면을 유지할 수 없어 업데이트를 적용하지 않았습니다.');return}
   applying=true;applyButton.disabled=true;location.replace(url.href);
 });
-const managementPanel=document.getElementById('management-panel');
-let currentPage='home'; // Retain the internal page ID for update-resume compatibility.
-const menuViews=['menu-home','menu-management'].map(id=>document.getElementById(id));
-const developmentTag=menuViews[1].querySelector('.development-tag');
+const currentPage='home'; // Retain the internal page ID for update-resume compatibility.
 function selectPage(page){
-  if(!['home','management'].includes(page)||page==='management'&&menuViews[1].disabled)return false;
-  if(currentPage===page)return true;
-  currentPage=page;
-  document.getElementById('idle-panel').hidden=page!=='home';
-  document.getElementById('idle-income-row').hidden=page!=='home';
-  managementPanel.hidden=page!=='management';
-  menuViews.forEach((button,i)=>{
-    if((i===0?'home':'management')===page)button.setAttribute('aria-current','page');
-    else button.removeAttribute('aria-current');
-  });
-  window.scrollTo(0,0);
-  return true;
-}
-menuViews[0].addEventListener('click',()=>selectPage('home'));
-menuViews[1].addEventListener('click',()=>selectPage('management'));
-function renderManagementNav(elapsed){
-  if(menuViews[1].disabled){developmentTag.hidden=true;menuViews[1].setAttribute('aria-label','경영 잠김');return}
-  const m=state.management;
-  const finished=m&&m.constructionStart!==null;
-  developmentTag.hidden=!!finished;
-  menuViews[1].setAttribute('aria-label',finished?'경영':'경영 개발 중');
+  return page==='home';
 }
 const fundCard=document.getElementById('fund-card'),rankCard=document.getElementById('rank-card'),offerArea=document.getElementById('offer-area'),offerList=document.getElementById('offer-slots');
 const fundValue=document.getElementById('fund-value'),rankValue=document.getElementById('rank-value'),rankDelta=document.getElementById('rank-delta'),offerCount=document.getElementById('offer-count');
@@ -846,7 +795,6 @@ function update(){
     if(changed||tick%30===0)saveSession();
   }
   renderManagement(elapsed);
-  renderManagementNav(elapsed);
 }
 function frame(){if(!state)return;update();window.requestAnimationFrame(frame)}
 function begin(saved){
