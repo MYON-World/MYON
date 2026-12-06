@@ -341,7 +341,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
 #rion-dialogue{position:fixed;left:0;right:0;bottom:0;z-index:100;background:#070b12;color:#dce8ef;padding:20px max(18px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom));text-align:center;box-shadow:0 -8px 32px #0006}
 #rion-dialogue[hidden]{display:none}
 #rion-dialogue button{margin-top:10px}
-#rion-analysis{margin-top:8px}
 </style>
 </head>
 <body>
@@ -372,7 +371,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden;overscroll-behavior-x:none
       <h2 id="idle-mission-title" class="idle-section-title">임무</h2>
       <div id="offer-area" hidden><div class="mission-row mg-section"><span class="mission-name">진행 가능 임무</span><div class="mg-offer-controls"><button id="auto-accept-toggle" class="mission-select" type="button" hidden></button><span id="offer-count">0 / 10</span></div></div><div id="rion-offers"></div><div id="offer-slots"></div></div>
       <h3 class="idle-section-title idle-running-title">진행 임무</h3>
-      <div id="missions" class="missions" aria-label="진행 임무"></div><article id="rion-analysis" class="mission rion-special" hidden></article>
+      <div id="missions" class="missions" aria-label="진행 임무"></div>
     </section>
   </section>
   <section id="management-panel" class="management-content" aria-label="경영" hidden>
@@ -797,7 +796,7 @@ function renderManagement(elapsed){
   renderUpgrades(elapsed);renderActive(elapsed);renderRion(elapsed);sortHome(elapsed);
 }
 
-const rionOffers=document.getElementById('rion-offers'),rionAnalysis=document.getElementById('rion-analysis'),rionDialog=document.getElementById('rion-dialogue'),rionMessage=document.getElementById('rion-message'),rionApprove=document.getElementById('rion-approve');
+const rionOffers=document.getElementById('rion-offers'),rionDialog=document.getElementById('rion-dialogue'),rionMessage=document.getElementById('rion-message'),rionApprove=document.getElementById('rion-approve');
 const rionRunning=new Map(),rionOfferViews=new Map();
 let introPlaying=false,announced=new Set(),promptJob=null;
 const rionKey=j=>j.id+':'+j.level;
@@ -842,16 +841,6 @@ function renderRion(elapsed){
   if(!v){const card=document.createElement('article');card.className='mission mg-running rion-special';card.innerHTML='<div class="mission-row"><span class="mission-name"></span><span class="mission-time"></span></div><div class="mission-track"><div class="mission-fill"></div></div>';setText(card.querySelector('.mission-name'),j.label);list.append(card);v={card,end:j.start+86400,time:card.querySelector('.mission-time'),fill:card.querySelector('.mission-fill')};rionRunning.set(j.key,v)}
   setText(v.time,formatMissionTime(v.end-state.tick));v.fill.style.transform='scaleX('+clamp((elapsed-j.start)/86400)+')';
  }
- rionAnalysis.hidden=false;
- if(!rionAnalysis.firstChild){
-  rionAnalysis.innerHTML='<div class="mission-row"><span class="mission-name" id="rion-level"></span><span id="rion-analysis-status"></span></div><div class="mission-row" data-reveal="0" hidden><span>활성 리온</span><span>방치형</span></div><div class="mission-row" data-reveal="1" hidden><span>진행 임무</span><span id="rion-active-count"></span></div><div class="mission-row" data-reveal="2" hidden><span>자금 분석</span></div><div class="mission-row" data-reveal="3" hidden><span>현재 자금 현황</span><span id="rion-funds"></span></div><div class="mission-row" data-reveal="4" hidden><span>분당 수입</span><span id="rion-income"></span></div>';
- }
- setText(document.getElementById('rion-level'),'시스템 Lv. '+r.levels.system);
- setText(document.getElementById('rion-analysis-status'),age>=86400?'분석 완료':'분석 중');
- for(const el of rionAnalysis.querySelectorAll('[data-reveal]'))el.hidden=age<d.analysis[Number(el.dataset.reveal)];
- setText(document.getElementById('rion-active-count'),String(state.management.active.filter(a=>missionDefinition(a.logic).kind!=='research').length+entries.length)+'개');
- setText(document.getElementById('rion-funds'),fundValue.textContent);
- setText(document.getElementById('rion-income'),idleIncomeValue.textContent);
  if(!introPlaying&&!promptJob){
   const j=pending.find(j=>!announced.has(rionKey(j)));
   if(j){announced.add(rionKey(j));promptJob=j;setText(rionMessage,j.level===0?'새로운 리온을 감지했습니다.':rionLabel(j)+' 가능성을 감지했습니다.');rionDialog.hidden=false;rionApprove.hidden=false;
