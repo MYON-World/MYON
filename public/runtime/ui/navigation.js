@@ -18,7 +18,7 @@ function selectPage(page){
 }
 document.getElementById('rion-nav-button').addEventListener('click',()=>selectPage('rion'));
 function rionMenuItems(levels){
-  const items=[{id:'idle',name:'방치형',level:null},...Object.entries(levels).map(([id,level])=>({id,name:Rion.definition(id,level)?.name||id,level}))];
+  const items=[...(Object.hasOwn(levels,'idle')?[]:[{id:'idle',name:'방치형',level:null}]),...Object.entries(levels).map(([id,level])=>({id,name:Rion.definition(id,level)?.name||id,level}))];
   const group=name=>/^[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(name)?0:1;
   return items.sort((a,b)=>group(a.name)-group(b.name)||a.name.localeCompare(b.name,group(a.name)===0?'ko':'en'));
 }

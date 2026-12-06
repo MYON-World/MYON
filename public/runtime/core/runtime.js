@@ -1,12 +1,24 @@
 'use strict';
+function advanceIdleTimeline(s,t){
+  const m=s.management,at=s.rion.analysis.idle;
+  let changed=false;
+  if(at!==undefined&&!m.idleStoppedAt&&t>=at){
+    advanceManagement(s,at);m.idleStoppedAt=at;m.slots=Array(10).fill(null);changed=true;
+  }
+  if(at!==undefined&&!m.idleRion&&t>=at+DAY){
+    advanceManagement(s,at+DAY);applyIdleRion(m,at+DAY);changed=true;
+  }
+  return advanceManagement(s,t)||changed;
+}
+
 function update(){
   if(!state)return;
   const elapsed=Math.max(0,(performance.now()-startedAt)/1000),tick=Math.floor(elapsed);
   if(tick!==lastTick){
     lastTick=tick;state.tick=tick;
-    const changed=advanceManagement(state,tick);
-    updateClock();
     const rionChanged=Rion.advance(state.rion,tick,state.epoch);
+    const changed=advanceIdleTimeline(state,tick);
+    updateClock();
     if(changed||rionChanged||tick%30===0)saveSession();
   }
   renderManagement(elapsed);

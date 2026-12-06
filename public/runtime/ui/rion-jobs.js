@@ -36,6 +36,7 @@ function renderRion(elapsed){
  if(!has)return;
  const d=Rion.definition('system',0),age=elapsed-r.analysis.system;
  const entries=running.map(j=>({key:rionKey(j),label:rionLabel(j),start:j.start}));
+ if(r.analysis.idle!==undefined&&elapsed<r.analysis.idle+86400)entries.push({key:'idle-analysis',label:'방치형 리온 분석',start:r.analysis.idle});
  if(age<86400)entries.push({key:'initial-analysis',label:'시스템 리온 분석',start:r.analysis.system});
  const runningIds=new Set(entries.map(j=>j.key));
  for(const [k,v] of rionRunning)if(!runningIds.has(k)){v.card.remove();rionRunning.delete(k)}

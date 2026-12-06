@@ -19,3 +19,15 @@ test('existing save key and economic source are present',()=>{
   assert.match(fs.readFileSync(root+'core/session-state.js','utf8'),/myon\.session\.fixed-observation/)
   assert.match(fs.readFileSync(root+'content/idle/management-engine.js','utf8'),/function advanceManagement/)
 })
+
+test('idle RION conversion, cap, idempotence, upgrade and offline settlement',()=>{
+ const ctx=vm.createContext({});vm.runInContext(fs.readFileSync(root+'content/idle/mission-logic-list.js','utf8'),ctx);vm.runInContext(fs.readFileSync(root+'content/idle/management-engine.js','utf8'),ctx);
+ const result=vm.runInContext(`(()=>{const m=makeManagement(0);m.balance=10;m.active=[{logic:'idle-income',rateLevel:17,duration:3600,start:0,end:3600,paid:0}];applyIdleRion(m,60);const balance=m.balance;applyIdleRion(m,60);const same=m.balance===balance;advanceIdleRion(m,120);return [same,m.idleRion.rate,m.balance-balance,idleUpgradeSpec(99000).cost,idleUpgradeSpec(100000)===null,idleUpgradeSpec(0).next]})()`,ctx);
+ assert.deepEqual(Array.from(result),[true,100000,100000,14400000,true,1]);
+})
+test('both undiscovered stages are random candidates',()=>{
+ const catalog=['system','idle','ui'].map(id=>JSON.parse(fs.readFileSync('src/rion/'+id+'/0/data.js','utf8').replace(/^export default /,'')));
+ const ctx=vm.createContext({RION_CATALOG:catalog});vm.runInContext(fs.readFileSync(root+'core/rion-engine.js','utf8'),ctx);
+ const result=vm.runInContext(`[0,.99].map(x=>{const r=Rion.fresh(),epoch=Date.UTC(2026,11,7,15);Rion.discover(r,0,epoch);Rion.advance(r,86400,epoch,()=>x);return r.jobs[0].id})`,ctx);
+ assert.deepEqual(Array.from(result),['idle','ui']);
+})

@@ -77,6 +77,7 @@ function missionRemaining(a){return nonnegativeDifference(missionTotal(a),a.paid
 function missionIncomeDue(a,t){return nonnegativeDifference(missionEarned(a,t),a.paid??0)}
 function pendingMissionIncome(m,t){return m.active.reduce((sum,a)=>addMoney(sum,missionIncomeDue(a,t)),0)}
 function minuteIncome(m,t){
+  if(m.idleRion)return m.idleRion.rate;
   return m.active.reduce((sum,a)=>addMoney(sum,t>=missionRunStart(a)&&t<a.end?missionMinuteIncome(a):0),0);
 }
 function creditMissionIncome(m,t){
@@ -101,7 +102,7 @@ function rankStep(m,rng=randomInt,roll=Math.random){
 function nextHour(s,t){const origin=Math.floor(s.epoch/1000);return (Math.floor((origin+t)/3600)+1)*3600-origin}
 function researchAvailable(s,d,t,exclude=-1){
   const m=s.management,u=m.upgrades;
-  return !!u&&t>=u.availableAt&&(d.maxStage===undefined||u[d.family]<d.maxStage)&&
+  return !m.idleStoppedAt&&!m.idleRion&&!!u&&t>=u.availableAt&&(d.maxStage===undefined||u[d.family]<d.maxStage)&&
     !m.active.some(a=>a.logic===d.id)&&!m.slots.some((v,i)=>i!==exclude&&v&&v.phase==='offer'&&v.mission.logic===d.id);
 }
 function nextUpgrade(s,d,t){
@@ -119,7 +120,7 @@ function startUpgrade(s,id,t=s.tick){
 function autoDelay(m){return m.upgrades&&m.upgrades.autoEnabled&&m.upgrades.auto>0?(7-m.upgrades.auto)*300:null}
 function canAccept(s,i,t){
   const m=s.management,v=m.slots[i],d=v&&v.mission&&missionDefinition(v.mission.logic);
-  return !!(v&&v.phase==='offer'&&t<v.end&&d&&d.kind!=='research'&&(!d.manualOnly||d.eligible(s,t,i))&&(!d.scheduled||t<v.mission.departure));
+  return !!(!m.idleStoppedAt&&!m.idleRion&&v&&v.phase==='offer'&&t<v.end&&d&&d.kind!=='research'&&(!d.manualOnly||d.eligible(s,t,i))&&(!d.scheduled||t<v.mission.departure));
 }
 // Project monotone installment income until the offer expires.
  // Event replay re-evaluates affordability after every intervening economic event.
@@ -160,6 +161,7 @@ function recordInstantCompletion(m,a){
 }
 function advanceManagement(s,t,rng=randomInt,roll=Math.random){
   const m=s.management;if(!m)return false;
+  if(m.idleRion){const changed=advanceIdleRion(m,t);m.processedAt=t;if(m.nextRank!==null&&m.nextRank<=t)m.nextRank=nextHour(s,t);return changed;}
   let changed=false;
   if(m.constructionStart===null){m.constructionStart=t;changed=true}
   const origin=m.constructionStart;
@@ -171,9 +173,9 @@ function advanceManagement(s,t,rng=randomInt,roll=Math.random){
     const consider=(when,k,i=-1)=>{if(when<=t&&when<at){at=when;kind=k;index=i}};
     if(m.nextRank!==null)consider(m.nextRank,'rank');
     m.active.forEach((a,i)=>consider(a.end,'complete',i));
-    // Open previously unbuilt slots at this session's current tick, never retroactively.
-    m.slots.forEach((v,i)=>consider(v?v.end:t,'slot',i));
-    m.slots.forEach((v,i)=>consider(nextAutoAt(s,i,cursor),'auto',i));
+    // Stop new ordinary offers at idle RION discovery.
+    if(!m.idleStoppedAt) m.slots.forEach((v,i)=>consider(v?v.end:t,'slot',i));
+    if(!m.idleStoppedAt) m.slots.forEach((v,i)=>consider(nextAutoAt(s,i,cursor),'auto',i));
     if(!kind)break;
     creditMissionIncome(m,at);cursor=at;
     if(kind==='rank'){rankStep(m,rng,roll);m.nextRank+=3600}
@@ -218,6 +220,54 @@ function validManagement(s){
   if(m.grantLumpAt!==undefined&&m.grantLumpAt!==null&&!time(m.grantLumpAt))return false;
   if(m.missionMixAt!==undefined&&!time(m.missionMixAt))return false;
   if(m.commerceAvailableAt!==undefined&&!time(m.commerceAvailableAt))return false;
+  if(m.idleStoppedAt!==undefined&&(!time(m.idleStoppedAt)||m.slots.some(v=>v!==null)))return false;
+  if(m.idleRion!==undefined&&(!validIdleRion(m.idleRion,s)||m.active.length||m.slots.some(v=>v!==null)))return false;
   const validMission=v=>{const d=v&&missionDefinition(v.logic);return !!d&&n(v.duration)&&(d.instant?v.duration===0:v.duration>0)&&validMoney(v.cost)&&(d.kind!=='idle'||v.cost===0&&n(v.rateLevel)&&v.rateLevel<=(m.upgrades?.rate??0)&&v.duration%60===0&&((v.duration>=3600&&v.duration<=86400)||(v.duration>=172800&&v.duration<=604800)))&&(d.id!=='idle-rate-research'||n(v.stage)&&v.stage===(m.upgrades?.rate??0)+1&&v.duration===Math.min(v.stage*600,86400)&&moneyBig(v.cost)===idleRate(v.stage-1)*600n)&&(d.id!=='mission-refresh-research'||n(v.stage)&&v.stage===(m.upgrades?.refresh??0)+1&&v.duration===v.stage*600&&moneyBig(v.cost)===BigInt(100000*2**(v.stage-1)))&&(!d.recovery||v.cost===0&&n(v.revenue)&&(d.instant?v.revenue>=100&&v.revenue<=100000000:v.revenue===d.create().revenue&&v.duration===d.create().duration))&&(d.kind!=='research'||n(v.stage)&&v.stage>0&&(d.maxStage===undefined||v.stage<=d.maxStage))&&(!d.commerce||v.cost===d.create().cost&&v.duration===d.create().duration&&v.revenue===d.create().revenue&&(!d.scheduled||validPassengerSchedule(s,v)))};
   return m.slots.every(v=>v===null||(v&&['offer','calculate','purge','transfer'].includes(v.phase)&&time(v.start)&&n(v.end)&&v.end>s.tick&&v.end>v.start&&(v.phase==='calculate'||validMission(v.mission)&&(!missionDefinition(v.mission.logic).scheduled||v.phase!=='offer'||v.mission.dispatchAt===v.start))&&(v.phase!=='transfer'||n(v.next)&&v.next>v.end)))&&m.active.every(v=>validMission(v)&&!missionDefinition(v.logic).instant&&(v.paid===undefined||(validMoney(v.paid)&&geMoney(missionEarned(v,s.tick),v.paid)))&&n(v.id)&&v.id<m.nextId&&time(v.start)&&v.end===(missionDefinition(v.logic).scheduled?v.departure:v.start)+v.duration&&(!missionDefinition(v.logic).scheduled||v.start>=v.dispatchAt&&v.start<v.dispatchAt+OFFER_LIFE&&v.start<v.departure)&&v.end>s.tick)&&new Set(m.active.map(v=>v.id)).size===m.active.length;
+}
+
+ // Idle RION 0: one-time conversion and durable minute-boundary settlement.
+const IDLE_CAP=100000;
+function idleUpgradeSpec(rate){
+  if(rate>=IDLE_CAP)return null;
+  const next=Math.min(IDLE_CAP,rate+Math.max(1,Math.floor(rate/10)));
+  const duration=rate<1000?600:rate<5000?1800:rate<10000?3600:rate<25000?10800:rate<50000?21600:rate<75000?43200:86400;
+  return {next,cost:Math.max(1,(next-rate)*14400),duration};
+}
+function applyIdleRion(m,t){
+  if(m.idleRion)return false;
+  const oldRate=minuteIncome(m,t);
+  creditMissionIncome(m,t);
+  const balance=m.balance;
+  let remaining=0,refund=0;
+  for(const a of m.active){
+    if(missionDefinition(a.logic).kind==='research')refund=addMoney(refund,a.cost);
+    else remaining=addMoney(remaining,missionRemaining(a));
+  }
+  m.balance=addMoney(addMoney(balance,remaining),refund);
+  m.active=[];m.slots=Array(10).fill(null);m.upgrades.autoEnabled=false;
+  m.idleRion={at:t,oldRate,balance,remaining,refund,rate:Number(moneyBig(oldRate)>100000n?100000n:moneyBig(oldRate)),paidAt:t,upgrade:null};
+  return true;
+}
+function advanceIdleRion(m,t){
+  const v=m.idleRion;
+  let changed=false;
+  const pay=until=>{
+    const n=Math.max(0,Math.floor((until-v.paidAt)/60));
+    if(n){m.balance=addMoney(m.balance,packMoney(BigInt(n)*BigInt(v.rate)));v.paidAt+=n*60;changed=true}
+  };
+  if(v.upgrade&&v.upgrade.end<=t){pay(v.upgrade.end);v.rate=v.upgrade.next;v.upgrade=null;changed=true}
+  pay(t);return changed;
+}
+function startIdleRionUpgrade(m,t){
+  const v=m.idleRion;if(!v||v.upgrade)return false;
+  const spec=idleUpgradeSpec(v.rate);if(!spec||!geMoney(m.balance,spec.cost))return false;
+  m.balance=subMoney(m.balance,spec.cost);v.upgrade={...spec,start:t,end:t+spec.duration};return true;
+}
+function validIdleRion(v,s){
+  const n=x=>Number.isSafeInteger(x)&&x>=0;
+  if(!v||!n(v.at)||v.at>s.tick||!n(v.paidAt)||v.paidAt<v.at||v.paidAt>s.tick||!n(v.rate)||v.rate>IDLE_CAP||![v.oldRate,v.balance,v.remaining,v.refund].every(validMoney))return false;
+  if(v.upgrade===null)return true;
+  const u=v.upgrade,q=idleUpgradeSpec(v.rate);
+  return !!q&&!!u&&n(u.start)&&u.start>=v.at&&u.start<=s.tick&&u.end>s.tick&&u.end===u.start+q.duration&&u.next===q.next&&u.cost===q.cost&&u.duration===q.duration;
 }

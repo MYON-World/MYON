@@ -177,6 +177,7 @@ function upgradeEffect(d,spec){
 }
 function renderUpgrades(elapsed){
   const m=state.management;if(!m)return;
+  if(m.idleRion||m.idleStoppedAt){for(const v of upgradeViews.values())v.el.remove();upgradeViews.clear();return}
   for(const d of researchDefs){
     const running=m.active.find(a=>a.logic===d.id);
     const spec=running||nextUpgrade(state,d,state.tick);
@@ -299,12 +300,34 @@ function renderManagement(elapsed){
     rankCard.hidden=false;setText(rankValue,m.rank.toLocaleString('ko-KR')+'위');
     setText(rankDelta,m.rankDelta>0?'▲ '+m.rankDelta:m.rankDelta<0?'▼ '+Math.abs(m.rankDelta):'―');rankDelta.style.color=m.rankDelta>0?'#81c995':m.rankDelta<0?'#ed9292':'#778393';
     offerArea.hidden=false;
-    autoToggle.hidden=m.upgrades.auto===0;autoToggle.setAttribute('aria-pressed',String(m.upgrades.autoEnabled));setText(autoToggle,'자동수락 '+(m.upgrades.autoEnabled?'ON':'OFF'));
+    offerList.hidden=!!m.idleStoppedAt;
+    document.getElementById('ordinary-offer-heading').hidden=!!m.idleStoppedAt;
+    autoToggle.hidden=!!m.idleStoppedAt||m.upgrades.auto===0;autoToggle.setAttribute('aria-pressed',String(m.upgrades.autoEnabled));setText(autoToggle,'자동수락 '+(m.upgrades.autoEnabled?'ON':'OFF'));
     setText(offerCount,m.slots.filter(v=>v&&v.phase==='offer').length+' / '+m.slots.length);
-    ensureSlotViews(m.slots.length);
-    slotViews.forEach((v,i)=>renderSlot(v,m.slots[i],i,elapsed,m));
-    sortOfferViews(m,Math.floor(elapsed));
+    if(!m.idleStoppedAt){ensureSlotViews(m.slots.length);slotViews.forEach((v,i)=>renderSlot(v,m.slots[i],i,elapsed,m));sortOfferViews(m,Math.floor(elapsed));}
+    renderIdleRion(elapsed);
   }
   renderUpgrades(elapsed);renderActive(elapsed);renderRion(elapsed);sortHome(elapsed);renderUiRion();
 }
 
+
+function renderIdleRion(elapsed){
+  const m=state.management,p=document.getElementById('idle-rion-result'),u=document.getElementById('idle-rion-upgrade'),v=m.idleRion;
+  p.hidden=!m.idleStoppedAt;u.hidden=!v;
+  if(!m.idleStoppedAt)return;
+  const title=document.getElementById('idle-rion-status');
+  setText(title,v?'방치형 리온 Lv. 0 · 분석 완료':'방치형 리온 Lv. 0 · 분석 중');
+  setText(document.getElementById('idle-rion-summary'),v?'기존 자금 '+moneyText(v.balance)+' · 남은 정산금 '+moneyText(v.remaining)+' · 연구 환급 '+moneyText(v.refund)+' · 기존 분당 수익 '+moneyText(v.oldRate)+' · 최초 분당 수익 '+moneyText(moneyBig(v.oldRate)>100000n?100000: v.oldRate):formatMissionTime(Math.max(0,m.idleStoppedAt+DAY-state.tick)));
+  if(!v)return;
+  const spec=v.upgrade||idleUpgradeSpec(v.rate);
+  setText(document.getElementById('idle-rion-upgrade-name'),spec?'분당 수익':'성장 완료');
+  setText(document.getElementById('idle-rion-upgrade-time'),spec?formatMissionTime(v.upgrade?v.upgrade.end-state.tick:spec.duration):'');
+  setText(document.getElementById('idle-rion-upgrade-effect'),spec?moneyText(v.rate)+' → '+moneyText(spec.next)+'/min':moneyText(v.rate)+'/min');
+  setText(document.getElementById('idle-rion-upgrade-cost'),spec?(v.upgrade?'연구 중':moneyText(spec.cost)):'');
+  u.disabled=!spec||!!v.upgrade||!canAffordDisplayed(m,spec.cost,state.tick);
+  const fill=document.getElementById('idle-rion-upgrade-fill');fill.parentElement.hidden=!v.upgrade;
+  if(v.upgrade)fill.style.transform='scaleX('+clamp((elapsed-v.upgrade.start)/v.upgrade.duration)+')';
+}
+document.getElementById('idle-rion-upgrade').addEventListener('click',()=>{
+  update();if(startIdleRionUpgrade(state.management,state.tick)){saveSession();renderManagement(state.tick)}
+});
