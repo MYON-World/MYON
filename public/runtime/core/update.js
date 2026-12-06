@@ -1,5 +1,6 @@
 'use strict';
 async function checkUpdate(force=false){
+  if(window.MYON_DEV_MODE)return;
   if(startedAt===null||checking||applying||(!force&&performance.now()-lastCheck<UPDATE_INTERVAL)||!/^[a-f0-9]{40}$/.test(BUILD_REVISION))return;
   checking=true;
   lastCheck=performance.now();
@@ -20,7 +21,7 @@ async function checkUpdate(force=false){
 }
 
 applyButton.addEventListener('click',()=>{
-  if(!availableRevision||applying)return;
+  if(window.MYON_DEV_MODE||!availableRevision||applying)return;
   update();if(!saveSession())return;
   const url=new URL(location.href);
   url.searchParams.set('update',availableRevision);url.searchParams.set('_',String(Date.now()));

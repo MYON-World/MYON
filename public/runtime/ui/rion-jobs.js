@@ -7,7 +7,7 @@ const rionLabel=j=>j.level===0?'신규 리온 발견':(Rion.definition(j.id,j.le
 function closeRionDialog(){rionDialog.hidden=true;rionApprove.hidden=true;promptJob=null}
 function introRion(){
  if(!state||!Rion.discover(state.rion,state.tick,state.epoch))return;
- state.season1Preparation={remaining:86400,paused:true};saveSession();closeRionDialog();renderRion(state.tick);
+ state.season1Preparation={remaining:86400,paused:!DEVELOPMENT_MODE};saveSession();closeRionDialog();renderRion(state.tick);
 }
 function acceptRion(j){
  if(!state)return;update();
@@ -39,7 +39,7 @@ function renderRion(elapsed){
  for(const j of entries){
   let v=rionRunning.get(j.key);
   if(!v){const card=document.createElement('article');card.className='mission mg-running rion-special';card.innerHTML='<div class="mission-row"><span class="mission-name"></span><span class="mission-time"></span></div><div class="mission-track"><div class="mission-fill"></div></div>';setText(card.querySelector('.mission-name'),j.label);list.append(card);v={card,end:j.start+86400,time:card.querySelector('.mission-time'),fill:card.querySelector('.mission-fill')};rionRunning.set(j.key,v)}
-  const paused=SEASON1_PAUSED&&j.key==='initial-analysis';const remaining=paused?(state.season1Preparation?.remaining??86400):Math.max(0,v.end-state.tick);
+  const paused=SEASON1_PAUSED&&!DEVELOPMENT_MODE&&j.key==='initial-analysis';const remaining=DEVELOPMENT_MODE&&j.key==='initial-analysis'?Math.max(0,DAY-Math.floor((elapsed-j.start)*3600)):paused?(state.season1Preparation?.remaining??86400):Math.max(0,v.end-state.tick);
   setText(v.time,formatMissionTime(remaining)+(paused?' · 일시정지':''));v.fill.style.transform='scaleX('+clamp(1-remaining/86400)+')';
  }
  if(!SEASON1_PAUSED&&!introPlaying&&!promptJob){

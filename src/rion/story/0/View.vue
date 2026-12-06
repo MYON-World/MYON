@@ -1,6 +1,8 @@
 <script setup>
 import { ref } from 'vue'
 import { seasons } from './story.js'
+const props = defineProps({ openingOnly: Boolean })
+const openingSeasons = seasons.filter(s=>s.number===1).map(s=>({...s,episodes:s.episodes.filter(e=>e.title)}))
 const opened = ref(null), episode = ref(null)
 const art = import.meta.env.BASE_URL + 'assets/myon-damaged.jpg'
 function toggleSeason(n){opened.value=opened.value===n?null:n;episode.value=null}
@@ -8,7 +10,7 @@ function toggleEpisode(n){episode.value=episode.value===n?null:n}
 </script>
 <template>
 <section class="missions">
- <article v-for="s in seasons" :key="s.number" class="mission story-card" :class="{'coming-soon':!s.title}">
+ <article v-for="s in (props.openingOnly ? openingSeasons : seasons)" :key="s.number" class="mission story-card" :class="{'coming-soon':!s.title}">
   <span class="story-muted">시즌 {{ s.number }}</span><h3 class="story-title">{{ s.title || 'Coming Soon' }}</h3>
   <template v-if="s.title">
    <img class="story-image" :src="art" alt="망가진 마이온">
