@@ -14,7 +14,11 @@ function makeRionEngine(catalog){
   if(Object.hasOwn(r.levels,"system")||!definition("system",0))return false;
   r.levels.system=0;r.analysis.system=t;r.lastDay=day(epoch+t*1000);return true;
  }
- function eligible(r,d){
+ function activeLevels(r,t){
+  return Object.entries(r.levels).filter(([id])=>id!=='idle'||t>=r.analysis.idle+DAY).map(([id,level])=>({id,level,name:definition(id,level)?.name||id}));
+ }
+ function eligible(r,d,t=Infinity){
+  if(!(d.requires||[]).every(q=>Object.hasOwn(r.levels,q.id)&&r.levels[q.id]>=q.level&&r.analysis[q.id]<=t))return false;
   if(d.id==="system"&&d.level===0)return false;
   const has=Object.hasOwn(r.levels,d.id);
   return d.level===(has?r.levels[d.id]+1:0)&&!r.jobs.some(j=>j.id===d.id);
@@ -33,7 +37,7 @@ function makeRionEngine(catalog){
   const first=Math.max((r.lastDay??day(epoch+ready*1000))+1,day(epoch+ready*1000)+(day(epoch+ready*1000)*86400000-KST<epoch+ready*1000?1:0));
   // A new build cannot retroactively offer content before its publication date.
   for(let d=first;d<=nowDay;d++){
-   const options=catalog.filter(x=>eligible(r,x)&&(!x.publishedAt||day(Date.parse(x.publishedAt))<=d));
+   const options=catalog.filter(x=>eligible(r,x,(d*86400000-KST-epoch)/1000)&&(!x.publishedAt||day(Date.parse(x.publishedAt))<=d));
    if(!options.length){if(!catalog.some(x=>eligible(r,x)))break;continue}
    const pick=options[Math.min(options.length-1,Math.floor(rng()*options.length))];
    r.jobs.push({id:pick.id,level:pick.level,start:null});changed=true;
@@ -45,6 +49,6 @@ function makeRionEngine(catalog){
   const j=r.jobs.find(x=>x.id===id&&x.level===level&&x.start===null);
   if(!j||!definition(id,level))return false;j.start=t;return true;
  }
- return {fresh,valid,discover,advance,accept,definition,day};
+ return {fresh,valid,discover,advance,accept,definition,day,activeLevels};
 }
 const Rion=makeRionEngine(RION_CATALOG);

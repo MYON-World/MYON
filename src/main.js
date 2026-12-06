@@ -3,6 +3,9 @@ import App from './App.vue'
 import './styles/game.css'
 import { catalog } from './rion/catalog.js'
 import { mountRionViews } from './rion/bridge.js'
+import { applyStoryTheme, playPrologue } from './rion/ui/1/background.js'
+window.MYON_STORY_THEME=applyStoryTheme
+window.MYON_STORY_PROLOGUE=playPrologue
 window.MYON_BUILD_REVISION = import.meta.env.VITE_BUILD_REVISION || 'development'
 window.RION_CATALOG = catalog
 createApp(App).mount('#app')

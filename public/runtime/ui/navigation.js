@@ -30,7 +30,7 @@ function renderRionDetail(id,force=false){
   const detail={id,level,name:d?.name||id};
   if(id==='system'){
     const age=state.tick-state.rion.analysis.system,definition=Rion.definition('system',0);
-    Object.assign(detail,{age:Math.min(age,DAY),reveal:definition.analysis,status:age>=DAY?'분석 완료':'분석 중',
+    Object.assign(detail,{active:Rion.activeLevels(state.rion,state.tick),age:Math.min(age,DAY),reveal:definition.analysis,status:age>=DAY?'분석 완료':'분석 중',
       count:String(state.management.active.filter(a=>missionDefinition(a.logic).kind!=='research').length+rionRunning.size)+'개',
       fund:fundValue.textContent,income:idleIncomeValue.textContent});
   }

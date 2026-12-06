@@ -17,6 +17,8 @@ function update(){
   if(tick!==lastTick){
     lastTick=tick;state.tick=tick;
     const rionChanged=Rion.advance(state.rion,tick,state.epoch);
+    window.MYON_STORY_THEME?.(state);
+    if(Object.hasOwn(state.rion.levels,'story')&&!state.story0Seen){state.story0Seen=true;saveSession();window.MYON_STORY_PROLOGUE?.();}
     const changed=advanceIdleTimeline(state,tick);
     updateClock();
     if(changed||rionChanged||tick%30===0)saveSession();
@@ -31,6 +33,7 @@ function begin(saved){
   const elapsed=Math.max(state.tick,Math.floor((Date.now()-state.epoch)/1000),0);
   initManagement(state,elapsed);
   startedAt=performance.now()-elapsed*1000;
+  window.MYON_STORY_THEME?.(state);document.body.classList.add('world-mode');
   home.hidden=true;world.hidden=false;document.getElementById('clock').focus();
   update();saveSession();checkUpdate();
   // A tab-local flag survives reloads but normally disappears when the tab closes.
@@ -53,7 +56,8 @@ try{
   sessionStorage.removeItem(UPDATE_RESUME_KEY);sessionStorage.removeItem(UPDATE_SCROLL_KEY);sessionStorage.removeItem(UPDATE_VIEW_KEY);
   resumeAfterUpdate=!!pending&&pending===new URL(location.href).searchParams.get('update');
 }catch(error){}
-if(resumeAfterUpdate||resumeInTab){
+const initialSaved=readSession();window.MYON_STORY_THEME?.(initialSaved);
+if(resumeAfterUpdate||(resumeInTab&&(initialSaved?.rion?.levels?.ui??-1)<1)){
   const saved=readSession();
   if(saved){
     begin(saved);
