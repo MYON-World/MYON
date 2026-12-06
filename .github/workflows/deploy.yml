@@ -15,13 +15,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Prepare MYON
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Verify and build MYON
+        env:
+          VITE_BUILD_REVISION: ${{ github.sha }}
         run: |
-          test -s index.html
-          mkdir -p dist
-          cp mission-logic-list.js management-engine.js dist/
-          cp -R rion dist/
-          sed "s/__MYON_BUILD_REVISION__/$GITHUB_SHA/g" index.html > dist/index.html
+          npm test
+          npm run build
           printf '%s\n' "$GITHUB_SHA" > dist/revision.txt
       - uses: actions/upload-pages-artifact@v3
         with:
