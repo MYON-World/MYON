@@ -1,4 +1,13 @@
 'use strict';
+const SEASON1_PAUSE_AT=1796565928000;
+const SEASON1_PAUSED=true;
+function freezeSeasonPreparation(s){
+  if(!SEASON1_PAUSED||!Object.hasOwn(s.rion.levels,'system')||s.season1Preparation)return false;
+  const start=s.rion.analysis.system;
+  const at=Math.max(start,Math.floor((SEASON1_PAUSE_AT-s.epoch)/1000));
+  s.season1Preparation={remaining:Math.max(0,DAY-(at-start)),paused:true};
+  return true;
+}
 function advanceIdleTimeline(s,t){
   const m=s.management,at=s.rion.analysis.idle;
   let changed=false;
@@ -16,15 +25,16 @@ function update(){
   const elapsed=Math.max(0,(performance.now()-startedAt)/1000),tick=Math.floor(elapsed);
   if(tick!==lastTick){
     lastTick=tick;state.tick=tick;
-    const rionChanged=state.storyCollapse?false:Rion.advance(state.rion,tick,state.epoch);
+    const frozen=freezeSeasonPreparation(state);
+    const rionChanged=SEASON1_PAUSED||state.storyCollapse?false:Rion.advance(state.rion,tick,state.epoch);
     window.MYON_STORY_THEME?.(state);
     const changed=state.storyCollapse?.retired?false:advanceIdleTimeline(state,tick);
-    updateStoryCollapse();
+    if(!SEASON1_PAUSED)updateStoryCollapse();
     updateClock();
-    if(changed||rionChanged||tick%30===0)saveSession();
+    if(changed||rionChanged||frozen||tick%30===0)saveSession();
   }
   renderManagement(elapsed);
-  renderStoryCollapse();
+  if(!SEASON1_PAUSED||state.storyCollapse)renderStoryCollapse();
 }
 function frame(){if(!state)return;update();window.requestAnimationFrame(frame)}
 function begin(saved){
