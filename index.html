@@ -12,15 +12,17 @@
     body{min-height:100vh;min-height:100dvh;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse 74% 52% at 50% 43%,#15335b 0%,#08172e 45%,#030814 100%)}
     body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(1px 1px at 13% 20%,#d2ecff 98%,transparent),radial-gradient(1px 1px at 72% 12%,#fff 98%,transparent),radial-gradient(1px 1px at 87% 70%,#b9e3ff 98%,transparent),radial-gradient(1px 1px at 21% 80%,#fff 98%,transparent),radial-gradient(1px 1px at 66% 87%,#d5efff 98%,transparent);opacity:.48}
     main{position:relative;width:100%;padding:40px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;isolation:isolate}
-    .symbol-wrap{width:min(68vw,270px);aspect-ratio:1;display:grid;place-items:center;position:relative}
-    .symbol-wrap:before{content:"";position:absolute;inset:5%;border-radius:50%;background:radial-gradient(circle,#60bfff30 0%,#3a91ed17 35%,transparent 72%);filter:blur(14px)}
+    .symbol-wrap{width:min(68vw,270px);aspect-ratio:1;display:grid;place-items:center;position:relative;animation:myon-float 8s ease-in-out infinite}
+    .symbol-wrap:before{content:"";position:absolute;inset:5%;border-radius:50%;background:radial-gradient(circle,#60bfff30 0%,#3a91ed17 35%,transparent 72%);filter:blur(14px);animation:myon-halo 6s ease-in-out infinite}
     .symbol-wrap:after{content:"";position:absolute;inset:10%;border:1px solid #8accff24;border-radius:50%;box-shadow:0 0 35px #62bbff0e,inset 0 0 35px #62bbff08}
     .symbol{width:82%;height:82%;position:relative;z-index:1;filter:drop-shadow(0 0 20px #52baff47)}
-    h1{font-size:clamp(42px,10vw,68px);font-weight:650;letter-spacing:.24em;padding-left:.24em;line-height:1.2;margin:-3px 0 10px}
-    .subtitle{font-size:12px;letter-spacing:.24em;padding-left:.24em;color:#b6d5ec;margin:0}
-    .rule{width:38px;height:1px;background:linear-gradient(90deg,transparent,#8ccdf4,transparent);margin:27px 0 19px}
-    .status{font-size:12px;color:#90acc8;letter-spacing:.15em;margin:0}
-    @media(prefers-reduced-motion:no-preference){.symbol{animation:appear .75s ease-out both}@keyframes appear{from{opacity:0;transform:translateY(7px) scale(.97)}to{opacity:1;transform:none}}}
+    .core-pulse{transform-box:fill-box;transform-origin:center;animation:myon-core 3.6s ease-in-out infinite}
+    .energy-flow{stroke-dasharray:42 558;stroke-dashoffset:0;animation:myon-flow 12s linear infinite;filter:drop-shadow(0 0 4px #a9ecff)}
+    @keyframes myon-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+    @keyframes myon-halo{0%,100%{opacity:.65;transform:scale(.93)}50%{opacity:1;transform:scale(1.08)}}
+    @keyframes myon-core{0%,100%{opacity:.7;transform:scale(.88)}50%{opacity:1;transform:scale(1.2)}}
+    @keyframes myon-flow{to{stroke-dashoffset:-600}}
+    @media(prefers-reduced-motion:reduce){.symbol-wrap,.symbol-wrap:before,.core-pulse,.energy-flow{animation:none!important}}
   </style>
 </head>
 <body>
@@ -39,17 +41,16 @@
           </radialGradient>
         </defs>
         <path d="M120 25 207 75v90l-87 50-87-50V75L120 25Z" stroke="url(#edge)" stroke-width="7" stroke-linejoin="round"/>
+        <path class="energy-flow" d="M120 25 207 75v90l-87 50-87-50V75L120 25Z" pathLength="600" stroke="#d9f8ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
         <path d="M120 25v190M33 75l87 51 87-51" stroke="url(#edge)" stroke-width="3" opacity=".65"/>
         <path d="m68 90 52 30 52-30v59l-52 31-52-31V90Z" fill="url(#face)"/>
         <path d="m70 102 28 16 22 29 22-29 28-16v49l-22 13v-24l-28 37-28-37v24l-22-13v-49Z" fill="url(#edge)" opacity=".97"/>
-        <path d="m120 116 10 10-10 10-10-10 10-10Z" fill="url(#core)"/>
-        <circle cx="120" cy="126" r="4" fill="#fff"/>
+        <g class="core-pulse">
+          <path d="m120 116 10 10-10 10-10-10 10-10Z" fill="url(#core)"/>
+          <circle cx="120" cy="126" r="4" fill="#fff"/>
+        </g>
       </svg>
     </div>
-    <h1>MYON</h1>
-    <p class="subtitle">행성 마이온</p>
-    <div class="rule"></div>
-    <p class="status">게임 개발 중</p>
   </main>
 </body>
 </html>
