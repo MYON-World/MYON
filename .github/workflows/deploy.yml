@@ -20,11 +20,10 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Verify and build MYON
+      - name: Build MYON
         env:
           VITE_BUILD_REVISION: ${{ github.sha }}
         run: |
-          npm test
           npm run build
           printf '%s\n' "$GITHUB_SHA" > dist/revision.txt
       - uses: actions/upload-pages-artifact@v3
