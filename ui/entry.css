@@ -14,23 +14,72 @@
 .launch-start:focus-visible,.launch-retry:focus-visible{outline:2px solid #bcefff;outline-offset:4px}
 .launch-retry{background:transparent;border:0;padding:6px 16px;color:#bce8ff;text-decoration:underline;text-underline-offset:3px;font:inherit;font-size:12px;cursor:pointer}
 
-/* '게임 시작' 클릭 후 심볼 기동 → 화면 암전 → 게임 화면 전환 */
-body.is-transitioning #start-screen .symbol-wrap{animation:myon-entry-cube 1.35s cubic-bezier(.15,.7,.25,1) both;will-change:transform,opacity,filter}
-body.is-transitioning #start-screen .symbol-wrap:before{animation:myon-entry-glow 1.1s ease-out both}
-body.is-transitioning #start-screen .launch-panel{animation:myon-entry-controls .45s ease-in both}
-@keyframes myon-entry-cube{0%{transform:scale(1);filter:brightness(1);opacity:1}35%{transform:scale(.94);filter:brightness(1.6);opacity:1}78%{transform:scale(1.42);filter:brightness(2.1);opacity:1}100%{transform:scale(1.9);filter:brightness(2.3);opacity:0}}
-@keyframes myon-entry-glow{0%{opacity:.7;transform:scale(1)}70%{opacity:1;transform:scale(1.7)}100%{opacity:0;transform:scale(2)}}
+/* 게임 시작 시 별도 포털이 아닌 현재 SVG 큐브가 직접 변형된다. */
+body.is-transitioning #start-screen{z-index:31;pointer-events:none}
+body.is-transitioning #start-screen .launch-panel{animation:myon-entry-controls .4s ease-in both}
+body.is-transitioning #start-screen .symbol-wrap{
+  animation:myon-symbol-transform 1.7s cubic-bezier(.24,.75,.24,1) both;
+  will-change:transform,opacity,filter;
+}
+body.is-transitioning #start-screen .symbol-wrap:before{animation:myon-entry-halo 1.65s ease-out both}
+body.is-transitioning #start-screen .symbol-wrap:after{animation:myon-entry-ring 1.4s ease-out both}
+body.is-transitioning #start-screen .symbol .build-guides,
+body.is-transitioning #start-screen .symbol .build-complete,
+body.is-transitioning #start-screen .symbol .build-new,
+body.is-transitioning #start-screen .symbol .build-spark,
+body.is-transitioning #start-screen .symbol .build-part,
+body.is-transitioning #start-screen .symbol .build-joint{
+  transform-box:view-box;transform-origin:50% 52%;
+  animation:myon-frame-fold 1.55s cubic-bezier(.3,.05,.2,1) both;
+}
+body.is-transitioning #start-screen .symbol .core-pulse{
+  transform-box:fill-box;transform-origin:center;
+  animation:myon-core-open 1.7s cubic-bezier(.16,.7,.22,1) both;
+}
+@keyframes myon-symbol-transform{
+  0%{transform:translate3d(0,0,0) scale(1);filter:brightness(1);opacity:1}
+  30%{transform:translate3d(var(--entry-half-x,0px),var(--entry-half-y,0px),0) scale(.98);filter:brightness(1.25);opacity:1}
+  58%{transform:translate3d(var(--entry-shift-x,0px),var(--entry-shift-y,0px),0) scale(1.12);filter:brightness(1.7);opacity:1}
+  82%{transform:translate3d(var(--entry-shift-x,0px),var(--entry-shift-y,0px),0) scale(1.28);filter:brightness(2.1);opacity:1}
+  100%{transform:translate3d(var(--entry-shift-x,0px),var(--entry-shift-y,0px),0) scale(1.4);filter:brightness(2.5);opacity:0}
+}
+@keyframes myon-frame-fold{
+  0%,18%{transform:scale(1) rotate(0);opacity:1}
+  46%{transform:scale(.97) rotate(0);opacity:1}
+  75%{transform:scale(.42) rotate(32deg);opacity:.85}
+  100%{transform:scale(.06) rotate(75deg);opacity:0}
+}
+@keyframes myon-core-open{
+  0%{transform:scale(.9);opacity:.8}
+  32%{transform:scale(1.08);opacity:1}
+  65%{transform:scale(1.7);opacity:1}
+  90%{transform:scale(4.3);opacity:1}
+  100%{transform:scale(7);opacity:0}
+}
+@keyframes myon-entry-halo{
+  0%{opacity:.65;transform:scale(1)}
+  55%{opacity:1;transform:scale(1.25)}
+  85%{opacity:1;transform:scale(2)}
+  100%{opacity:0;transform:scale(3)}
+}
+@keyframes myon-entry-ring{
+  0%{opacity:1;transform:scale(1)}
+  60%{opacity:.8;transform:scale(1.15)}
+  100%{opacity:0;transform:scale(2)}
+}
 @keyframes myon-entry-controls{to{opacity:0;transform:translateY(12px)}}
-.entry-veil{position:fixed;z-index:40;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:radial-gradient(circle at 50% 45%,#183c68 0%,#07182e 42%,#01050e 100%);opacity:0;transition:opacity .43s ease;pointer-events:auto}
+.entry-veil{
+  position:fixed;z-index:25;inset:0;pointer-events:none;
+  background:radial-gradient(circle at 50% 48%,#112e50 0%,#06152b 46%,#01040c 100%);
+  opacity:0;transition:opacity .42s ease;
+}
 .entry-veil.is-visible{opacity:1}
-.entry-portal{width:112px;height:112px;position:relative;display:grid;place-items:center}
-.entry-portal span{position:absolute;border:1.5px solid #97dfff9c;border-radius:50%;box-shadow:0 0 25px #3eabed36,inset 0 0 18px #5bbbf32b}
-.entry-portal span:nth-child(1){inset:2px;animation:myon-gateway 1.3s ease-in-out infinite}
-.entry-portal span:nth-child(2){inset:21px;border-style:dashed;animation:myon-gateway 1s linear infinite reverse}
-.entry-portal span:nth-child(3){inset:42px;background:#b7f8ff;box-shadow:0 0 20px #80eaff,0 0 48px #4f9cfe;animation:myon-gateway-core 1s ease-in-out infinite}
-.entry-veil-text{margin:0;font-size:13px;font-weight:600;letter-spacing:.15em;color:#ddf3ff;text-shadow:0 0 18px #61aff9a3}
-@keyframes myon-gateway{50%{transform:rotate(180deg) scale(.88);opacity:.55}to{transform:rotate(360deg) scale(1)}}
-@keyframes myon-gateway-core{50%{transform:scale(1.35);opacity:.8}}
+.entry-veil-text{
+  position:absolute;top:calc(50% + 146px);left:0;right:0;margin:0;
+  font-size:13px;font-weight:600;letter-spacing:.16em;text-align:center;color:#d8f2ff;
+  text-shadow:0 0 18px #69b5fd;animation:myon-entry-caption 1.6s ease both;
+}
+@keyframes myon-entry-caption{0%,30%{opacity:0;transform:translateY(7px)}65%{opacity:1;transform:translateY(0)}100%{opacity:.8}}
 
 body.is-in-game{display:block;overflow:auto;background:radial-gradient(ellipse at 50% 0%,#133153 0%,#07162b 45%,#040916 100%)}
 .game-screen{position:relative;min-height:100vh;min-height:100dvh;z-index:2;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
@@ -58,4 +107,4 @@ body.is-in-game{display:block;overflow:auto;background:radial-gradient(ellipse a
 .return-button{background:transparent;color:#cceaff;border:1px solid #84b4d84d;border-radius:8px;padding:10px 14px;font:inherit;font-size:12px;cursor:pointer}
 .return-button:focus-visible{outline:2px solid #a6e5ff;outline-offset:3px}
 @media(min-width:650px){.game-content{padding:36px 30px}}
-@media(prefers-reduced-motion:reduce){body.is-transitioning #start-screen .symbol-wrap,body.is-transitioning #start-screen .symbol-wrap:before,body.is-transitioning #start-screen .launch-panel,.entry-portal span{animation:none!important}.entry-veil{transition:none!important}}
+@media(prefers-reduced-motion:reduce){body.is-transitioning #start-screen .symbol-wrap,body.is-transitioning #start-screen .symbol-wrap:before,body.is-transitioning #start-screen .symbol-wrap:after,body.is-transitioning #start-screen .launch-panel,body.is-transitioning #start-screen .symbol .build-guides,body.is-transitioning #start-screen .symbol .build-complete,body.is-transitioning #start-screen .symbol .build-new,body.is-transitioning #start-screen .symbol .build-spark,body.is-transitioning #start-screen .symbol .build-part,body.is-transitioning #start-screen .symbol .build-joint,body.is-transitioning #start-screen .symbol .core-pulse,.entry-veil-text{animation:none!important}.entry-veil{transition:none!important}}

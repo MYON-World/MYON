@@ -5,6 +5,7 @@ const startScreen = document.getElementById('start-screen')
 const gameScreen = document.getElementById('game-screen')
 const startButton = document.getElementById('start-game')
 const entryVeil = document.getElementById('entry-veil')
+const symbolWrap = startScreen.querySelector('.symbol-wrap')
 const retryButton = document.getElementById('retry-check')
 const returnButton = document.getElementById('return-start')
 const launchMessage = document.getElementById('launch-message')
@@ -153,6 +154,15 @@ async function requestStart() {
   // 데이터 검사를 다시 기다리는 대신, 이미 검증된 상태에서 화면 진입 연출만 진행한다.
   entering = true
   startButton.disabled = true
+
+  // 화면에 보이던 심볼 자체를 뷰포트 정중앙으로 옮기며 변형한다.
+  const rect = symbolWrap.getBoundingClientRect()
+  const deltaX = window.innerWidth / 2 - (rect.left + rect.width / 2)
+  const deltaY = window.innerHeight / 2 - (rect.top + rect.height / 2)
+  symbolWrap.style.setProperty('--entry-shift-x', deltaX + 'px')
+  symbolWrap.style.setProperty('--entry-shift-y', deltaY + 'px')
+  symbolWrap.style.setProperty('--entry-half-x', deltaX * 0.5 + 'px')
+  symbolWrap.style.setProperty('--entry-half-y', deltaY * 0.5 + 'px')
   entryVeil.hidden = false
   document.body.classList.add('is-transitioning')
   requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -160,12 +170,12 @@ async function requestStart() {
   }))
 
   try {
-    await sleep(reducedMotion ? 0 : 1450)
+    await sleep(reducedMotion ? 0 : 1700)
     showGame()
-    // 다음 화면을 암전 아래에 먼저 배치하고, 자연스럽게 밝아지게 한다.
-    await sleep(reducedMotion ? 0 : 220)
+    // 바뀐 큐브가 사라지는 지점에서 화면을 교체하고 암전을 걷어낸다.
+    await sleep(reducedMotion ? 0 : 120)
     entryVeil.classList.remove('is-visible')
-    await sleep(reducedMotion ? 0 : 450)
+    await sleep(reducedMotion ? 0 : 430)
   } finally {
     entryVeil.classList.remove('is-visible')
     entryVeil.hidden = true
