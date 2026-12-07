@@ -20,6 +20,18 @@ let ready = false
 let inGame = false
 let lastVerifiedAt = 0
 
+// 데이터 작업은 지연시키지 않고, 성공 화면만 약 3초 동안 단계적으로 연출한다.
+const PRESENTATION = Object.freeze({
+  updateDone: 800,
+  saveDone: 1900,
+  ready: 3000,
+})
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+async function holdPresentationUntil(startedAt, elapsedMs) {
+  const remaining = elapsedMs - (performance.now() - startedAt)
+  if (remaining > 0) await sleep(remaining)
+}
+
 function setCheck(row, label, state, message) {
   row.dataset.state = state
   label.textContent = message
@@ -68,6 +80,7 @@ async function prepareLaunch() {
   if (checking || inGame) return false
   checking = true
   ready = false
+  const startedAt = performance.now()
   startButton.disabled = true
   retryButton.hidden = true
   launchMessage.textContent = '게임 시작 준비 중'
@@ -78,11 +91,27 @@ async function prepareLaunch() {
   try {
     const update = await checkLatestVersion()
     if (update.kind === 'reloading') return false
-    setCheck(updateRow, updateStatus, 'done', update.kind === 'development' ? '개발 환경에서 실행 중' : '게임 업데이트 최신 버전 확인 완료')
+
+    // 버전 확인이 끝나면 세이브 작업은 곧바로 수행한다.
+    // 시각적인 표시를 기다리느라 실제 데이터 처리가 느려지지 않도록 한다.
     phase = 'save'
-    setCheck(saveRow, saveStatus, 'working', '유저 세이브 확인 중…')
-    const save = await prepareWorldSave()
-    setCheck(saveRow, saveStatus, 'done', save.status === 'created' ? '새 유저 세이브 준비 완료' : '유저 세이브 최신 상태 확인 완료')
+    const saveResult = prepareWorldSave().then(
+      value => ({ ok: true, value }),
+      error => ({ ok: false, error }),
+    )
+
+    await holdPresentationUntil(startedAt, PRESENTATION.updateDone)
+    setCheck(updateRow, updateStatus, 'done', update.kind === 'development' ? '개발 환경에서 실행 중' : '게임 업데이트 최신 버전 확인 완료')
+    setCheck(saveRow, saveStatus, 'working', '유저 세이브 준비 중…')
+
+    const result = await saveResult
+    if (!result.ok) throw result.error
+
+    await holdPresentationUntil(startedAt, PRESENTATION.saveDone)
+    setCheck(saveRow, saveStatus, 'done', result.value.status === 'created' ? '새 유저 세이브 준비 완료' : '유저 세이브 최신 상태 확인 완료')
+    launchMessage.textContent = '최종 진입 준비 중…'
+
+    await holdPresentationUntil(startedAt, PRESENTATION.ready)
     ready = true
     lastVerifiedAt = Date.now()
     launchMessage.textContent = '게임 시작 준비 완료'
