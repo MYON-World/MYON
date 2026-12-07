@@ -1,53 +1,55 @@
 <!doctype html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#040a16">
-<title>MYON</title>
-<style>
-:root{color-scheme:dark;font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;background:#040a16;color:#f2f7ff}
-*{box-sizing:border-box}
-html,body{min-height:100%;margin:0}
-body{min-height:100vh;min-height:100dvh;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse 65% 50% at 50% 48%,#102747 0%,#06152a 49%,#030713 100%)}
-body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(1px 1px at 14% 21%,#bde5ff 98%,transparent),radial-gradient(1px 1px at 71% 15%,#fff 98%,transparent),radial-gradient(1px 1px at 85% 67%,#bde5ff 98%,transparent),radial-gradient(1px 1px at 22% 79%,#fff 98%,transparent),radial-gradient(1px 1px at 62% 83%,#bde5ff 98%,transparent);opacity:.55}
-main{position:relative;z-index:1;text-align:center;width:100%;padding:24px;display:flex;flex-direction:column;align-items:center}
-.symbol{width:min(64vw,260px);aspect-ratio:1;max-width:260px;background-image:url("data:image/webp;base64,UklGRhgKAABXRUJQVlA4IAwKAADwUwCdASoAA8AAPsFep1Cns7iqonNKSxAYCWdu/BVq61Y2yZOa8tle25fti6JlvtnJaz9ArL+h1d2k792j5t+Hb7JZ37oYJjFHOc5puk6Fgrc9gNEbWdiaeZC3ut73ve972rBThqlORqL9jRlCWMT2HMIOQ1ABMGfkto2qb40UByuoFkpYWKmcXevKOU3GXIzjb3DkvdY/3nOfhLwvH6ty7YaywtnnsflpPjtVWLbNf169tCfzWwmqq/kX8b9ZaORT1MHUpkPhgMGIbDMZKI2Jdq2r2M+bfP/S/vksn2bIy6DY/7CGPqa+SR4Tk/jbPZtF2eAKMNTyiljOR0IFEUy0B6UvBVyV4MAQsJguLyPw1gYLaTVuG1Uqf5qhRRsrqfSrso35v6zEtrN0zHAgSyT0u9mXILy3IKNnW6TTrgjRngTT0p5P5cOX16na14nOsOw34rcwEcmU2S2FAL6PyBTX6+ZFrCweanwieD4hS/ll2RhxdbMKBtSpXz2veerVB7icbWnvnuGHNZuf/eDIz8CjZrwrcLHg42uW361yRg5nAKIVD4LuQbiAT3fNFnStEVvAttrbzPZ09WVP9adHxdAtyXN3WhO17x5tYqpLpFjjJCSx7fGlWYJ4bYODohunxKSTa4GXSD8JhXQNImDBZUnelqQ5Id6KEH06N2+AKwzJZtyqDquao9Q0PPCC6PucaqAPgapEOwQ7BEX/Hlga/oE6JUCwG2xed0CRsYgnesvPLI9b0tP5BO15BdEdyfZp2NOyJo0MdsI9duvNoStjocRQUL1A5wfZQQ0M/0tcxqHKNvoEfOGNGq+M66+tjDQlpXjCeIiLnmVcrggjm1HoAAHYa9C/3BWdpfsRIzYAB5zqH28SLgZZS8Y8T4EhSPCLoRXCh9e4d/i6gAD+5oiX0KhOny6e6AQTQSlK8bIe3lImMBaf/tAOlUoO67EtRtllNs/57PzevM65gAAMHrOAAgbB8XSLm+/QDYXIMUU1QsiK673el5F77gEXIvdNoJnHHzputFFhJHKMGy3IYDyERwDV/i6ULNN8XM9wapDGiqLB1rM4NF+D60ojHhTpHJTwxNGK3k6gwo0n4kkjzd43aExyzQ+Agqp2MMBNuZQnnwYmVlGd4gRiAmj01t8gFc3yPQBFBy3EkvVVSAOY1s/h7n/O3jdeoLKiVBe3cClnKcuR08iyvvZ8NKjkDucX64ZI6jT9yme0j7aK2FN+gKL81WszdGeNI4H7gsDNMxb6SNeWTf/nXHe9gCc7PjC4RUQGiVDYy6dv5bw9T5jztfYLHUfUbShB53ZA+jYgeYYKg6FLzXd/Fsuaic+G+d6rL+evxBUz8nYvSp73A+x9I/4fKutiklSgkxDXLerdhJI7tv8rFJYVF3bu686Wsp7LnFYyTm9dldMcVjmPQMziD8s6t9Az15vhvaIKqUSd3OeJP51Ih242HpDGnW7CyCYWtFi1SAZD1bgnBAFIhSwyB27K4svRINodAEbcoeiglaWT2jGUYzai4SUvqHDaA5DXyd0VPm/6CeI0UHeWhVv+mbnfMSA4ZN0aU+S3VfCLfyJjMbiRt9hicXjindpbMr6x3Pe5cjZK79th4kn4MFhEUriDztTGdSgC8fwUlh1eIo+Cbr405l1bc69C6TJBf5shpDJXs9UpU3IyGxEz5KXwBtx5PuEHZl+6PBcEXETdtEhpPTufc7g8YsU3en7HV4XNDf5pLLzWAxchmmpcFdkVJOVyLjmoqXMewyRiOagbmSMSeStTeF1QlNlvMhI0a507wZdvtAhmsatokyIDnTzPZNaQOyx+CgBUBYH2RyV2643ptxcPy14RXWPqKznIMnujAfH2fEhC75krsH41TJxSCQfBbbUFej62HvW0LAcqTAN7rLX69winVCyfLENo8YOS0wHVgddRe+/KuLyp6xbaDLT9KwhRu+Pm7fzLANEQs9G5tjnbG9f4cebJ+ClWW+zVfBRveCkgAaEMhf0jhlK5fzq3Zfp8ZK5ZytsqK9RgY00Fnavc46vKtrO5D1tVyVyDMO6uRggkDBb51w8abocmvo5SFUsZkQz6nulWCJEmEVTmChBIrsaLAZRCyvSjQO/tB9W20+HwgjE9HC22F8rZvUJ5ilZeotCsJFYaL0N8HuCaI6DpirT6Rpv7zFdeGBYbbrCkyFHDx/a13u6AsxZNQD/CocsBS86dPdj4zQLYeUyIagAnle93TIO07Y6pvCBKYDW76Aa9JBldVsP6jWJW+nF+fsbDc5zSYAF2PQQhw2xbEbwjHX1J8JJ6L/8M2Yw3W7mHwPTdh+iEMkedIuFrISYH84GUoe5n61wOsIUGj1BkY5Lzi9vwP6vIBFAQm2Dus3G0KwGmR8RiTdZwVPmRjZq/m8994vCf0S1Msvq1NG5icj84l38ICN3BesnLnFqejPAniEy1cUMn9LW8VaB9wp/X9UqkAV1RSG5bmDJ6PNNOpZ8ersu8YRS2jrh3pF+WEug1/Nh0IIyyVEVbQ+z4wwdj4cD1axoTSp30WR/JCtSjgBQe4PpXpAK5JGJIKN9IzquWaQeDe2uH7NRQ36qBjHoU3QMv3HneXfkpSncFt7R40O2V1CsHhOXahHrPWlvGdJinHoecXLcoz1LhjZ4jhBSRwXBg/gURy73wRIUjbWsPF6UZgXHn390KtQjWdfC9/fVISJjWopPm+EUe+1YlSTUH3tV4oWcgrPja5MBcvxFXk0tIRh6wrypXai3vs1ljW/P5bmgotJIdsN3EQDb4hyzmT/Zhnr+eOE7zpmY1a+FercMdg3rPdgIAAylnm4gDv6ao3Q7STZnXW6Nw0UmvDeMPfHHh7EVqE3nshM4G056FIcIhhj5PHZs2X0qUT1cOa77Jmz8XM6A4y69G9qc+RfmVXReOcM5gEA0tDaxNCJ6G2sthMOcSb2OjzKsOKxNlaXFYK/Ap5X0KmVMAbmYu3P/kx3xMGh7WTr9MLIKmtRoBW8Ugd2SEAqNjoBJs2Fl2B/GRQZynYqbEc+PK1ey2CSRkaDNTssaOXVFRLRjY8yCgpOf+hIsrqqhkBv8Le+Bfz1Iq9xPCcy2byY/TTwRcIytUgOovfeNrZ2SNIuGbNiASJIaZF5XbpYrqURnJwTCONFiBCe6qqkHRjqsazlUvU7nmKBwTJZ+GVhPQeXpmTvuDohWaAwho/ah0G0DollGR6ZKVqajNKC+9vFDrxiv2YeBTjtshiyQM2xXYGPZO1WzslQRFd/LsuaTnx3o6C0uOoIYw6Ttwoj0M7C69eRHD91IzgDZAK6U/s8kRaeiWdHcsryAaqspR+hY0DO9Mh0IdYHdrKg6C8yjo4sAULBbtTs/R75Kod08gb3CBeT7OFpzADAQ9l0XiNgfNtSorJjD3UGXYyp+alddtrNa8sAAEjAuhEc6ZKek6R64wQsqRZAAA");background-repeat:no-repeat;background-size:400% 100%;background-position:0% 50%;filter:brightness(1.32) saturate(1.15);animation:arrive .65s ease both}
-h1{font-size:clamp(38px,9vw,64px);font-weight:650;letter-spacing:.23em;padding-left:.23em;margin:-10px 0 7px;line-height:1.25}
-p{font-size:12px;color:#acbfd8;margin:0;letter-spacing:.13em}
-.rule{width:36px;height:1px;background:#739ec9;margin:24px auto 18px;opacity:.65}
-footer{font-size:11px;color:#7f97b5;letter-spacing:.12em}
-@keyframes arrive{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-@media(prefers-reduced-motion:reduce){.symbol{animation:none}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#040b19">
+  <title>MYON</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;color:#eaf7ff;background:#040b19}
+    *{box-sizing:border-box}
+    html,body{min-height:100%;margin:0}
+    body{min-height:100vh;min-height:100dvh;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse 74% 52% at 50% 43%,#15335b 0%,#08172e 45%,#030814 100%)}
+    body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(1px 1px at 13% 20%,#d2ecff 98%,transparent),radial-gradient(1px 1px at 72% 12%,#fff 98%,transparent),radial-gradient(1px 1px at 87% 70%,#b9e3ff 98%,transparent),radial-gradient(1px 1px at 21% 80%,#fff 98%,transparent),radial-gradient(1px 1px at 66% 87%,#d5efff 98%,transparent);opacity:.48}
+    main{position:relative;width:100%;padding:40px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;isolation:isolate}
+    .symbol-wrap{width:min(68vw,270px);aspect-ratio:1;display:grid;place-items:center;position:relative}
+    .symbol-wrap:before{content:"";position:absolute;inset:5%;border-radius:50%;background:radial-gradient(circle,#60bfff30 0%,#3a91ed17 35%,transparent 72%);filter:blur(14px)}
+    .symbol-wrap:after{content:"";position:absolute;inset:10%;border:1px solid #8accff24;border-radius:50%;box-shadow:0 0 35px #62bbff0e,inset 0 0 35px #62bbff08}
+    .symbol{width:82%;height:82%;position:relative;z-index:1;filter:drop-shadow(0 0 20px #52baff47)}
+    h1{font-size:clamp(42px,10vw,68px);font-weight:650;letter-spacing:.24em;padding-left:.24em;line-height:1.2;margin:-3px 0 10px}
+    .subtitle{font-size:12px;letter-spacing:.24em;padding-left:.24em;color:#b6d5ec;margin:0}
+    .rule{width:38px;height:1px;background:linear-gradient(90deg,transparent,#8ccdf4,transparent);margin:27px 0 19px}
+    .status{font-size:12px;color:#90acc8;letter-spacing:.15em;margin:0}
+    @media(prefers-reduced-motion:no-preference){.symbol{animation:appear .75s ease-out both}@keyframes appear{from{opacity:0;transform:translateY(7px) scale(.97)}to{opacity:1;transform:none}}}
+  </style>
 </head>
 <body>
-<main>
-<div id="symbol" class="symbol" role="img" aria-label="마이온 심볼"></div>
-<h1>MYON</h1>
-<p>행성 마이온</p>
-<div class="rule"></div>
-<footer>게임 개발 중</footer>
-</main>
-<script>
-(() => {
-  let lastDay = '';
-  const symbol = document.getElementById('symbol');
-  function updateDailySymbol() {
-    const now = new Date();
-    const date = [now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
-    if (date === lastDay) return;
-    lastDay = date;
-    let hash = Number(date.replace(/-/g,'')) ^ 0x9e3779b9;
-    hash = Math.imul(hash ^ (hash >>> 16),0x85ebca6b);
-    hash = Math.imul(hash ^ (hash >>> 13),0xc2b2ae35);
-    const index = ((hash ^ (hash >>> 16)) >>> 0) % 4;
-    symbol.style.backgroundPosition = (index * 100 / 3) + '% 50%';
-    symbol.setAttribute('aria-label','마이온 심볼 '+(index+1)+'번, 오늘의 심볼');
-  }
-  updateDailySymbol();
-  setInterval(updateDailySymbol,60000);
-})();
-</script>
+  <main>
+    <div class="symbol-wrap">
+      <svg class="symbol" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none" role="img" aria-label="마이온 코어 큐브 심볼">
+        <defs>
+          <linearGradient id="edge" x1="35" y1="35" x2="205" y2="215" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#c7f7ff"/><stop offset=".45" stop-color="#55c9f8"/><stop offset="1" stop-color="#3873e7"/>
+          </linearGradient>
+          <linearGradient id="face" x1="80" y1="63" x2="160" y2="194" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#76dfff" stop-opacity=".44"/><stop offset="1" stop-color="#356fed" stop-opacity=".09"/>
+          </linearGradient>
+          <radialGradient id="core">
+            <stop stop-color="#ffffff"/><stop offset=".4" stop-color="#80eeff"/><stop offset="1" stop-color="#4c81ec"/>
+          </radialGradient>
+        </defs>
+        <path d="M120 25 207 75v90l-87 50-87-50V75L120 25Z" stroke="url(#edge)" stroke-width="7" stroke-linejoin="round"/>
+        <path d="M120 25v190M33 75l87 51 87-51" stroke="url(#edge)" stroke-width="3" opacity=".65"/>
+        <path d="m68 90 52 30 52-30v59l-52 31-52-31V90Z" fill="url(#face)"/>
+        <path d="m70 102 28 16 22 29 22-29 28-16v49l-22 13v-24l-28 37-28-37v24l-22-13v-49Z" fill="url(#edge)" opacity=".97"/>
+        <path d="m120 116 10 10-10 10-10-10 10-10Z" fill="url(#core)"/>
+        <circle cx="120" cy="126" r="4" fill="#fff"/>
+      </svg>
+    </div>
+    <h1>MYON</h1>
+    <p class="subtitle">행성 마이온</p>
+    <div class="rule"></div>
+    <p class="status">게임 개발 중</p>
+  </main>
 </body>
 </html>
