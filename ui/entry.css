@@ -1,25 +1,19 @@
-/* 기존 시작 화면 SVG와 무한 애니메이션은 index.html에서 유지한다. */
+/* 시작 화면의 SVG와 기본 애니메이션은 index.html에서 유지한다. */
 [hidden]{display:none!important}
-.symbol-button{border:0;padding:0;background:transparent;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-.symbol-button:focus-visible{outline:2px solid #9bdbff;outline-offset:14px;border-radius:24px}
-.symbol-button:disabled{cursor:default}
-body.is-entering #enter-game{animation:myon-enter 1.15s cubic-bezier(.23,.61,.25,1) both}
-body.is-entering .symbol-wrap:before{animation:myon-enter-halo 1.15s ease-out both}
-body.is-entering #start-screen{z-index:11}
-@keyframes myon-enter{0%{transform:translateY(0) scale(1);filter:brightness(1)}55%{transform:translateY(3px) scale(1.11);filter:brightness(1.45)}100%{transform:translateY(0) scale(1.36);filter:brightness(1.9)}}
-@keyframes myon-enter-halo{0%{opacity:.7}100%{opacity:1;transform:scale(1.35)}}
-.entry-overlay{position:fixed;z-index:12;inset:0;display:grid;place-items:end center;padding:0 22px max(16vh,70px);background:linear-gradient(180deg,#040b1900 0%,#040b19bd 50%,#020713fa 100%);opacity:0;transition:opacity .48s ease;pointer-events:none}
-.entry-overlay.is-visible{opacity:1}
-.entry-stage{display:flex;flex-direction:column;align-items:center;gap:10px;width:min(330px,90vw);text-align:center;text-shadow:0 1px 13px #000}
-.entry-ring{position:relative;width:24px;height:24px;margin-bottom:6px}
-.entry-ring span{position:absolute;inset:0;border:1px solid #9ddcff65;border-radius:50%;animation:ring-turn 2s ease-in-out infinite}
-.entry-ring span:nth-child(2){inset:5px;border-color:#b8ecff9c;animation-duration:1.6s;animation-direction:reverse}
-.entry-ring span:nth-child(3){inset:10px;background:#daffff;box-shadow:0 0 9px #7fdcff}
-@keyframes ring-turn{50%{transform:rotate(180deg) scale(.86);opacity:.5}to{transform:rotate(360deg) scale(1)}}
-.entry-heading{font-size:14px;font-weight:650;letter-spacing:.16em;margin:0;color:#e4f3ff}
-.entry-status{font-size:12px;letter-spacing:.04em;margin:0;color:#afc2d8;min-height:1.3em}
-.entry-progress{height:2px;width:180px;background:#537b9a40;margin-top:7px;overflow:hidden}
-.entry-progress span{display:block;height:100%;width:0;background:linear-gradient(90deg,#3c85d3,#d2f8ff);box-shadow:0 0 8px #74c9ff;transition:width .4s ease}
+.launch-panel{position:relative;z-index:2;width:min(86vw,340px);margin-top:18px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.launch-checks{display:grid;gap:7px;text-align:center}
+.launch-check{display:flex;justify-content:center;align-items:center;gap:8px;margin:0;font-size:12px;line-height:1.5;color:#a9c4db}
+.launch-indicator{width:13px;color:#7197b7;font-size:12px}
+.launch-check[data-state="working"] .launch-indicator{color:#a4dcff}
+.launch-check[data-state="done"] .launch-indicator{color:#a8f3d3}
+.launch-check[data-state="error"] .launch-indicator{color:#ffadad}
+.launch-check[data-state="error"]{color:#ffd1d1}
+.launch-message{min-height:1.5em;margin:0;text-align:center;font-size:12px;line-height:1.6;color:#a9c4db}
+.launch-start{width:100%;min-height:47px;padding:10px 18px;border:1px solid #89d8ffb3;border-radius:12px;background:linear-gradient(135deg,#1d609a,#307eb8);color:#f2fbff;font:inherit;font-size:15px;font-weight:700;letter-spacing:.04em;cursor:pointer;box-shadow:0 3px 20px #1b77bc38}
+.launch-start:disabled{opacity:.48;cursor:not-allowed;box-shadow:none}
+.launch-start:focus-visible,.launch-retry:focus-visible{outline:2px solid #bcefff;outline-offset:4px}
+.launch-retry{background:transparent;border:0;padding:6px 16px;color:#bce8ff;text-decoration:underline;text-underline-offset:3px;font:inherit;font-size:12px;cursor:pointer}
+
 body.is-in-game{display:block;overflow:auto;background:radial-gradient(ellipse at 50% 0%,#133153 0%,#07162b 45%,#040916 100%)}
 .game-screen{position:relative;min-height:100vh;min-height:100dvh;z-index:2;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 .game-shell{max-width:720px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}

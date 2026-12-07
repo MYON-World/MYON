@@ -39,9 +39,10 @@
     @media(prefers-reduced-motion:reduce){.build-new,.build-joint{animation:none}.build-spark,.build-part{display:none}}
   </style>
   <link rel="stylesheet" href="./ui/entry.css">
+  <script type="module" src="./ui/entry.js"></script>
 </head>
 <body>
-  <main>
+  <main id="start-screen">
     <div class="symbol-wrap">
       <svg class="symbol" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none" role="img" aria-label="푸른 코어 주위로 큐브 뼈대를 조립 중인 마이온 심볼">
         <defs>
@@ -65,16 +66,16 @@
         </g>
       </svg>
     </div>
+    <section class="launch-panel" aria-label="게임 실행 준비">
+      <div class="launch-checks" aria-live="polite">
+        <p id="update-row" class="launch-check" data-state="pending"><span class="launch-indicator" aria-hidden="true">○</span><span id="update-status">업데이트 확인 대기</span></p>
+        <p id="save-row" class="launch-check" data-state="pending"><span class="launch-indicator" aria-hidden="true">○</span><span id="save-status">세이브 확인 대기</span></p>
+      </div>
+      <p id="launch-message" class="launch-message" role="status">게임 시작 준비 중</p>
+      <button type="button" id="start-game" class="launch-start" disabled>게임 시작</button>
+      <button type="button" id="retry-check" class="launch-retry" hidden>다시 확인</button>
+    </section>
   </main>
-  <template id="game-preview-inactive">
-  <div id="entry-overlay" class="entry-overlay" role="status" aria-live="polite" hidden>
-    <div class="entry-stage">
-      <div class="entry-ring" aria-hidden="true"><span></span><span></span><span></span></div>
-      <p class="entry-heading">시스템 기동 중</p>
-      <p id="entry-status" class="entry-status">시스템 준비 중</p>
-      <div class="entry-progress" aria-hidden="true"><span id="entry-progress-fill"></span></div>
-    </div>
-  </div>
   <section id="game-screen" class="game-screen" aria-label="마이온 게임 본 화면 샘플" hidden>
     <div class="game-shell">
       <header class="game-top">
@@ -103,6 +104,6 @@
       </footer>
     </div>
   </section>
-  </template>
+
 </body>
 </html>

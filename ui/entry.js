@@ -1,75 +1,139 @@
-import { loadWorldState } from '../core/world-state.js'
+import { prepareWorldSave } from '../core/world-state.js'
 import { SAMPLE_WORLD } from '../data/sample-world.js'
 
 const startScreen = document.getElementById('start-screen')
-const enterButton = document.getElementById('enter-game')
-const overlay = document.getElementById('entry-overlay')
-const statusText = document.getElementById('entry-status')
-const progressFill = document.getElementById('entry-progress-fill')
 const gameScreen = document.getElementById('game-screen')
+const startButton = document.getElementById('start-game')
+const retryButton = document.getElementById('retry-check')
+const returnButton = document.getElementById('return-start')
+const launchMessage = document.getElementById('launch-message')
+const updateRow = document.getElementById('update-row')
+const updateStatus = document.getElementById('update-status')
+const saveRow = document.getElementById('save-row')
+const saveStatus = document.getElementById('save-status')
 const worldSubtitle = document.getElementById('world-subtitle')
 const dataMode = document.getElementById('data-mode')
-const returnButton = document.getElementById('return-start')
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-let transitioning = false
+const BUILD_REVISION = import.meta.env.VITE_BUILD_REVISION || ''
 
-function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)) }
-function updateProgress(message, percent) {
-  statusText.textContent = message
-  progressFill.style.width = percent + '%'
+let checking = false
+let ready = false
+let inGame = false
+let lastVerifiedAt = 0
+
+function setCheck(row, label, state, message) {
+  row.dataset.state = state
+  label.textContent = message
+  row.querySelector('.launch-indicator').textContent =
+    state === 'done' ? '✓' : state === 'error' ? '!' : state === 'working' ? '◌' : '○'
 }
 
-async function enterGame() {
-  if (transitioning) return
-  transitioning = true
-  enterButton.disabled = true
-  document.body.classList.add('is-entering')
-  overlay.hidden = false
-  requestAnimationFrame(() => requestAnimationFrame(() => overlay.classList.add('is-visible')))
-
-  updateProgress('사용 환경 확인 중', 16)
-  await sleep(reducedMotion ? 0 : 420)
-  updateProgress('저장 데이터 확인 중', 46)
-  const state = await Promise.race([
-    loadWorldState(),
-    sleep(3000).then(() => ({ kind: 'unavailable', reason: '저장소 응답 시간 초과' })),
-  ])
-
-  if (state.kind === 'unavailable') {
-    updateProgress('저장 데이터 확인 불가 · 샘플 화면 준비 중', 80)
-  } else if (state.kind === 'saved') {
-    updateProgress('저장 데이터 확인 완료 · 샘플 화면 준비 중', 80)
-  } else {
-    updateProgress('새로운 마이온 준비 중', 80)
+async function checkLatestVersion() {
+  if (import.meta.env.DEV) return { kind: 'development' }
+  if (!/^[a-f0-9]{40}$/i.test(BUILD_REVISION)) {
+    throw new Error('현재 실행 중인 게임 버전을 확인할 수 없습니다.')
   }
 
-  // 현재 게임 엔진 및 저장 스키마가 없으므로 실제 플레이 상태는 복구하지 않는다.
-  worldSubtitle.textContent = SAMPLE_WORLD.subtitle
-  dataMode.textContent = state.kind === 'unavailable' ? '샘플 모드 · 저장소 확인 불가' : SAMPLE_WORLD.mode
-  await sleep(reducedMotion ? 0 : 720)
-  updateProgress('시스템 준비 완료', 100)
-  await sleep(reducedMotion ? 0 : 330)
+  const url = new URL('./revision.txt', window.location.href)
+  url.searchParams.set('_', String(Date.now()))
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 8000)
+  let revision
+  try {
+    const response = await fetch(url, { cache: 'no-store', signal: controller.signal })
+    if (!response.ok) throw new Error('최신 버전 정보를 가져올 수 없습니다.')
+    revision = (await response.text()).trim()
+  } catch (error) {
+    if (error?.name === 'AbortError') throw new Error('업데이트 확인 시간이 초과됐습니다. 연결을 확인해 주세요.')
+    throw new Error('업데이트 확인에 실패했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.')
+  } finally {
+    clearTimeout(timeout)
+  }
+  if (!/^[a-f0-9]{40}$/i.test(revision)) throw new Error('배포 버전 정보가 올바르지 않습니다.')
 
+  if (revision !== BUILD_REVISION) {
+    const target = new URL(window.location.href)
+    if (target.searchParams.get('revision') === revision) {
+      throw new Error('최신 게임 파일이 적용되지 않았습니다. 캐시를 새로고침한 뒤 다시 확인해 주세요.')
+    }
+    setCheck(updateRow, updateStatus, 'working', '새 업데이트 적용 중…')
+    launchMessage.textContent = '최신 게임 파일을 불러오는 중'
+    target.searchParams.set('revision', revision)
+    window.location.replace(target.href)
+    return { kind: 'reloading' }
+  }
+  return { kind: 'current' }
+}
+
+async function prepareLaunch() {
+  if (checking || inGame) return false
+  checking = true
+  ready = false
+  startButton.disabled = true
+  retryButton.hidden = true
+  launchMessage.textContent = '게임 시작 준비 중'
+  setCheck(updateRow, updateStatus, 'working', '업데이트 확인 중…')
+  setCheck(saveRow, saveStatus, 'pending', '세이브 확인 대기')
+  let phase = 'update'
+
+  try {
+    const update = await checkLatestVersion()
+    if (update.kind === 'reloading') return false
+    setCheck(updateRow, updateStatus, 'done', update.kind === 'development' ? '개발 환경에서 실행 중' : '게임 업데이트 최신 버전 확인 완료')
+    phase = 'save'
+    setCheck(saveRow, saveStatus, 'working', '유저 세이브 확인 중…')
+    const save = await prepareWorldSave()
+    setCheck(saveRow, saveStatus, 'done', save.status === 'created' ? '새 유저 세이브 준비 완료' : '유저 세이브 최신 상태 확인 완료')
+    ready = true
+    lastVerifiedAt = Date.now()
+    launchMessage.textContent = '게임 시작 준비 완료'
+    startButton.disabled = false
+    return true
+  } catch (error) {
+    setCheck(phase === 'update' ? updateRow : saveRow, phase === 'update' ? updateStatus : saveStatus,
+      'error', phase === 'update' ? '업데이트 확인 실패' : '유저 세이브 확인 실패')
+    launchMessage.textContent = error instanceof Error ? error.message : '게임 시작 준비에 실패했습니다.'
+    retryButton.hidden = false
+    return false
+  } finally {
+    checking = false
+  }
+}
+
+function showGame() {
+  if (!ready || checking || inGame) return
+  inGame = true
+  worldSubtitle.textContent = SAMPLE_WORLD.subtitle
+  dataMode.textContent = SAMPLE_WORLD.mode
   gameScreen.hidden = false
   startScreen.hidden = true
-  document.body.classList.remove('is-entering')
   document.body.classList.add('is-in-game')
-  overlay.classList.remove('is-visible')
-  await sleep(reducedMotion ? 0 : 480)
-  overlay.hidden = true
-  transitioning = false
   returnButton.focus({ preventScroll: true })
 }
 
+async function requestStart() {
+  if (!ready || checking || inGame) return
+  // 시작 화면을 오래 열어둔 경우 최신 버전·세이브를 진입 전에 재확인한다.
+  if (Date.now() - lastVerifiedAt > 30000) {
+    const verified = await prepareLaunch()
+    if (!verified) return
+  }
+  showGame()
+}
+
 function returnToStart() {
-  if (transitioning) return
+  if (!inGame) return
+  inGame = false
   gameScreen.hidden = true
   startScreen.hidden = false
   document.body.classList.remove('is-in-game')
-  enterButton.disabled = false
-  progressFill.style.width = '0%'
-  enterButton.focus({ preventScroll: true })
+  startButton.focus({ preventScroll: true })
 }
 
-enterButton.addEventListener('click', enterGame)
+startButton.addEventListener('click', () => { void requestStart() })
+retryButton.addEventListener('click', () => { void prepareLaunch() })
 returnButton.addEventListener('click', returnToStart)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !inGame && !checking &&
+      Date.now() - lastVerifiedAt > 30000) void prepareLaunch()
+})
+void prepareLaunch()
