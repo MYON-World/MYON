@@ -24,10 +24,12 @@
     @keyframes myon-flow{to{stroke-dashoffset:-600}}
     @media(prefers-reduced-motion:reduce){.symbol-wrap,.symbol-wrap:before,.core-pulse,.energy-flow{animation:none!important}}
   </style>
+  <link rel="stylesheet" href="./ui/entry.css">
+  <script type="module" src="./ui/entry.js"></script>
 </head>
 <body>
   <main>
-    <div class="symbol-wrap">
+    <button type="button" class="symbol-wrap symbol-button" id="enter-game" aria-label="마이온 게임 시작">
       <svg class="symbol" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none" role="img" aria-label="마이온 코어 큐브 심볼">
         <defs>
           <linearGradient id="edge" x1="35" y1="35" x2="205" y2="215" gradientUnits="userSpaceOnUse">
@@ -50,7 +52,43 @@
           <circle cx="120" cy="126" r="4" fill="#fff"/>
         </g>
       </svg>
-    </div>
+    </button>
   </main>
+  <div id="entry-overlay" class="entry-overlay" role="status" aria-live="polite" hidden>
+    <div class="entry-stage">
+      <div class="entry-ring" aria-hidden="true"><span></span><span></span><span></span></div>
+      <p class="entry-heading">시스템 기동 중</p>
+      <p id="entry-status" class="entry-status">시스템 준비 중</p>
+      <div class="entry-progress" aria-hidden="true"><span id="entry-progress-fill"></span></div>
+    </div>
+  </div>
+  <section id="game-screen" class="game-screen" aria-label="마이온 게임 본 화면 샘플" hidden>
+    <div class="game-shell">
+      <header class="game-top">
+        <div class="game-mark">MYON</div>
+        <span class="preview-label">화면 샘플</span>
+      </header>
+      <div class="game-content">
+        <div class="game-world-head">
+          <p class="game-eyebrow">WORLD / MYON</p>
+          <h1>마이온</h1>
+          <p id="world-subtitle" class="game-note">본 화면 구조 미리보기</p>
+        </div>
+        <div class="game-panel" aria-label="월드 상태 샘플">
+          <div class="panel-title">세계 현황</div>
+          <div class="world-placeholder" aria-hidden="true"><span class="world-orbit"></span><span class="world-core"></span></div>
+          <p class="game-note">향후 게임 콘텐츠가 표시될 영역</p>
+        </div>
+        <div class="game-panel game-panel--compact" aria-label="임무 목록 샘플">
+          <div class="panel-title">진행 임무</div>
+          <div class="sample-row"><span>표시할 임무가 없습니다</span><span class="muted">샘플</span></div>
+        </div>
+      </div>
+      <footer class="game-footer">
+        <button type="button" class="return-button" id="return-start">시작 화면으로</button>
+        <span id="data-mode" class="preview-label">샘플 모드</span>
+      </footer>
+    </div>
+  </section>
 </body>
 </html>
