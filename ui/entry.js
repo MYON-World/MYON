@@ -4,6 +4,7 @@ import { SAMPLE_WORLD } from '../data/sample-world.js'
 const startScreen = document.getElementById('start-screen')
 const gameScreen = document.getElementById('game-screen')
 const startButton = document.getElementById('start-game')
+const entryVeil = document.getElementById('entry-veil')
 const retryButton = document.getElementById('retry-check')
 const returnButton = document.getElementById('return-start')
 const launchMessage = document.getElementById('launch-message')
@@ -18,7 +19,9 @@ const BUILD_REVISION = import.meta.env.VITE_BUILD_REVISION || ''
 let checking = false
 let ready = false
 let inGame = false
+let entering = false
 let lastVerifiedAt = 0
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // 데이터 작업은 지연시키지 않고, 성공 화면만 약 3초 동안 단계적으로 연출한다.
 const PRESENTATION = Object.freeze({
@@ -77,7 +80,7 @@ async function checkLatestVersion() {
 }
 
 async function prepareLaunch() {
-  if (checking || inGame) return false
+  if (checking || inGame || entering) return false
   checking = true
   ready = false
   const startedAt = performance.now()
@@ -140,13 +143,34 @@ function showGame() {
 }
 
 async function requestStart() {
-  if (!ready || checking || inGame) return
+  if (!ready || checking || inGame || entering) return
   // 시작 화면을 오래 열어둔 경우 최신 버전·세이브를 진입 전에 재확인한다.
   if (Date.now() - lastVerifiedAt > 30000) {
     const verified = await prepareLaunch()
     if (!verified) return
   }
-  showGame()
+
+  // 데이터 검사를 다시 기다리는 대신, 이미 검증된 상태에서 화면 진입 연출만 진행한다.
+  entering = true
+  startButton.disabled = true
+  entryVeil.hidden = false
+  document.body.classList.add('is-transitioning')
+  requestAnimationFrame(() => requestAnimationFrame(() => entryVeil.classList.add('is-visible')))
+
+  try {
+    await sleep(reducedMotion ? 0 : 1450)
+    showGame()
+    // 다음 화면을 암전 아래에 먼저 배치하고, 자연스럽게 밝아지게 한다.
+    await sleep(reducedMotion ? 0 : 220)
+    entryVeil.classList.remove('is-visible')
+    await sleep(reducedMotion ? 0 : 450)
+  } finally {
+    entryVeil.classList.remove('is-visible')
+    entryVeil.hidden = true
+    document.body.classList.remove('is-transitioning')
+    entering = false
+    startButton.disabled = false
+  }
 }
 
 function returnToStart() {
@@ -162,7 +186,7 @@ startButton.addEventListener('click', () => { void requestStart() })
 retryButton.addEventListener('click', () => { void prepareLaunch() })
 returnButton.addEventListener('click', returnToStart)
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && !inGame && !checking &&
+  if (document.visibilityState === 'visible' && !inGame && !checking && !entering &&
       Date.now() - lastVerifiedAt > 30000) void prepareLaunch()
 })
 void prepareLaunch()
