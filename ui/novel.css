@@ -9,3 +9,8 @@
 .novel-text{max-width:616px;margin:0 auto;font-family:"Noto Serif KR","Nanum Myeongjo","Batang",Georgia,serif;font-weight:400;line-height:2.08;letter-spacing:-.015em;color:#e4e2de;word-break:keep-all}.novel-text p{margin:0 0 1.35em}.end-mark{text-align:center;margin:65px 0 50px;color:#c7aa80;font-size:14px;letter-spacing:.13em}.reader-bottom{max-width:400px;margin:auto;text-align:center}.reader-bottom p{color:#8c97aa;font-size:13px;margin-bottom:21px}
 @media(max-width:520px){.site-header{padding:0 18px;min-height:57px}.header-label{display:none}.header-link{margin-left:auto}.cover-art{height:420px}.cover-copy{left:24px;right:20px;bottom:32px}.cover-copy h1{font-size:61px}.cover-subtitle{font-size:19px}.book-panel{padding:28px 23px 40px}.book-panel h2{font-size:21px}.site-footer{padding:22px;font-size:10px}.reader-view{padding:0 22px 60px}.reader-heading{padding:48px 0 25px}.reader-toolbar{height:59px}.novel-text{line-height:2.05}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+
+/* 소설 본문의 대화는 등장인물을 구분한 시나리오형으로 표시 */
+.novel-dialogue{margin:1.1em 0 1.65em;padding:0 0 0 16px;border-left:2px solid #c2a17677}
+.novel-dialogue .speaker-name{display:block;margin-bottom:.25em;color:#d2b78f;font-family:"Pretendard","Noto Sans KR",system-ui,sans-serif;font-size:.78em;font-weight:700;letter-spacing:.04em}
+.novel-dialogue .spoken-line{margin:0;color:#f1eee9}

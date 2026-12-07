@@ -76,7 +76,13 @@ function changeFont(delta) {
         <div class="reading-rule"></div>
       </div>
       <article class="novel-text" :style="{ fontSize: fontSize + 'px' }" aria-label="소설 본문">
-        <p v-for="(paragraph, i) in chapter.paragraphs" :key="i">{{ paragraph }}</p>
+        <template v-for="(paragraph, i) in chapter.paragraphs" :key="i">
+          <div v-if="chapter.dialogues?.[i]" class="novel-dialogue">
+            <span class="speaker-name">{{ chapter.dialogues[i] }}</span>
+            <p class="spoken-line">{{ paragraph }}</p>
+          </div>
+          <p v-else>{{ paragraph }}</p>
+        </template>
       </article>
       <div class="end-mark">제1화 끝</div>
       <div class="reader-bottom">
