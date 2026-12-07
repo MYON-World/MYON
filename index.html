@@ -23,37 +23,50 @@
     @keyframes myon-core{0%,100%{opacity:.7;transform:scale(.88)}50%{opacity:1;transform:scale(1.2)}}
     @keyframes myon-flow{to{stroke-dashoffset:-600}}
     @media(prefers-reduced-motion:reduce){.symbol-wrap,.symbol-wrap:before,.core-pulse,.energy-flow{animation:none!important}}
+  
+    .symbol-wrap:focus{outline:none}
+    .build-guides{fill:none;stroke:#79beff;stroke-width:1.25;stroke-dasharray:2 7;opacity:.48}
+    .build-complete,.build-new,.build-spark{fill:none;stroke:url(#edge);stroke-linecap:round;stroke-linejoin:round}
+    .build-complete{stroke-width:4.2;opacity:.92}
+    .build-new{stroke-width:3.7;stroke-dasharray:1;stroke-dashoffset:0;opacity:.84;animation:assemble 2.5s cubic-bezier(.5,.04,.25,1) .45s backwards}
+    .build-spark{stroke:#d1f8ff;stroke-width:2.2;stroke-dasharray:.075 .925;animation:weld 2.5s cubic-bezier(.5,.04,.25,1) .45s both}
+    .build-joint{fill:#d1fbff;animation:joint 3s ease-in-out 1.1s infinite}
+    .build-part{fill:#8eddff;animation:fit-part 2.4s cubic-bezier(.5,.04,.25,1) .45s both}
+    @keyframes assemble{from{stroke-dashoffset:1;opacity:.32}to{stroke-dashoffset:0;opacity:.84}}
+    @keyframes weld{from{stroke-dashoffset:.09;opacity:0}15%{opacity:1}84%{opacity:1}to{stroke-dashoffset:-1;opacity:0}}
+    @keyframes joint{0%,100%{opacity:.5}45%{opacity:.92}}
+    @keyframes fit-part{0%{transform:translate(29px,13px);opacity:0}18%{opacity:1}83%{transform:translate(0,0);opacity:1}100%{transform:translate(0,0);opacity:0}}
+    @media(prefers-reduced-motion:reduce){.build-new,.build-joint{animation:none}.build-spark,.build-part{display:none}}
   </style>
   <link rel="stylesheet" href="./ui/entry.css">
-  <script type="module" src="./ui/entry.js"></script>
 </head>
 <body>
   <main>
-    <button type="button" class="symbol-wrap symbol-button" id="enter-game" aria-label="마이온 게임 시작">
-      <svg class="symbol" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none" role="img" aria-label="마이온 코어 큐브 심볼">
+    <div class="symbol-wrap">
+      <svg class="symbol" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none" role="img" aria-label="푸른 코어 주위로 큐브 뼈대를 조립 중인 마이온 심볼">
         <defs>
-          <linearGradient id="edge" x1="35" y1="35" x2="205" y2="215" gradientUnits="userSpaceOnUse">
-            <stop stop-color="#c7f7ff"/><stop offset=".45" stop-color="#55c9f8"/><stop offset="1" stop-color="#3873e7"/>
+          <linearGradient id="edge" x1="32" y1="26" x2="210" y2="212" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#d0f8ff"/><stop offset=".49" stop-color="#5bc9fc"/><stop offset="1" stop-color="#3976e6"/>
           </linearGradient>
-          <linearGradient id="face" x1="80" y1="63" x2="160" y2="194" gradientUnits="userSpaceOnUse">
-            <stop stop-color="#76dfff" stop-opacity=".44"/><stop offset="1" stop-color="#356fed" stop-opacity=".09"/>
-          </linearGradient>
-          <radialGradient id="core">
-            <stop stop-color="#ffffff"/><stop offset=".4" stop-color="#80eeff"/><stop offset="1" stop-color="#4c81ec"/>
-          </radialGradient>
+          <radialGradient id="core"><stop stop-color="#fff"/><stop offset=".32" stop-color="#b7f8ff"/><stop offset="1" stop-color="#4b7deb"/></radialGradient>
+          <radialGradient id="core-field"><stop stop-color="#6fd8ff" stop-opacity=".28"/><stop offset="1" stop-color="#2a67be" stop-opacity="0"/></radialGradient>
         </defs>
-        <path d="M120 25 207 75v90l-87 50-87-50V75L120 25Z" stroke="url(#edge)" stroke-width="7" stroke-linejoin="round"/>
-        <path class="energy-flow" d="M120 25 207 75v90l-87 50-87-50V75L120 25Z" pathLength="600" stroke="#d9f8ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-        <path d="M120 25v190M33 75l87 51 87-51" stroke="url(#edge)" stroke-width="3" opacity=".65"/>
-        <path d="m68 90 52 30 52-30v59l-52 31-52-31V90Z" fill="url(#face)"/>
-        <path d="m70 102 28 16 22 29 22-29 28-16v49l-22 13v-24l-28 37-28-37v24l-22-13v-49Z" fill="url(#edge)" opacity=".97"/>
+        <circle cx="120" cy="125" r="55" fill="url(#core-field)"/>
+        <path class="build-guides" d="M120 25 207 75v90l-87 50-87-50V75L120 25Zm0 0v190M33 75l87 50 87-50"/>
+        <path class="build-complete" d="M33 75v90l87 50v-90"/>
+        <path class="build-new" pathLength="1" d="M33 75l87-50 87 50"/>
+        <path class="build-spark" pathLength="1" d="M33 75l87-50 87 50"/>
+        <path class="build-part" d="m201 75 6-3.5 6 3.5-6 3.5z"/>
+        <circle class="build-joint" cx="33" cy="75" r="3"/>
+        <circle class="build-joint" cx="120" cy="215" r="3"/>
         <g class="core-pulse">
-          <path d="m120 116 10 10-10 10-10-10 10-10Z" fill="url(#core)"/>
-          <circle cx="120" cy="126" r="4" fill="#fff"/>
+          <path d="M120 108l17 17-17 17-17-17z" fill="url(#core)"/>
+          <circle cx="120" cy="125" r="4" fill="#fff"/>
         </g>
       </svg>
-    </button>
+    </div>
   </main>
+  <template id="game-preview-inactive">
   <div id="entry-overlay" class="entry-overlay" role="status" aria-live="polite" hidden>
     <div class="entry-stage">
       <div class="entry-ring" aria-hidden="true"><span></span><span></span><span></span></div>
@@ -90,5 +103,6 @@
       </footer>
     </div>
   </section>
+  </template>
 </body>
 </html>
