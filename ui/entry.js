@@ -155,7 +155,9 @@ async function requestStart() {
   startButton.disabled = true
   entryVeil.hidden = false
   document.body.classList.add('is-transitioning')
-  requestAnimationFrame(() => requestAnimationFrame(() => entryVeil.classList.add('is-visible')))
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (entering && !entryVeil.hidden) entryVeil.classList.add('is-visible')
+  }))
 
   try {
     await sleep(reducedMotion ? 0 : 1450)
