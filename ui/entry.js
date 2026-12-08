@@ -1,6 +1,5 @@
 import { prepareWorldSave } from '../core/world-state.js'
-import { SAMPLE_WORLD } from '../data/sample-world.js'
-import { initGameSample } from './game-screen.js'
+import { initGameWorld } from './world-screen.js'
 
 const startScreen = document.getElementById('start-screen')
 const gameScreen = document.getElementById('game-screen')
@@ -21,7 +20,7 @@ const gameUpdateLater = document.getElementById('game-update-later')
 const gameUpdateApply = document.getElementById('game-update-apply')
 const BUILD_REVISION = import.meta.env.VITE_BUILD_REVISION || ''
 const UPDATE_HANDOFF_KEY = 'myon-updated-build-v1'
-const gameSample = initGameSample()
+const gameWorld = initGameWorld()
 
 let checking = false
 let ready = false
@@ -127,16 +126,8 @@ async function checkGameUpdate() {
 
 function applyDetectedUpdate() {
   if (!inGame || !availableRevision || entering || checking) return
-  // 샘플 플레이 상태가 저장되지 않으면 자동 적용을 진행하지 않는다.
-  try {
-    gameSample.saveForUpdate()
-  } catch {
-    gameUpdateMessage.textContent = '현재 플레이 상태를 저장할 수 없어 업데이트를 중단했어요. 브라우저 저장 공간을 확인해 주세요.'
-    deferredRevision = ''
-    syncUpdateNotice()
-    return
-  }
-  returnToStart()
+  // 게임 진행은 각 행동 완료 시 IndexedDB에 저장된다. 대기 중인 쓰기까지 마친 뒤 이동한다.
+  void returnToStart()
 }
 
 async function prepareLaunch() {
@@ -171,6 +162,7 @@ async function prepareLaunch() {
 
     const result = await saveResult
     if (!result.ok) throw result.error
+    gameWorld.load(result.value.state)
 
     await holdPresentationUntil(startedAt, PRESENTATION.saveDone)
     setCheck(saveRow, saveStatus, 'done', result.value.status === 'created' ? '새 유저 세이브 준비 완료' : '유저 세이브 최신 상태 확인 완료')
@@ -200,9 +192,9 @@ function showGame() {
   if (!ready || checking || inGame) return
   inGame = true
   nextGameUpdateCheckAt = Date.now() + GAME_UPDATE_INTERVAL
-  gameSample.show()
+  gameWorld.show()
   syncUpdateNotice()
-  dataMode.textContent = SAMPLE_WORLD.mode
+  dataMode.textContent = '신입'
   gameScreen.hidden = false
   startScreen.hidden = true
   document.body.classList.add('is-in-game')
@@ -246,27 +238,26 @@ async function requestStart() {
   }
 }
 
-function returnToStart() {
-  if (!inGame) return
+let returningToStart = false
+async function returnToStart() {
+  if (!inGame || returningToStart) return
+  returningToStart = true
   try {
-    gameSample.saveForUpdate()
-  } catch {
-    gameUpdateMessage.textContent = '현재 플레이 상태를 저장할 수 없어 시작 화면으로 이동하지 않았어요. 브라우저 저장 공간을 확인해 주세요.'
-    deferredRevision = ''
-    availableRevision ||= BUILD_REVISION
-    syncUpdateNotice()
-    return
-  }
-  inGame = false
-  gameScreen.hidden = true
-  startScreen.hidden = false
-  document.body.classList.remove('is-in-game')
-  ready = false
-  startButton.disabled = true
-  // 실제 적용은 오직 시작 화면에서만 실행한다.
-  void prepareLaunch().then(() => {
+    // 저장 실패 시 기존 화면을 유지한다. 새 버전도 시작 화면에서만 적용한다.
+    await gameWorld.flush()
+    inGame = false
+    gameScreen.hidden = true
+    startScreen.hidden = false
+    document.body.classList.remove('is-in-game')
+    ready = false
+    startButton.disabled = true
+    await prepareLaunch()
     if (!inGame && !startButton.disabled) startButton.focus({ preventScroll: true })
-  })
+  } catch (error) {
+    gameWorld.reportError(error instanceof Error ? error.message : '저장 작업에 실패했습니다.')
+  } finally {
+    returningToStart = false
+  }
 }
 
 startButton.addEventListener('click', () => { void requestStart() })

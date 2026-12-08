@@ -20,6 +20,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Validate world state rules
+        run: npm test
       - name: Build MYON
         env:
           VITE_BUILD_REVISION: ${{ github.sha }}
