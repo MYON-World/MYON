@@ -55,6 +55,10 @@ export const roadmap = [
 export const changes = [
   {
     "date": "2026-12-09",
+    "text": "시작 화면과 게임·개발 구역 배경 및 디자인 개선"
+  },
+  {
+    "date": "2026-12-09",
     "text": "시작 화면과 게임 진입, 개발 구역 이동 기능 구성"
   },
   {

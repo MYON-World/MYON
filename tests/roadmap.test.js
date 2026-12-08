@@ -37,3 +37,16 @@ test('첫 화면은 시작 버튼만 표시하며 개발 기록은 지역 이동
   assert.match(app, /변경 기록/)
   assert.doesNotMatch(app, /github\.com/i)
 })
+
+test('스타일 개선 후에도 처음 화면은 시작 버튼 하나이고 개발 기록은 지역 안에 둔다', async () => {
+  const app = await readFile(new URL('../src/App.vue', import.meta.url), 'utf8')
+  const style = await readFile(new URL('../src/style.css', import.meta.url), 'utf8')
+  const firstScreen = app.match(/<main v-if="navigation.page === 'entry'"[\s\S]*?<\/main>/)?.[0]
+  assert.ok(firstScreen)
+  assert.equal((firstScreen.match(/<button\b/g) ?? []).length, 1)
+  assert.doesNotMatch(firstScreen, /개발 로드맵|변경 기록/)
+  assert.match(style, /\.entry-screen::before/)
+  assert.match(style, /\.region-card/)
+  assert.match(style, /prefers-reduced-motion/)
+  assert.equal(roadmap.length, 10)
+})
