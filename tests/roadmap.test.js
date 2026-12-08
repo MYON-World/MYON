@@ -60,3 +60,14 @@ test('시작 화면과 게임 헤더에 공통 MYON 로고를 사용한다', asy
   assert.match(logo, /viewBox="0 0 120 120"/)
   assert.match(style, /\.entry-brand \.start-button/)
 })
+
+test('리디자인 심볼은 입체 큐브, 궤도, 고유 SVG 그라디언트와 모션 감소 설정을 갖춘다', async () => {
+  const logo = await readFile(new URL('../src/components/MyonLogo.vue', import.meta.url), 'utf8')
+  const style = await readFile(new URL('../src/style.css', import.meta.url), 'utf8')
+  assert.match(logo, /useId\(\)/)
+  assert.match(logo, /myon-cube/)
+  assert.match(logo, /myon-orbit-front/)
+  assert.match(logo, /viewBox="0 0 120 120"/)
+  assert.match(style, /myon-brand--large/)
+  assert.match(style, /prefers-reduced-motion/)
+})

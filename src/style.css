@@ -314,54 +314,90 @@ h2 { margin: 0; font-size: clamp(23px, 3.3vw, 30px); font-weight: 760; letter-sp
 }
 
 
-/* MYON 전용 심볼과 로고 */
+/* MYON 리뉴얼 심볼 */
 .entry-brand {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(25px, 5vh, 46px);
-  transform: translateY(-1.5vh);
+  gap: clamp(28px, 5.4vh, 49px);
+  transform: translateY(-1.2vh);
 }
 .myon-brand {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 13px;
-  color: #edfffc;
+  gap: 12px;
+  color: #f4fffe;
   user-select: none;
 }
 .myon-symbol {
   display: block;
   flex: none;
-  width: 44px;
-  height: 44px;
   overflow: visible;
-  filter: drop-shadow(0 0 10px rgba(88, 225, 220, .28));
+  width: 45px;
+  height: 45px;
+  filter: drop-shadow(0 0 10px rgba(72, 224, 221, .24));
 }
 .myon-wordmark {
-  font-weight: 840;
-  letter-spacing: -.075em;
-  font-size: 29px;
-  line-height: 1;
-  text-shadow: 0 0 30px rgba(80, 220, 220, .28);
+  display: inline-block;
+  color: #f4fffd;
+  font-weight: 870;
+  font-size: 30px;
+  letter-spacing: .085em;
+  line-height: 1.12;
+  text-shadow: 0 0 26px rgba(99, 232, 222, .17);
 }
 .myon-brand--large {
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
+}
+.myon-brand--large::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: min(62vmin, 310px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  top: -22px;
+  background: radial-gradient(circle, rgba(5, 20, 34, .52), rgba(5, 20, 34, .15) 49%, transparent 73%);
+  pointer-events: none;
 }
 .myon-brand--large .myon-symbol {
-  width: clamp(100px, 25vmin, 164px);
-  height: clamp(100px, 25vmin, 164px);
-  filter: drop-shadow(0 0 22px rgba(84, 222, 219, .35));
+  width: clamp(126px, 28vmin, 195px);
+  height: clamp(126px, 28vmin, 195px);
+  filter: drop-shadow(0 0 19px rgba(70, 224, 219, .36));
+  animation: myon-hover 6s ease-in-out infinite;
 }
 .myon-brand--large .myon-wordmark {
-  font-size: clamp(44px, 12vmin, 76px);
-  letter-spacing: -.085em;
+  font-size: clamp(45px, 11vmin, 78px);
+  font-weight: 850;
+  letter-spacing: .12em;
+  text-indent: .12em;
+  text-shadow: 0 2px 22px rgba(68, 224, 218, .35), 0 0 45px rgba(68, 224, 218, .12);
 }
-.entry-brand .start-button {
-  margin-top: 0;
+.myon-brand--large .myon-reticle {
+  transform-origin: 60px 60px;
+  animation: myon-reticle-spin 80s linear infinite;
+}
+.myon-brand--large .myon-satellite {
+  filter: drop-shadow(0 0 4px rgba(169, 255, 239, .9));
+}
+.entry-brand .start-button { margin-top: 0; }
+@keyframes myon-hover {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes myon-reticle-spin {
+  to { transform: rotate(360deg); }
 }
 @media (max-width: 580px) {
   .game-header .myon-symbol { width: 37px; height: 37px; }
-  .game-header .myon-wordmark { font-size: 26px; }
+  .game-header .myon-wordmark { font-size: 25px; }
+  .myon-brand--large::before { top: -12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .myon-brand--large .myon-symbol,
+  .myon-brand--large .myon-reticle { animation: none; }
 }
