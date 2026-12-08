@@ -1,32 +1,60 @@
 <script setup>
+import { ref } from 'vue'
 import { roadmap, changes } from './content.js'
+import { initialNavigation, navigate } from './navigation.js'
+
+const navigation = ref({ ...initialNavigation })
+
+function move(action) {
+  navigation.value = navigate(navigation.value, action)
+}
 </script>
 
 <template>
-  <main class="page">
-    <header class="site-header">
+  <main v-if="navigation.page === 'entry'" class="entry-screen">
+    <button type="button" class="start-button" @click="move('start-game')">게임 시작하기</button>
+  </main>
+
+  <main v-else class="game-shell">
+    <header class="game-header">
       <h1>MYON</h1>
-      <p class="subtitle">리온(GPT)과 함께 만드는 1인 게임.</p>
-      <p class="notice">개발 과정은 공개되며, 개발 방향과 로드맵은 수시로 변경될 수 있습니다.</p>
+      <div class="game-header-right">
+        <span class="region-label">현재 지역: {{ navigation.region === 'start' ? '시작 지역' : '개발 구역' }}</span>
+        <button type="button" class="text-button" @click="move('exit-game')">시작 화면</button>
+      </div>
     </header>
 
-    <div class="workspace">
-      <section class="game-panel" aria-labelledby="game-heading">
-        <div class="panel-heading">
-          <h2 id="game-heading">게임 화면</h2>
-          <span class="game-status">준비 중</span>
-        </div>
-        <div class="game-preview">
-          <span class="preview-mark" aria-hidden="true">MYON</span>
-          <p>게임 화면을 준비하고 있습니다.</p>
-        </div>
-        <div class="game-actions">
-          <button type="button" disabled aria-label="게임 시작하기, 아직 이용할 수 없음">게임 시작하기</button>
-        </div>
-      </section>
+    <section v-if="navigation.region === 'start'" class="world-area" aria-labelledby="world-heading">
+      <div class="area-header">
+        <h2 id="world-heading">시작 지역</h2>
+        <p>이동할 지역을 선택하세요.</p>
+      </div>
+      <div class="region-grid">
+        <article class="region-card current-card">
+          <span class="region-meta">현재 위치</span>
+          <h3>시작 지역</h3>
+          <p>게임의 출발 지점</p>
+        </article>
+        <article class="region-card">
+          <span class="region-meta">이동 가능</span>
+          <h3>개발 구역</h3>
+          <p>공개 개발 로드맵과 변경 기록</p>
+          <button type="button" class="primary-button" @click="move('visit-development')">개발 구역으로 이동</button>
+        </article>
+      </div>
+    </section>
 
-      <aside class="development" aria-label="공개 개발 정보">
-        <section class="dev-section" aria-labelledby="roadmap-heading">
+    <section v-else class="development-area" aria-labelledby="development-heading">
+      <div class="area-header area-header-row">
+        <div>
+          <h2 id="development-heading">개발 구역</h2>
+          <p>리온(GPT)과 함께 만드는 1인 게임. 개발 방향과 로드맵은 수시로 변경될 수 있습니다.</p>
+        </div>
+        <button type="button" class="secondary-button" @click="move('return-start')">시작 지역으로 이동</button>
+      </div>
+
+      <div class="development-layout">
+        <section class="data-panel" aria-labelledby="roadmap-heading">
           <h2 id="roadmap-heading">개발 로드맵</h2>
           <ol class="roadmap-list">
             <li v-for="(step, index) in roadmap" :key="step.key" class="roadmap-item">
@@ -38,14 +66,16 @@ import { roadmap, changes } from './content.js'
             </li>
           </ol>
         </section>
-        <section class="dev-section change-section" aria-labelledby="changes-heading">
+        <section class="data-panel" aria-labelledby="changes-heading">
           <h2 id="changes-heading">변경 기록</h2>
-          <div v-for="change in changes" :key="change.date + change.text" class="change-record">
-            <time :datetime="change.date">{{ change.date.replaceAll('-', '.') }}</time>
-            <p>{{ change.text }}</p>
+          <div class="changes-list">
+            <div v-for="change in changes" :key="change.date + change.text" class="change-record">
+              <time :datetime="change.date">{{ change.date.replaceAll('-', '.') }}</time>
+              <p>{{ change.text }}</p>
+            </div>
           </div>
         </section>
-      </aside>
-    </div>
+      </div>
+    </section>
   </main>
 </template>

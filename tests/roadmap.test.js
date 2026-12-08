@@ -1,27 +1,39 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { roadmap, changes } from '../src/content.js'
+import { initialNavigation, navigate } from '../src/navigation.js'
 
 test('공개 개발 로드맵은 미완료 10개를 유지한다', () => {
   assert.equal(roadmap.length, 10)
   assert.equal(new Set(roadmap.map(item => item.key)).size, 10)
   assert.ok(roadmap.every(item => item.title && item.status !== '완료'))
-})
-
-test('완료한 개발 내역은 변경 기록에 남는다', () => {
-  assert.ok(changes.length >= 2)
-  assert.ok(changes.every(entry => /^\d{4}-\d{2}-\d{2}$/.test(entry.date) && entry.text))
-})
-
-test('첫 단계는 게임 시작 페이지 구성 중으로 표시한다', () => {
   assert.equal(roadmap[0].status, '게임 시작 페이지 구성 중')
 })
 
-test('게임 시작 버튼은 비활성이고 공개 화면에 GitHub 링크는 없다', async () => {
-  const { readFile } = await import('node:fs/promises')
+test('변경 기록은 유지한다', () => {
+  assert.ok(changes.length >= 3)
+  assert.ok(changes.every(entry => /^\d{4}-\d{2}-\d{2}$/.test(entry.date) && entry.text))
+})
+
+test('시작 → 게임 → 개발 구역 → 시작 지역 → 시작 화면 전환', () => {
+  assert.deepEqual(initialNavigation, { page: 'entry', region: 'start' })
+  const started = navigate(initialNavigation, 'start-game')
+  assert.deepEqual(started, { page: 'game', region: 'start' })
+  const development = navigate(started, 'visit-development')
+  assert.deepEqual(development, { page: 'game', region: 'development' })
+  assert.deepEqual(navigate(development, 'visit-development'), development)
+  const returned = navigate(development, 'return-start')
+  assert.deepEqual(returned, { page: 'game', region: 'start' })
+  assert.deepEqual(navigate(returned, 'exit-game'), initialNavigation)
+})
+
+test('첫 화면은 시작 버튼만 표시하며 개발 기록은 지역 이동 후 노출', async () => {
   const app = await readFile(new URL('../src/App.vue', import.meta.url), 'utf8')
-  assert.match(app, /<button[^>]*disabled/)
-  assert.doesNotMatch(app, /github\.com/i)
-  assert.match(app, /roadmap-list/)
+  assert.match(app, /v-if="navigation\.page === 'entry'"/)
+  assert.match(app, /@click="move\('start-game'\)"/)
+  assert.match(app, /@click="move\('visit-development'\)"/)
+  assert.match(app, /v-else class="development-area"/)
   assert.match(app, /변경 기록/)
+  assert.doesNotMatch(app, /github\.com/i)
 })
