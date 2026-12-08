@@ -2,6 +2,19 @@ import { SAMPLE_WORLD } from '../data/sample-world.js'
 import { SAMPLE_CONTROLS } from '../data/sample-controls.js'
 
 // 게임 화면 샘플은 실제 세계 세이브에 기록하지 않는다.
+const SAMPLE_SESSION_KEY = 'myon-ui-sample-update-v1'
+const ACTIVE_RULE_REVISION = import.meta.env.VITE_BUILD_REVISION || 'development'
+
+function readSampleSession() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(SAMPLE_SESSION_KEY) || 'null')
+    if (saved?.schema === 1 && Array.isArray(saved.accepted)) return saved
+  } catch {
+    // 손상되거나 이용할 수 없는 임시 저장소는 사용하지 않는다.
+  }
+  return null
+}
+
 export function initGameSample() {
   const regions = SAMPLE_WORLD.regions
   const logoHost = document.getElementById('game-logo')
@@ -35,17 +48,38 @@ export function initGameSample() {
   const regionView = document.getElementById('game-region-view')
   const tabs = [...document.querySelectorAll('[data-game-tab]')]
   const scrollArea = document.querySelector('#game-screen .game-content')
+  const saved = readSampleSession()
+  const validTabs = ['region', 'missions', 'transport', 'control']
+  const savedAccepted = (saved?.accepted || []).filter(x =>
+    x && typeof x.key === 'string' && typeof x.regionId === 'string' &&
+    typeof x.name === 'string' && typeof x.detail === 'string' &&
+    typeof x.ruleRevision === 'string')
   const state = {
-    regionId: regions[0].id,
-    tab: 'region',
+    regionId: regions.some(r => r.id === saved?.regionId) ? saved.regionId : regions[0].id,
+    tab: validTabs.includes(saved?.tab) ? saved.tab : 'region',
     missionIndex: -1,
-    accepted: new Set(),
-    destinationId: '',
-    search: '',
-    vehicle: '버스',
-    traveling: null,
-    controlPath: [],
+    // 수락한 임무는 당시 이름·설명·규칙 버전을 고정해, 업데이트 뒤에도 원본을 사용한다.
+    accepted: new Map(savedAccepted.map(x => [x.key, x])),
+    destinationId: regions.some(r => r.id === saved?.destinationId) ? saved.destinationId : '',
+    search: typeof saved?.search === 'string' ? saved.search : '',
+    vehicle: ['버스', '철도', '택시'].includes(saved?.vehicle) ? saved.vehicle : '버스',
+    traveling: saved?.traveling && regions.some(r => r.id === saved.traveling.destinationId) &&
+      ['버스', '철도', '택시'].includes(saved.traveling.vehicle) ? saved.traveling : null,
+    controlPath: Array.isArray(saved?.controlPath) ? saved.controlPath.filter(x => typeof x === 'string') : [],
     selectedControl: null,
+  }
+  const saveForUpdate = () => {
+    sessionStorage.setItem(SAMPLE_SESSION_KEY, JSON.stringify({
+      schema: 1,
+      regionId: state.regionId,
+      tab: state.tab,
+      accepted: [...state.accepted.values()],
+      destinationId: state.destinationId,
+      search: state.search,
+      vehicle: state.vehicle,
+      traveling: state.traveling,
+      controlPath: state.controlPath,
+    }))
   }
 
   const node = (tag, className = '', value = '') => {
@@ -89,26 +123,45 @@ export function initGameSample() {
 
   function renderMissions() {
     const region = current()
-    content.append(sectionHead('지역 임무', region.missions.length + '개'))
+    const missions = region.missions.map(mission => ({
+      key: region.id + ':' + mission.name,
+      mission,
+    }))
+    // 업데이트로 목록에서 사라진 임무도 수락 당시 기록을 유지한다.
+    for (const acceptedMission of state.accepted.values()) {
+      if (acceptedMission.regionId === region.id &&
+          !missions.some(item => item.key === acceptedMission.key)) {
+        missions.push({ key: acceptedMission.key, mission: acceptedMission })
+      }
+    }
+    content.append(sectionHead('지역 임무', missions.length + '개'))
     const list = node('div', 'game-sample-list')
-    region.missions.forEach((mission, i) => {
-      const key = region.id + ':' + i
+    missions.forEach(({ key, mission }, i) => {
+      const snapshot = state.accepted.get(key)
+      const display = snapshot || mission
       const row = makeButton('', 'game-choice' + (state.missionIndex === i ? ' is-selected' : ''), () => {
         state.missionIndex = state.missionIndex === i ? -1 : i
         renderPanel()
       })
-      row.append(node('span', '', String(i + 1).padStart(2, '0') + '   ' + mission.name),
-        node('span', 'game-muted', state.accepted.has(key) ? '수락됨' : '›'))
+      row.append(node('span', '', String(i + 1).padStart(2, '0') + '   ' + display.name),
+        node('span', 'game-muted', snapshot ? '수락됨' : '›'))
       list.append(row)
       if (state.missionIndex === i) {
         const detail = node('div', 'game-mission-detail')
-        detail.append(node('p', 'game-detail-title', mission.name),
-          node('p', 'game-detail-text', mission.detail))
-        const action = makeButton(state.accepted.has(key) ? '수락 완료' : '임무 수락 · 시연', 'game-action', () => {
-          state.accepted.add(key)
+        detail.append(node('p', 'game-detail-title', display.name),
+          node('p', 'game-detail-text', display.detail))
+        if (snapshot) detail.append(node('p', 'game-small-note', '수락 당시 규칙 버전: ' + snapshot.ruleRevision.slice(0, 7)))
+        const action = makeButton(snapshot ? '수락 완료' : '임무 수락 · 시연', 'game-action', () => {
+          state.accepted.set(key, {
+            key,
+            regionId: region.id,
+            name: display.name,
+            detail: display.detail,
+            ruleRevision: ACTIVE_RULE_REVISION,
+          })
           renderPanel()
         })
-        action.disabled = state.accepted.has(key)
+        action.disabled = Boolean(snapshot)
         detail.append(action)
         list.append(detail)
       }
@@ -258,5 +311,8 @@ export function initGameSample() {
   tabs.forEach(button => button.addEventListener('click', () => selectTab(button.dataset.gameTab)))
   showRegion()
   selectTab('region')
-  return { show: () => { showRegion(); selectTab('region') } }
+  return {
+    show: () => { showRegion(); selectTab(state.tab) },
+    saveForUpdate,
+  }
 }

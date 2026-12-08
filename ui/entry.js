@@ -14,6 +14,11 @@ const updateStatus = document.getElementById('update-status')
 const saveRow = document.getElementById('save-row')
 const saveStatus = document.getElementById('save-status')
 const dataMode = document.getElementById('data-mode')
+const gameUpdateNotice = document.getElementById('game-update-notice')
+const gameUpdateMessage = document.getElementById('game-update-message')
+const gameUpdateReminder = document.getElementById('game-update-reminder')
+const gameUpdateLater = document.getElementById('game-update-later')
+const gameUpdateApply = document.getElementById('game-update-apply')
 const BUILD_REVISION = import.meta.env.VITE_BUILD_REVISION || ''
 const gameSample = initGameSample()
 
@@ -22,6 +27,11 @@ let ready = false
 let inGame = false
 let entering = false
 let lastVerifiedAt = 0
+let nextGameUpdateCheckAt = 0
+let gameUpdateChecking = false
+let availableRevision = ''
+let deferredRevision = ''
+const GAME_UPDATE_INTERVAL = 30 * 60 * 1000
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // 데이터 작업은 지연시키지 않고, 성공 화면만 약 3초 동안 단계적으로 연출한다.
@@ -43,12 +53,11 @@ function setCheck(row, label, state, message) {
     state === 'done' ? '✓' : state === 'error' ? '!' : state === 'working' ? '◌' : '○'
 }
 
-async function checkLatestVersion() {
-  if (import.meta.env.DEV) return { kind: 'development' }
+async function fetchLatestRevision() {
+  if (import.meta.env.DEV) return null
   if (!/^[a-f0-9]{40}$/i.test(BUILD_REVISION)) {
     throw new Error('현재 실행 중인 게임 버전을 확인할 수 없습니다.')
   }
-
   const url = new URL('./revision.txt', window.location.href)
   url.searchParams.set('_', String(Date.now()))
   const controller = new AbortController()
@@ -65,7 +74,12 @@ async function checkLatestVersion() {
     clearTimeout(timeout)
   }
   if (!/^[a-f0-9]{40}$/i.test(revision)) throw new Error('배포 버전 정보가 올바르지 않습니다.')
+  return revision
+}
 
+async function checkLatestVersion() {
+  const revision = await fetchLatestRevision()
+  if (revision === null) return { kind: 'development' }
   if (revision !== BUILD_REVISION) {
     const target = new URL(window.location.href)
     if (target.searchParams.get('revision') === revision) {
@@ -78,6 +92,49 @@ async function checkLatestVersion() {
     return { kind: 'reloading' }
   }
   return { kind: 'current' }
+}
+
+// 플레이 중에는 최신 revision.txt만 확인한다. 게임 코드·규칙·메뉴는 현재 빌드에 고정된다.
+function syncUpdateNotice() {
+  const pending = inGame && Boolean(availableRevision) && availableRevision !== BUILD_REVISION
+  const deferred = pending && deferredRevision === availableRevision
+  gameUpdateNotice.hidden = !pending || deferred
+  gameUpdateReminder.hidden = !deferred
+}
+
+async function checkGameUpdate() {
+  if (!inGame || entering || checking || gameUpdateChecking ||
+      document.visibilityState !== 'visible' || Date.now() < nextGameUpdateCheckAt) return
+  nextGameUpdateCheckAt = Date.now() + GAME_UPDATE_INTERVAL
+  gameUpdateChecking = true
+  try {
+    const revision = await fetchLatestRevision()
+    if (!inGame || !revision || revision === BUILD_REVISION) return
+    if (availableRevision !== revision) {
+      availableRevision = revision
+      deferredRevision = ''
+      gameUpdateMessage.textContent = '새 버전이 준비되었어요. 나중에 적용해도 지금 실행 중인 버전과 기존 임무는 그대로 유지됩니다.'
+      syncUpdateNotice()
+    }
+  } catch {
+    // 연결 오류가 플레이를 중단하지 않도록 다음 감지 주기에 다시 확인한다.
+  } finally {
+    gameUpdateChecking = false
+  }
+}
+
+function applyDetectedUpdate() {
+  if (!inGame || !availableRevision || entering || checking) return
+  // 샘플 플레이 상태가 저장되지 않으면 자동 적용을 진행하지 않는다.
+  try {
+    gameSample.saveForUpdate()
+  } catch {
+    gameUpdateMessage.textContent = '현재 플레이 상태를 저장할 수 없어 업데이트를 중단했어요. 브라우저 저장 공간을 확인해 주세요.'
+    deferredRevision = ''
+    syncUpdateNotice()
+    return
+  }
+  returnToStart()
 }
 
 async function prepareLaunch() {
@@ -135,7 +192,9 @@ async function prepareLaunch() {
 function showGame() {
   if (!ready || checking || inGame) return
   inGame = true
+  nextGameUpdateCheckAt = Date.now() + GAME_UPDATE_INTERVAL
   gameSample.show()
+  syncUpdateNotice()
   dataMode.textContent = SAMPLE_WORLD.mode
   gameScreen.hidden = false
   startScreen.hidden = true
@@ -182,13 +241,22 @@ async function requestStart() {
 
 function returnToStart() {
   if (!inGame) return
+  try {
+    gameSample.saveForUpdate()
+  } catch {
+    gameUpdateMessage.textContent = '현재 플레이 상태를 저장할 수 없어 시작 화면으로 이동하지 않았어요. 브라우저 저장 공간을 확인해 주세요.'
+    deferredRevision = ''
+    availableRevision ||= BUILD_REVISION
+    syncUpdateNotice()
+    return
+  }
   inGame = false
   gameScreen.hidden = true
   startScreen.hidden = false
   document.body.classList.remove('is-in-game')
-  // 게임 중에는 확인하지 않고 시작 화면으로 돌아온 시점에만 재검사한다.
   ready = false
   startButton.disabled = true
+  // 실제 적용은 오직 시작 화면에서만 실행한다.
   void prepareLaunch().then(() => {
     if (!inGame && !startButton.disabled) startButton.focus({ preventScroll: true })
   })
@@ -197,14 +265,24 @@ function returnToStart() {
 startButton.addEventListener('click', () => { void requestStart() })
 retryButton.addEventListener('click', () => { void prepareLaunch() })
 returnButton.addEventListener('click', returnToStart)
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && !inGame && !checking && !entering &&
-      Date.now() - lastVerifiedAt > 30000) void prepareLaunch()
+gameUpdateLater.addEventListener('click', () => {
+  deferredRevision = availableRevision
+  syncUpdateNotice()
 })
-// 시작 화면을 켜둔 상태에서는 새 배포를 60초 간격으로 감지하고 자동 적용한다.
-// 플레이 중에는 확인하거나 강제 새로고침하지 않는다.
+gameUpdateReminder.addEventListener('click', () => {
+  deferredRevision = ''
+  syncUpdateNotice()
+})
+gameUpdateApply.addEventListener('click', applyDetectedUpdate)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return
+  if (inGame) void checkGameUpdate()
+  else if (!checking && !entering && Date.now() - lastVerifiedAt > 30000) void prepareLaunch()
+})
+// 시작 화면은 60초마다 자동 적용, 게임 중에는 30분 간격 감지·알림만 한다.
 setInterval(() => {
-  if (!inGame && !entering && !checking && document.visibilityState === 'visible' &&
-      Date.now() - lastVerifiedAt >= 60000) void prepareLaunch()
+  if (document.visibilityState !== 'visible' || entering) return
+  if (inGame) void checkGameUpdate()
+  else if (!checking && Date.now() - lastVerifiedAt >= 60000) void prepareLaunch()
 }, 60000)
 void prepareLaunch()
