@@ -79,32 +79,35 @@
   <div id="entry-veil" class="entry-veil" role="status" aria-live="polite" hidden>
     <p class="entry-veil-text">마이온으로 진입 중</p>
   </div>
-  <section id="game-screen" class="game-screen" aria-label="마이온 게임 본 화면 샘플" hidden>
+  <section id="game-screen" class="game-screen" aria-label="마이온 게임 화면 미리보기" hidden>
     <div class="game-shell">
       <header class="game-top">
-        <div class="game-mark">MYON</div>
-        <span class="preview-label">화면 샘플</span>
+        <div id="game-logo" class="game-logo" aria-hidden="true"></div>
+        <div class="game-title">
+          <h1>리온</h1>
+          <p>세상의 시작과 불안</p>
+        </div>
+        <button type="button" class="return-button" id="return-start" aria-label="시작 화면으로 돌아가기">나가기</button>
       </header>
       <div class="game-content">
-        <div class="game-world-head">
-          <p class="game-eyebrow">WORLD / MYON</p>
-          <h1>마이온</h1>
-          <p id="world-subtitle" class="game-note">본 화면 구조 미리보기</p>
+        <div class="game-region-image">
+          <img id="game-region-photo" alt="" loading="eager">
+          <span class="game-image-note">지역 이미지 · 시연용</span>
         </div>
-        <div class="game-panel" aria-label="월드 상태 샘플">
-          <div class="panel-title">세계 현황</div>
-          <div class="world-placeholder" aria-hidden="true"><span class="world-orbit"></span><span class="world-core"></span></div>
-          <p class="game-note">향후 게임 콘텐츠가 표시될 영역</p>
+        <div class="game-region-intro">
+          <div class="game-region-heading">
+            <h2 id="game-region-name">중앙 시가지</h2>
+            <span id="data-mode" class="game-preview-tag">샘플 모드</span>
+          </div>
+          <p id="game-region-story"></p>
         </div>
-        <div class="game-panel game-panel--compact" aria-label="임무 목록 샘플">
-          <div class="panel-title">진행 임무</div>
-          <div class="sample-row"><span>표시할 임무가 없습니다</span><span class="muted">샘플</span></div>
-        </div>
+        <nav class="game-tabs" aria-label="지역 기능">
+          <button type="button" class="game-tab is-active" data-game-tab="missions" aria-pressed="true">임무</button>
+          <button type="button" class="game-tab" data-game-tab="transport" aria-pressed="false">교통</button>
+          <button type="button" class="game-tab" data-game-tab="control" aria-pressed="false">컨트롤</button>
+        </nav>
+        <div id="game-tab-content" class="game-tab-content" aria-live="polite"></div>
       </div>
-      <footer class="game-footer">
-        <button type="button" class="return-button" id="return-start">시작 화면으로</button>
-        <span id="data-mode" class="preview-label">샘플 모드</span>
-      </footer>
     </div>
   </section>
 

@@ -1,5 +1,6 @@
 import { prepareWorldSave } from '../core/world-state.js'
 import { SAMPLE_WORLD } from '../data/sample-world.js'
+import { initGameSample } from './game-screen.js'
 
 const startScreen = document.getElementById('start-screen')
 const gameScreen = document.getElementById('game-screen')
@@ -12,9 +13,9 @@ const updateRow = document.getElementById('update-row')
 const updateStatus = document.getElementById('update-status')
 const saveRow = document.getElementById('save-row')
 const saveStatus = document.getElementById('save-status')
-const worldSubtitle = document.getElementById('world-subtitle')
 const dataMode = document.getElementById('data-mode')
 const BUILD_REVISION = import.meta.env.VITE_BUILD_REVISION || ''
+const gameSample = initGameSample()
 
 let checking = false
 let ready = false
@@ -134,7 +135,7 @@ async function prepareLaunch() {
 function showGame() {
   if (!ready || checking || inGame) return
   inGame = true
-  worldSubtitle.textContent = SAMPLE_WORLD.subtitle
+  gameSample.show()
   dataMode.textContent = SAMPLE_WORLD.mode
   gameScreen.hidden = false
   startScreen.hidden = true
