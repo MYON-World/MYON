@@ -1,0 +1,79 @@
+{
+  "type": "official-administrative-office-points",
+  "version": 1,
+  "referenceDate": "2026-09-23",
+  "coverage": "경상남도 남해군 읍면 행정복지센터 10개소",
+  "source": "https://www.data.go.kr/data/15013793/fileData.do",
+  "offices": [
+    {
+      "name": "남해읍행정복지센터",
+      "administrativeArea": "남해읍",
+      "address": "경상남도 남해군 남해읍 화전로 81",
+      "lat": 34.83854179,
+      "lng": 127.8937091
+    },
+    {
+      "name": "이동면행정복지센터",
+      "administrativeArea": "이동면",
+      "address": "경상남도 남해군 이동면 무림로 76",
+      "lat": 34.79964271,
+      "lng": 127.9544645
+    },
+    {
+      "name": "상주면행정복지센터",
+      "administrativeArea": "상주면",
+      "address": "경상남도 남해군 상주면 남해대로 705",
+      "lat": 34.72396467,
+      "lng": 127.9854225
+    },
+    {
+      "name": "삼동면행정복지센터",
+      "administrativeArea": "삼동면",
+      "address": "경상남도 남해군 삼동면 동부대로1876번길 12",
+      "lat": 34.83111128,
+      "lng": 128.000824
+    },
+    {
+      "name": "미조면행정복지센터",
+      "administrativeArea": "미조면",
+      "address": "경상남도 남해군 미조면 미송로 60",
+      "lat": 34.71203221,
+      "lng": 128.0459923
+    },
+    {
+      "name": "남면행정복지센터",
+      "administrativeArea": "남면",
+      "address": "경상남도 남해군 남면 남서대로 778",
+      "lat": 34.7713023,
+      "lng": 127.8870373
+    },
+    {
+      "name": "서면행정복지센터",
+      "administrativeArea": "서면",
+      "address": "경상남도 남해군 서면 스포츠로 676",
+      "lat": 34.81005688,
+      "lng": 127.8383194
+    },
+    {
+      "name": "고현면행정복지센터",
+      "administrativeArea": "고현면",
+      "address": "경상남도 남해군 고현면 탑동로 42",
+      "lat": 34.89530617,
+      "lng": 127.8742104
+    },
+    {
+      "name": "설천면행정복지센터",
+      "administrativeArea": "설천면",
+      "address": "경상남도 남해군 설천면 설천로 695",
+      "lat": 34.92471107,
+      "lng": 127.9139344
+    },
+    {
+      "name": "창선면행정복지센터",
+      "administrativeArea": "창선면",
+      "address": "경상남도 남해군 창선면 창선로97번길 6",
+      "lat": 34.85780407,
+      "lng": 128.0121434
+    }
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "dataset": "MYON Korea geography initial baseline",
+  "capturedDate": "2026-12-08",
+  "legalAreaSource": {
+    "type": "legal-area-centroid",
+    "referenceDate": "2026-02",
+    "coordinateSystem": "WGS84 (latitude/longitude)",
+    "source": "https://github.com/swuhalee/korea-regions-with-coords",
+    "originalPublicSources": [
+      "https://www.code.go.kr/",
+      "https://www.vworld.kr/"
+    ],
+    "note": "지역 경계 중심점이며 행정복지센터·주민센터 건물 좌표가 아니다. 원본의 일부 좌표는 수작업 보완되었으므로 개별 검증이 필요하다. 2026-07 이후 행정구역 개편도 미반영일 수 있다. 법정동코드는 이 자료에 포함되지 않았다.",
+    "provinceCount": 17,
+    "pointCount": 19574,
+    "countsByKind": {
+      "sido": 17,
+      "si": 77,
+      "myeon": 1175,
+      "ri": 14223,
+      "dong": 3656,
+      "eup": 236,
+      "gun": 82,
+      "gu": 108
+    },
+    "files": [
+      {
+        "name": "강원특별자치도",
+        "path": "data/geography/korea/legal-areas/province-01.json"
+      },
+      {
+        "name": "경기도",
+        "path": "data/geography/korea/legal-areas/province-02.json"
+      },
+      {
+        "name": "경상남도",
+        "path": "data/geography/korea/legal-areas/province-03.json"
+      },
+      {
+        "name": "경상북도",
+        "path": "data/geography/korea/legal-areas/province-04.json"
+      },
+      {
+        "name": "광주광역시",
+        "path": "data/geography/korea/legal-areas/province-05.json"
+      },
+      {
+        "name": "대구광역시",
+        "path": "data/geography/korea/legal-areas/province-06.json"
+      },
+      {
+        "name": "대전광역시",
+        "path": "data/geography/korea/legal-areas/province-07.json"
+      },
+      {
+        "name": "부산광역시",
+        "path": "data/geography/korea/legal-areas/province-08.json"
+      },
+      {
+        "name": "서울특별시",
+        "path": "data/geography/korea/legal-areas/province-09.json"
+      },
+      {
+        "name": "세종특별자치시",
+        "path": "data/geography/korea/legal-areas/province-10.json"
+      },
+      {
+        "name": "울산광역시",
+        "path": "data/geography/korea/legal-areas/province-11.json"
+      },
+      {
+        "name": "인천광역시",
+        "path": "data/geography/korea/legal-areas/province-12.json"
+      },
+      {
+        "name": "전라남도",
+        "path": "data/geography/korea/legal-areas/province-13.json"
+      },
+      {
+        "name": "전북특별자치도",
+        "path": "data/geography/korea/legal-areas/province-14.json"
+      },
+      {
+        "name": "제주특별자치도",
+        "path": "data/geography/korea/legal-areas/province-15.json"
+      },
+      {
+        "name": "충청남도",
+        "path": "data/geography/korea/legal-areas/province-16.json"
+      },
+      {
+        "name": "충청북도",
+        "path": "data/geography/korea/legal-areas/province-17.json"
+      }
+    ]
+  },
+  "officeSource": {
+    "type": "official-administrative-office-points",
+    "status": "partial",
+    "verifiedOfficeCount": 10,
+    "files": [
+      "data/geography/korea/offices/namhae-2026-09.json"
+    ],
+    "source": "https://www.data.go.kr/data/15013793/fileData.do",
+    "nationwideDirectory": {
+      "source": "https://www.data.go.kr/data/15059715/fileData.do",
+      "recordCount": 3556,
+      "referenceDate": "2025-12-31",
+      "containsCoordinates": false
+    },
+    "note": "전국 센터 건물 좌표가 확보된 상태가 아니다. 없는 좌표를 법정동 중심점으로 대체하거나 추측하지 않는다."
+  },
+  "regionToOfficeLink": {
+    "status": "not-yet-joined",
+    "note": "법정동/행정동 관할 관계 코드를 추후 공식 데이터로 연결"
+  }
+}
