@@ -273,7 +273,7 @@ h2 { margin: 0; font-size: clamp(23px, 3.3vw, 30px); font-weight: 760; letter-sp
 }
 
 
-/* MYON 리뉴얼 심볼 */
+/* MYON 심볼: 워드마크 없는 단독 아이콘 */
 .entry-brand {
   display: flex;
   flex-direction: column;
@@ -284,55 +284,24 @@ h2 { margin: 0; font-size: clamp(23px, 3.3vw, 30px); font-weight: 760; letter-sp
   padding: 32px 0;
 }
 .myon-brand {
-  position: relative;
-  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  color: #f4fffe;
-  user-select: none;
+  flex-shrink: 0;
 }
 .myon-symbol {
   display: block;
   flex: none;
   overflow: visible;
-  width: 45px;
-  height: 45px;
-  filter: drop-shadow(0 0 10px rgba(72, 224, 221, .24));
-}
-.myon-wordmark {
-  display: inline-block;
-  color: #f4fffd;
-  font-weight: 870;
-  font-size: 30px;
-  letter-spacing: .085em;
-  line-height: 1.12;
-  text-shadow: 0 0 26px rgba(99, 232, 222, .17);
-}
-.myon-brand--large {
-  flex-direction: column;
-  gap: 8px;
+  width: 48px;
+  height: 48px;
+  filter: drop-shadow(0 0 8px rgba(94, 231, 225, .22));
 }
 .myon-brand--large .myon-symbol {
-  width: clamp(126px, 28vmin, 195px);
-  height: clamp(126px, 28vmin, 195px);
-  filter: drop-shadow(0 0 19px rgba(70, 224, 219, .36));
+  width: clamp(112px, 26vmin, 174px);
+  height: clamp(112px, 26vmin, 174px);
+  filter: drop-shadow(0 0 18px rgba(94, 231, 225, .28));
   animation: myon-hover 6s ease-in-out infinite;
-}
-.myon-brand--large .myon-wordmark {
-  font-size: clamp(45px, 11vmin, 78px);
-  font-weight: 850;
-  letter-spacing: .12em;
-  text-indent: .12em;
-  text-shadow: 0 2px 22px rgba(68, 224, 218, .35), 0 0 45px rgba(68, 224, 218, .12);
-}
-.myon-brand--large .myon-reticle {
-  transform-origin: 60px 60px;
-  animation: myon-reticle-spin 80s linear infinite;
-}
-.myon-brand--large .myon-satellite {
-  filter: drop-shadow(0 0 4px rgba(169, 255, 239, .9));
 }
 /* 서사는 시작 화면에만 표시하며, 게임 로직과 분리한다. */
 .entry-prologue {
@@ -372,8 +341,7 @@ h2 { margin: 0; font-size: clamp(23px, 3.3vw, 30px); font-weight: 760; letter-sp
 @media (max-width: 580px) {
   .entry-screen { padding: 16px 22px; }
   .entry-brand { gap: 17px; padding: 24px 0; }
-  .myon-brand--large .myon-symbol { width: clamp(98px, 23vmin, 135px); height: clamp(98px, 23vmin, 135px); }
-  .myon-brand--large .myon-wordmark { font-size: clamp(38px, 9.2vmin, 54px); }
+  .myon-brand--large .myon-symbol { width: clamp(92px, 22vmin, 128px); height: clamp(92px, 22vmin, 128px); }
   .entry-prologue { padding-top: 18px; }
   .prologue-label { margin-bottom: 16px; }
   .entry-prologue p { font-size: 13px; margin-bottom: 13px; line-height: 1.85; }
@@ -383,14 +351,9 @@ h2 { margin: 0; font-size: clamp(23px, 3.3vw, 30px); font-weight: 760; letter-sp
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-6px); }
 }
-@keyframes myon-reticle-spin {
-  to { transform: rotate(360deg); }
-}
 @media (max-width: 580px) {
   .game-header .myon-symbol { width: 37px; height: 37px; }
-  .game-header .myon-wordmark { font-size: 25px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .myon-brand--large .myon-symbol,
-  .myon-brand--large .myon-reticle { animation: none; }
+  .myon-brand--large .myon-symbol { animation: none; }
 }

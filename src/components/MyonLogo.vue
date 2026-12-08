@@ -8,78 +8,56 @@ defineProps({
   }
 })
 
-// 시작 화면과 게임 헤더가 동시에 렌더링돼도 SVG 그라디언트 ID가 충돌하지 않게 한다.
 const id = useId()
 </script>
 
 <template>
-  <div class="myon-brand" :class="`myon-brand--${size}`" aria-label="MYON">
-    <svg class="myon-symbol" viewBox="0 0 120 120" role="img" aria-label="MYON 심볼" xmlns="http://www.w3.org/2000/svg">
+  <div class="myon-brand" :class="`myon-brand--${size}`">
+    <svg class="myon-symbol" viewBox="0 0 120 120" role="img" aria-label="세계의 문을 상징하는 심볼" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <linearGradient :id="`${id}-top`" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#e3fffb"/>
-          <stop offset="42%" stop-color="#8bece5"/>
-          <stop offset="100%" stop-color="#338ba9"/>
+        <linearGradient :id="`${id}-frame`" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#d7fff8"/>
+          <stop offset="42%" stop-color="#76e6e2"/>
+          <stop offset="100%" stop-color="#1c678f"/>
         </linearGradient>
-        <linearGradient :id="`${id}-left`" x1="0" y1="0" x2=".95" y2="1">
-          <stop offset="0%" stop-color="#4dbbbd"/>
-          <stop offset="100%" stop-color="#10344f"/>
+        <linearGradient :id="`${id}-gate`" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#62d9dd"/>
+          <stop offset="52%" stop-color="#134b76"/>
+          <stop offset="100%" stop-color="#071b37"/>
         </linearGradient>
-        <linearGradient :id="`${id}-right`" x1="0" y1="0" x2="1" y2=".8">
-          <stop offset="0%" stop-color="#1d6e90"/>
-          <stop offset="100%" stop-color="#071f3c"/>
-        </linearGradient>
-        <linearGradient :id="`${id}-orbit`" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#3d8199" stop-opacity=".15"/>
-          <stop offset="42%" stop-color="#e0fff6"/>
-          <stop offset="67%" stop-color="#67e5de"/>
-          <stop offset="100%" stop-color="#20556e" stop-opacity=".25"/>
-        </linearGradient>
-        <radialGradient :id="`${id}-aura`">
-          <stop offset="0%" stop-color="#83fff0" stop-opacity=".28"/>
-          <stop offset="72%" stop-color="#218ea9" stop-opacity=".09"/>
-          <stop offset="100%" stop-color="#218ea9" stop-opacity="0"/>
+        <radialGradient :id="`${id}-light`" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#e7fff9" stop-opacity=".95"/>
+          <stop offset="30%" stop-color="#78eee6" stop-opacity=".65"/>
+          <stop offset="100%" stop-color="#31aabb" stop-opacity="0"/>
         </radialGradient>
       </defs>
 
-      <circle cx="60" cy="60" r="57" :fill="`url(#${id}-aura)`"/>
-      <circle class="myon-reticle" cx="60" cy="60" r="46" fill="none" stroke="#7de6dc" stroke-width=".65" stroke-dasharray="2 8" opacity=".36"/>
+      <!-- 여섯 면의 관문: 세상 밖으로 열린 새로운 세계 -->
+      <path class="myon-gate-outer"
+        d="M60 9 L103 34 L103 86 L60 111 L17 86 L17 34 Z"
+        fill="none" :stroke="`url(#${id}-frame)`" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M60 18 L95 39 V81 L60 102 L25 81 V39 Z"
+        fill="none" stroke="#65d9db" stroke-width="1" opacity=".3"/>
+      <path d="M60 9 V20 M60 100 V111 M17 34 L28 40 M92 80 L103 86"
+        fill="none" stroke="#e2fff9" stroke-width="2" stroke-linecap="round" opacity=".85"/>
 
-      <g class="myon-orbit-rear">
-        <ellipse cx="60" cy="60" rx="54" ry="21" transform="rotate(-28 60 60)"
-          fill="none" :stroke="`url(#${id}-orbit)`" stroke-width="2.5" opacity=".76"/>
-      </g>
+      <!-- 양쪽 날개가 중심으로 모이며 길을 만드는 형상 -->
+      <path d="M28 42 L46 52 V78 L28 68 Z" fill="#134d6d" stroke="#5dc5d2" stroke-width="1.2"/>
+      <path d="M92 42 L74 52 V78 L92 68 Z" fill="#0e395e" stroke="#5dc5d2" stroke-width="1.2"/>
+      <path d="M28 42 L45 29 L60 39 L75 29 L92 42 L75 53 L60 44 L45 53 Z"
+        fill="none" :stroke="`url(#${id}-frame)`" stroke-width="3.2"
+        stroke-linecap="round" stroke-linejoin="round"/>
 
-      <!-- 마이온의 중심: 세 면으로 구성된 입체 코어 -->
-      <g class="myon-cube">
-        <path d="M60 25 L91 43 L60 61 L29 43 Z" :fill="`url(#${id}-top)`"/>
-        <path d="M29 43 L60 61 L60 96 L29 78 Z" :fill="`url(#${id}-left)`"/>
-        <path d="M91 43 L60 61 L60 96 L91 78 Z" :fill="`url(#${id}-right)`"/>
-        <path d="M60 25 L91 43 L91 78 L60 96 L29 78 L29 43 Z"
-          fill="none" stroke="#a0fff1" stroke-width="1.4" stroke-linejoin="round" opacity=".82"/>
-        <path d="M29 43 L60 61 L91 43 M60 61 V96"
-          fill="none" stroke="#a4fff0" stroke-width="1.2" stroke-linejoin="round" opacity=".55"/>
-        <path d="M60 34 L82 46 L60 58 L38 46 Z"
-          fill="none" stroke="#d8fff9" stroke-width="1" opacity=".33"/>
-        <path d="M36 55 V74 L52 84" fill="none" stroke="#71e8dc" stroke-width="1.1" opacity=".3"/>
-        <path d="M84 54 V73 L68 83" fill="none" stroke="#8ceaf5" stroke-width="1.1" opacity=".22"/>
-        <path d="M60 47 L72 54 L60 61 L48 54 Z" fill="#d2fff5" opacity=".78"/>
-        <path d="M48 54 L60 61 L60 74 L48 67 Z" fill="#53ccd1" opacity=".78"/>
-        <path d="M72 54 L60 61 L60 74 L72 67 Z" fill="#1f7d9a" opacity=".85"/>
-        <path d="M60 43 V47" stroke="#eafffc" stroke-width="1.5" stroke-linecap="round"/>
-      </g>
-
-      <!-- 궤도가 코어 앞쪽을 가로질러 입체적으로 감싼다 -->
-      <g class="myon-orbit-front" transform="rotate(-28 60 60)">
-        <path d="M 8 60 A 52 20 0 0 0 112 60"
-          fill="none" :stroke="`url(#${id}-orbit)`" stroke-width="3.3" stroke-linecap="round"/>
-      </g>
-
-      <circle class="myon-satellite" cx="19" cy="78" r="2.8" fill="#e1fff8"/>
-      <circle cx="101" cy="42" r="1.8" fill="#95f7ed"/>
-      <path d="M59 12 V19 M59 101 V108 M12 60 H19 M101 60 H108"
-        fill="none" stroke="#7bd7df" stroke-width="1" opacity=".35" stroke-linecap="round"/>
+      <!-- 선택과 창조의 중심, 열린 다이아몬드 관문 -->
+      <path d="M60 42 L78 60 L60 83 L42 60 Z"
+        :fill="`url(#${id}-gate)`" :stroke="`url(#${id}-frame)`"
+        stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M60 48 L72 60 L60 75 L48 60 Z"
+        fill="none" stroke="#b5fff3" stroke-width="1.1" opacity=".76"/>
+      <circle cx="60" cy="61" r="15" :fill="`url(#${id}-light)`"/>
+      <circle cx="60" cy="61" r="3.5" fill="#dbfff8"/>
+      <path d="M60 87 V96 M38 80 L45 84 M82 80 L75 84"
+        fill="none" stroke="#6ce1dd" stroke-width="1.4" stroke-linecap="round" opacity=".68"/>
     </svg>
-    <span class="myon-wordmark">MYON</span>
   </div>
 </template>
