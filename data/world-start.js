@@ -13,5 +13,7 @@ export const WORLD_START = Object.freeze({
       description: '개발센터에 신입 직원이 출근했다. 오늘부터 첫 업무가 시작된다.',
     }),
   }),
+  // 최초에는 이동 경로가 없다. 이후 실제 지역·교통 데이터와 함께 개방한다.
+  routes: Object.freeze([]),
   initialRole: '신입',
 })

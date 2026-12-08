@@ -69,3 +69,13 @@ test('첫 임무는 개발센터에서만 가능하고 완료 ID만 저장된다
   assert.deepEqual(base.missions.completed, [])
   assert.throws(() => reduceWorldState(base, { type: 'mission/finish', id: 'nonexistent' }))
 })
+
+test('초기에는 목적지가 발견되어도 이동 경로가 없어 이동할 수 없다', () => {
+  const state = reduceWorldState(createInitialWorldState(),
+    { type: 'world/discover-place', id: 'another-facility' })
+  assert.throws(() => reduceWorldState(state, {
+    type: 'travel/start', destinationId: 'another-facility',
+    vehicle: '버스', ruleRevision: 'v1',
+  }), /이동 가능한 경로/)
+  assert.equal(state.travel.active, null)
+})

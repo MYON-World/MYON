@@ -141,6 +141,9 @@ export function reduceWorldState(current, action) {
       nonEmpty(action.destinationId, '목적지')
       assert(next.travel.active === null, '이미 이동 중입니다')
       assert(next.discovery.places.includes(action.destinationId), '발견되지 않은 목적지')
+      assert(WORLD_START.routes.some(route =>
+        route.from === next.location.placeId && route.to === action.destinationId),
+      '현재 이동 가능한 경로가 없습니다')
       next.travel.active = { destinationId: action.destinationId,
         vehicle: nonEmpty(action.vehicle, '교통수단'), missionId: action.missionId || null,
         ruleRevision: nonEmpty(action.ruleRevision, '이동 버전'),
