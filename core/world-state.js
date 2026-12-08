@@ -2,12 +2,15 @@
 import { createInitialWorldState, hydrateWorldState, reduceWorldState } from './world-model.js'
 
 export const SAVE_SCHEMA_VERSION = 1
-const DB_NAME = 'myon-build-season-v1'
+// 이 데이터베이스는 첫 출근을 처음부터 다시 시작하는 전용 저장소다.
+// 이전 myon-build-season-v1의 current와 reon-first-day-v2는 삭제하거나 읽지 않는다.
+// 새 게임 시작 뒤에는 현재 저장소 안에서만 정상적으로 이어서 저장한다.
+export const SAVE_DB_NAME = 'myon-reon-first-day-fresh-v3'
+const DB_NAME = SAVE_DB_NAME
 const DB_VERSION = 1
 const STORE_NAME = 'saves'
-// 첫 출근 이야기 재시작: 이전 'current' 세이브를 삭제하지 않고 새 슬롯에서 시작한다.
-// 한 번 시작한 새 슬롯은 접속할 때마다 그대로 이어서 사용한다.
-const SAVE_KEY = 'reon-first-day-v2'
+export const SAVE_SLOT_KEY = 'current'
+const SAVE_KEY = SAVE_SLOT_KEY
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
