@@ -17,13 +17,13 @@ test('성 + 이름 앞 + 이름 뒤 조합으로 세 글자 이름을 만든다'
   }
 })
 
-test('첫 NPC를 기억하지 않아도 일반 기억 목록에는 남지 않고 비공개로 보존된다', () => {
+test('첫 출근은 이름·성별만 저장하고 NPC는 아직 등장하지 않는다', () => {
   let state = createInitialWorldState()
   state = reduceWorldState(state, { type: 'player/set-identity', name: '나래', gender: '여성' })
-  state = reduceWorldState(state, { type: 'first/decide', choice: 'alone', seed: 1242, nameVersion: 1 })
+  state = reduceWorldState(state, { type: 'mission/finish', id: 'development-center-first-task' })
   assert.deepEqual(state.npcs.remembered, {})
   assert.deepEqual(state.npcs.encounters, {})
-  assert.deepEqual(state.npcs.hidden['npc-000001'], { seed: 1242, nameVersion: 1 })
+  assert.deepEqual(state.npcs.hidden, {})
   assert.equal(state.missions.completed.length, 1)
   assert.equal(state.player.name, '나래')
 })
@@ -100,7 +100,7 @@ test('임무 목록은 선행 임무 완료 상태에 따라 결정된다', () =
   const initial = createInitialWorldState()
   assert(getAvailableMissions(initial).some(m => m.id === 'development-center-first-task'))
   const named = reduceWorldState(initial, { type: 'player/set-identity', name: '하윤', gender: '여성' })
-  const completed = reduceWorldState(named, { type: 'first/decide', choice: 'alone', seed: 1242, nameVersion: 1 })
+  const completed = reduceWorldState(named, { type: 'mission/finish', id: 'development-center-first-task' })
   assert(getAvailableMissions(completed).some(m => m.id === 'development-center-first-task'))
   assert(completed.missions.completed.some(m => m.id === 'development-center-first-task'))
 })
