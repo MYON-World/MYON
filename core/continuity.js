@@ -38,8 +38,13 @@ export function isMissionUnlocked(state, mission) {
   const completed = new Set(state.missions.completed.map(item => item.id))
   const events = new Set(state.story.events.map(item => item.id))
   const technologies = new Set(state.discovery.technologies)
+  const flagValues = mission.requiresFlagValues || {}
+  if (flagValues === null || typeof flagValues !== 'object' || Array.isArray(flagValues)) {
+    throw new Error('임무 연결 규칙 오류: requiresFlagValues')
+  }
   return asIds(mission.requiresCompleted, 'requiresCompleted').every(id => completed.has(id)) &&
     asIds(mission.requiresEvents, 'requiresEvents').every(id => events.has(id)) &&
     asIds(mission.requiresTechnologies, 'requiresTechnologies').every(id => technologies.has(id)) &&
-    asIds(mission.requiresFlags, 'requiresFlags').every(id => Boolean(state.story.flags[id]))
+    asIds(mission.requiresFlags, 'requiresFlags').every(id => Boolean(state.story.flags[id])) &&
+    Object.entries(flagValues).every(([id, value]) => state.story.flags[id] === value)
 }

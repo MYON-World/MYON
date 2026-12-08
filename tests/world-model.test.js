@@ -65,7 +65,10 @@ test('첫 임무는 개발센터에서만 가능하고 완료 ID만 저장된다
     { type: 'mission/finish', id: 'development-center-first-task' }), /유저 정보를 설정/)
   const introduced = reduceWorldState(base,
     { type: 'player/set-identity', name: '하늘', gender: '여성' })
-  const completed = reduceWorldState(introduced, { type: 'mission/finish', id: 'development-center-first-task' })
+  assert.throws(() => reduceWorldState(introduced,
+    { type: 'mission/finish', id: 'development-center-first-task' }), /첫 NPC/)
+  const completed = reduceWorldState(introduced,
+    { type: 'first/decide', choice: 'alone', seed: 4321, nameVersion: 1 })
   assert.deepEqual(Object.keys(completed.missions.completed[0]).sort(), ['completedAt', 'id'])
   assert.equal(completed.missions.completed[0].id, 'development-center-first-task')
   assert.deepEqual(completed.npcs.remembered, {})

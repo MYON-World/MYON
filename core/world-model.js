@@ -2,6 +2,7 @@ import { WORLD_START } from '../data/world-start.js'
 import { MISSION_CATALOG } from '../data/mission-catalog.js'
 import { NPC_NAME_BANKS } from '../data/npc-names.js'
 import { isMissionUnlocked } from './continuity.js'
+import { composeNpcIdentity } from './npc-name.js'
 
 export const GAME_TABS = Object.freeze(['region', 'missions', 'transport', 'control'])
 
@@ -19,7 +20,7 @@ export function createInitialWorldState() {
     story: { seasonId: WORLD_START.seasonId, events: [], flags: {} },
     missions: { active: [], completed: [] },
     // encounters는 이전 버전 세이브 호환 전용. 새 엑스트라는 기억하기 전까지 저장하지 않는다.
-    npcs: { encounters: {}, remembered: {} },
+    npcs: { encounters: {}, remembered: {}, hidden: {}, relations: {} },
     travel: { active: null, history: [] },
     ui: { tab: 'region', controlPath: [], selectedControlId: null },
   }
@@ -72,9 +73,16 @@ export function validateWorldState(state) {
     Number.isInteger(npc.nameVersion) &&
     Object.prototype.hasOwnProperty.call(NPC_NAME_BANKS, npc.nameVersion)
   assert(isObject(state.npcs) && isObject(state.npcs.encounters) &&
-    isObject(state.npcs.remembered) &&
+    isObject(state.npcs.remembered) && isObject(state.npcs.hidden) &&
+    isObject(state.npcs.relations) &&
     Object.entries(state.npcs.encounters).every(validNpcRecord) &&
-    Object.entries(state.npcs.remembered).every(validNpcRecord), 'NPC 기억 기록')
+    Object.entries(state.npcs.remembered).every(validNpcRecord) &&
+    Object.entries(state.npcs.hidden).every(validNpcRecord) &&
+    Object.entries(state.npcs.relations).every(([id, relation]) =>
+      /^npc-[0-9]{6,}$/.test(id) && isObject(relation) &&
+      ['friend', 'interest'].includes(relation.bond) &&
+      Number.isInteger(relation.affinity) && relation.affinity >= 0 &&
+      Number.isInteger(relation.trust) && relation.trust >= 0), 'NPC 관계 기록')
   assert(isObject(state.travel) && (state.travel.active === null ||
     isObject(state.travel.active)) && records(state.travel.history), '이동 기록')
   assert(isObject(state.ui) && GAME_TABS.includes(state.ui.tab) &&
@@ -179,14 +187,77 @@ export function reduceWorldState(current, action) {
       delete next.npcs.encounters[id]
       break
     }
+    case 'first/decide': {
+      // 첫 NPC는 유저가 거절해도 훗날 다시 만날 수 있도록 비공개로 보존한다.
+      // 이 기록은 악역 확정이 아닌 미해결 인연이다.
+      assert(next.location.placeId === 'development-center', '첫 만남 장소')
+      assert(next.player.name && next.player.gender, '유저 자기소개가 필요합니다')
+      assert(!next.story.flags['first-meeting-choice'], '첫 만남은 이미 결정되었습니다')
+      assert(['together', 'alone'].includes(action.choice), '첫 만남 선택')
+      const id = 'npc-000001'
+      const source = next.npcs.remembered[id] || next.npcs.encounters[id] || action
+      assert(Number.isInteger(source.seed) && source.seed >= 0 &&
+        source.seed <= 0xFFFFFFFF && Number.isInteger(source.nameVersion) &&
+        Object.prototype.hasOwnProperty.call(NPC_NAME_BANKS, source.nameVersion),
+      '첫 NPC 생성 정보')
+      const identity = composeNpcIdentity(id, source.seed, source.nameVersion)
+      const saved = { seed: source.seed, nameVersion: source.nameVersion }
+      if (action.choice === 'together') {
+        next.npcs.remembered[id] = saved
+        delete next.npcs.hidden[id]
+        if (!next.npcs.relations[id]) {
+          next.npcs.relations[id] = {
+            bond: identity.gender === next.player.gender ? 'friend' : 'interest',
+            affinity: identity.gender !== next.player.gender ? 1 : 0,
+            trust: identity.gender === next.player.gender ? 1 : 0,
+          }
+        }
+      } else if (!next.npcs.remembered[id]) {
+        next.npcs.hidden[id] = saved
+      }
+      delete next.npcs.encounters[id]
+      next.story.flags['first-meeting-choice'] = action.choice
+      if (!next.missions.completed.some(item => item.id === 'development-center-first-task')) {
+        next.missions.completed.push({
+          id: 'development-center-first-task', completedAt: action.completedAt || new Date().toISOString(),
+        })
+      }
+      break
+    }
+    case 'first/tour-step': {
+      assert(next.story.flags['first-meeting-choice'] === 'together',
+        '동행 중인 인물이 없습니다')
+      assert(next.missions.completed.some(item => item.id === 'development-center-first-task'),
+        '첫 만남이 완료되지 않았습니다')
+      assert(!next.missions.completed.some(item => item.id === 'development-center-guided-tour'),
+        '이미 완료한 안내 임무입니다')
+      const mission = MISSION_CATALOG.find(item => item.id === 'development-center-guided-tour')
+      const limit = mission.tourSteps.length
+      const currentStep = next.story.flags['first-tour-step'] || 0
+      assert(Number.isInteger(action.step) && action.step >= 1 && action.step <= limit,
+        '안내 진행 단계')
+      if (action.step <= currentStep) break // 중복 클릭으로 관계 수치가 오르지 않는다.
+      assert(action.step === currentStep + 1, '안내 순서가 올바르지 않습니다')
+      const id = 'npc-000001'
+      const relation = next.npcs.relations[id]
+      assert(Boolean(next.npcs.remembered[id]) && relation, '동행 NPC 관계 정보')
+      next.story.flags['first-tour-step'] = action.step
+      if (relation.bond === 'interest') relation.affinity += 1
+      else relation.trust += 1
+      break
+    }
     case 'mission/finish': {
       const id = nonEmpty(action.id, '완료 임무 ID')
       const mission = MISSION_CATALOG.find(item => item.id === id)
       assert(mission && mission.placeId === next.location.placeId, '현재 장소에서 수행할 수 없는 임무입니다')
-      assert((mission.requiresCompleted || []).every(requiredId =>
-        next.missions.completed.some(done => done.id === requiredId)), '이전 임무가 완료되지 않았습니다')
-      assert(!mission.encounterNpcId || (next.player.name && next.player.gender),
-        '첫 만남에서 유저 정보를 설정해야 합니다')
+      assert(isMissionUnlocked(next, mission), '이전 임무 또는 진행 조건이 완료되지 않았습니다')
+      if (id === 'development-center-first-task') {
+        assert(Boolean(next.story.flags['first-meeting-choice']), '첫 NPC와의 선택을 마쳐야 합니다')
+      }
+      if (id === 'development-center-guided-tour') {
+        assert(next.story.flags['first-tour-step'] === mission.tourSteps.length,
+          '개발센터 안내가 끝나지 않았습니다')
+      }
       if (!next.missions.completed.some(item => item.id === id)) {
         next.missions.completed.push({ id, completedAt: action.completedAt || new Date().toISOString() })
       }
