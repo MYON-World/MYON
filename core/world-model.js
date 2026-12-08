@@ -251,6 +251,8 @@ export function reduceWorldState(current, action) {
       const mission = MISSION_CATALOG.find(item => item.id === id)
       assert(mission && mission.placeId === next.location.placeId, '현재 장소에서 수행할 수 없는 임무입니다')
       assert(isMissionUnlocked(next, mission), '이전 임무 또는 진행 조건이 완료되지 않았습니다')
+      assert(!mission.encounterNpcId || (next.player.name && next.player.gender),
+        '첫 만남에서 유저 정보를 설정해야 합니다')
       if (id === 'development-center-first-task') {
         assert(Boolean(next.story.flags['first-meeting-choice']), '첫 NPC와의 선택을 마쳐야 합니다')
       }
