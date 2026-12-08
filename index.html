@@ -39,6 +39,7 @@
     @media(prefers-reduced-motion:reduce){.build-new,.build-joint{animation:none}.build-spark,.build-part{display:none}}
   </style>
   <link rel="stylesheet" href="./ui/entry.css">
+  <link rel="stylesheet" href="./ui/character-create.css">
   <script type="module" src="./ui/entry.js"></script>
 </head>
 <body>
@@ -79,6 +80,91 @@
   <div id="entry-veil" class="entry-veil" role="status" aria-live="polite" hidden>
     <p class="entry-veil-text">마이온으로 진입 중</p>
   </div>
+  <!-- 현 단계에서는 게임 본 화면을 열지 않고 캐릭터 생성까지만 진행한다. -->
+  <section id="character-screen" class="character-screen" aria-label="마이온 캐릭터 생성" hidden>
+    <div class="char-backdrop" aria-hidden="true"></div>
+    <div class="char-layout">
+      <header class="char-topbar">
+        <div class="char-brand"><span class="char-brand-glyph" aria-hidden="true">◇</span><span>MYON</span><span class="char-brand-divider"></span><small>NEW BEGINNING</small></div>
+        <button type="button" id="character-return" class="char-back" aria-label="시작 화면으로 돌아가기">← 시작 화면</button>
+      </header>
+      <div id="character-form-panel" class="char-main">
+        <aside class="char-intro">
+          <div class="char-planet-scene" aria-hidden="true">
+            <div class="char-orbit char-orbit-one"></div><div class="char-orbit char-orbit-two"></div>
+            <div class="char-planet"></div><span class="char-tiny-star char-tiny-star-one"></span><span class="char-tiny-star char-tiny-star-two"></span>
+          </div>
+          <div class="char-intro-copy">
+            <span class="char-eyebrow">PROLOGUE · A NEW LIFE</span>
+            <h2>하나의 세계,<br><em>당신만의 이야기.</em></h2>
+            <p>특별한 영웅이 아니어도 괜찮아요.<br>마이온의 작은 마을에서 새로운 삶을 시작합니다.</p>
+          </div>
+          <div class="char-location">
+            <span class="char-location-caption">YOUR FIRST DESTINATION</span>
+            <strong>루미엔의 작은 마을</strong>
+            <span>아르테니아 대륙 <span class="char-dot">·</span> 테라리아 대도시권</span>
+          </div>
+        </aside>
+        <div class="char-card">
+          <div class="char-card-heading">
+            <div class="char-step"><span class="char-step-line"></span> 캐릭터 생성 <span class="char-step-number">01 / 01</span></div>
+            <h2>어떤 삶을 살아갈까요?</h2>
+            <p>당신의 첫 모습을 정해주세요. 앞으로의 길은 언제든 바꿀 수 있어요.</p>
+          </div>
+          <form id="character-form" novalidate>
+            <div class="char-fields-row">
+              <div class="char-field char-name-field">
+                <label for="character-name">캐릭터 이름 <span class="char-required">*</span></label>
+                <input id="character-name" name="character-name" type="text" maxlength="20" autocomplete="off" placeholder="이름을 입력하세요" required>
+              </div>
+              <div class="char-field char-age-field">
+                <label for="character-age">시작 나이 <span class="char-required">*</span></label>
+                <div class="char-age-wrap"><input id="character-age" name="character-age" type="number" min="1" max="120" step="1" value="18" inputmode="numeric" required><span>세</span></div>
+              </div>
+            </div>
+            <fieldset class="char-fieldset">
+              <legend>성별 <span class="char-required">*</span></legend>
+              <div class="char-gender-grid">
+                <label class="char-gender"><input type="radio" name="character-gender" value="남성" required><span>남성</span></label>
+                <label class="char-gender"><input type="radio" name="character-gender" value="여성" required><span>여성</span></label>
+              </div>
+            </fieldset>
+            <fieldset class="char-fieldset char-jobs-section">
+              <legend>선호 직업 <span class="char-required">*</span></legend>
+              <p class="char-field-description">가장 먼저 제안받고 싶은 분야를 골라주세요.</p>
+              <div class="char-jobs">
+                <label class="char-job"><input type="radio" name="character-job" value="운송·교통"><span class="char-job-code">01</span><span>운송·교통</span><span class="char-job-mark">✓</span></label>
+                <label class="char-job"><input type="radio" name="character-job" value="상업·경영"><span class="char-job-code">02</span><span>상업·경영</span><span class="char-job-mark">✓</span></label>
+                <label class="char-job"><input type="radio" name="character-job" value="건설·기술"><span class="char-job-code">03</span><span>건설·기술</span><span class="char-job-mark">✓</span></label>
+                <label class="char-job"><input type="radio" name="character-job" value="행정·공공"><span class="char-job-code">04</span><span>행정·공공</span><span class="char-job-mark">✓</span></label>
+                <label class="char-job"><input type="radio" name="character-job" value="문화·예술"><span class="char-job-code">05</span><span>문화·예술</span><span class="char-job-mark">✓</span></label>
+                <label class="char-job"><input type="radio" name="character-job" value="미정" checked><span class="char-job-code">06</span><span>아직 정하지 않음</span><span class="char-job-mark">✓</span></label>
+              </div>
+            </fieldset>
+            <div class="char-note"><span aria-hidden="true">◷</span><span>나이는 실제 시간으로 1년마다 한 살씩 증가해요. 직업은 언제든 자유롭게 바꿀 수 있어요.</span></div>
+            <p id="character-error" class="char-error" role="alert" hidden></p>
+            <button type="submit" id="character-submit" class="char-primary"><span>캐릭터 생성 완료</span><span aria-hidden="true">↗</span></button>
+          </form>
+        </div>
+      </div>
+      <div id="character-complete-panel" class="char-complete" hidden>
+        <div class="char-complete-art" aria-hidden="true"><span>◇</span></div>
+        <span class="char-eyebrow">YOUR STORY BEGINS HERE</span>
+        <h2>루미엔에 오신 걸 환영해요.</h2>
+        <p class="char-complete-lead">하나의 캐릭터로 수많은 삶을 경험하게 될 거예요.</p>
+        <div class="char-profile-summary">
+          <div><span>이름</span><strong id="character-summary-name"></strong></div>
+          <div><span>성별</span><strong id="character-summary-gender"></strong></div>
+          <div><span>현재 나이</span><strong id="character-summary-age"></strong></div>
+          <div><span>선호 직업</span><strong id="character-summary-job"></strong></div>
+        </div>
+        <div class="char-coming-next"><strong>첫 번째 발걸음</strong><p>캐릭터가 저장됐어요. 이제 루미엔의 작은 마을에서 펼쳐질 첫 이야기를 준비할 차례예요.</p></div>
+        <button id="character-complete-back" type="button" class="char-primary char-complete-button"><span>시작 화면으로 돌아가기</span><span aria-hidden="true">↗</span></button>
+        <p class="char-complete-footnote">다시 접속해도 캐릭터 정보는 유지됩니다. 게임 본 화면은 아직 표시되지 않습니다.</p>
+      </div>
+      <footer class="char-footer"><span>MYON WORLD</span><span>YOUR LIFE, YOUR CHOICE</span></footer>
+    </div>
+  </section>
   <section id="game-screen" class="game-screen" aria-label="마이온 게임 화면" hidden>
     <div class="game-shell">
       <header class="game-top">

@@ -1,4 +1,5 @@
 import { WORLD_START } from '../data/world-start.js'
+import { PREFERRED_JOBS, isCharacterComplete } from './character-profile.js'
 import { MISSION_CATALOG } from '../data/mission-catalog.js'
 import { NPC_NAME_BANKS } from '../data/npc-names.js'
 import { isMissionUnlocked } from './continuity.js'
@@ -13,7 +14,7 @@ const copy = value => structuredClone(value)
 
 export function createInitialWorldState() {
   return {
-    player: { role: WORLD_START.initialRole, workplaceId: WORLD_START.initialPlaceId, name: null, gender: null },
+    player: { role: WORLD_START.initialRole, workplaceId: WORLD_START.initialPlaceId, name: null, gender: null, ageAtCreation: null, ageStartedAt: null, preferredJob: null },
     location: { placeId: WORLD_START.initialPlaceId, regionId: null },
     discovery: { places: [WORLD_START.initialPlaceId], regions: [], technologies: [] },
     story: { seasonId: WORLD_START.seasonId, events: [], flags: {} },
@@ -58,6 +59,9 @@ export function validateWorldState(state) {
       [...state.player.name].length >= 1 && [...state.player.name].length <= 20)) &&
     (state.player.gender === null || ['남성', '여성'].includes(state.player.gender)) &&
     ((state.player.name === null) === (state.player.gender === null)), '유저 신분')
+  const player = state.player
+  const pendingProfile = player.ageAtCreation === null && player.ageStartedAt === null && player.preferredJob === null
+  assert(pendingProfile || (isCharacterComplete(player) && PREFERRED_JOBS.includes(player.preferredJob)), '캐릭터 설정')
   assert(isObject(state.location) && typeof state.location.placeId === 'string' &&
     (state.location.regionId === null || typeof state.location.regionId === 'string'), '현재 위치')
   assert(isObject(state.discovery) && ids(state.discovery.places) &&
@@ -165,6 +169,22 @@ export function reduceWorldState(current, action) {
         next.missions.active.push({ id, title, ruleRevision,
           snapshot: copy(action.snapshot || {}), acceptedAt: action.acceptedAt || new Date().toISOString() })
       }
+      break
+    }
+    case 'player/create-character': {
+      // 과거 버전에서 이름·성별만 입력한 유저도 정보를 지우지 않고 생성 단계를 마칠 수 있다.
+      assert(next.player.ageStartedAt === null && next.player.ageAtCreation === null &&
+        next.player.preferredJob === null, '캐릭터가 이미 생성되었습니다')
+      const name = nonEmpty(action.name, '캐릭터 이름').trim()
+      assert([...name].length <= 20, '캐릭터 이름은 20자 이내여야 합니다')
+      assert(['남성', '여성'].includes(action.gender), '캐릭터 성별')
+      assert(Number.isInteger(action.age) && action.age >= 1 && action.age <= 120, '시작 나이')
+      assert(PREFERRED_JOBS.includes(action.preferredJob), '선호 직업')
+      next.player.name = name
+      next.player.gender = action.gender
+      next.player.ageAtCreation = action.age
+      next.player.ageStartedAt = new Date().toISOString()
+      next.player.preferredJob = action.preferredJob
       break
     }
     case 'player/set-identity': {

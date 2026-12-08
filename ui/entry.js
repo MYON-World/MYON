@@ -1,8 +1,10 @@
 import { prepareWorldSave } from '../core/world-state.js'
+import { initCharacterCreation } from './character-create.js'
 import { initGameWorld } from './world-screen.js'
 
 const startScreen = document.getElementById('start-screen')
 const gameScreen = document.getElementById('game-screen')
+const characterScreen = document.getElementById('character-screen')
 const startButton = document.getElementById('start-game')
 const entryVeil = document.getElementById('entry-veil')
 const retryButton = document.getElementById('retry-check')
@@ -20,6 +22,7 @@ const gameUpdateApply = document.getElementById('game-update-apply')
 const BUILD_REVISION = import.meta.env.VITE_BUILD_REVISION || ''
 const UPDATE_HANDOFF_KEY = 'myon-updated-build-v1'
 const gameWorld = initGameWorld()
+const characterUI = initCharacterCreation(() => { void returnToStart() })
 
 let checking = false
 let ready = false
@@ -162,6 +165,7 @@ async function prepareLaunch() {
     const result = await saveResult
     if (!result.ok) throw result.error
     gameWorld.load(result.value.state)
+    characterUI.load(result.value.state)
 
     await holdPresentationUntil(startedAt, PRESENTATION.saveDone)
     setCheck(saveRow, saveStatus, 'done', result.value.status === 'created' ? '새 유저 세이브 준비 완료' : '유저 세이브 최신 상태 확인 완료')
@@ -187,16 +191,16 @@ async function prepareLaunch() {
   }
 }
 
-function showGame() {
+function showCharacter() {
   if (!ready || checking || inGame) return
   inGame = true
   nextGameUpdateCheckAt = Date.now() + GAME_UPDATE_INTERVAL
-  gameWorld.show()
-  syncUpdateNotice()
-  gameScreen.hidden = false
+  gameScreen.hidden = true
   startScreen.hidden = true
-  document.body.classList.add('is-in-game')
-  returnButton.focus({ preventScroll: true })
+  characterUI.show()
+  characterScreen.hidden = false
+  document.body.classList.add('is-in-character')
+  syncUpdateNotice()
 }
 
 async function requestStart() {
@@ -221,7 +225,7 @@ async function requestStart() {
 
   try {
     await sleep(reducedMotion ? 0 : 1700)
-    showGame()
+    showCharacter()
     // 바뀐 큐브가 사라지는 지점에서 화면을 교체하고 암전을 걷어낸다.
     await sleep(reducedMotion ? 0 : 120)
     entryVeil.classList.remove('is-visible')
@@ -242,17 +246,19 @@ async function returnToStart() {
   returningToStart = true
   try {
     // 저장 실패 시 기존 화면을 유지한다. 새 버전도 시작 화면에서만 적용한다.
+    await characterUI.flush()
     await gameWorld.flush()
     inGame = false
+    characterUI.hide()
     gameScreen.hidden = true
     startScreen.hidden = false
-    document.body.classList.remove('is-in-game')
+    document.body.classList.remove('is-in-game', 'is-in-character')
     ready = false
     startButton.disabled = true
     await prepareLaunch()
     if (!inGame && !startButton.disabled) startButton.focus({ preventScroll: true })
   } catch (error) {
-    gameWorld.reportError(error instanceof Error ? error.message : '저장 작업에 실패했습니다.')
+    launchMessage.textContent = error instanceof Error ? error.message : '화면 복귀 중 저장 작업에 실패했습니다.'
   } finally {
     returningToStart = false
   }
