@@ -162,3 +162,12 @@ body.is-in-game{display:block;width:100%;height:100dvh;overflow:hidden;backgroun
  .entry-veil-text{animation:none!important}
  .entry-veil{transition:none!important}
 }
+
+/* NPC 대화는 채팅형으로만 표시한다. 이름·성별은 내부적으로 유지한다. */
+.game-chat-line{display:flex;flex-direction:column;align-items:flex-start;gap:4px;max-width:88%}
+.game-chat-line.is-user{align-items:flex-end;align-self:end}
+.game-chat-speaker{font-size:11px;color:#91b5d0}
+.game-chat-bubble{margin:0;padding:11px 13px;border-radius:10px;background:#1a3b56;color:#eaf7ff;font-size:13px;line-height:1.55}
+.game-chat-line.is-user .game-chat-bubble{background:#205986}
+.game-reply{background:#112b43;border-color:#3d698b;font-weight:500}
+.game-remember{background:transparent;border-color:#5c91b1;color:#b6ddf6}

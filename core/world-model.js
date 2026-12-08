@@ -3,17 +3,25 @@ import { MISSION_CATALOG } from '../data/mission-catalog.js'
 import { NPC_NAME_BANKS } from '../data/npc-names.js'
 
 export const GAME_TABS = Object.freeze(['region', 'missions', 'transport', 'control'])
+
+export function getAvailableMissions(state) {
+  const completed = new Set(state.missions.completed.map(mission => mission.id))
+  return MISSION_CATALOG.filter(mission =>
+    mission.placeId === state.location.placeId &&
+    (mission.requiresCompleted || []).every(id => completed.has(id)))
+}
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const copy = value => structuredClone(value)
 
 export function createInitialWorldState() {
   return {
-    player: { role: WORLD_START.initialRole, workplaceId: WORLD_START.initialPlaceId },
+    player: { role: WORLD_START.initialRole, workplaceId: WORLD_START.initialPlaceId, name: null, gender: null },
     location: { placeId: WORLD_START.initialPlaceId, regionId: null },
     discovery: { places: [WORLD_START.initialPlaceId], regions: [] },
     story: { seasonId: WORLD_START.seasonId, events: [], flags: {} },
     missions: { active: [], completed: [] },
-    npcs: { encounters: {} },
+    // encounters는 이전 버전 세이브 호환 전용. 새 엑스트라는 기억하기 전까지 저장하지 않는다.
+    npcs: { encounters: {}, remembered: {} },
     travel: { active: null, history: [] },
     ui: { tab: 'region', controlPath: [], selectedControlId: null },
   }
@@ -47,7 +55,11 @@ const records = arr => Array.isArray(arr) && arr.every(isObject)
 export function validateWorldState(state) {
   assert(isObject(state), '전체 상태')
   assert(isObject(state.player) && typeof state.player.role === 'string' &&
-    typeof state.player.workplaceId === 'string', '유저 신분')
+    typeof state.player.workplaceId === 'string' &&
+    (state.player.name === null || (typeof state.player.name === 'string' &&
+      [...state.player.name].length >= 1 && [...state.player.name].length <= 20)) &&
+    (state.player.gender === null || ['남성', '여성'].includes(state.player.gender)) &&
+    ((state.player.name === null) === (state.player.gender === null)), '유저 신분')
   assert(isObject(state.location) && typeof state.location.placeId === 'string' &&
     (state.location.regionId === null || typeof state.location.regionId === 'string'), '현재 위치')
   assert(isObject(state.discovery) && ids(state.discovery.places) &&
@@ -56,12 +68,15 @@ export function validateWorldState(state) {
     records(state.story.events) && isObject(state.story.flags), '스토리 기록')
   assert(isObject(state.missions) && records(state.missions.active) &&
     records(state.missions.completed), '임무 진행')
+  const validNpcRecord = ([id, npc]) =>
+    /^npc-[0-9]{6,}$/.test(id) && isObject(npc) &&
+    Number.isInteger(npc.seed) && npc.seed >= 0 && npc.seed <= 0xFFFFFFFF &&
+    Number.isInteger(npc.nameVersion) &&
+    Object.prototype.hasOwnProperty.call(NPC_NAME_BANKS, npc.nameVersion)
   assert(isObject(state.npcs) && isObject(state.npcs.encounters) &&
-    Object.entries(state.npcs.encounters).every(([id, npc]) =>
-      /^npc-[0-9]{6,}$/.test(id) && isObject(npc) &&
-      Number.isInteger(npc.seed) && npc.seed >= 0 && npc.seed <= 0xFFFFFFFF &&
-      Number.isInteger(npc.nameVersion) &&
-      Object.prototype.hasOwnProperty.call(NPC_NAME_BANKS, npc.nameVersion)), 'NPC 발견 기록')
+    isObject(state.npcs.remembered) &&
+    Object.entries(state.npcs.encounters).every(validNpcRecord) &&
+    Object.entries(state.npcs.remembered).every(validNpcRecord), 'NPC 기억 기록')
   assert(isObject(state.travel) && (state.travel.active === null ||
     isObject(state.travel.active)) && records(state.travel.history), '이동 기록')
   assert(isObject(state.ui) && GAME_TABS.includes(state.ui.tab) &&
@@ -128,28 +143,52 @@ export function reduceWorldState(current, action) {
       }
       break
     }
-    case 'npc/encounter': {
+    case 'player/set-identity': {
+      assert(next.player.name === null && next.player.gender === null, '유저 정보는 이미 설정되었습니다')
+      const name = nonEmpty(action.name, '유저 이름').trim()
+      assert([...name].length <= 20, '유저 이름 길이')
+      assert(['남성', '여성'].includes(action.gender), '유저 성별')
+      next.player.name = name
+      next.player.gender = action.gender
+      break
+    }
+    case 'npc/remember': {
       const id = nonEmpty(action.id, 'NPC ID')
       assert(/^npc-[0-9]{6,}$/.test(id), 'NPC 식별자')
-      if (!next.npcs.encounters[id]) {
-        assert(Number.isInteger(action.seed) && action.seed >= 0 &&
-          action.seed <= 0xFFFFFFFF, 'NPC 생성값')
-        assert(Number.isInteger(action.nameVersion) &&
-          Object.prototype.hasOwnProperty.call(NPC_NAME_BANKS, action.nameVersion),
+      if (!next.npcs.remembered[id]) {
+        // 이미 저장된 과거 첫 NPC가 있다면 그 인물을 우선 유지한다.
+        const source = next.npcs.encounters[id] || action
+        assert(Number.isInteger(source.seed) && source.seed >= 0 &&
+          source.seed <= 0xFFFFFFFF, 'NPC 생성값')
+        assert(Number.isInteger(source.nameVersion) &&
+          Object.prototype.hasOwnProperty.call(NPC_NAME_BANKS, source.nameVersion),
           'NPC 이름 조합 버전')
-        next.npcs.encounters[id] = { seed: action.seed, nameVersion: action.nameVersion }
+        next.npcs.remembered[id] = { seed: source.seed, nameVersion: source.nameVersion }
       }
+      // 구버전 자동 저장 기록은 유저가 기억하기를 선택한 시점에 이전한다.
+      delete next.npcs.encounters[id]
+      break
+    }
+    case 'npc/dismiss-legacy': {
+      // 새 엑스트라는 애초에 저장하지 않는다. 과거 저장본만 명시적으로 정리한다.
+      const id = nonEmpty(action.id, 'NPC ID')
+      assert(/^npc-[0-9]{6,}$/.test(id), 'NPC 식별자')
+      delete next.npcs.encounters[id]
       break
     }
     case 'mission/finish': {
       const id = nonEmpty(action.id, '완료 임무 ID')
       const mission = MISSION_CATALOG.find(item => item.id === id)
       assert(mission && mission.placeId === next.location.placeId, '현재 장소에서 수행할 수 없는 임무입니다')
-      assert(!mission.encounterNpcId || next.npcs.encounters[mission.encounterNpcId],
-        '임무 도중 만나는 인물을 먼저 확인해야 합니다')
+      assert((mission.requiresCompleted || []).every(requiredId =>
+        next.missions.completed.some(done => done.id === requiredId)), '이전 임무가 완료되지 않았습니다')
+      assert(!mission.encounterNpcId || (next.player.name && next.player.gender),
+        '첫 만남에서 유저 정보를 설정해야 합니다')
       if (!next.missions.completed.some(item => item.id === id)) {
         next.missions.completed.push({ id, completedAt: action.completedAt || new Date().toISOString() })
       }
+      // 기억하지 않은 구버전 엑스트라의 자동 저장 정보는 완료와 함께 정리한다.
+      if (mission.encounterNpcId) delete next.npcs.encounters[mission.encounterNpcId]
       break
     }
     case 'mission/complete': {
