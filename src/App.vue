@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import MyonLogo from './components/MyonLogo.vue'
 import { roadmap, changes } from './content.js'
 import { initialNavigation, navigate } from './navigation.js'
 
@@ -12,12 +13,15 @@ function move(action) {
 
 <template>
   <main v-if="navigation.page === 'entry'" class="entry-screen">
-    <button type="button" class="start-button" @click="move('start-game')">게임 시작하기</button>
+    <div class="entry-brand">
+      <MyonLogo size="large" />
+      <button type="button" class="start-button" @click="move('start-game')">게임 시작하기</button>
+    </div>
   </main>
 
   <main v-else class="game-shell">
     <header class="game-header">
-      <h1>MYON</h1>
+      <MyonLogo size="small" />
       <div class="game-header-right">
         <span class="region-label">현재 지역: {{ navigation.region === 'start' ? '시작 지역' : '개발 구역' }}</span>
         <button type="button" class="text-button" @click="move('exit-game')">시작 화면</button>

@@ -55,6 +55,10 @@ export const roadmap = [
 export const changes = [
   {
     "date": "2026-12-09",
+    "text": "MYON 심볼 제작 및 시작 화면·게임 헤더 로고 적용"
+  },
+  {
+    "date": "2026-12-09",
     "text": "시작 화면과 게임·개발 구역 배경 및 디자인 개선"
   },
   {

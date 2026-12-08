@@ -50,3 +50,13 @@ test('스타일 개선 후에도 처음 화면은 시작 버튼 하나이고 개
   assert.match(style, /prefers-reduced-motion/)
   assert.equal(roadmap.length, 10)
 })
+
+test('시작 화면과 게임 헤더에 공통 MYON 로고를 사용한다', async () => {
+  const app = await readFile(new URL('../src/App.vue', import.meta.url), 'utf8')
+  const logo = await readFile(new URL('../src/components/MyonLogo.vue', import.meta.url), 'utf8')
+  const style = await readFile(new URL('../src/style.css', import.meta.url), 'utf8')
+  assert.match(app, /<MyonLogo size="large"/)
+  assert.match(app, /<MyonLogo size="small"/)
+  assert.match(logo, /viewBox="0 0 120 120"/)
+  assert.match(style, /\.entry-brand \.start-button/)
+})
