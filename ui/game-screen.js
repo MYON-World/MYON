@@ -28,7 +28,6 @@ export function initGameSample() {
     logoHost.replaceChildren(clone)
   }
 
-  const photo = document.getElementById('game-region-photo')
   const name = document.getElementById('game-region-name')
   const story = document.getElementById('game-region-story')
   const content = document.getElementById('game-tab-content')
@@ -79,8 +78,6 @@ export function initGameSample() {
     const region = current()
     name.textContent = region.name
     story.textContent = region.story
-    photo.src = region.image
-    photo.alt = region.name + ' 분위기를 나타내는 예시 사진'
   }
 
   function renderMissions() {
