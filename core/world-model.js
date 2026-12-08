@@ -1,14 +1,12 @@
 import { WORLD_START } from '../data/world-start.js'
 import { MISSION_CATALOG } from '../data/mission-catalog.js'
 import { NPC_NAME_BANKS } from '../data/npc-names.js'
+import { isMissionUnlocked } from './continuity.js'
 
 export const GAME_TABS = Object.freeze(['region', 'missions', 'transport', 'control'])
 
 export function getAvailableMissions(state) {
-  const completed = new Set(state.missions.completed.map(mission => mission.id))
-  return MISSION_CATALOG.filter(mission =>
-    mission.placeId === state.location.placeId &&
-    (mission.requiresCompleted || []).every(id => completed.has(id)))
+  return MISSION_CATALOG.filter(mission => isMissionUnlocked(state, mission))
 }
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const copy = value => structuredClone(value)
@@ -17,7 +15,7 @@ export function createInitialWorldState() {
   return {
     player: { role: WORLD_START.initialRole, workplaceId: WORLD_START.initialPlaceId, name: null, gender: null },
     location: { placeId: WORLD_START.initialPlaceId, regionId: null },
-    discovery: { places: [WORLD_START.initialPlaceId], regions: [] },
+    discovery: { places: [WORLD_START.initialPlaceId], regions: [], technologies: [] },
     story: { seasonId: WORLD_START.seasonId, events: [], flags: {} },
     missions: { active: [], completed: [] },
     // encounters는 이전 버전 세이브 호환 전용. 새 엑스트라는 기억하기 전까지 저장하지 않는다.
@@ -63,7 +61,7 @@ export function validateWorldState(state) {
   assert(isObject(state.location) && typeof state.location.placeId === 'string' &&
     (state.location.regionId === null || typeof state.location.regionId === 'string'), '현재 위치')
   assert(isObject(state.discovery) && ids(state.discovery.places) &&
-    ids(state.discovery.regions), '발견 기록')
+    ids(state.discovery.regions) && ids(state.discovery.technologies), '발견 기록')
   assert(isObject(state.story) && typeof state.story.seasonId === 'string' &&
     records(state.story.events) && isObject(state.story.flags), '스토리 기록')
   assert(isObject(state.missions) && records(state.missions.active) &&
@@ -122,6 +120,11 @@ export function reduceWorldState(current, action) {
     case 'world/discover-region': {
       const id = nonEmpty(action.id, '지역 발견')
       if (!next.discovery.regions.includes(id)) next.discovery.regions.push(id)
+      break
+    }
+    case 'world/discover-technology': {
+      const id = nonEmpty(action.id, '기술 발견')
+      if (!next.discovery.technologies.includes(id)) next.discovery.technologies.push(id)
       break
     }
     case 'story/event': {
