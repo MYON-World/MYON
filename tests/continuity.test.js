@@ -27,7 +27,7 @@ test('상시 연결은 과거 임무·기억한 NPC·사건·기술·상태를 �
     knownTechnologyIds: [], activeFlagIds: [],
   })
   state = reduceWorldState(state, { type: 'player/set-identity', name: '서윤', gender: '여성' })
-  state = reduceWorldState(state, { type: 'first/decide', choice: 'alone', seed: 1242, nameVersion: 1 })
+  state = reduceWorldState(state, { type: 'mission/finish', id: 'development-center-first-task' })
   state = reduceWorldState(state, { type: 'npc/remember', id: 'npc-000001', seed: 1501, nameVersion: 1 })
   state = reduceWorldState(state, { type: 'story/event', id: 'system-anomaly-found' })
   state = reduceWorldState(state, { type: 'world/discover-technology', id: 'prototype-001' })
@@ -47,7 +47,7 @@ test('상시 연결은 과거 임무·기억한 NPC·사건·기술·상태를 �
 test('NPC 기억은 진행 조건이 아니며 선택적으로 연결한다', () => {
   let state = createInitialWorldState()
   state = reduceWorldState(state, { type: 'player/set-identity', name: '서윤', gender: '여성' })
-  state = reduceWorldState(state, { type: 'first/decide', choice: 'alone', seed: 1242, nameVersion: 1 })
+  state = reduceWorldState(state, { type: 'mission/finish', id: 'development-center-first-task' })
   state = reduceWorldState(state, { type: 'story/event', id: 'system-anomaly-found' })
   state = reduceWorldState(state, { type: 'world/discover-technology', id: 'prototype-001' })
   state.story.flags['anomaly-investigated'] = true
