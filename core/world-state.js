@@ -5,7 +5,9 @@ export const SAVE_SCHEMA_VERSION = 1
 const DB_NAME = 'myon-build-season-v1'
 const DB_VERSION = 1
 const STORE_NAME = 'saves'
-const SAVE_KEY = 'current'
+// 첫 출근 이야기 재시작: 이전 'current' 세이브를 삭제하지 않고 새 슬롯에서 시작한다.
+// 한 번 시작한 새 슬롯은 접속할 때마다 그대로 이어서 사용한다.
+const SAVE_KEY = 'reon-first-day-v2'
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
