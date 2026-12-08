@@ -73,3 +73,17 @@ test('리디자인 심볼은 입체 큐브, 궤도, 고유 SVG 그라디언트�
   assert.match(style, /myon-brand--large/)
   assert.match(style, /prefers-reduced-motion/)
 })
+
+test('시작 화면에 주인공 프롤로그와 첫 대사를 표시하면서 버튼은 하나만 유지한다', async () => {
+  const app = await readFile(new URL('../src/App.vue', import.meta.url), 'utf8')
+  const style = await readFile(new URL('../src/style.css', import.meta.url), 'utf8')
+  const firstScreen = app.match(/<main v-if="navigation.page === 'entry'"[\s\S]*?<\/main>/)?.[0]
+  assert.ok(firstScreen)
+  assert.match(firstScreen, /PROLOGUE/)
+  assert.match(firstScreen, /현실 세계에서 큰 시련을 겪은 한 사람/)
+  assert.match(firstScreen, /여기 주인은 나야/)
+  assert.equal((firstScreen.match(/<button\b/g) ?? []).length, 1)
+  assert.match(firstScreen, /@click="move\('start-game'\)"/)
+  assert.match(style, /\.entry-prologue/)
+  assert.match(style, /\.entry-declaration/)
+})

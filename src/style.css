@@ -278,8 +278,10 @@ h2 { margin: 0; font-size: clamp(23px, 3.3vw, 30px); font-weight: 760; letter-sp
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(28px, 5.4vh, 49px);
-  transform: translateY(-1.2vh);
+  width: min(100%, 540px);
+  gap: 24px;
+  margin: auto;
+  padding: 32px 0;
 }
 .myon-brand {
   position: relative;
@@ -332,7 +334,51 @@ h2 { margin: 0; font-size: clamp(23px, 3.3vw, 30px); font-weight: 760; letter-sp
 .myon-brand--large .myon-satellite {
   filter: drop-shadow(0 0 4px rgba(169, 255, 239, .9));
 }
+/* 서사는 시작 화면에만 표시하며, 게임 로직과 분리한다. */
+.entry-prologue {
+  width: 100%;
+  padding: 20px 0 4px;
+  border-top: 1px solid rgba(125, 185, 209, .2);
+  color: #d6e4ee;
+  text-align: center;
+}
+.prologue-label {
+  display: block;
+  margin-bottom: 22px;
+  color: #83b8c5;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .21em;
+}
+.entry-prologue p {
+  margin: 0 auto 17px;
+  max-width: 490px;
+  font-size: 14px;
+  line-height: 1.95;
+  overflow-wrap: break-word;
+  word-break: keep-all;
+}
+.entry-prologue p:last-child { margin-bottom: 0; }
+.entry-declaration {
+  margin: 0;
+  color: #a0fff1;
+  font-size: clamp(19px, 4.5vw, 25px);
+  font-weight: 750;
+  line-height: 1.6;
+  text-align: center;
+  text-shadow: 0 0 20px rgba(111, 237, 226, .2);
+}
 .entry-brand .start-button { margin-top: 0; }
+@media (max-width: 580px) {
+  .entry-screen { padding: 16px 22px; }
+  .entry-brand { gap: 17px; padding: 24px 0; }
+  .myon-brand--large .myon-symbol { width: clamp(98px, 23vmin, 135px); height: clamp(98px, 23vmin, 135px); }
+  .myon-brand--large .myon-wordmark { font-size: clamp(38px, 9.2vmin, 54px); }
+  .entry-prologue { padding-top: 18px; }
+  .prologue-label { margin-bottom: 16px; }
+  .entry-prologue p { font-size: 13px; margin-bottom: 13px; line-height: 1.85; }
+  .entry-brand .start-button { min-height: 52px; }
+}
 @keyframes myon-hover {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-6px); }

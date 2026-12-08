@@ -55,6 +55,10 @@ export const roadmap = [
 export const changes = [
   {
     "date": "2026-12-09",
+    "text": "MYON 시작 화면에 주인공 프롤로그와 선언문 적용"
+  },
+  {
+    "date": "2026-12-09",
     "text": "시작 화면 로고 뒤 배경 제거 및 단색 배경 적용"
   },
   {
