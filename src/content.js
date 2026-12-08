@@ -55,6 +55,10 @@ export const roadmap = [
 export const changes = [
   {
     "date": "2026-12-09",
+    "text": "시작 화면 로고 뒤 배경 제거 및 단색 배경 적용"
+  },
+  {
+    "date": "2026-12-09",
     "text": "MYON 입체 코어·궤도 심볼 리디자인 및 로고 연출 개선"
   },
   {

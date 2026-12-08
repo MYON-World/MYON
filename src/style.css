@@ -38,52 +38,11 @@ button:focus-visible { outline: 3px solid #9cfdf2; outline-offset: 4px; }
 
 /* 처음 접속할 때는 버튼 하나만 보입니다. 배경 장식은 전부 CSS입니다. */
 .entry-screen {
-  position: relative;
   display: grid;
-  isolation: isolate;
   place-items: center;
-  overflow: hidden;
   min-height: 100svh;
   padding: 28px;
-  background:
-    radial-gradient(circle at 50% 47%, rgba(33, 104, 122, .22), transparent 43%),
-    radial-gradient(circle at 50% 110%, rgba(10, 151, 164, .13), transparent 45%);
-}
-.entry-screen::before {
-  position: absolute;
-  z-index: -2;
-  top: 50%;
-  left: 50%;
-  width: min(75vmin, 680px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  transform: translate(-50%, -55%);
-  content: "";
-  background:
-    radial-gradient(ellipse at 28% 26%, rgba(170, 241, 222, .65), transparent 12%),
-    radial-gradient(ellipse at 38% 30%, rgba(78, 184, 188, .67), transparent 37%),
-    radial-gradient(ellipse at 73% 75%, rgba(6, 18, 40, .99), transparent 58%),
-    radial-gradient(circle at 45% 45%, #28677c 0%, #0e314b 48%, #071526 75%);
-  box-shadow:
-    inset -44px -56px 90px rgba(1, 6, 19, .88),
-    inset 13px 12px 38px rgba(127, 229, 224, .16),
-    0 0 0 1px rgba(130, 227, 222, .2),
-    0 0 85px rgba(30, 159, 162, .19),
-    0 0 210px rgba(12, 80, 119, .2);
-}
-.entry-screen::after {
-  position: absolute;
-  z-index: -1;
-  top: 50%;
-  left: 50%;
-  width: min(107vmin, 960px);
-  aspect-ratio: 1;
-  border: 1px solid rgba(129, 220, 219, .17);
-  border-radius: 50%;
-  transform: translate(-50%, -54%) rotate(-19deg) scaleY(.45);
-  box-shadow: 0 0 0 42px rgba(91, 193, 204, .025), 0 0 0 135px rgba(91, 193, 204, .018);
-  pointer-events: none;
-  content: "";
+  background: #070e19;
 }
 .start-button {
   position: relative;
@@ -353,17 +312,6 @@ h2 { margin: 0; font-size: clamp(23px, 3.3vw, 30px); font-weight: 760; letter-sp
   flex-direction: column;
   gap: 8px;
 }
-.myon-brand--large::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  width: min(62vmin, 310px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  top: -22px;
-  background: radial-gradient(circle, rgba(5, 20, 34, .52), rgba(5, 20, 34, .15) 49%, transparent 73%);
-  pointer-events: none;
-}
 .myon-brand--large .myon-symbol {
   width: clamp(126px, 28vmin, 195px);
   height: clamp(126px, 28vmin, 195px);
@@ -395,7 +343,6 @@ h2 { margin: 0; font-size: clamp(23px, 3.3vw, 30px); font-weight: 760; letter-sp
 @media (max-width: 580px) {
   .game-header .myon-symbol { width: 37px; height: 37px; }
   .game-header .myon-wordmark { font-size: 25px; }
-  .myon-brand--large::before { top: -12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .myon-brand--large .myon-symbol,
