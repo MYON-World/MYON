@@ -20,7 +20,7 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Validate world state rules
+      - name: Validate roadmap data
         run: npm test
       - name: Build MYON
         env:
