@@ -12,14 +12,11 @@
 body{margin:0}
 a{color:inherit;text-underline-offset:3px}
 main{width:min(100% - 36px,760px);margin:auto;padding:70px 0 88px}
-.eyebrow{margin:0 0 10px;color:#64748b;font-size:13px;font-weight:700;letter-spacing:.06em}
 h1{margin:0;font-size:clamp(48px,10vw,76px);line-height:1.1;letter-spacing:-.06em}
 .subtitle{margin:20px 0 8px;font-size:clamp(18px,3vw,23px);font-weight:700;letter-spacing:-.03em}
 .notice{margin:0;color:#64748b;font-size:14px;line-height:1.8}
 hr{margin:44px 0 34px;border:0;border-top:1px solid #dce3eb}
-.heading{display:flex;align-items:baseline;justify-content:space-between;gap:14px;flex-wrap:wrap}
 h2{margin:0 0 16px;font-size:21px;letter-spacing:-.04em}
-.note{color:#64748b;font-size:12px}
 ol{margin:0;padding:0;list-style:none}
 li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:18px;padding:23px 0;border-bottom:1px solid #e2e8f0}
 .number{padding-top:3px;color:#94a3b8;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -27,7 +24,6 @@ li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:18px;padding:23px 0
 h3{margin:0;font-size:17px;letter-spacing:-.025em}
 .status{padding:3px 8px;border:1px solid #d4dce5;border-radius:4px;color:#64748b;font-size:11px;font-weight:600}
 .active{color:#075985;border-color:#bae6fd;background:#f0f9ff}
-li p{margin:8px 0 0;color:#64748b;font-size:14px;line-height:1.75}
 .history{margin-top:52px}
 .record{display:grid;grid-template-columns:104px 1fr;gap:14px;padding:18px 0;border-top:1px solid #e2e8f0;font-size:14px}
 time{color:#64748b;font-variant-numeric:tabular-nums}
@@ -39,26 +35,25 @@ footer{display:flex;gap:16px;flex-wrap:wrap;margin-top:50px;padding-top:22px;bor
 <body>
 <main>
 <header>
-<p class="eyebrow">PUBLIC DEVELOPMENT ROADMAP</p>
 <h1>MYON</h1>
 <p class="subtitle">리온(GPT)과 함께 만드는 1인 게임.</p>
 <p class="notice">개발 과정은 공개되며, 개발 방향과 로드맵은 수시로 변경될 수 있습니다.</p>
 </header>
 <hr>
 <section aria-labelledby="roadmap-title">
-<div class="heading"><h2 id="roadmap-title">개발 로드맵</h2><span class="note">2026.12.08 기준 · 순서와 내용은 변경 가능</span></div>
+<h2 id="roadmap-title">개발 로드맵</h2>
 <ol>
-<li><span class="number">01</span><div><div class="step-top"><h3>공개 개발 페이지 구축</h3><span class="status active">진행 중</span></div><p>기존 게임 화면 대신 공개 로드맵을 게시하고 개발 과정을 기록합니다.</p></div></li>
-<li><span class="number">02</span><div><div class="step-top"><h3>게임의 시작 정하기</h3><span class="status">예정</span></div><p>복잡한 사전 설정 없이 어떤 경험부터 시작할지 함께 결정합니다.</p></div></li>
-<li><span class="number">03</span><div><div class="step-top"><h3>첫 번째 플레이 만들기</h3><span class="status">예정</span></div><p>작게 만들고 직접 플레이하면서 필요한 기능을 발견합니다.</p></div></li>
-<li><span class="number">04</span><div><div class="step-top"><h3>플레이하며 계속 확장하기</h3><span class="status">방향</span></div><p>새로운 아이디어, 실험, 오류 수정과 방향 전환까지 게임 개발의 일부로 남깁니다.</p></div></li>
+<li><span class="number">01</span><div><div class="step-top"><h3>공개 개발 페이지 구축</h3><span class="status active">진행 중</span></div></div></li>
+<li><span class="number">02</span><div><div class="step-top"><h3>게임의 시작 정하기</h3><span class="status">예정</span></div></div></li>
+<li><span class="number">03</span><div><div class="step-top"><h3>첫 번째 플레이 만들기</h3><span class="status">예정</span></div></div></li>
+<li><span class="number">04</span><div><div class="step-top"><h3>플레이하며 계속 확장하기</h3><span class="status">방향</span></div></div></li>
 </ol>
 </section>
 <section class="history" aria-labelledby="history-title">
 <h2 id="history-title">개발 기록</h2>
-<div class="record"><time datetime="2026-12-08">2026.12.08</time><p>MYON의 방향을 ‘리온(GPT)과 함께 만드는 1인 게임’으로 전환하고 공개 개발 로드맵을 시작했습니다.</p></div>
+<div class="record"><time datetime="2026-12-08">2026.12.08</time><p>공개 개발 로드맵 시작</p></div>
 </section>
-<footer><span>MYON · 공개 개발 중</span><a href="https://github.com/MYON-World/MYON">GitHub 저장소</a><a href="https://github.com/MYON-World/MYON/commits/main/">변경 이력</a></footer>
+<footer><a href="https://github.com/MYON-World/MYON">GitHub 저장소</a><a href="https://github.com/MYON-World/MYON/commits/main/">변경 이력</a></footer>
 </main>
 </body>
 </html>
