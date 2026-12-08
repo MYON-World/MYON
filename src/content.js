@@ -3,7 +3,7 @@ export const roadmap = [
   {
     "key": "step-01",
     "title": "게임 시작 방식 정하기",
-    "status": "예정"
+    "status": "게임 시작 페이지 구성 중"
   },
   {
     "key": "step-02",
@@ -53,6 +53,10 @@ export const roadmap = [
 ]
 
 export const changes = [
+  {
+    "date": "2026-12-09",
+    "text": "게임 메인 화면 초안 및 공개 개발 정보 영역 구성"
+  },
   {
     "date": "2026-12-09",
     "text": "Vue 3 기본 페이지 전환 및 이전 개발 자료 정리"
