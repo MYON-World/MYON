@@ -5,5 +5,6 @@ export const MISSION_CATALOG = Object.freeze([
     placeId: 'development-center',
     title: '어떤 일을 하는지 확인하기',
     resultText: '개발센터에서는 새로운 기술을 개발한다.',
+    encounterNpcId: 'npc-000001',
   }),
 ])

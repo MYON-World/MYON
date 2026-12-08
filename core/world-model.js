@@ -1,5 +1,6 @@
 import { WORLD_START } from '../data/world-start.js'
 import { MISSION_CATALOG } from '../data/mission-catalog.js'
+import { NPC_NAME_BANKS } from '../data/npc-names.js'
 
 export const GAME_TABS = Object.freeze(['region', 'missions', 'transport', 'control'])
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -12,6 +13,7 @@ export function createInitialWorldState() {
     discovery: { places: [WORLD_START.initialPlaceId], regions: [] },
     story: { seasonId: WORLD_START.seasonId, events: [], flags: {} },
     missions: { active: [], completed: [] },
+    npcs: { encounters: {} },
     travel: { active: null, history: [] },
     ui: { tab: 'region', controlPath: [], selectedControlId: null },
   }
@@ -54,6 +56,12 @@ export function validateWorldState(state) {
     records(state.story.events) && isObject(state.story.flags), '스토리 기록')
   assert(isObject(state.missions) && records(state.missions.active) &&
     records(state.missions.completed), '임무 진행')
+  assert(isObject(state.npcs) && isObject(state.npcs.encounters) &&
+    Object.entries(state.npcs.encounters).every(([id, npc]) =>
+      /^npc-[0-9]{6,}$/.test(id) && isObject(npc) &&
+      Number.isInteger(npc.seed) && npc.seed >= 0 && npc.seed <= 0xFFFFFFFF &&
+      Number.isInteger(npc.nameVersion) &&
+      Object.prototype.hasOwnProperty.call(NPC_NAME_BANKS, npc.nameVersion)), 'NPC 발견 기록')
   assert(isObject(state.travel) && (state.travel.active === null ||
     isObject(state.travel.active)) && records(state.travel.history), '이동 기록')
   assert(isObject(state.ui) && GAME_TABS.includes(state.ui.tab) &&
@@ -120,10 +128,25 @@ export function reduceWorldState(current, action) {
       }
       break
     }
+    case 'npc/encounter': {
+      const id = nonEmpty(action.id, 'NPC ID')
+      assert(/^npc-[0-9]{6,}$/.test(id), 'NPC 식별자')
+      if (!next.npcs.encounters[id]) {
+        assert(Number.isInteger(action.seed) && action.seed >= 0 &&
+          action.seed <= 0xFFFFFFFF, 'NPC 생성값')
+        assert(Number.isInteger(action.nameVersion) &&
+          Object.prototype.hasOwnProperty.call(NPC_NAME_BANKS, action.nameVersion),
+          'NPC 이름 조합 버전')
+        next.npcs.encounters[id] = { seed: action.seed, nameVersion: action.nameVersion }
+      }
+      break
+    }
     case 'mission/finish': {
       const id = nonEmpty(action.id, '완료 임무 ID')
       const mission = MISSION_CATALOG.find(item => item.id === id)
       assert(mission && mission.placeId === next.location.placeId, '현재 장소에서 수행할 수 없는 임무입니다')
+      assert(!mission.encounterNpcId || next.npcs.encounters[mission.encounterNpcId],
+        '임무 도중 만나는 인물을 먼저 확인해야 합니다')
       if (!next.missions.completed.some(item => item.id === id)) {
         next.missions.completed.push({ id, completedAt: action.completedAt || new Date().toISOString() })
       }

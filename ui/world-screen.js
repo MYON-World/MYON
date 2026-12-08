@@ -2,6 +2,8 @@ import { dispatchWorldAction } from '../core/world-state.js'
 import { GAME_TABS, hydrateWorldState } from '../core/world-model.js'
 import { WORLD_START } from '../data/world-start.js'
 import { MISSION_CATALOG } from '../data/mission-catalog.js'
+import { NPC_NAME_VERSION } from '../data/npc-names.js'
+import { composeNpcIdentity } from '../core/npc-name.js'
 
 // 최초 유저는 개발센터 신입이다. 가상의 샘플 도시나 임무는 실제 세이브에 포함하지 않는다.
 export function initGameWorld() {
@@ -39,7 +41,6 @@ export function initGameWorld() {
   const tabs = [...document.querySelectorAll('[data-game-tab]')]
   let world = null
   let lastError = null
-  let expandedMissionId = null
   let pending = Promise.resolve()
 
   const node = (tag, className = '', label = '') => {
@@ -97,20 +98,24 @@ export function initGameWorld() {
       const finished = world.missions.completed.some(item => item.id === mission.id)
       const entry = node('div', 'game-mission-detail')
       entry.append(node('p', 'game-detail-title', mission.title))
+      const encounterId = mission.encounterNpcId
+      const encounter = encounterId && world.npcs.encounters[encounterId]
+      const npc = encounter ? composeNpcIdentity(encounterId, encounter.seed, encounter.nameVersion) : null
+      if (npc) {
+        entry.append(node('p', 'game-detail-text', mission.resultText))
+        entry.append(node('p', 'game-detail-text', '업무를 알아보던 중 누군가 말을 걸어왔다.'))
+        entry.append(node('p', 'game-detail-title', npc.name + ' · ' + npc.gender))
+        entry.append(node('p', 'game-detail-text', '“신입이시죠?”'))
+      }
       if (finished) {
         entry.append(node('p', 'game-small-note', '완료'))
-      } else if (expandedMissionId === mission.id) {
-        entry.append(node('p', 'game-detail-text', mission.resultText))
-        entry.append(click('확인 완료', 'game-action', async () => {
-          await act({ type: 'mission/finish', id: mission.id })
-          expandedMissionId = null
-          draw()
-        }))
+        // 기존 버전에서 임무를 마친 유저도 세이브 초기화 없이 첫 NPC를 만날 수 있다.
+        if (encounterId && !npc) entry.append(click('확인하기', 'game-action', () => meetNpc(encounterId)))
+      } else if (encounterId && !npc) {
+        entry.append(click('확인하기', 'game-action', () => meetNpc(encounterId)))
       } else {
-        entry.append(click('확인하기', 'game-action', () => {
-          expandedMissionId = mission.id
-          draw()
-        }))
+        if (!npc) entry.append(node('p', 'game-detail-text', mission.resultText))
+        entry.append(click('확인 완료', 'game-action', () => act({ type: 'mission/finish', id: mission.id })))
       }
       list.append(entry)
     }
@@ -123,6 +128,10 @@ export function initGameWorld() {
   function renderControls() {
     // 정식 기능이 추가될 때까지 샘플 컨트롤을 유저에게 노출하지 않는다.
     content.append(node('p', 'game-empty', '사용 가능한 기능이 없습니다.'))
+  }
+  function meetNpc(id) {
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0]
+    return act({ type: 'npc/encounter', id, seed, nameVersion: NPC_NAME_VERSION })
   }
   // 작업 완료 후에만 메모리 상태를 갱신한다. 쓰기 실패 시 저장된 상태를 유지한다.
   function act(action) {
