@@ -186,7 +186,12 @@ function returnToStart() {
   gameScreen.hidden = true
   startScreen.hidden = false
   document.body.classList.remove('is-in-game')
-  startButton.focus({ preventScroll: true })
+  // 게임 중에는 확인하지 않고 시작 화면으로 돌아온 시점에만 재검사한다.
+  ready = false
+  startButton.disabled = true
+  void prepareLaunch().then(() => {
+    if (!inGame && !startButton.disabled) startButton.focus({ preventScroll: true })
+  })
 }
 
 startButton.addEventListener('click', () => { void requestStart() })
@@ -196,4 +201,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && !inGame && !checking && !entering &&
       Date.now() - lastVerifiedAt > 30000) void prepareLaunch()
 })
+// 시작 화면을 켜둔 상태에서는 새 배포를 60초 간격으로 감지하고 자동 적용한다.
+// 플레이 중에는 확인하거나 강제 새로고침하지 않는다.
+setInterval(() => {
+  if (!inGame && !entering && !checking && document.visibilityState === 'visible' &&
+      Date.now() - lastVerifiedAt >= 60000) void prepareLaunch()
+}, 60000)
 void prepareLaunch()

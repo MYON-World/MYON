@@ -115,6 +115,17 @@ body.is-in-game{display:block;width:100%;height:100dvh;overflow:hidden;backgroun
 .game-route span{min-width:0}
 .game-route .game-muted{flex:none;color:#7eaed0}
 .game-empty{padding:18px 0;font-size:13px;color:#9bb4cb}
+/* 계층형 컨트롤은 가운데 공용 영역에서만 단계별로 전환한다. */
+.game-control-header{display:flex;align-items:flex-start;gap:12px;margin:4px 0 14px}
+.game-control-back{flex:none;border:0;background:transparent;color:#9fcef0;font:inherit;font-size:13px;padding:5px 3px;cursor:pointer}
+.game-control-back:focus-visible{outline:2px solid #a6e5ff;outline-offset:2px}
+.game-control-heading{min-width:0}
+.game-control-heading h2{margin:0;font-size:19px;font-weight:700;color:#eff7ff}
+.game-control-heading p{margin:6px 0 0;font-size:11px;color:#87a8c4;overflow-wrap:anywhere}
+.game-control-choice{min-height:53px}
+.game-control-label{display:flex;align-items:center;gap:12px}
+.game-control-folder{flex:none;color:#82b9db;font-size:19px;min-width:20px}
+
 @media(max-width:540px){.game-region-intro{padding:17px 16px;gap:8px}.game-region-heading h2{font-size:20px;line-height:1.3}.game-region-intro p{font-size:13px;line-height:1.6}}
 @media(max-width:400px){.game-top{padding:8px 12px;gap:10px}.game-tab-content{padding:10px 16px 26px}}
 @media(max-height:520px){.game-top{padding-top:6px;padding-bottom:6px}.game-logo{width:38px;height:38px}.game-nav-button{min-height:50px;gap:2px}.game-nav-button svg{width:18px;height:18px}}

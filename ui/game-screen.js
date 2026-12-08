@@ -1,4 +1,5 @@
 import { SAMPLE_WORLD } from '../data/sample-world.js'
+import { SAMPLE_CONTROLS } from '../data/sample-controls.js'
 
 // 게임 화면 샘플은 실제 세계 세이브에 기록하지 않는다.
 export function initGameSample() {
@@ -43,7 +44,8 @@ export function initGameSample() {
     search: '',
     vehicle: '버스',
     traveling: null,
-    control: '리온',
+    controlPath: [],
+    selectedControl: null,
   }
 
   const node = (tag, className = '', value = '') => {
@@ -188,25 +190,62 @@ export function initGameSample() {
   }
 
   function renderControl() {
-    content.append(sectionHead('지역 컨트롤', current().name))
-    const modes = node('div', 'game-pills')
-    for (const control of ['NPC', '리온', '산업']) {
-      modes.append(makeButton(control, 'game-pill' + (state.control === control ? ' is-selected' : ''), () => {
-        state.control = control
+    let currentItems = SAMPLE_CONTROLS
+    const trail = []
+    // ID 기반 계층 탐색으로 하위 분류 개수와 깊이에 제한을 두지 않는다.
+    for (const id of state.controlPath) {
+      const item = currentItems.find(x => x.id === id)
+      if (!item?.children) {
+        state.controlPath = []
+        currentItems = SAMPLE_CONTROLS
+        trail.length = 0
+        break
+      }
+      trail.push(item)
+      currentItems = item.children
+    }
+
+    const heading = node('div', 'game-control-header')
+    const back = makeButton('← 뒤로', 'game-control-back', () => {
+      if (state.selectedControl) state.selectedControl = null
+      else state.controlPath.pop()
+      renderPanel()
+    })
+    const atRoot = trail.length === 0 && !state.selectedControl
+    back.hidden = atRoot
+    heading.append(back)
+    const title = node('div', 'game-control-heading')
+    title.append(node('h2', '', state.selectedControl?.label || trail.at(-1)?.label || '컨트롤'))
+    title.append(node('p', '', ['컨트롤', ...trail.map(x => x.label), ...(state.selectedControl ? [state.selectedControl.label] : [])].join(' / ')))
+    heading.append(title)
+    content.append(heading)
+
+    if (state.selectedControl) {
+      const detail = node('div', 'game-control-detail')
+      detail.append(
+        node('p', 'game-detail-title', state.selectedControl.label),
+        node('p', 'game-detail-text', current().name + ' · ' + state.selectedControl.label + ' 컨트롤'),
+        node('p', 'game-small-note', '실제 작동 기능과 해금 규칙은 이후 설계합니다.'),
+      )
+      content.append(detail)
+      return
+    }
+
+    const list = node('div', 'game-sample-list')
+    for (const item of currentItems) {
+      const expandable = Array.isArray(item.children)
+      const row = makeButton('', 'game-choice game-control-choice', () => {
+        if (expandable) state.controlPath.push(item.id)
+        else state.selectedControl = item
         renderPanel()
-      }))
+        scrollArea.scrollTop = 0
+      })
+      const label = node('span', 'game-control-label')
+      label.append(node('span', 'game-control-folder', expandable ? '▱' : '⌘'), node('span', '', item.label))
+      row.append(label, node('span', 'game-muted', expandable ? item.children.length + '  ›' : '›'))
+      list.append(row)
     }
-    content.append(modes)
-    const detail = node('div', 'game-control-detail')
-    const info = {
-      NPC: '이 지역 주민과 NPC의 활동을 확인할 영역입니다.',
-      리온: '이 지역에서 활동하는 리온과 관련 시스템을 확인할 영역입니다.',
-      산업: '이 지역의 산업 및 시설 현황을 확인할 영역입니다.',
-    }
-    detail.append(node('p', 'game-detail-title', state.control + ' · ' + current().name),
-      node('p', 'game-detail-text', info[state.control]),
-      node('p', 'game-small-note', '실제 조작과 해금 규칙은 이후 설계합니다.'))
-    content.append(detail)
+    content.append(list)
   }
 
   function renderPanel() {
