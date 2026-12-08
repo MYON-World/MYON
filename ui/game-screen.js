@@ -31,11 +31,12 @@ export function initGameSample() {
   const name = document.getElementById('game-region-name')
   const story = document.getElementById('game-region-story')
   const content = document.getElementById('game-tab-content')
+  const regionView = document.getElementById('game-region-view')
   const tabs = [...document.querySelectorAll('[data-game-tab]')]
   const scrollArea = document.querySelector('#game-screen .game-content')
   const state = {
     regionId: regions[0].id,
-    tab: 'missions',
+    tab: 'region',
     missionIndex: -1,
     accepted: new Set(),
     destinationId: '',
@@ -66,12 +67,16 @@ export function initGameSample() {
   const selectTab = tab => {
     state.tab = tab
     state.missionIndex = -1
+    const isRegion = tab === 'region'
+    regionView.hidden = !isRegion
+    content.hidden = isRegion
     tabs.forEach(button => {
       const active = button.dataset.gameTab === tab
       button.classList.toggle('is-active', active)
       button.setAttribute('aria-pressed', String(active))
     })
-    renderPanel()
+    if (!isRegion) renderPanel()
+    scrollArea.scrollTop = 0
   }
 
   function showRegion() {
@@ -127,8 +132,7 @@ export function initGameSample() {
         state.search = ''
         state.missionIndex = -1
         showRegion()
-        selectTab('missions')
-        scrollArea.scrollTo({ top: 0, behavior: 'instant' })
+        selectTab('region')
       }))
       content.append(box)
       return
@@ -214,6 +218,6 @@ export function initGameSample() {
 
   tabs.forEach(button => button.addEventListener('click', () => selectTab(button.dataset.gameTab)))
   showRegion()
-  renderPanel()
-  return { show: () => { showRegion(); renderPanel() } }
+  selectTab('region')
+  return { show: () => { showRegion(); selectTab('region') } }
 }
