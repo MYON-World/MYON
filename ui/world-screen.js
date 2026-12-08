@@ -42,7 +42,6 @@ export function initGameWorld() {
   let world = null
   let lastError = null
   let sceneNpc = null // 기억하지 않은 엑스트라는 화면 메모리에서만 유지한다.
-  let sceneReply = null
   let sceneStage = 'intro'
   let pending = Promise.resolve()
 
@@ -135,7 +134,6 @@ export function initGameWorld() {
     sceneNpc = composeNpcIdentity(id, seed, saved?.nameVersion || NPC_NAME_VERSION)
     sceneNpc.seed = seed
     sceneNpc.nameVersion = saved?.nameVersion || NPC_NAME_VERSION
-    sceneReply = null
     sceneStage = world.player.name ? 'reaction' : 'intro'
   }
 
@@ -149,9 +147,9 @@ export function initGameWorld() {
   function renderFirstDialogue(entry, mission) {
     const npc = sceneNpc
     const dialogue = mission.dialogue
-    entry.append(node('p', 'game-detail-text', dialogue.intro))
-    chatLine(entry, npc.name, dialogue.greeting)
     if (!world.player.name) {
+      entry.append(node('p', 'game-detail-text', dialogue.intro))
+      chatLine(entry, npc.name, dialogue.greeting)
       const playerName = node('input', 'game-input')
       playerName.type = 'text'
       playerName.placeholder = '유저 이름'
@@ -176,31 +174,16 @@ export function initGameWorld() {
       entry.append(playerName, gender, confirm)
       return
     }
-    chatLine(entry, '나', world.player.name + '입니다.', true)
-    chatLine(entry, npc.name,
-      npc.gender !== world.player.gender ? dialogue.opposite : dialogue.same)
     if (sceneStage === 'reaction') {
-      entry.append(click('다음', 'game-action', () => { sceneStage = 'talk'; draw() }))
-      return
-    }
-    if (sceneReply === null) {
-      for (const answer of dialogue.replies) {
-        entry.append(click(answer, 'game-action game-reply', () => {
-          sceneReply = answer
-          draw()
-        }))
-      }
-      return
-    }
-    chatLine(entry, '나', sceneReply, true)
-    chatLine(entry, npc.name, dialogue.response)
-    if (sceneStage === 'talk') {
+      chatLine(entry, npc.name,
+        npc.gender !== world.player.gender ? dialogue.opposite : dialogue.same)
       entry.append(click('다음', 'game-action', () => { sceneStage = 'offer'; draw() }))
       return
     }
     chatLine(entry, npc.name, dialogue.offer)
-    entry.append(click('함께 가요', 'game-action', () => decideFirstMeeting('together')))
-    entry.append(click('혼자 둘러볼게요', 'game-action game-reply',
+    // 관계를 선택하지 않아도 기술개발센터의 다음 임무를 수행할 수 있다.
+    entry.append(click('함께 둘러보기', 'game-action', () => decideFirstMeeting('together')))
+    entry.append(click('혼자 둘러보기', 'game-action game-reply',
       () => decideFirstMeeting('alone')))
   }
 
@@ -209,7 +192,6 @@ export function initGameWorld() {
     const { seed, nameVersion } = sceneNpc
     await act({ type: 'first/decide', choice, seed, nameVersion })
     sceneNpc = null
-    sceneReply = null
     sceneStage = 'intro'
     draw()
   }
@@ -224,11 +206,10 @@ export function initGameWorld() {
     const step = world.story.flags['first-tour-step'] || 0
     entry.append(node('p', 'game-detail-text', mission.description))
     if (step === 0) {
-      chatLine(entry, npc.name, '그럼 제가 안내해 드릴게요. 이쪽으로 오세요.')
+      chatLine(entry, npc.name, '그럼 이쪽으로 오세요.')
     } else {
-      for (let i = 0; i < step; i++) {
-        chatLine(entry, npc.name, mission.tourSteps[i])
-      }
+      // 지난 대사를 쌓지 않고 현재 장면의 한두 문장만 보여준다.
+      chatLine(entry, npc.name, mission.tourSteps[step - 1])
     }
     if (step < mission.tourSteps.length) {
       entry.append(click(step === 0 ? '안내 시작' : '다음 장소로', 'game-action',
@@ -273,7 +254,7 @@ export function initGameWorld() {
     if (GAME_TABS.includes(button.dataset.gameTab)) void act({ type: 'ui/tab', tab: button.dataset.gameTab }).catch(() => {})
   }))
   return {
-    load: saved => { world = hydrateWorldState(saved); lastError = null; sceneNpc = null; sceneReply = null; sceneStage = 'intro'; draw() },
+    load: saved => { world = hydrateWorldState(saved); lastError = null; sceneNpc = null; sceneStage = 'intro'; draw() },
     show: draw,
     flush: () => pending,
     reportError: message => { lastError = new Error(message); draw() },

@@ -81,8 +81,7 @@ export function validateWorldState(state) {
     Object.entries(state.npcs.relations).every(([id, relation]) =>
       /^npc-[0-9]{6,}$/.test(id) && isObject(relation) &&
       ['friend', 'interest'].includes(relation.bond) &&
-      Number.isInteger(relation.affinity) && relation.affinity >= 0 &&
-      Number.isInteger(relation.trust) && relation.trust >= 0), 'NPC 관계 기록')
+      ids(relation.moments)), 'NPC 관계 기록')
   assert(isObject(state.travel) && (state.travel.active === null ||
     isObject(state.travel.active)) && records(state.travel.history), '이동 기록')
   assert(isObject(state.ui) && GAME_TABS.includes(state.ui.tab) &&
@@ -93,6 +92,21 @@ export function validateWorldState(state) {
 
 export function hydrateWorldState(existing) {
   const result = fillMissing(createInitialWorldState(), existing)
+  // 이전 저장본의 호감·신뢰 점수를 지우고, 동일한 동행 기록을 장면 ID로 승계한다.
+  // NPC 정체성과 완료 임무, 첫 만남 선택은 그대로 보존한다.
+  for (const [id, relation] of Object.entries(result.npcs.relations)) {
+    if (!Array.isArray(relation.moments)) {
+      relation.moments = ['first-meeting']
+      if (id === 'npc-000001' && result.story.flags['first-meeting-choice'] === 'together') {
+        const progress = result.story.flags['first-tour-step'] || 0
+        for (let step = 1; step <= Math.min(3, progress); step++) {
+          relation.moments.push('guided-tour-' + step)
+        }
+      }
+    }
+    delete relation.affinity
+    delete relation.trust
+  }
   return validateWorldState(result)
 }
 
@@ -207,9 +221,9 @@ export function reduceWorldState(current, action) {
         delete next.npcs.hidden[id]
         if (!next.npcs.relations[id]) {
           next.npcs.relations[id] = {
+            // interest는 NPC의 첫 호기심일 뿐, 유저의 연애 선택이 아니다.
             bond: identity.gender === next.player.gender ? 'friend' : 'interest',
-            affinity: identity.gender !== next.player.gender ? 1 : 0,
-            trust: identity.gender === next.player.gender ? 1 : 0,
+            moments: ['first-meeting'],
           }
         }
       } else if (!next.npcs.remembered[id]) {
@@ -236,14 +250,14 @@ export function reduceWorldState(current, action) {
       const currentStep = next.story.flags['first-tour-step'] || 0
       assert(Number.isInteger(action.step) && action.step >= 1 && action.step <= limit,
         '안내 진행 단계')
-      if (action.step <= currentStep) break // 중복 클릭으로 관계 수치가 오르지 않는다.
+      if (action.step <= currentStep) break // 중복 클릭으로 관계 장면이 중복 기록되지 않는다.
       assert(action.step === currentStep + 1, '안내 순서가 올바르지 않습니다')
       const id = 'npc-000001'
       const relation = next.npcs.relations[id]
       assert(Boolean(next.npcs.remembered[id]) && relation, '동행 NPC 관계 정보')
       next.story.flags['first-tour-step'] = action.step
-      if (relation.bond === 'interest') relation.affinity += 1
-      else relation.trust += 1
+      const momentId = 'guided-tour-' + action.step
+      if (!relation.moments.includes(momentId)) relation.moments.push(momentId)
       break
     }
     case 'mission/finish': {

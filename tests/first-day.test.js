@@ -24,23 +24,23 @@ test('기억한 동성 첫 NPC는 친구가 되며 동행 임무만 열린다', 
   assert.deepEqual(state.npcs.remembered['npc-000001'], { seed:0, nameVersion:1 })
   assert.equal(state.npcs.hidden['npc-000001'], undefined)
   assert.deepEqual(state.npcs.relations['npc-000001'], {
-    bond: 'friend', affinity:0, trust:1,
+    bond: 'friend', moments: ['first-meeting'],
   })
   assert.deepEqual(missionIds(state), [
     'development-center-first-task', 'development-center-guided-tour',
   ])
   assert.throws(() => decide(state, 'alone', 0), /이미 결정/)
   const progressed = reduceWorldState(state, { type:'first/tour-step', step:1 })
-  assert.equal(progressed.npcs.relations['npc-000001'].trust, 2)
-  assert.equal(progressed.npcs.relations['npc-000001'].affinity, 0)
+  assert.deepEqual(progressed.npcs.relations['npc-000001'].moments,
+    ['first-meeting', 'guided-tour-1'])
 })
 
-test('기억한 이성 첫 NPC는 호감 관계 가능성이 열리고, 안내 단계마다 호감도가 상승한다', () => {
+test('기억한 이성 첫 NPC는 관계의 가능성이 열리고 안내 장면들이 기록된다', () => {
   const npc = composeNpcIdentity('npc-000001', 10, 1)
   const gender = npc.gender === '남성' ? '여성' : '남성'
   let state = decide(begin(gender), 'together', 10)
   assert.deepEqual(state.npcs.relations['npc-000001'], {
-    bond: 'interest', affinity:1, trust:0,
+    bond: 'interest', moments: ['first-meeting'],
   })
   assert.throws(() => reduceWorldState(state,
     { type:'mission/finish', id:'development-center-guided-tour' }), /안내가 끝나지/)
@@ -48,8 +48,10 @@ test('기억한 이성 첫 NPC는 호감 관계 가능성이 열리고, 안내 �
     state = reduceWorldState(state, { type:'first/tour-step', step })
   }
   const repeated = reduceWorldState(state, { type:'first/tour-step', step:3 })
-  assert.equal(repeated.npcs.relations['npc-000001'].affinity, 4)
-  assert.equal(repeated.npcs.relations['npc-000001'].trust, 0)
+  assert.deepEqual(repeated.npcs.relations['npc-000001'].moments,
+    ['first-meeting', 'guided-tour-1', 'guided-tour-2', 'guided-tour-3'])
+  assert.equal(repeated.npcs.relations['npc-000001'].affinity, undefined)
+  assert.equal(repeated.npcs.relations['npc-000001'].trust, undefined)
   assert.deepEqual(repeated.story.flags['first-tour-step'], 3)
   state = reduceWorldState(repeated, { type:'mission/finish', id:'development-center-guided-tour' })
   assert(state.missions.completed.some(m => m.id === 'development-center-guided-tour'))
@@ -97,4 +99,49 @@ test('기존 첫 임무 완료 세이브와 과거 NPC 기록도 유지한다', 
   assert.equal(newState.npcs.hidden['npc-000001'].seed, 77)
   assert.equal(newState.missions.completed.length, 1)
   assert(missionIds(newState).includes('development-center-self-tour'))
+})
+
+test('과거 저장의 관계 수치는 사건 기록으로 이관하며 다른 진행 정보는 유지한다', () => {
+  const saved = {
+    player: { name: '서하늘', gender: '여성' },
+    missions: { completed: [{ id: 'development-center-first-task' }] },
+    story: { flags: { 'first-meeting-choice': 'together', 'first-tour-step': 2 } },
+    npcs: {
+      remembered: { 'npc-000001': { seed: 12, nameVersion: 1 } },
+      relations: { 'npc-000001': { bond: 'interest', affinity: 3, trust: 0 } },
+    },
+  }
+  const upgraded = hydrateWorldState(saved)
+  assert.deepEqual(upgraded.npcs.relations['npc-000001'], {
+    bond: 'interest',
+    moments: ['first-meeting', 'guided-tour-1', 'guided-tour-2'],
+  })
+  assert.equal(upgraded.npcs.remembered['npc-000001'].seed, 12)
+  assert.equal(upgraded.story.flags['first-tour-step'], 2)
+  assert.deepEqual(hydrateWorldState(upgraded), upgraded)
+})
+
+test('관계나 연애를 선택하지 않아도 첫 출근과 탐색 임무가 정상적으로 완료된다', () => {
+  let state = decide(begin(), 'alone', 444)
+  assert.deepEqual(state.npcs.relations, {})
+  state = reduceWorldState(state, {
+    type: 'mission/finish', id: 'development-center-self-tour',
+  })
+  assert(state.missions.completed.some(item => item.id === 'development-center-self-tour'))
+  assert.deepEqual(state.npcs.remembered, {})
+  assert.deepEqual(state.npcs.relations, {})
+})
+
+test('기억한 이성 NPC의 관심은 연애 확정이나 임무 통과 조건이 아니다', () => {
+  const identity = composeNpcIdentity('npc-000001', 61, 1)
+  const opposite = identity.gender === '남성' ? '여성' : '남성'
+  let state = decide(begin(opposite), 'together', 61)
+  assert.equal(state.npcs.relations['npc-000001'].bond, 'interest')
+  assert.equal(state.npcs.relations['npc-000001'].romance, undefined)
+  assert.equal(state.npcs.relations['npc-000001'].partner, undefined)
+  for (let step = 1; step <= 3; step++) {
+    state = reduceWorldState(state, { type: 'first/tour-step', step })
+  }
+  state = reduceWorldState(state, { type: 'mission/finish', id: 'development-center-guided-tour' })
+  assert(state.missions.completed.some(item => item.id === 'development-center-guided-tour'))
 })
