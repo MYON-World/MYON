@@ -92,15 +92,20 @@
       <div class="game-content" id="game-content">
         <div id="game-update-notice" class="game-update-notice" role="status" aria-live="polite" hidden>
           <div class="game-update-copy">
-            <strong>새로운 업데이트 발견</strong>
-            <p id="game-update-message">업데이트를 적용하면 시작 화면으로 이동합니다. 나중에 적용해도 현재 버전으로 계속 플레이할 수 있어요.</p>
+            <span class="game-update-symbol" aria-hidden="true">↻</span>
+            <div class="game-update-copy-text">
+              <strong>새로운 업데이트 발견</strong>
+              <p id="game-update-message">지금 적용하거나 기존 버전으로 계속 플레이할 수 있어요.</p>
+            </div>
           </div>
           <div class="game-update-actions">
             <button type="button" id="game-update-later" class="game-update-button game-update-later">나중에</button>
             <button type="button" id="game-update-apply" class="game-update-button game-update-apply">업데이트 적용</button>
           </div>
         </div>
-        <button type="button" id="game-update-reminder" class="game-update-reminder" hidden>새 업데이트 있음 · 확인</button>
+        <button type="button" id="game-update-reminder" class="game-update-reminder" hidden>
+          <span aria-hidden="true">↻</span> 새 업데이트 있음 · 눌러서 확인
+        </button>
         <div id="game-region-view" class="game-region-view">
           <div class="game-region-intro">
             <div class="game-region-heading">

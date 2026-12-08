@@ -20,6 +20,7 @@ const gameUpdateReminder = document.getElementById('game-update-reminder')
 const gameUpdateLater = document.getElementById('game-update-later')
 const gameUpdateApply = document.getElementById('game-update-apply')
 const BUILD_REVISION = import.meta.env.VITE_BUILD_REVISION || ''
+const UPDATE_HANDOFF_KEY = 'myon-updated-build-v1'
 const gameSample = initGameSample()
 
 let checking = false
@@ -87,6 +88,7 @@ async function checkLatestVersion() {
     }
     setCheck(updateRow, updateStatus, 'working', '새 업데이트 적용 중…')
     launchMessage.textContent = '최신 게임 파일을 불러오는 중'
+    try { sessionStorage.setItem(UPDATE_HANDOFF_KEY, revision) } catch { /* 기록 불가 시 일반 확인 문구 사용 */ }
     target.searchParams.set('revision', revision)
     window.location.replace(target.href)
     return { kind: 'reloading' }
@@ -113,7 +115,7 @@ async function checkGameUpdate() {
     if (availableRevision !== revision) {
       availableRevision = revision
       deferredRevision = ''
-      gameUpdateMessage.textContent = '새 버전이 준비되었어요. 나중에 적용해도 지금 실행 중인 버전과 기존 임무는 그대로 유지됩니다.'
+      gameUpdateMessage.textContent = '지금 적용하거나 기존 버전으로 계속 플레이할 수 있어요.'
       syncUpdateNotice()
     }
   } catch {
@@ -162,7 +164,9 @@ async function prepareLaunch() {
     )
 
     await holdPresentationUntil(startedAt, PRESENTATION.updateDone)
-    setCheck(updateRow, updateStatus, 'done', update.kind === 'development' ? '개발 환경에서 실행 중' : '게임 업데이트 최신 버전 확인 완료')
+    let appliedHere = false
+    try { appliedHere = sessionStorage.getItem(UPDATE_HANDOFF_KEY) === BUILD_REVISION } catch { /* 저장소 제한 시 기본 상태 표시 */ }
+    setCheck(updateRow, updateStatus, 'done', update.kind === 'development' ? '개발 환경에서 실행 중' : appliedHere ? '새 업데이트 적용 완료' : '게임 업데이트 최신 버전 확인 완료')
     setCheck(saveRow, saveStatus, 'working', '유저 세이브 준비 중…')
 
     const result = await saveResult
@@ -173,6 +177,9 @@ async function prepareLaunch() {
     launchMessage.textContent = '최종 진입 준비 중…'
 
     await holdPresentationUntil(startedAt, PRESENTATION.ready)
+    if (appliedHere) {
+      try { sessionStorage.removeItem(UPDATE_HANDOFF_KEY) } catch { /* 저장소 제한 시 무시 */ }
+    }
     ready = true
     lastVerifiedAt = Date.now()
     launchMessage.textContent = '게임 시작 준비 완료'
