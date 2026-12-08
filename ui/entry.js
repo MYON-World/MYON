@@ -5,7 +5,6 @@ const startScreen = document.getElementById('start-screen')
 const gameScreen = document.getElementById('game-screen')
 const startButton = document.getElementById('start-game')
 const entryVeil = document.getElementById('entry-veil')
-const symbolWrap = startScreen.querySelector('.symbol-wrap')
 const retryButton = document.getElementById('retry-check')
 const returnButton = document.getElementById('return-start')
 const launchMessage = document.getElementById('launch-message')
@@ -155,15 +154,9 @@ async function requestStart() {
   entering = true
   startButton.disabled = true
 
-  // 화면에 보이던 심볼 자체를 뷰포트 정중앙으로 옮기며 변형한다.
-  const rect = symbolWrap.getBoundingClientRect()
-  const deltaX = window.innerWidth / 2 - (rect.left + rect.width / 2)
-  const deltaY = window.innerHeight / 2 - (rect.top + rect.height / 2)
-  symbolWrap.style.setProperty('--entry-shift-x', deltaX + 'px')
-  symbolWrap.style.setProperty('--entry-shift-y', deltaY + 'px')
-  symbolWrap.style.setProperty('--entry-half-x', deltaX * 0.5 + 'px')
-  symbolWrap.style.setProperty('--entry-half-y', deltaY * 0.5 + 'px')
+  // 진입 중 심볼 위치·크기와 문서 스크롤은 그대로 고정한다.
   entryVeil.hidden = false
+  document.documentElement.classList.add('is-transitioning')
   document.body.classList.add('is-transitioning')
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (entering && !entryVeil.hidden) entryVeil.classList.add('is-visible')
@@ -180,6 +173,7 @@ async function requestStart() {
     entryVeil.classList.remove('is-visible')
     entryVeil.hidden = true
     document.body.classList.remove('is-transitioning')
+    document.documentElement.classList.remove('is-transitioning')
     entering = false
     startButton.disabled = false
   }

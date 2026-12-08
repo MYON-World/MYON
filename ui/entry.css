@@ -14,81 +14,64 @@
 .launch-start:focus-visible,.launch-retry:focus-visible{outline:2px solid #bcefff;outline-offset:4px}
 .launch-retry{background:transparent;border:0;padding:6px 16px;color:#bce8ff;text-decoration:underline;text-underline-offset:3px;font:inherit;font-size:12px;cursor:pointer}
 
-/* 게임 시작 시 별도 포털이 아닌 현재 SVG 큐브가 직접 변형된다. */
-body.is-transitioning #start-screen{z-index:31;pointer-events:none}
-body.is-transitioning #start-screen .launch-panel{animation:myon-entry-controls .4s ease-in both}
-body.is-transitioning #start-screen .symbol-wrap{
-  animation:myon-symbol-transform 1.7s cubic-bezier(.24,.75,.24,1) both;
-  will-change:transform,opacity,filter;
+/* 진입 애니메이션에서는 심볼의 크기·위치를 그대로 고정하고 빛만 변화시킨다. */
+html{overflow-x:hidden;overscroll-behavior:none}
+body{max-width:100%;overscroll-behavior:none}
+html.is-transitioning,body.is-transitioning{
+  width:100%;height:100dvh;max-height:100dvh;overflow:hidden!important;
+  overscroll-behavior:none;touch-action:none;
 }
-body.is-transitioning #start-screen .symbol-wrap:before{animation:myon-entry-halo 1.65s ease-out both}
-body.is-transitioning #start-screen .symbol-wrap:after{animation:myon-entry-ring 1.4s ease-out both}
+body.is-transitioning #start-screen{z-index:31;pointer-events:none;overflow:hidden}
+body.is-transitioning #start-screen .launch-panel{animation:entry-controls .45s ease-in both}
+body.is-transitioning #start-screen .symbol-wrap{animation:entry-cube-glow 1.7s ease-in-out both}
+body.is-transitioning #start-screen .symbol-wrap:before{animation:entry-halo-glow 1.7s ease-in-out both}
+body.is-transitioning #start-screen .symbol-wrap:after{animation:entry-ring-glow 1.7s ease-in-out both}
 body.is-transitioning #start-screen .symbol .build-guides,
 body.is-transitioning #start-screen .symbol .build-complete,
 body.is-transitioning #start-screen .symbol .build-new,
 body.is-transitioning #start-screen .symbol .build-spark,
 body.is-transitioning #start-screen .symbol .build-part,
 body.is-transitioning #start-screen .symbol .build-joint{
-  transform-box:view-box;transform-origin:50% 52%;
-  animation:myon-frame-fold 1.55s cubic-bezier(.3,.05,.2,1) both;
+  animation:entry-edge-charge 1.7s ease-in-out both;
 }
 body.is-transitioning #start-screen .symbol .core-pulse{
-  transform-box:fill-box;transform-origin:center;
-  animation:myon-core-open 1.7s cubic-bezier(.16,.7,.22,1) both;
+  transform:none;
+  animation:entry-core-charge 1.7s ease-in-out both;
 }
-@keyframes myon-symbol-transform{
-  0%{transform:translate3d(0,0,0) scale(1);filter:brightness(1);opacity:1}
-  30%{transform:translate3d(var(--entry-half-x,0px),var(--entry-half-y,0px),0) scale(.98);filter:brightness(1.25);opacity:1}
-  58%{transform:translate3d(var(--entry-shift-x,0px),var(--entry-shift-y,0px),0) scale(1.12);filter:brightness(1.7);opacity:1}
-  82%{transform:translate3d(var(--entry-shift-x,0px),var(--entry-shift-y,0px),0) scale(1.28);filter:brightness(2.1);opacity:1}
-  100%{transform:translate3d(var(--entry-shift-x,0px),var(--entry-shift-y,0px),0) scale(1.4);filter:brightness(2.5);opacity:0}
+@keyframes entry-cube-glow{
+  0%{opacity:1;filter:brightness(1)}
+  40%{opacity:1;filter:brightness(1.35)}
+  78%{opacity:1;filter:brightness(1.9)}
+  100%{opacity:0;filter:brightness(1)}
 }
-@keyframes myon-frame-fold{
-  0%,18%{transform:scale(1) rotate(0);opacity:1}
-  46%{transform:scale(.97) rotate(0);opacity:1}
-  75%{transform:scale(.42) rotate(32deg);opacity:.85}
-  100%{transform:scale(.06) rotate(75deg);opacity:0}
+@keyframes entry-edge-charge{
+  0%{opacity:.65;filter:drop-shadow(0 0 1px #55b9ff)}
+  60%{opacity:1;filter:drop-shadow(0 0 6px #b5f6ff)}
+  90%{opacity:1;filter:drop-shadow(0 0 8px #dcfaff)}
+  100%{opacity:0;filter:none}
 }
-@keyframes myon-core-open{
-  0%{transform:scale(.9);opacity:.8}
-  32%{transform:scale(1.08);opacity:1}
-  65%{transform:scale(1.7);opacity:1}
-  90%{transform:scale(4.3);opacity:1}
-  100%{transform:scale(7);opacity:0}
+@keyframes entry-core-charge{
+  0%{opacity:.7;filter:brightness(1)}
+  65%{opacity:1;filter:brightness(1.7)}
+  90%{opacity:1;filter:brightness(2.2)}
+  100%{opacity:0;filter:brightness(1)}
 }
-@keyframes myon-entry-halo{
-  0%{opacity:.65;transform:scale(1)}
-  55%{opacity:1;transform:scale(1.25)}
-  85%{opacity:1;transform:scale(2)}
-  100%{opacity:0;transform:scale(3)}
-}
-@keyframes myon-entry-ring{
-  0%{opacity:1;transform:scale(1)}
-  60%{opacity:.8;transform:scale(1.15)}
-  100%{opacity:0;transform:scale(2)}
-}
-@keyframes myon-entry-controls{to{opacity:0;transform:translateY(12px)}}
-.entry-veil{
-  position:fixed;z-index:25;inset:0;pointer-events:none;
-  background:radial-gradient(circle at 50% 48%,#112e50 0%,#06152b 46%,#01040c 100%);
-  opacity:0;transition:opacity .42s ease;
-}
+@keyframes entry-halo-glow{0%{opacity:.65}70%{opacity:1}100%{opacity:0}}
+@keyframes entry-ring-glow{0%,75%{opacity:1}100%{opacity:0}}
+@keyframes entry-controls{to{opacity:0}}
+.entry-veil{position:fixed;z-index:25;inset:0;width:100%;height:100dvh;overflow:hidden;pointer-events:none;background:radial-gradient(circle at 50% 48%,#112e50 0%,#06152b 46%,#01040c 100%);opacity:0;transition:opacity .42s ease}
 .entry-veil.is-visible{opacity:1}
-.entry-veil-text{
-  position:absolute;top:calc(50% + 146px);left:0;right:0;margin:0;
-  font-size:13px;font-weight:600;letter-spacing:.16em;text-align:center;color:#d8f2ff;
-  text-shadow:0 0 18px #69b5fd;animation:myon-entry-caption 1.6s ease both;
-}
-@keyframes myon-entry-caption{0%,30%{opacity:0;transform:translateY(7px)}65%{opacity:1;transform:translateY(0)}100%{opacity:.8}}
+.entry-veil-text{position:absolute;top:calc(50% + 146px);left:0;right:0;margin:0;font-size:13px;font-weight:600;letter-spacing:.16em;text-align:center;color:#d8f2ff;text-shadow:0 0 18px #69b5fd;animation:entry-caption 1.6s ease both}
+@keyframes entry-caption{0%,30%{opacity:0;transform:translateY(7px)}65%{opacity:1;transform:translateY(0)}100%{opacity:.8}}
 
-body.is-in-game{display:block;overflow:auto;background:radial-gradient(ellipse at 50% 0%,#133153 0%,#07162b 45%,#040916 100%)}
-.game-screen{position:relative;min-height:100vh;min-height:100dvh;z-index:2;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-.game-shell{max-width:720px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column}
+body.is-in-game{display:block;width:100%;height:100dvh;overflow:hidden;background:radial-gradient(ellipse at 50% 0%,#133153 0%,#07162b 45%,#040916 100%)}
+.game-screen{position:relative;width:100%;height:100dvh;min-height:0;overflow:hidden;z-index:2;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.game-shell{max-width:720px;width:100%;height:100%;min-height:0;margin:0 auto;display:flex;flex-direction:column}
 .game-top,.game-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:19px 23px}
 .game-top{border-bottom:1px solid #a2d7ff20}
 .game-mark{font-size:18px;font-weight:800;letter-spacing:.24em}
 .preview-label{font-size:11px;letter-spacing:.04em;color:#8eb2d3}
-.game-content{padding:24px 20px 40px;display:grid;gap:18px;flex:1;align-content:start}
+.game-content{min-height:0;overflow:hidden;padding:24px 20px 40px;display:grid;gap:18px;flex:1;align-content:start}
 .game-world-head{padding:9px 4px 5px}
 .game-world-head h1{font-weight:700;font-size:29px;margin:4px 0 9px;letter-spacing:-.03em}
 .game-eyebrow{font-size:11px;letter-spacing:.16em;color:#70b8e8;margin:0}
@@ -107,4 +90,37 @@ body.is-in-game{display:block;overflow:auto;background:radial-gradient(ellipse a
 .return-button{background:transparent;color:#cceaff;border:1px solid #84b4d84d;border-radius:8px;padding:10px 14px;font:inherit;font-size:12px;cursor:pointer}
 .return-button:focus-visible{outline:2px solid #a6e5ff;outline-offset:3px}
 @media(min-width:650px){.game-content{padding:36px 30px}}
-@media(prefers-reduced-motion:reduce){body.is-transitioning #start-screen .symbol-wrap,body.is-transitioning #start-screen .symbol-wrap:before,body.is-transitioning #start-screen .symbol-wrap:after,body.is-transitioning #start-screen .launch-panel,body.is-transitioning #start-screen .symbol .build-guides,body.is-transitioning #start-screen .symbol .build-complete,body.is-transitioning #start-screen .symbol .build-new,body.is-transitioning #start-screen .symbol .build-spark,body.is-transitioning #start-screen .symbol .build-part,body.is-transitioning #start-screen .symbol .build-joint,body.is-transitioning #start-screen .symbol .core-pulse,.entry-veil-text{animation:none!important}.entry-veil{transition:none!important}}
+@media(max-height:750px){
+ .game-top,.game-footer{padding:12px 18px}
+ .game-content{padding:10px 16px;gap:10px}
+ .game-world-head{padding:0 3px}
+ .game-world-head h1{font-size:23px;margin:2px 0 4px}
+ .game-panel,.game-panel--compact{min-height:0;padding:12px}
+ .world-placeholder{width:94px;height:94px;margin:4px auto}
+ .world-placeholder:before,.world-placeholder:after,.world-orbit{width:88px;height:88px}
+ .world-core{width:50px;height:50px}
+ .sample-row{margin-top:10px;padding-top:9px}
+}
+@media(max-height:580px){
+ .game-content{gap:6px;padding:6px 14px}
+ .game-panel{padding:8px}
+ .world-placeholder{width:68px;height:68px;margin:0 auto}
+ .world-placeholder:before,.world-placeholder:after,.world-orbit{width:64px;height:64px}
+ .world-core{width:38px;height:38px}
+ .game-world-head h1{font-size:20px}
+}
+@media(prefers-reduced-motion:reduce){
+ body.is-transitioning #start-screen .symbol-wrap,
+ body.is-transitioning #start-screen .symbol-wrap:before,
+ body.is-transitioning #start-screen .symbol-wrap:after,
+ body.is-transitioning #start-screen .launch-panel,
+ body.is-transitioning #start-screen .symbol .build-guides,
+ body.is-transitioning #start-screen .symbol .build-complete,
+ body.is-transitioning #start-screen .symbol .build-new,
+ body.is-transitioning #start-screen .symbol .build-spark,
+ body.is-transitioning #start-screen .symbol .build-part,
+ body.is-transitioning #start-screen .symbol .build-joint,
+ body.is-transitioning #start-screen .symbol .core-pulse,
+ .entry-veil-text{animation:none!important}
+ .entry-veil{transition:none!important}
+}
