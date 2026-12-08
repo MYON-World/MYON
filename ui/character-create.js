@@ -77,7 +77,9 @@ export function initCharacterCreation(onBack) {
     void writing.then(result => {
       world = result.state
       render()
-      completePanel.querySelector('h2').focus?.()
+      const heading = completePanel.querySelector('h2')
+      heading.setAttribute('tabindex', '-1')
+      heading.focus({ preventScroll: true })
       screen.scrollTop = 0
     }).catch(error => {
       showError(error instanceof Error ? error.message : '캐릭터를 저장하지 못했습니다. 다시 시도해 주세요.')
@@ -106,6 +108,7 @@ export function initCharacterCreation(onBack) {
       screen.scrollTop = 0
     },
     hide() { screen.hidden = true },
-    flush() { return writing },
+    // 저장 실패가 이미 화면에 표시된 경우에도 시작 화면으로 돌아갈 수 있다.
+    flush() { return writing.catch(() => {}) },
   }
 }
