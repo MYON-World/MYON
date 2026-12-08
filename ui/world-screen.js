@@ -1,6 +1,7 @@
 import { dispatchWorldAction } from '../core/world-state.js'
 import { GAME_TABS, hydrateWorldState } from '../core/world-model.js'
 import { WORLD_START } from '../data/world-start.js'
+import { MISSION_CATALOG } from '../data/mission-catalog.js'
 import { SAMPLE_CONTROLS } from '../data/sample-controls.js'
 
 // 최초 유저는 개발센터 신입이다. 가상의 샘플 도시나 임무는 실제 세이브에 포함하지 않는다.
@@ -29,13 +30,17 @@ export function initGameWorld() {
   const regionView = document.getElementById('game-region-view')
   const name = document.getElementById('game-region-name')
   const story = document.getElementById('game-region-story')
-  const badge = document.getElementById('data-mode')
-  const playground = document.querySelector('#game-region-view .game-region-playground')
   const content = document.getElementById('game-tab-content')
   const scroll = document.querySelector('#game-screen .game-content')
+  const regionError = document.createElement('p')
+  regionError.className = 'game-empty'
+  regionError.setAttribute('role', 'alert')
+  regionError.hidden = true
+  regionView.append(regionError)
   const tabs = [...document.querySelectorAll('[data-game-tab]')]
   let world = null
   let lastError = null
+  let expandedMissionId = null
   let pending = Promise.resolve()
 
   const node = (tag, className = '', label = '') => {
@@ -68,18 +73,13 @@ export function initGameWorld() {
     const place = WORLD_START.places[world.location.placeId]
     name.textContent = place?.name || '미확인 장소'
     story.textContent = place?.description || '아직 정보가 밝혀지지 않은 장소입니다.'
-    badge.textContent = world.player.role
-    playground.replaceChildren(
-      node('span', 'game-playground-mark', '◇'),
-      node('p', '', world.player.role + ' · ' + (place?.name || '미확인 장소')),
-      node('span', '', '소속 지역: ' + (world.location.regionId || '미발견')),
-      node('span', '', '발견한 장소 ' + world.discovery.places.length + '개 · 지역 ' + world.discovery.regions.length + '개'),
-    )
+    regionError.hidden = !lastError
+    regionError.textContent = lastError ? '저장 오류: ' + lastError.message : ''
+    content.replaceChildren()
     if (lastError) {
       const message = node('p', 'game-empty', '저장 오류: ' + lastError.message)
       message.setAttribute('role', 'alert')
-      if (tab === 'region') playground.append(message)
-      else content.replaceChildren(message)
+      if (tab !== 'region') content.append(message)
     }
     if (tab === 'region') return
     if (!lastError) content.replaceChildren()
@@ -88,17 +88,31 @@ export function initGameWorld() {
     else renderControls()
   }
   function renderMissions() {
-    content.append(sectionHead('진행 중인 임무', world.missions.active.length + '개'))
-    if (!world.missions.active.length) {
-      content.append(node('p', 'game-empty', '현재 배정된 임무가 없습니다. 개발센터의 첫 업무는 스토리 진행 중 공개됩니다.'))
+    const available = MISSION_CATALOG.filter(mission => mission.placeId === world.location.placeId)
+    if (!available.length) {
+      content.append(node('p', 'game-empty', '현재 임무가 없습니다.'))
       return
     }
     const list = node('div', 'game-sample-list')
-    for (const mission of world.missions.active) {
+    for (const mission of available) {
+      const finished = world.missions.completed.some(item => item.id === mission.id)
       const entry = node('div', 'game-mission-detail')
-      entry.append(node('p', 'game-detail-title', mission.title),
-        node('p', 'game-detail-text', mission.snapshot?.detail || '진행 중인 임무'),
-        node('p', 'game-small-note', '수락 당시 버전: ' + mission.ruleRevision.slice(0, 7)))
+      entry.append(node('p', 'game-detail-title', mission.title))
+      if (finished) {
+        entry.append(node('p', 'game-small-note', '완료'))
+      } else if (expandedMissionId === mission.id) {
+        entry.append(node('p', 'game-detail-text', mission.resultText))
+        entry.append(click('확인 완료', 'game-action', async () => {
+          await act({ type: 'mission/finish', id: mission.id })
+          expandedMissionId = null
+          draw()
+        }))
+      } else {
+        entry.append(click('확인하기', 'game-action', () => {
+          expandedMissionId = mission.id
+          draw()
+        }))
+      }
       list.append(entry)
     }
     content.append(list)

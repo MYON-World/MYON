@@ -58,3 +58,14 @@ test('미발견 지역으로 순간 이동하거나 임의 데이터 변경할 �
 test('잘못된 기존 세이브는 초기화로 덮어쓰지 않는다', () => {
   assert.throws(() => hydrateWorldState({ discovery: { places: 'broken' } }))
 })
+
+test('첫 임무는 개발센터에서만 가능하고 완료 ID만 저장된다', () => {
+  const base = createInitialWorldState()
+  const completed = reduceWorldState(base, { type: 'mission/finish', id: 'development-center-first-task' })
+  assert.deepEqual(Object.keys(completed.missions.completed[0]).sort(), ['completedAt', 'id'])
+  assert.equal(completed.missions.completed[0].id, 'development-center-first-task')
+  assert.equal(reduceWorldState(completed, { type: 'mission/finish', id: 'development-center-first-task' })
+    .missions.completed.length, 1)
+  assert.deepEqual(base.missions.completed, [])
+  assert.throws(() => reduceWorldState(base, { type: 'mission/finish', id: 'nonexistent' }))
+})

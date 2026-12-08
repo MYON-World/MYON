@@ -1,4 +1,5 @@
 import { WORLD_START } from '../data/world-start.js'
+import { MISSION_CATALOG } from '../data/mission-catalog.js'
 
 export const GAME_TABS = Object.freeze(['region', 'missions', 'transport', 'control'])
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -116,6 +117,15 @@ export function reduceWorldState(current, action) {
           !next.missions.completed.some(m => m.id === id)) {
         next.missions.active.push({ id, title, ruleRevision,
           snapshot: copy(action.snapshot || {}), acceptedAt: action.acceptedAt || new Date().toISOString() })
+      }
+      break
+    }
+    case 'mission/finish': {
+      const id = nonEmpty(action.id, '완료 임무 ID')
+      const mission = MISSION_CATALOG.find(item => item.id === id)
+      assert(mission && mission.placeId === next.location.placeId, '현재 장소에서 수행할 수 없는 임무입니다')
+      if (!next.missions.completed.some(item => item.id === id)) {
+        next.missions.completed.push({ id, completedAt: action.completedAt || new Date().toISOString() })
       }
       break
     }

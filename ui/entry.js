@@ -12,7 +12,6 @@ const updateRow = document.getElementById('update-row')
 const updateStatus = document.getElementById('update-status')
 const saveRow = document.getElementById('save-row')
 const saveStatus = document.getElementById('save-status')
-const dataMode = document.getElementById('data-mode')
 const gameUpdateNotice = document.getElementById('game-update-notice')
 const gameUpdateMessage = document.getElementById('game-update-message')
 const gameUpdateReminder = document.getElementById('game-update-reminder')
@@ -194,7 +193,6 @@ function showGame() {
   nextGameUpdateCheckAt = Date.now() + GAME_UPDATE_INTERVAL
   gameWorld.show()
   syncUpdateNotice()
-  dataMode.textContent = '신입'
   gameScreen.hidden = false
   startScreen.hidden = true
   document.body.classList.add('is-in-game')
