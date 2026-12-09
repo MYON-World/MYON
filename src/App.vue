@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
-import { stages, nextStage, loadStage, saveStage, availableWiki } from './story-progress.js'
+import { stages, nextStage, availableWiki, linkedMissions, acceptLinked, finishLinked } from './story-progress.js'
 import { isMobileDevice, enterMobileFullscreen } from './fullscreen.js'
 
 const appOpened = ref(false)
@@ -15,14 +15,16 @@ const menus = [
   { id: 'wiki', label: '위키' },
 ]
 const activeMenu = ref('current')
-function browserStorage() { try { return window.localStorage } catch { return null } }
-const storyStage = ref(loadStage(browserStorage()))
+const storyStage = ref(0)
+const linked = ref({ active: null, done: [] })
 const storyScene = computed(() => stages[storyStage.value])
-const saveFailed = ref(false)
-function advanceStory() {
-  storyStage.value = nextStage(storyStage.value)
-  saveFailed.value = !saveStage(browserStorage(), storyStage.value)
-}
+function advanceStory() { storyStage.value = nextStage(storyStage.value) }
+function acceptMission(id) { linked.value = acceptLinked(storyStage.value, linked.value, id) }
+function finishMission(id) { linked.value = finishLinked(linked.value, id) }
+const storyMessage = computed(() => storyStage.value !== 3 ? storyScene.value.message :
+  linked.value.active ? linkedMissions.find(m => m.id === linked.value.active).desc :
+  linked.value.done.length === linkedMissions.length ? '장터와 관련된 정보 확인을 모두 마쳤어.' :
+  '장터 안내를 수정했어. 이와 관련해서 더 확인할 수 있는 일들이 있어.')
 const missionTasks = ['상인에게 새로운 위치 확인', '장터 안내 수정']
 const wikiQuery = ref('')
 const wikiCategory = ref('전체')
@@ -90,11 +92,11 @@ onUnmounted(() => {
       <div class="rion-content">
         <div v-if="activeMenu === 'current'" class="menu-layout current-layout" aria-label="현재">
           <section class="layout-region information-region content-region" aria-label="정보 전달 영역">
-            <h2>정보 전달 영역</h2>
-            <div class="story-message" aria-live="polite"><strong>리온</strong><p>{{ storyScene.message }}</p></div>
+            
+            <div class="story-message" aria-live="polite"><strong>리온</strong><p>{{ storyMessage }}</p></div>
           </section>
           <section class="layout-region primary-region content-region" aria-label="현재 진행 영역">
-            <h2>현재 진행 영역</h2>
+            
             <div v-if="storyStage === 0" class="story-block"><h3>메인스토리 1 · 첫 응답</h3></div>
             <div v-else class="story-block">
               <div class="story-heading"><h3>장터 안내 수정</h3><span class="story-status">{{ storyStage === 3 ? '완료' : '진행 중' }}</span></div>
@@ -108,29 +110,36 @@ onUnmounted(() => {
             </div>
           </section>
           <section class="layout-region choice-region content-region" aria-label="선택 및 갈림길 영역">
-            <h2>선택 및 갈림길 영역</h2>
+            
             <button v-if="storyScene.action" class="story-action" type="button" @click="advanceStory">{{ storyScene.action }}</button>
-            <p v-else class="story-meta">현재 이야기 완료</p>
-            <p v-if="saveFailed" role="status" class="story-meta">진행 상태를 저장하지 못했습니다. 새로고침 시 초기화될 수 있습니다.</p>
+            <template v-else>
+              <div class="story-heading"><strong>연계 임무</strong><span class="story-meta">{{ linked.done.length }}/{{ linkedMissions.length }} 완료</span></div>
+              <div v-for="mission in linkedMissions" :key="mission.id" class="story-block linked-mission">
+                <div class="story-heading"><h3>{{ mission.title }}</h3><span v-if="linked.done.includes(mission.id)" class="story-status">완료</span></div>
+                <p class="story-meta">동네 장터 · 정보</p>
+                <template v-if="linked.active === mission.id"><p>{{ mission.desc }}</p><button class="story-action" type="button" @click="finishMission(mission.id)">확인 완료</button></template>
+                <button v-else-if="!linked.done.includes(mission.id)" class="story-action" type="button" :disabled="linked.active !== null" @click="acceptMission(mission.id)">임무 수락</button>
+              </div>
+            </template>
           </section>
         </div>
         <div v-else-if="activeMenu === 'rion'" class="menu-layout user-rion-layout" aria-label="리온">
           <h1>리온</h1>
-          <section class="layout-region information-region" aria-label="유저 리온 상태"><h2>유저 리온 상태</h2></section>
-          <section class="layout-region primary-region" aria-label="보유 리온 및 단계별 상태"><h2>보유 리온 및 단계별 상태</h2></section>
-          <section class="layout-region detail-region" aria-label="상세 정보 및 위키 연결"><h2>상세 정보 · 위키 연결</h2></section>
+          <section class="layout-region information-region content-region" aria-label="유저 리온 상태"><div class="story-block"><h3>유저 리온</h3><p class="story-meta">연결 완료</p></div></section>
+          
+          
         </div>
         <div v-else class="menu-layout wiki-layout" aria-label="위키">
           <h1>마이온 위키</h1>
           <section class="layout-region search-region content-region" aria-label="검색 영역">
-            <h2>검색 영역</h2><input v-model="wikiQuery" type="search" class="wiki-search" placeholder="정보 검색" aria-label="위키 정보 검색" />
+            <input v-model="wikiQuery" type="search" class="wiki-search" placeholder="정보 검색" aria-label="위키 정보 검색" />
           </section>
           <section class="layout-region category-region content-region" aria-label="분류 및 탐색 영역">
-            <h2>분류 및 탐색 영역</h2>
+            
             <div class="wiki-categories"><button v-for="category in wikiCategories" :key="category" type="button" class="wiki-category" :class="{ 'is-selected': wikiCategory === category }" :aria-pressed="wikiCategory === category" @click="chooseWikiCategory(category)">{{ category }}</button></div>
           </section>
           <section class="layout-region primary-region content-region" aria-label="정보 열람 영역">
-            <h2>정보 열람 영역</h2>
+            
             <div class="wiki-list">
               <button v-for="entry in visibleWiki" :key="entry.id" type="button" class="wiki-entry" :aria-expanded="selectedWiki?.id === entry.id" @click="wikiSelected = wikiSelected === entry.id ? '' : entry.id">
                 <span>{{ entry.title }}</span><small>{{ entry.category }}</small>

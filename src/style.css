@@ -162,3 +162,6 @@ button:focus-visible { outline: 2px solid #adf7ed; outline-offset: 8px; }
 .wiki-list { display: grid; gap: 6px; }
 .wiki-entry { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .wiki-entry small { color: #b7c9d6; }
+
+.linked-mission { display: grid; gap: 10px; }
+.story-action:disabled { opacity: .45; cursor: default; }

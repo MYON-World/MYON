@@ -1,5 +1,4 @@
-// Main story 1: progression is monotonic and saved locally per browser.
-export const SAVE_KEY = 'myon.story.v1'
+// Temporary in-memory story preview.
 export const stages = [
   { message: '안녕, 나는 리온이야. 오늘 장터가 옮겨졌다는데, 안내에는 아직 옛 장소가 나와. 나랑 같이 확인해 볼래?', action: '좋아, 어디로 옮겼는지 알아보자' },
   { message: '상인에게 장터가 어디로 옮겨졌는지 확인해 보자.', action: '상인에게 위치 확인' },
@@ -12,16 +11,6 @@ export function normalizeStage(value) {
 export function nextStage(stage) {
   return Math.min(normalizeStage(stage) + 1, stages.length - 1)
 }
-export function loadStage(storage) {
-  try {
-    const raw = storage.getItem(SAVE_KEY)
-    return raw === null ? 0 : normalizeStage(JSON.parse(raw))
-  } catch { return 0 }
-}
-export function saveStage(storage, stage) {
-  try { storage.setItem(SAVE_KEY, JSON.stringify(normalizeStage(stage))); return true }
-  catch { return false }
-}
 export const wikiEntries = [
   { id: 'myon', category: '세계관', title: '마이온', unlock: 0, text: '주민들의 일상이 이어지는 행성.' },
   { id: 'rion', category: '리온', title: '리온', unlock: 0, text: '마이온에 등장한 인공지능. 유저와 함께 생활 속 정보를 확인한다.' },
@@ -33,4 +22,18 @@ export function availableWiki(stage) {
   return wikiEntries.filter(entry => entry.unlock <= current).map(entry => ({
     ...entry, text: current === 3 && entry.completedText ? entry.completedText : entry.text
   }))
+}
+
+export const linkedMissions = [
+  { id: 'sign', title: '기존 장터 안내판 확인', desc: '이전 장소에 남아 있는 안내를 확인한다.' },
+  { id: 'shops', title: '주변 상점 정보 확인', desc: '장터 이전에 따라 달라진 정보를 확인한다.' },
+  { id: 'residents', title: '주민에게 새 장터 안내', desc: '확인된 장터 위치를 주민에게 전달한다.' }
+]
+export function acceptLinked(stage, state, id) {
+  if (stage !== 3 || state.active !== null || state.done.includes(id) || !linkedMissions.some(m => m.id === id)) return state
+  return { ...state, active: id }
+}
+export function finishLinked(state, id) {
+  if (state.active !== id || !linkedMissions.some(m => m.id === id) || state.done.includes(id)) return state
+  return { active: null, done: [...state.done, id] }
 }

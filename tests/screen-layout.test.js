@@ -18,7 +18,7 @@ test('메뉴별 콘텐츠는 하나의 중앙 영역에서 전환한다', () => 
   assert.ok(content.includes("v-if=\"activeMenu === 'current'\""))
   assert.ok(content.includes("v-else-if=\"activeMenu === 'rion'\""))
   assert.ok(content.includes('v-else class="menu-layout wiki-layout"'))
-  for (const region of ['정보 전달 영역','현재 진행 영역','선택 및 갈림길 영역','유저 리온 상태','보유 리온 및 단계별 상태','상세 정보 · 위키 연결','검색 영역','분류 및 탐색 영역','정보 열람 영역']) {
+  for (const region of ['정보 전달 영역','현재 진행 영역','선택 및 갈림길 영역','유저 리온 상태','검색 영역','분류 및 탐색 영역','정보 열람 영역']) {
     assert.ok(content.includes(region))
   }
 })
@@ -30,3 +30,5 @@ test('상단과 하단은 중앙 스크롤 영역 바깥에 배치한다', () =>
   assert.match(css, /\.rion-content\s*\{[^}]*overflow: auto/)
   assert.ok(css.includes('grid-template-columns: repeat(3, minmax(0, 1fr))'))
 })
+
+test('sample region headings are not visible', () => { assert.doesNotMatch(app, /<h2>[^<]*영역<\/h2>/) })
