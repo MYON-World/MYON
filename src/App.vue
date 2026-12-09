@@ -2,6 +2,7 @@
 import { computed, onUnmounted, ref } from 'vue'
 import MyonLogo from './components/MyonLogo.vue'
 import StandardClock from './components/StandardClock.vue'
+import FeatureLab from './components/FeatureLab.vue'
 import { roadmap, changes } from './content.js'
 import { initialNavigation, navigate } from './navigation.js'
 import { TRAFFIC0_DURATION, initialTraffic0, departTraffic0, tickTraffic0 } from './traffic0.js'
@@ -90,6 +91,7 @@ onUnmounted(stopTrafficTimer)
           <button type="button" class="primary-button" @click="move('visit-traffic')">체험하기</button>
         </article>
       </div>
+      <FeatureLab />
     </section>
 
     <section v-else-if="navigation.region === 'traffic'" class="traffic-area" aria-labelledby="traffic-heading">
