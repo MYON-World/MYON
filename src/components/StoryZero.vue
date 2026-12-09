@@ -79,7 +79,6 @@ onUnmounted(stopTimer)
 
             <template v-else-if="scene === 'scan-first' || scene === 'scan-retry'">
               <div v-if="scene === 'scan-retry'" class="retry-dialogue">
-                <div class="chat-bubble chat-user"><span>유저</span><p>해볼수 있는게 없어?</p></div>
                 <div class="chat-bubble chat-rion"><span>리온</span><p>다시 찾아볼께요</p></div>
               </div>
               <div class="scan-info">
@@ -117,7 +116,6 @@ onUnmounted(stopTimer)
 
             <template v-else-if="scene === 'apology'">
               <div class="dialogue-stack">
-                <div class="chat-bubble chat-user"><span>유저</span><p>???? 너가 모르면 어쩌라고????</p></div>
                 <div class="chat-bubble chat-rion"><span>리온</span><p>........죄송합니다</p></div>
               </div>
               <div class="action-row">

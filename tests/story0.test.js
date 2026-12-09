@@ -90,3 +90,13 @@ test('장면 순서 표시와 부가설명 없이 필요한 대화와 결과만 
   assert.match(story, /분석 결과 · 도시 분야/)
   assert.match(story, /알 수 없음/)
 })
+
+test('장면이 바뀌면 이전 유저 대사는 반복 표시하지 않는다', () => {
+  const apologyScene = story.split('<template v-else-if="scene === \'apology\'">')[1].split('<template v-else-if="scene === \'city\'">')[0]
+  const scanningScene = story.split('<template v-else-if="scene === \'scan-first\' || scene === \'scan-retry\'">')[1].split('<template v-else-if="scene === \'unknown\'">')[0]
+  assert.match(apologyScene, /죄송합니다/)
+  assert.doesNotMatch(apologyScene, /chat-user|너가 모르면 어쩌라고/)
+  assert.match(scanningScene, /다시 찾아볼께요/)
+  assert.doesNotMatch(scanningScene, /chat-user|해볼수 있는게 없어/)
+  assert.match(story, /<Transition name="scene" mode="out-in">/)
+})
