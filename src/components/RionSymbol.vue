@@ -1,5 +1,5 @@
 <script setup>
-import rionIcon from '../assets/rion-icon.webp'
+const rionIcon = `${import.meta.env.BASE_URL}icons/rion.svg`
 </script>
 
 <template>

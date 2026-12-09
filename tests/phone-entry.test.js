@@ -18,7 +18,7 @@ test('시작 화면은 리온 버튼 하나만 정중앙에 표시한다', () =>
     assert.ok(!css.includes(name))
   }
   assert.ok(css.includes('place-items: center'))
-  assert.ok(symbol.includes('../assets/rion-icon.webp'))
+  assert.ok(symbol.includes('icons/rion.svg'))
   assert.ok(css.includes('.rion-home { background: #000; }'))
 })
 test('앱 진입과 홈 복귀 및 접근성을 유지한다', () => {
@@ -60,7 +60,24 @@ test('앱 실행 후 상단에는 동일한 리온 심볼이 나타난다', asyn
   const header = app.split('<header class="rion-header">')[1].split('</header>')[0]
   assert.ok(header.includes('<RionSymbol />'))
   assert.ok(header.includes('>리온<'))
-  const image = await readFile(new URL('../src/assets/rion-icon.webp', import.meta.url))
-  assert.equal(image.toString('ascii', 0, 4), 'RIFF')
-  assert.equal(image.toString('ascii', 8, 12), 'WEBP')
+  const image = await readFile(new URL('../public/icons/rion.svg', import.meta.url), 'utf8')
+  assert.ok(image.includes('viewBox="0 0 192 192"'))
+  assert.ok(!image.includes('<rect'))
+  assert.ok(!image.includes('<image'))
+})
+
+
+test('파비콘 및 홈 화면 아이콘이 동일한 리온 디자인으로 연결된다', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8')
+  const manifest = JSON.parse(await readFile(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'))
+  for (const name of ['icons/rion.svg','icons/rion-32.png','icons/rion-180.png','manifest.webmanifest']) assert.ok(html.includes(name))
+  assert.equal(manifest.start_url, './')
+  assert.equal(manifest.scope, './')
+  for (const [size, file] of [[32,'rion-32.png'],[180,'rion-180.png'],[192,'rion-192.png'],[512,'rion-512.png']]) {
+    const png = await readFile(new URL('../public/icons/' + file, import.meta.url))
+    assert.equal(png.subarray(0,8).toString('hex'), '89504e470d0a1a0a')
+    assert.equal(png.readUInt32BE(16), size)
+    assert.equal(png.readUInt32BE(20), size)
+    if(size >= 192) assert.ok(manifest.icons.some(icon => icon.src === 'icons/' + file && icon.sizes === size+'x'+size))
+  }
 })

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" fill="none">
+  <defs>
+    <linearGradient id="metal" gradientUnits="userSpaceOnUse" x1="-35" y1="-76" x2="35" y2="52">
+      <stop offset="0" stop-color="rgb(234,255,255)"/>
+      <stop offset="0.28" stop-color="rgb(182,224,231)"/>
+      <stop offset="0.52" stop-color="rgb(40,112,130)"/>
+      <stop offset="0.75" stop-color="rgb(227,255,250)"/>
+      <stop offset="1" stop-color="rgb(31,174,174)"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#43fff0" stop-opacity=".85"/>
+      <stop offset=".35" stop-color="#00d6da" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#00bfc8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="96" cy="96" r="43" fill="url(#glow)"/>
+  <g transform="translate(96 96)" stroke="url(#metal)" stroke-width="9">
+    <ellipse cx="0" cy="-13" rx="29" ry="58"/>
+    <ellipse cx="0" cy="-13" rx="29" ry="58" transform="rotate(120)"/>
+    <ellipse cx="0" cy="-13" rx="29" ry="58" transform="rotate(240)"/>
+  </g>
+  <circle cx="96" cy="96" r="22" stroke="#46eddf" stroke-opacity=".45" stroke-width="1.4"/>
+  <path d="M96 72 100 92 120 96 100 100 96 120 92 100 72 96 92 92Z" fill="#65fff4"/>
+  <path d="M96 84 98.5 93.5 108 96 98.5 98.5 96 108 93.5 98.5 84 96 93.5 93.5Z" fill="#f3ffff"/>
+</svg>
