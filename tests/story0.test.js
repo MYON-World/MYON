@@ -43,3 +43,28 @@ test('유저 버튼 클릭으로 분석이 시작되고 4단계 연출 후 종�
   assert.match(story, /prefers-reduced-motion/)
   assert.doesNotMatch(story, /localStorage/)
 })
+
+test('첫 분석 결과를 알 수 없음으로 표시하고 유저 선택에 따라 대화가 진행된다', () => {
+  assert.match(story, /firstResultReady = ref\(false\)/)
+  assert.match(story, /if \(!retrying\.value\) firstResultReady\.value = true/)
+  assert.match(story, /분석 결과/)
+  assert.match(story, /알 수 없음/)
+  assert.match(story, /\?\?\?\? 너가 모르면 어쩌라고\?\?\?\?/)
+  assert.match(story, /\.\.\.\.\.\.\.\.죄송합니다/)
+  assert.match(story, /해볼수 있는게 없어\?/)
+  assert.match(story, /다시 찾아볼께요/)
+  assert.match(story, /@click="respondToUnknown"/)
+  assert.match(story, /@click="retryAnalysis"/)
+  assert.match(story, /v-if="responseStep === 0"/)
+  assert.match(story, /v-if="responseStep === 1"/)
+})
+
+test('재분석은 최초 스캔을 다시 실행하고 새 결과를 임의 생성하지 않는다', () => {
+  assert.match(story, /function retryAnalysis\(\)/)
+  assert.match(story, /retrying\.value = true/)
+  assert.match(story, /runScan\(\)/)
+  assert.match(story, /elapsed\.value = 0/)
+  assert.match(story, /:key="retrying \? 'retry' : 'first'"/)
+  assert.match(story, /story-zero\.is-retrying \.analysis-panel/)
+  assert.doesNotMatch(story, /분석 결과는 아직 공개되지 않았습니다/)
+})

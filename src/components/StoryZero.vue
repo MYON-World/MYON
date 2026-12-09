@@ -13,19 +13,41 @@ const totalDuration = steps.length * STEP_MS
 const started = ref(false)
 const elapsed = ref(0)
 const finished = computed(() => started.value && elapsed.value >= totalDuration)
+const retrying = ref(false)
+const firstResultReady = ref(false)
+const responseStep = ref(0)
 const progress = computed(() => Math.min(100, Math.floor((elapsed.value / totalDuration) * 100)))
 const activeIndex = computed(() => Math.min(steps.length - 1, Math.floor(elapsed.value / STEP_MS)))
-const statusText = computed(() => finished.value ? '1차 분석을 마쳤어요.' : steps[activeIndex.value].detail)
+const statusText = computed(() => finished.value
+  ? (retrying.value ? '재분석을 마쳤어요.' : '1차 분석을 마쳤어요.')
+  : steps[activeIndex.value].detail)
 let timer = null
 
-function startAnalysis() {
-  if (started.value) return
-  started.value = true
+function runScan() {
+  stopTimer()
   elapsed.value = 0
   timer = setInterval(() => {
     elapsed.value = Math.min(totalDuration, elapsed.value + TICK_MS)
-    if (elapsed.value >= totalDuration) stopTimer()
+    if (elapsed.value >= totalDuration) {
+      stopTimer()
+      if (!retrying.value) firstResultReady.value = true
+    }
   }, TICK_MS)
+}
+function startAnalysis() {
+  if (started.value) return
+  started.value = true
+  runScan()
+}
+function respondToUnknown() {
+  if (!firstResultReady.value || responseStep.value !== 0) return
+  responseStep.value = 1
+}
+function retryAnalysis() {
+  if (!firstResultReady.value || responseStep.value !== 1) return
+  responseStep.value = 2
+  retrying.value = true
+  runScan()
 }
 function stopTimer() {
   if (timer !== null) {
@@ -37,7 +59,7 @@ onUnmounted(stopTimer)
 </script>
 
 <template>
-  <section class="story-zero" aria-label="스토리 0">
+  <section class="story-zero" :class="{ 'is-retrying': retrying }" aria-label="스토리 0">
     <div class="story-message">
       <div class="speaker-mark" aria-hidden="true">R</div>
       <div class="story-copy">
@@ -53,7 +75,7 @@ onUnmounted(stopTimer)
       </div>
     </div>
 
-    <div v-if="started" class="analysis-panel" :class="{ 'is-finished': finished }" aria-label="리온의 분석 진행 상황">
+    <div v-if="started" :key="retrying ? 'retry' : 'first'" class="analysis-panel" :class="{ 'is-finished': finished }" aria-label="리온의 분석 진행 상황">
       <div class="analysis-top">
         <span class="analysis-caption">{{ finished ? 'ANALYSIS COMPLETE' : 'ANALYZING · RION' }}</span>
         <span class="analysis-percent">{{ progress }}%</span>
@@ -79,13 +101,48 @@ onUnmounted(stopTimer)
           {{ step.name }}
         </li>
       </ol>
-      <p v-if="finished" class="analysis-ending">분석 결과는 아직 공개되지 않았습니다.</p>
+    </div>
+
+    <div v-if="firstResultReady" class="story-followup" aria-label="스토리 0 대화">
+      <div class="analysis-result" role="status">
+        <span>분석 결과</span>
+        <strong>알 수 없음</strong>
+      </div>
+
+      <button v-if="responseStep === 0" class="user-response" type="button" @click="respondToUnknown">
+        ???? 너가 모르면 어쩌라고????
+      </button>
+      <template v-else>
+        <div class="chat-turn user-turn">
+          <span class="chat-speaker">유저</span>
+          <p>???? 너가 모르면 어쩌라고????</p>
+        </div>
+        <div class="chat-turn rion-turn">
+          <span class="chat-speaker">리온</span>
+          <p>........죄송합니다</p>
+        </div>
+        <button v-if="responseStep === 1" class="user-response" type="button" @click="retryAnalysis">
+          해볼수 있는게 없어?
+        </button>
+        <template v-else>
+          <div class="chat-turn user-turn">
+            <span class="chat-speaker">유저</span>
+            <p>해볼수 있는게 없어?</p>
+          </div>
+          <div class="chat-turn rion-turn">
+            <span class="chat-speaker">리온</span>
+            <p>다시 찾아볼께요</p>
+          </div>
+        </template>
+      </template>
     </div>
   </section>
 </template>
 
 <style scoped>
 .story-zero {
+  display: flex;
+  flex-direction: column;
   margin-top: 18px;
   border: 1px solid rgba(112, 210, 213, .3);
   border-radius: 16px;
@@ -194,7 +251,48 @@ onUnmounted(stopTimer)
 .analysis-steps .step-active { color: #dcfefa; }
 .analysis-steps .step-done { color: #85dacf; }
 .step-indicator { width: 15px; flex: 0 0 15px; font-weight: 800; }
-.analysis-ending { margin: 19px 0 0; padding-top: 13px; border-top: 1px solid rgba(102, 195, 200, .15); text-align: center; color: #9eb9c7; font-size: 12px; }
+.story-message { order: 0; }
+.analysis-panel { order: 1; }
+.story-followup { order: 2; margin: 0 21px 21px; display: grid; gap: 12px; animation: panel-in .3s ease both; }
+.story-zero.is-retrying .analysis-panel { order: 3; }
+.analysis-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 15px 18px;
+  border: 1px solid rgba(135, 196, 208, .28);
+  border-radius: 10px;
+  background: rgba(9, 27, 43, .75);
+  color: #9db9ca;
+  font-size: 12px;
+}
+.analysis-result strong { color: #f3d5b1; font-size: 15px; font-weight: 800; }
+.user-response {
+  justify-self: end;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 12px 17px;
+  border: 1px solid #9be5de;
+  border-radius: 12px 12px 3px 12px;
+  background: linear-gradient(125deg, #87ece3, #5fcbd3);
+  color: #092936;
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.5;
+  text-align: left;
+  word-break: keep-all;
+  cursor: pointer;
+  transition: filter .2s ease, transform .2s ease;
+}
+.user-response:hover { filter: brightness(1.1); transform: translateY(-1px); }
+.chat-turn { width: fit-content; max-width: min(92%, 600px); padding: 13px 17px; border-radius: 12px; animation: panel-in .25s ease both; }
+.chat-speaker { display: block; margin-bottom: 5px; font-size: 11px; font-weight: 800; }
+.chat-turn p { margin: 0; font-size: 13px; line-height: 1.75; color: #e6f5fa; word-break: keep-all; overflow-wrap: anywhere; }
+.user-turn { justify-self: end; border: 1px solid rgba(124, 226, 212, .31); border-bottom-right-radius: 3px; background: rgba(26, 96, 104, .55); }
+.user-turn .chat-speaker { color: #b2f9ed; }
+.rion-turn { justify-self: start; border: 1px solid rgba(107, 157, 186, .32); border-bottom-left-radius: 3px; background: rgba(13, 38, 57, .94); }
+.rion-turn .chat-speaker { color: #8bbfd1; }
 @keyframes panel-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes orbit { to { transform: rotate(360deg); } }
 @keyframes breathe { 0%, 100% { box-shadow: 0 0 18px rgba(82, 219, 209, .1); } 50% { box-shadow: 0 0 40px rgba(82, 219, 209, .3); } }
@@ -206,6 +304,8 @@ onUnmounted(stopTimer)
   .story-copy p { font-size: 13px; }
   .analysis-button { width: 100%; min-height: 45px; margin-top: 18px; }
   .analysis-panel { margin: 0 10px 10px; padding: 16px 13px 20px; }
+  .story-followup { margin: 0 10px 10px; }
+  .user-response { width: 100%; }
   .analysis-scene { height: 175px; }
   .analysis-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 14px; }
 }
