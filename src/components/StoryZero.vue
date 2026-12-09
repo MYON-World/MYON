@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 
 const STEP_MS = 2300
 const TICK_MS = 100
@@ -9,6 +9,13 @@ const steps = Object.freeze([
   { name: '동작 상태 탐색', detail: '반응이 있는 영역을 살펴보고 있어요.' },
   { name: '상태 비교', detail: '서로 다른 신호를 비교하고 있어요.' }
 ])
+// 재분석에서 감지되는 도시 분야. 탐색 결과만 표시하며 해금/선택은 아직 구현하지 않는다.
+const citySectors = Object.freeze([
+  '도시계획', '주거', '상업', '산업',
+  '교통', '물류', '에너지', '수도',
+  '통신', '교육', '의료', '행정',
+  '환경', '안전', '문화', '복지'
+])
 const totalDuration = steps.length * STEP_MS
 const started = ref(false)
 const elapsed = ref(0)
@@ -16,6 +23,10 @@ const finished = computed(() => started.value && elapsed.value >= totalDuration)
 const retrying = ref(false)
 const firstResultReady = ref(false)
 const responseStep = ref(0)
+const analysisPanelEl = ref(null)
+const firstChoiceEl = ref(null)
+const secondChoiceEl = ref(null)
+const cityResultEl = ref(null)
 const progress = computed(() => Math.min(100, Math.floor((elapsed.value / totalDuration) * 100)))
 const activeIndex = computed(() => Math.min(steps.length - 1, Math.floor(elapsed.value / STEP_MS)))
 const statusText = computed(() => finished.value
@@ -55,6 +66,27 @@ function stopTimer() {
     timer = null
   }
 }
+// 버튼을 누르거나 분석이 끝나면 새로 등장한 내용까지 자연스럽게 스크롤한다.
+watch([started, firstResultReady, responseStep, retrying, finished], async () => {
+  await nextTick()
+  const target = retrying.value && finished.value
+    ? cityResultEl.value
+    : retrying.value
+      ? analysisPanelEl.value
+      : responseStep.value === 1
+        ? secondChoiceEl.value
+        : firstResultReady.value
+          ? firstChoiceEl.value
+          : started.value
+            ? analysisPanelEl.value
+            : null
+  if (!target) return
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  target.scrollIntoView({
+    behavior: reducedMotion ? 'instant' : 'smooth',
+    block: retrying.value && finished.value ? 'start' : 'end'
+  })
+}, { flush: 'post' })
 onUnmounted(stopTimer)
 </script>
 
@@ -75,7 +107,7 @@ onUnmounted(stopTimer)
       </div>
     </div>
 
-    <div v-if="started" :key="retrying ? 'retry' : 'first'" class="analysis-panel" :class="{ 'is-finished': finished }" aria-label="리온의 분석 진행 상황">
+    <div v-if="started" ref="analysisPanelEl" :key="retrying ? 'retry' : 'first'" class="analysis-panel" :class="{ 'is-finished': finished }" aria-label="리온의 분석 진행 상황">
       <div class="analysis-top">
         <span class="analysis-caption">{{ finished ? 'ANALYSIS COMPLETE' : 'ANALYZING · RION' }}</span>
         <span class="analysis-percent">{{ progress }}%</span>
@@ -109,7 +141,7 @@ onUnmounted(stopTimer)
         <strong>알 수 없음</strong>
       </div>
 
-      <button v-if="responseStep === 0" class="user-response" type="button" @click="respondToUnknown">
+      <button v-if="responseStep === 0" ref="firstChoiceEl" class="user-response" type="button" @click="respondToUnknown">
         ???? 너가 모르면 어쩌라고????
       </button>
       <template v-else>
@@ -121,7 +153,7 @@ onUnmounted(stopTimer)
           <span class="chat-speaker">리온</span>
           <p>........죄송합니다</p>
         </div>
-        <button v-if="responseStep === 1" class="user-response" type="button" @click="retryAnalysis">
+        <button v-if="responseStep === 1" ref="secondChoiceEl" class="user-response" type="button" @click="retryAnalysis">
           해볼수 있는게 없어?
         </button>
         <template v-else>
@@ -136,6 +168,20 @@ onUnmounted(stopTimer)
         </template>
       </template>
     </div>
+
+    <section v-if="retrying && finished" ref="cityResultEl" class="city-result" aria-labelledby="city-result-title">
+      <div class="city-result-heading">
+        <span class="city-result-tag">SECOND SCAN / DISCOVERY</span>
+        <h2 id="city-result-title">분석 결과 · 도시 분야</h2>
+        <p>도시와 관련된 분야가 감지되었습니다.</p>
+      </div>
+      <ul class="city-sector-grid" aria-label="감지된 도시 분야">
+        <li v-for="(sector, index) in citySectors" :key="sector" :style="{ '--reveal-index': index }">
+          <span class="sector-index">{{ String(index + 1).padStart(2, '0') }}</span>
+          <span class="sector-name">{{ sector }}</span>
+        </li>
+      </ul>
+    </section>
   </section>
 </template>
 
@@ -255,6 +301,7 @@ onUnmounted(stopTimer)
 .analysis-panel { order: 1; }
 .story-followup { order: 2; margin: 0 21px 21px; display: grid; gap: 12px; animation: panel-in .3s ease both; }
 .story-zero.is-retrying .analysis-panel { order: 3; }
+.city-result { order: 4; }
 .analysis-result {
   display: flex;
   align-items: center;
@@ -293,6 +340,61 @@ onUnmounted(stopTimer)
 .user-turn .chat-speaker { color: #b2f9ed; }
 .rion-turn { justify-self: start; border: 1px solid rgba(107, 157, 186, .32); border-bottom-left-radius: 3px; background: rgba(13, 38, 57, .94); }
 .rion-turn .chat-speaker { color: #8bbfd1; }
+
+.city-result {
+  margin: 0 21px 24px;
+  padding: 24px;
+  border: 1px solid rgba(108, 222, 200, .42);
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(10, 48, 55, .94), rgba(6, 22, 38, .96));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .04), 0 10px 30px rgba(0, 10, 22, .18);
+  scroll-margin-top: 20px;
+  animation: panel-in .35s ease both;
+}
+.city-result-tag {
+  color: #8ee0d6;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .13em;
+}
+.city-result-heading h2 {
+  margin: 8px 0 6px;
+  font-size: clamp(19px, 3vw, 24px);
+  color: #ecfffb;
+}
+.city-result-heading p {
+  margin: 0 0 20px;
+  color: #abc8d1;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.city-sector-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.city-sector-grid li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 53px;
+  padding: 12px;
+  border: 1px solid rgba(103, 206, 196, .18);
+  border-radius: 9px;
+  background: rgba(45, 112, 117, .13);
+  animation: sector-reveal .36s both;
+  animation-delay: calc(var(--reveal-index) * 45ms);
+}
+.sector-index { color: #67b6b4; font-size: 10px; font-weight: 800; }
+.sector-name { color: #e0f7f4; font-size: 13px; font-weight: 700; word-break: keep-all; }
+@keyframes sector-reveal {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 @keyframes panel-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes orbit { to { transform: rotate(360deg); } }
 @keyframes breathe { 0%, 100% { box-shadow: 0 0 18px rgba(82, 219, 209, .1); } 50% { box-shadow: 0 0 40px rgba(82, 219, 209, .3); } }
@@ -305,12 +407,15 @@ onUnmounted(stopTimer)
   .analysis-button { width: 100%; min-height: 45px; margin-top: 18px; }
   .analysis-panel { margin: 0 10px 10px; padding: 16px 13px 20px; }
   .story-followup { margin: 0 10px 10px; }
+  .city-result { margin: 0 10px 12px; padding: 18px 13px; }
+  .city-sector-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .city-sector-grid li { min-height: 46px; padding: 10px; }
   .user-response { width: 100%; }
   .analysis-scene { height: 175px; }
   .analysis-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .scan-ring, .scan-core, .scan-sweep, .analysis-panel { animation: none; }
+  .scan-ring, .scan-core, .scan-sweep, .analysis-panel, .city-result, .city-sector-grid li { animation: none; }
   .analysis-fill { transition: none; }
 }
 </style>

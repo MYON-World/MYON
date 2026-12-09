@@ -59,7 +59,7 @@ test('첫 분석 결과를 알 수 없음으로 표시하고 유저 선택에 �
   assert.match(story, /v-if="responseStep === 1"/)
 })
 
-test('재분석은 최초 스캔을 다시 실행하고 새 결과를 임의 생성하지 않는다', () => {
+test('재분석은 최초 스캔을 재실행하고 도시 분야 결과를 표시한다', () => {
   assert.match(story, /function retryAnalysis\(\)/)
   assert.match(story, /retrying\.value = true/)
   assert.match(story, /runScan\(\)/)
@@ -67,4 +67,27 @@ test('재분석은 최초 스캔을 다시 실행하고 새 결과를 임의 생
   assert.match(story, /:key="retrying \? 'retry' : 'first'"/)
   assert.match(story, /story-zero\.is-retrying \.analysis-panel/)
   assert.doesNotMatch(story, /분석 결과는 아직 공개되지 않았습니다/)
+})
+
+test('대화 및 분석 진행에 맞춰 현재 시점으로 스크롤한다', () => {
+  assert.match(story, /watch\(\[started, firstResultReady, responseStep, retrying, finished\]/)
+  assert.match(story, /nextTick\(\)/)
+  assert.match(story, /scrollIntoView\(/)
+  assert.match(story, /ref="firstChoiceEl"/)
+  assert.match(story, /ref="secondChoiceEl"/)
+  assert.match(story, /ref="analysisPanelEl"/)
+  assert.match(story, /ref="cityResultEl"/)
+  assert.match(story, /prefers-reduced-motion: reduce/)
+})
+
+test('두 번째 분석 완료 시 도시 분야가 나열되고 첫 분석의 알 수 없음은 유지된다', () => {
+  const sectorList = story.match(/const citySectors = Object\.freeze\(\[([\s\S]*?)\]\)/)?.[1]
+  assert.ok(sectorList)
+  for (const name of ['주거', '상업', '산업', '교통', '에너지', '환경', '교육', '의료', '행정']) {
+    assert.match(sectorList, new RegExp(name))
+  }
+  assert.match(story, /v-if="retrying && finished"/)
+  assert.match(story, /v-for="\(sector, index\) in citySectors"/)
+  assert.match(story, /알 수 없음/)
+  assert.match(story, /city-sector-grid/)
 })
