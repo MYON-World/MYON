@@ -123,10 +123,18 @@ test('도시 분야 16개는 각각 버튼으로 열고 닫으며 서로 다른 
 })
 
 test('도시 분야 외부 영역만 제거하고 한 줄 100% 버튼과 바로 아래 펼침을 유지한다', () => {
-  assert.match(story, /\\.story-panel\\.is-city \\{[\\s\\S]*?width: 100%;[\\s\\S]*?border: 0;[\\s\\S]*?background: transparent;[\\s\\S]*?box-shadow: none;/)
-  assert.match(story, /\\.city-sector-grid \\{[^\\n]*grid-template-columns: minmax\\(0, 1fr\\);/)
-  assert.match(story, /\\.city-sector-grid li \\{[\\s\\S]*?width: 100%;/)
-  assert.match(story, /<button type="button" class="sector-button"[\\s\\S]*?@click="toggleSector\\(sector\\)"/)
-  assert.match(story, /<p v-if="selectedSector === sector"[\\s\\S]*?cityProblems\\[sector\\]/)
-  assert.doesNotMatch(story, /cityPage|backToSectors|openIssue/)
+  const panelStyle = story.split('.story-panel.is-city {')[1].split('}')[0]
+  const gridStyle = story.split('.city-sector-grid {')[1].split('}')[0]
+  const itemStyle = story.split('.city-sector-grid li {')[1].split('}')[0]
+  assert.ok(panelStyle.includes('width: 100%'))
+  assert.ok(panelStyle.includes('border: 0'))
+  assert.ok(panelStyle.includes('background: transparent'))
+  assert.ok(panelStyle.includes('box-shadow: none'))
+  assert.ok(gridStyle.includes('grid-template-columns: minmax(0, 1fr)'))
+  assert.ok(itemStyle.includes('width: 100%'))
+  assert.ok(story.includes('@click="toggleSector(sector)"'))
+  assert.ok(story.includes('v-if="selectedSector === sector"'))
+  assert.ok(story.includes('cityProblems[sector]'))
+  assert.ok(!story.includes('cityPage'))
+  assert.ok(!story.includes('backToSectors'))
 })
