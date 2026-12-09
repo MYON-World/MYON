@@ -85,3 +85,55 @@ button:focus-visible { outline: 2px solid #adf7ed; outline-offset: 8px; }
 .rion-check .rion-symbol { animation: rion-check-pulse 1.6s ease-in-out infinite; }
 @keyframes rion-check-pulse { 50% { opacity: .65; } }
 @media (prefers-reduced-motion: reduce) { .rion-check .rion-symbol { animation: none; } }
+
+/* Shared game layout: header and navigation remain outside the scrolling content. */
+.rion-screen {
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+.rion-content { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.menu-layout { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; min-height: 100%; }
+.menu-layout h1 { font-size: 18px; font-weight: 650; margin: 0; }
+.layout-region {
+  display: grid;
+  place-items: center;
+  border: 1px solid #ffffff20;
+  border-radius: 8px;
+  padding: 12px;
+  min-width: 0;
+}
+.layout-region h2 { font-size: 13px; font-weight: 450; color: #899eae; margin: 0; text-align: center; }
+.information-region { min-height: 90px; }
+.primary-region { flex: 1 0 140px; }
+.choice-region { min-height: 120px; }
+.detail-region { min-height: 55px; }
+.search-region { min-height: 44px; }
+.category-region { min-height: 64px; }
+.rion-navigation {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid #ffffff12;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: #111e2b;
+}
+.navigation-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 64px;
+  padding: 10px 4px;
+  border: 0;
+  background: transparent;
+  color: #899caa;
+  font-size: 13px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.navigation-button svg { width: 24px; height: 24px; }
+.navigation-button.is-active { color: #83d9d0; background: #83d9d00b; }
+.navigation-button:focus-visible { outline-offset: -3px; }
