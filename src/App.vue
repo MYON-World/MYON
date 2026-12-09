@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { checkRevision, runEntryChecks } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
 import { isMobileDevice, enterMobileFullscreen, leaveGameFullscreen } from './fullscreen.js'
@@ -9,10 +9,10 @@ const checking = ref(false)
 const status = ref('')
 let fullscreenRequest = Promise.resolve(false)
 
-async function openRion() {
+async function openRion(requestFullscreen = false) {
   if (checking.value || appOpened.value) return
   checking.value = true
-  fullscreenRequest = enterMobileFullscreen(document, isMobileDevice(navigator))
+  if (requestFullscreen) fullscreenRequest = enterMobileFullscreen(document, isMobileDevice(navigator))
   try {
     await runEntryChecks({
       revisionCheck: () => checkRevision({ fetcher: fetch, url: new URL(`${import.meta.env.BASE_URL}revision.txt`, document.baseURI), revision: import.meta.env.VITE_BUILD_REVISION }),
@@ -21,6 +21,8 @@ async function openRion() {
     appOpened.value = true
   } finally { checking.value = false }
 }
+
+onMounted(() => { void openRion() })
 
 function goHome() {
   appOpened.value = false
@@ -31,7 +33,7 @@ function goHome() {
 <template>
   <main class="entry-screen" :class="{ 'app-open': appOpened }">
     <section v-if="!appOpened && !checking" class="rion-home" aria-label="마이온 시작 화면">
-      <button class="rion-app" type="button" @click="openRion" aria-label="리온 앱 실행">
+      <button class="rion-app" type="button" @click="openRion(true)" aria-label="리온 앱 실행">
         <RionSymbol />
         <span class="app-label">리온</span>
       </button>
