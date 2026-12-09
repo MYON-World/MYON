@@ -55,6 +55,10 @@ export const roadmap = [
 export const changes = [
   {
     "date": "2026-12-09",
+    "text": "교통 0: 버스 한 대의 운행 시작·진행·완료 체험 추가"
+  },
+  {
+    "date": "2026-12-09",
     "text": "시작 화면·게임 헤더 심볼 변경 및 MYON 글자 제거"
   },
   {

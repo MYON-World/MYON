@@ -8,7 +8,10 @@ export function navigate(current, action) {
   if (action === 'visit-development' && current.page === 'game' && current.region === 'start') {
     return { page: 'game', region: 'development' }
   }
-  if (action === 'return-start' && current.page === 'game' && current.region === 'development') {
+  if (action === 'visit-traffic' && current.page === 'game' && current.region === 'start') {
+    return { page: 'game', region: 'traffic' }
+  }
+  if (action === 'return-start' && current.page === 'game' && ['development', 'traffic'].includes(current.region)) {
     return { page: 'game', region: 'start' }
   }
   if (action === 'exit-game' && current.page === 'game') {

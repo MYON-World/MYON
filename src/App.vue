@@ -1,14 +1,46 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import MyonLogo from './components/MyonLogo.vue'
 import { roadmap, changes } from './content.js'
 import { initialNavigation, navigate } from './navigation.js'
+import { TRAFFIC0_DURATION, initialTraffic0, departTraffic0, tickTraffic0 } from './traffic0.js'
 
 const navigation = ref({ ...initialNavigation })
+const traffic0 = ref({ ...initialTraffic0 })
+const traffic0Progress = computed(() => 100 * (TRAFFIC0_DURATION - traffic0.value.remaining) / TRAFFIC0_DURATION)
+const currentRegionName = computed(() => ({
+  start: '시작 지역',
+  traffic: '교통 0',
+  development: '개발 구역'
+}[navigation.value.region]))
+let trafficTimer = null
+
+function stopTrafficTimer() {
+  if (trafficTimer !== null) {
+    clearInterval(trafficTimer)
+    trafficTimer = null
+  }
+}
+
+function depart() {
+  if (traffic0.value.phase === 'running') return
+  traffic0.value = departTraffic0(traffic0.value)
+  stopTrafficTimer()
+  trafficTimer = setInterval(() => {
+    traffic0.value = tickTraffic0(traffic0.value)
+    if (traffic0.value.phase !== 'running') stopTrafficTimer()
+  }, 1000)
+}
 
 function move(action) {
   navigation.value = navigate(navigation.value, action)
+  if (action === 'exit-game' && navigation.value.page === 'entry') {
+    stopTrafficTimer()
+    traffic0.value = { ...initialTraffic0 }
+  }
 }
+
+onUnmounted(stopTrafficTimer)
 </script>
 
 <template>
@@ -30,15 +62,18 @@ function move(action) {
     <header class="game-header">
       <MyonLogo size="small" />
       <div class="game-header-right">
-        <span class="region-label">현재 지역: {{ navigation.region === 'start' ? '시작 지역' : '개발 구역' }}</span>
+        <span class="region-label">현재 지역: {{ currentRegionName }}</span>
         <button type="button" class="text-button" @click="move('exit-game')">시작 화면</button>
       </div>
     </header>
 
     <section v-if="navigation.region === 'start'" class="world-area" aria-labelledby="world-heading">
+      <div class="first-dialogue" aria-label="첫 대화">
+        <p><strong>주인공</strong> 이제 뭘 해?</p>
+        <p><strong>리온</strong> 뭘 하고 싶으세요?</p>
+      </div>
       <div class="area-header">
         <h2 id="world-heading">시작 지역</h2>
-        <p>이동할 지역을 선택하세요.</p>
       </div>
       <div class="region-grid">
         <article class="region-card current-card">
@@ -52,6 +87,33 @@ function move(action) {
           <p>공개 개발 로드맵과 변경 기록</p>
           <button type="button" class="primary-button" @click="move('visit-development')">개발 구역으로 이동</button>
         </article>
+        <article class="region-card">
+          <span class="region-meta">체험 가능</span>
+          <h3>교통 0</h3>
+          <p>버스 1대를 운행해 본다.</p>
+          <button type="button" class="primary-button" @click="move('visit-traffic')">체험하기</button>
+        </article>
+      </div>
+    </section>
+
+    <section v-else-if="navigation.region === 'traffic'" class="traffic-area" aria-labelledby="traffic-heading">
+      <div class="area-header area-header-row">
+        <h2 id="traffic-heading">교통 0</h2>
+        <button type="button" class="secondary-button" @click="move('return-start')">시작 지역으로 이동</button>
+      </div>
+      <div class="traffic-panel">
+        <span class="region-meta">버스 1대</span>
+        <h3>{{ traffic0.phase === 'ready' ? '운행 대기' : traffic0.phase === 'running' ? '운행 중' : '운행 완료' }}</h3>
+        <div class="traffic-progress" role="progressbar" :aria-valuenow="traffic0Progress" aria-valuemin="0" aria-valuemax="100" aria-label="운행 진행률">
+          <div class="traffic-progress-bar" :style="{ width: traffic0Progress + '%' }"></div>
+        </div>
+        <div class="traffic-details">
+          <span>{{ traffic0.phase === 'complete' ? '도착' : traffic0.remaining + '초 남음' }}</span>
+          <span>완료 {{ traffic0.completed }}회</span>
+        </div>
+        <button type="button" class="primary-button traffic-action" :disabled="traffic0.phase === 'running'" @click="depart">
+          {{ traffic0.phase === 'complete' ? '다시 운행하기' : traffic0.phase === 'running' ? '운행 중…' : '운행 시작하기' }}
+        </button>
       </div>
     </section>
 
