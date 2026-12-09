@@ -64,11 +64,18 @@ onUnmounted(stopTrafficTimer)
       <StandardClock />
     </header>
 
-    <section v-if="navigation.region === 'start'" class="world-area" aria-labelledby="world-heading">
-      <div class="first-dialogue" aria-label="첫 대화">
-        <p><strong>주인공</strong> 이제 뭘 해?</p>
-        <p><strong>리온</strong> 뭘 하고 싶으세요?</p>
+    <section v-if="navigation.region === 'start'" class="story-zero" aria-label="스토리 0">
+      <div class="story-zero-symbol" aria-hidden="true">R</div>
+      <div class="story-zero-content">
+        <div class="story-zero-heading">
+          <span class="story-zero-stage">STORY 0</span>
+          <span class="story-zero-name">리온</span>
+        </div>
+        <p>뭔가 이상해요. 멈춘 것 같기도 하고, 동작하는 것 같기도 하고… 체크해 봅시다.</p>
       </div>
+    </section>
+
+    <section v-if="navigation.region === 'start'" class="world-area" aria-labelledby="world-heading">
       <div class="area-header">
         <h2 id="world-heading">시작 지역</h2>
       </div>

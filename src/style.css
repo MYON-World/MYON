@@ -476,3 +476,59 @@ h2 { margin: 0; font-size: clamp(23px, 3.3vw, 30px); font-weight: 760; letter-sp
   .game-brand-name { font-size: 17px; }
   .game-clock-time { font-size: 17px; }
 }
+
+/* 스토리 0: 게임 시작 직후, 탑메뉴 바로 아래에 표시하는 리온의 첫 메시지 */
+.story-zero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  overflow: hidden;
+  margin-top: 18px;
+  padding: 20px 25px;
+  border: 1px solid rgba(112, 210, 213, .3);
+  border-radius: 14px;
+  background: linear-gradient(110deg, rgba(18, 53, 69, .92), rgba(9, 26, 43, .9));
+  box-shadow: 0 12px 32px rgba(1, 9, 20, .2), inset 3px 0 rgba(122, 235, 216, .85);
+}
+.story-zero::after {
+  position: absolute;
+  top: -80px;
+  right: -60px;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(83, 206, 206, .1), transparent 70%);
+  pointer-events: none;
+  content: "";
+}
+.story-zero-symbol {
+  display: grid;
+  flex: 0 0 46px;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid rgba(126, 233, 223, .48);
+  border-radius: 12px;
+  background: rgba(51, 161, 166, .11);
+  box-shadow: inset 0 0 15px rgba(91, 215, 211, .08);
+  color: #9af5e8;
+  font-size: 20px;
+  font-weight: 750;
+}
+.story-zero-content { position: relative; z-index: 1; min-width: 0; }
+.story-zero-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 7px; }
+.story-zero-stage { color: #7fafc3; font-size: 10px; font-weight: 750; letter-spacing: .16em; }
+.story-zero-name { color: #a0f3e8; font-size: 13px; font-weight: 750; }
+.story-zero p {
+  margin: 0;
+  color: #e6f3f9;
+  font-size: 14px;
+  line-height: 1.8;
+  word-break: keep-all;
+}
+@media (max-width: 580px) {
+  .story-zero { gap: 13px; margin-top: 12px; padding: 17px 16px; }
+  .story-zero-symbol { flex-basis: 38px; width: 38px; height: 38px; border-radius: 10px; font-size: 17px; }
+  .story-zero p { font-size: 13px; }
+}
