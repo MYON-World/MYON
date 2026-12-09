@@ -18,7 +18,8 @@ test('시작 화면은 리온 버튼 하나만 정중앙에 표시한다', () =>
     assert.ok(!css.includes(name))
   }
   assert.ok(css.includes('place-items: center'))
-  assert.ok(symbol.includes('viewBox="0 0 160 160"'))
+  assert.ok(symbol.includes('../assets/rion-icon.webp'))
+  assert.ok(css.includes('.rion-home { background: #000; }'))
 })
 test('앱 진입과 홈 복귀 및 접근성을 유지한다', () => {
   assert.ok(app.includes('appOpened.value = true'))
@@ -53,4 +54,13 @@ test('홈 복귀는 게임이 요청한 전체 화면만 종료한다', async ()
   assert.equal(exits, 0)
   await leaveGameFullscreen(doc, Promise.resolve(true))
   assert.equal(exits, 1)
+})
+
+test('앱 실행 후 상단에는 동일한 리온 심볼이 나타난다', async () => {
+  const header = app.split('<header class="rion-header">')[1].split('</header>')[0]
+  assert.ok(header.includes('<RionSymbol />'))
+  assert.ok(header.includes('>리온<'))
+  const image = await readFile(new URL('../src/assets/rion-icon.webp', import.meta.url))
+  assert.equal(image.toString('ascii', 0, 4), 'RIFF')
+  assert.equal(image.toString('ascii', 8, 12), 'WEBP')
 })

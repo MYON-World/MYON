@@ -71,3 +71,9 @@ button:focus-visible { outline: 2px solid #adf7ed; outline-offset: 8px; }
   .rion-symbol { transition: none; }
   .rion-app:hover .rion-symbol, .rion-app:active .rion-symbol { transform: none; }
 }
+
+/* Shared Rion identity */
+.rion-home { background: #000; }
+.rion-symbol { aspect-ratio: 1; object-fit: contain; }
+.rion-header-brand { display: flex; align-items: center; gap: 10px; }
+.rion-header-brand .rion-symbol { width: 40px; height: 40px; filter: none; }

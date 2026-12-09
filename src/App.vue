@@ -27,7 +27,7 @@ function goHome() {
     </section>
     <section v-else class="rion-screen" aria-label="리온 앱 화면">
       <header class="rion-header">
-        <span>리온</span>
+        <div class="rion-header-brand"><RionSymbol /><span>리온</span></div>
         <button class="home-control" type="button" @click="goHome" aria-label="홈 화면으로 돌아가기">홈</button>
       </header>
     </section>
