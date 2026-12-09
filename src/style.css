@@ -85,11 +85,16 @@ button:focus-visible { outline: 3px solid #9cfdf2; outline-offset: 4px; }
 
 /* 게임 내부 */
 .game-shell {
+  display: flex;
+  flex-direction: column;
   width: min(calc(100% - 40px), 1120px);
+  height: 100dvh;
   margin: 0 auto;
-  padding: 28px 0 80px;
+  padding: clamp(12px, 2.5svh, 28px) 0;
+  overflow: hidden;
   animation: appear .36s ease both;
 }
+.game-shell .game-header { flex: 0 0 auto; }
 .game-header {
   display: flex;
   justify-content: space-between;
@@ -231,6 +236,7 @@ button:focus-visible { outline: 3px solid #9cfdf2; outline-offset: 4px; }
   font-size: 11px;
 }
 @media (max-width: 580px) {
+  .game-shell { width: min(calc(100% - 28px), 1120px); padding: 12px 0; }
   .game-header {
     padding: 11px 13px;
     flex-wrap: nowrap;
