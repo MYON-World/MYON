@@ -8,7 +8,7 @@ const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8')
 const symbol = await readFile(new URL('../src/components/RionSymbol.vue', import.meta.url), 'utf8')
 
 test('시작 화면은 리온 버튼 하나만 정중앙에 표시한다', () => {
-  const home = app.split('<section v-if="!appOpened"')[1].split('</section>')[0]
+  const home = app.split('<section v-if="!appOpened && !checking"')[1].split('</section>')[0]
   assert.equal(home.split('<button').length - 1, 1)
   assert.ok(home.includes('@click="openRion"'))
   assert.ok(home.includes('<RionSymbol />'))
