@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
+import { stages, nextStage, loadStage, saveStage, availableWiki } from './story-progress.js'
 import { isMobileDevice, enterMobileFullscreen } from './fullscreen.js'
 
 const appOpened = ref(false)
@@ -14,6 +15,26 @@ const menus = [
   { id: 'wiki', label: '위키' },
 ]
 const activeMenu = ref('current')
+function browserStorage() { try { return window.localStorage } catch { return null } }
+const storyStage = ref(loadStage(browserStorage()))
+const storyScene = computed(() => stages[storyStage.value])
+const saveFailed = ref(false)
+function advanceStory() {
+  storyStage.value = nextStage(storyStage.value)
+  saveFailed.value = !saveStage(browserStorage(), storyStage.value)
+}
+const missionTasks = ['상인에게 새로운 위치 확인', '장터 안내 수정']
+const wikiQuery = ref('')
+const wikiCategory = ref('전체')
+const wikiSelected = ref('')
+const unlockedWiki = computed(() => availableWiki(storyStage.value))
+const wikiCategories = computed(() => ['전체', ...new Set(unlockedWiki.value.map(entry => entry.category))])
+const visibleWiki = computed(() => unlockedWiki.value.filter(entry =>
+  (wikiCategory.value === '전체' || entry.category === wikiCategory.value) &&
+  (entry.title + ' ' + entry.text).toLowerCase().includes(wikiQuery.value.trim().toLowerCase())
+))
+const selectedWiki = computed(() => visibleWiki.value.find(entry => entry.id === wikiSelected.value))
+function chooseWikiCategory(category) { wikiCategory.value = category; wikiSelected.value = '' }
 const clock = ref(sampleClock())
 const clockLabel = computed(() => formatClock(clock.value.nowMs))
 let clockTimer
@@ -68,9 +89,30 @@ onUnmounted(() => {
       </header>
       <div class="rion-content">
         <div v-if="activeMenu === 'current'" class="menu-layout current-layout" aria-label="현재">
-          <section class="layout-region information-region" aria-label="정보 전달 영역"><h2>정보 전달 영역</h2></section>
-          <section class="layout-region primary-region" aria-label="현재 진행 영역"><h2>현재 진행 영역</h2></section>
-          <section class="layout-region choice-region" aria-label="선택 및 갈림길 영역"><h2>선택 및 갈림길 영역</h2></section>
+          <section class="layout-region information-region content-region" aria-label="정보 전달 영역">
+            <h2>정보 전달 영역</h2>
+            <div class="story-message" aria-live="polite"><strong>리온</strong><p>{{ storyScene.message }}</p></div>
+          </section>
+          <section class="layout-region primary-region content-region" aria-label="현재 진행 영역">
+            <h2>현재 진행 영역</h2>
+            <div v-if="storyStage === 0" class="story-block"><h3>메인스토리 1 · 첫 응답</h3></div>
+            <div v-else class="story-block">
+              <div class="story-heading"><h3>장터 안내 수정</h3><span class="story-status">{{ storyStage === 3 ? '완료' : '진행 중' }}</span></div>
+              <p class="story-meta">동네 장터 · 정보 · 일회성</p>
+              <ul class="mission-tasks">
+                <li v-for="(task, index) in missionTasks" :key="task" :class="{ 'task-done': storyStage > index + 1 }">
+                  <span aria-hidden="true">{{ storyStage > index + 1 ? '✓' : '○' }}</span>{{ task }}
+                </li>
+              </ul>
+              <progress class="mission-progress" :value="storyStage - 1" max="2" aria-label="장터 안내 수정 진행률"></progress>
+            </div>
+          </section>
+          <section class="layout-region choice-region content-region" aria-label="선택 및 갈림길 영역">
+            <h2>선택 및 갈림길 영역</h2>
+            <button v-if="storyScene.action" class="story-action" type="button" @click="advanceStory">{{ storyScene.action }}</button>
+            <p v-else class="story-meta">현재 이야기 완료</p>
+            <p v-if="saveFailed" role="status" class="story-meta">진행 상태를 저장하지 못했습니다. 새로고침 시 초기화될 수 있습니다.</p>
+          </section>
         </div>
         <div v-else-if="activeMenu === 'rion'" class="menu-layout user-rion-layout" aria-label="리온">
           <h1>리온</h1>
@@ -80,9 +122,23 @@ onUnmounted(() => {
         </div>
         <div v-else class="menu-layout wiki-layout" aria-label="위키">
           <h1>마이온 위키</h1>
-          <section class="layout-region search-region" aria-label="검색 영역"><h2>검색 영역</h2></section>
-          <section class="layout-region category-region" aria-label="분류 및 탐색 영역"><h2>분류 및 탐색 영역</h2></section>
-          <section class="layout-region primary-region" aria-label="정보 열람 영역"><h2>정보 열람 영역</h2></section>
+          <section class="layout-region search-region content-region" aria-label="검색 영역">
+            <h2>검색 영역</h2><input v-model="wikiQuery" type="search" class="wiki-search" placeholder="정보 검색" aria-label="위키 정보 검색" />
+          </section>
+          <section class="layout-region category-region content-region" aria-label="분류 및 탐색 영역">
+            <h2>분류 및 탐색 영역</h2>
+            <div class="wiki-categories"><button v-for="category in wikiCategories" :key="category" type="button" class="wiki-category" :class="{ 'is-selected': wikiCategory === category }" :aria-pressed="wikiCategory === category" @click="chooseWikiCategory(category)">{{ category }}</button></div>
+          </section>
+          <section class="layout-region primary-region content-region" aria-label="정보 열람 영역">
+            <h2>정보 열람 영역</h2>
+            <div class="wiki-list">
+              <button v-for="entry in visibleWiki" :key="entry.id" type="button" class="wiki-entry" :aria-expanded="selectedWiki?.id === entry.id" @click="wikiSelected = wikiSelected === entry.id ? '' : entry.id">
+                <span>{{ entry.title }}</span><small>{{ entry.category }}</small>
+              </button>
+              <p v-if="!visibleWiki.length" class="story-meta">검색 결과가 없습니다.</p>
+            </div>
+            <article v-if="selectedWiki" class="story-block"><h3>{{ selectedWiki.title }}</h3><p>{{ selectedWiki.text }}</p></article>
+          </section>
         </div>
       </div>
       <nav class="rion-navigation" aria-label="주 메뉴">

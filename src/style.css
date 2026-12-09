@@ -137,3 +137,28 @@ button:focus-visible { outline: 2px solid #adf7ed; outline-offset: 8px; }
 .navigation-button svg { width: 24px; height: 24px; }
 .navigation-button.is-active { color: #83d9d0; background: #83d9d00b; }
 .navigation-button:focus-visible { outline-offset: -3px; }
+
+/* Story content inside the existing layout regions. */
+.layout-region.content-region { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 12px; }
+.content-region h2 { text-align: left; }
+.story-message, .story-block { padding: 12px; border-radius: 8px; background: #ffffff08; overflow-wrap: anywhere; }
+.story-message strong { color: #83d9d0; font-size: 14px; }
+.story-message p, .story-block p { margin: 8px 0 0; line-height: 1.6; font-size: 14px; }
+.story-block h3 { margin: 0; font-size: 16px; font-weight: 650; }
+.story-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.story-status { color: #83d9d0; font-size: 12px; }
+.story-meta { color: #b7c9d6; font-size: 13px; margin: 0; }
+.mission-tasks { list-style: none; padding: 0; margin: 16px 0; display: grid; gap: 12px; font-size: 14px; }
+.mission-tasks li { display: flex; align-items: center; gap: 8px; }
+.mission-tasks .task-done { color: #83d9d0; }
+.mission-progress { display: block; width: 100%; height: 8px; accent-color: #83d9d0; }
+.story-action, .wiki-category, .wiki-entry { border: 1px solid #ffffff25; background: #ffffff08; color: #f3f6ff; border-radius: 8px; padding: 12px; cursor: pointer; text-align: left; }
+.story-action { border-color: #83d9d066; color: #c8f6f1; text-align: center; min-height: 44px; }
+.story-action:focus-visible, .wiki-category:focus-visible, .wiki-entry:focus-visible { outline-offset: 2px; }
+.wiki-search { width: 100%; min-width: 0; padding: 10px; border: 1px solid #ffffff25; border-radius: 8px; background: #090e18; color: #f3f6ff; font: inherit; }
+.wiki-categories { display: flex; flex-wrap: wrap; gap: 6px; }
+.wiki-category { padding: 8px 12px; font-size: 13px; }
+.wiki-category.is-selected { color: #83d9d0; border-color: #83d9d066; }
+.wiki-list { display: grid; gap: 6px; }
+.wiki-entry { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.wiki-entry small { color: #b7c9d6; }
