@@ -1,18 +1,22 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
-import { isMobileDevice, enterMobileFullscreen, leaveGameFullscreen } from './fullscreen.js'
+import { isMobileDevice, enterMobileFullscreen } from './fullscreen.js'
 
 const appOpened = ref(false)
 const checking = ref(false)
 const status = ref('')
-let fullscreenRequest = Promise.resolve(false)
+const clock = ref(sampleClock())
+const clockLabel = computed(() => formatClock(clock.value.nowMs))
+let clockTimer
+function refreshClock() { clock.value = sampleClock(clock.value) }
 
 async function openRion(requestFullscreen = false) {
   if (checking.value || appOpened.value) return
   checking.value = true
-  if (requestFullscreen) fullscreenRequest = enterMobileFullscreen(document, isMobileDevice(navigator))
+  if (requestFullscreen) void enterMobileFullscreen(document, isMobileDevice(navigator))
   try {
     await runEntryChecks({
       revisionCheck: () => checkRevision({ fetcher: fetch, url: new URL(`${import.meta.env.BASE_URL}revision.txt`, document.baseURI), revision: import.meta.env.VITE_BUILD_REVISION }),
@@ -22,12 +26,16 @@ async function openRion(requestFullscreen = false) {
   } finally { checking.value = false }
 }
 
-onMounted(() => { void openRion() })
-
-function goHome() {
-  appOpened.value = false
-  void leaveGameFullscreen(document, fullscreenRequest)
-}
+onMounted(() => {
+  refreshClock()
+  clockTimer = setInterval(refreshClock, 1000)
+  document.addEventListener('visibilitychange', refreshClock)
+  void openRion()
+})
+onUnmounted(() => {
+  clearInterval(clockTimer)
+  document.removeEventListener('visibilitychange', refreshClock)
+})
 </script>
 
 <template>
@@ -47,7 +55,10 @@ function goHome() {
     <section v-else class="rion-screen" aria-label="리온 앱 화면">
       <header class="rion-header">
         <div class="rion-header-brand"><RionSymbol /><span>리온</span></div>
-        <button class="home-control" type="button" @click="goHome" aria-label="홈 화면으로 돌아가기">홈</button>
+        <time class="standard-clock" :datetime="new Date(clock.nowMs).toISOString()" aria-label="한국 표준시">
+          <span class="standard-clock-time">{{ clockLabel.time }}</span>
+          <span class="standard-clock-date">{{ clockLabel.date }}</span>
+        </time>
       </header>
     </section>
   </main>

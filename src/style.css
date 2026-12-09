@@ -55,15 +55,16 @@ button:focus-visible { outline: 2px solid #adf7ed; outline-offset: 8px; }
   font-size: 18px;
   font-weight: 650;
 }
-.home-control {
-  border: 1px solid #ffffff22;
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  padding: 8px 14px;
-  font-size: 13px;
-  cursor: pointer;
+.standard-clock {
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
 }
+.standard-clock-time { font-size: 22px; font-weight: 650; color: #f3f6ff; }
+.standard-clock-date { font-size: 11px; font-weight: 450; color: #b7c9d6; }
 @media (max-width: 600px) {
   .rion-symbol { width: clamp(78px, 22vw, 96px); }
 }

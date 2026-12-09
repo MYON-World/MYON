@@ -7,7 +7,7 @@ const app = await readFile(new URL('../src/App.vue', import.meta.url), 'utf8')
 const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8')
 const symbol = await readFile(new URL('../src/components/RionSymbol.vue', import.meta.url), 'utf8')
 
-test('홈 복귀 화면은 리온 버튼 하나만 정중앙에 표시한다', () => {
+test('예비 시작 화면은 리온 버튼 하나만 정중앙에 표시한다', () => {
   const home = app.split('<section v-if="!appOpened && !checking"')[1].split('</section>')[0]
   assert.equal(home.split('<button').length - 1, 1)
   assert.ok(home.includes('@click="openRion(true)"'))
@@ -22,16 +22,25 @@ test('홈 복귀 화면은 리온 버튼 하나만 정중앙에 표시한다', (
   assert.ok(css.includes('.rion-home { background: #000; }'))
 })
 test('최초 실행은 터치 없이 확인 절차를 시작하며 전체 화면 요청은 수동 진입에서만 한다', () => {
-  assert.ok(app.includes('onMounted(() => { void openRion() })'))
+  assert.ok(app.includes('onMounted(() => {'))
+  assert.ok(app.includes('void openRion()'))
   assert.ok(app.includes('async function openRion(requestFullscreen = false)'))
   assert.ok(app.includes('if (checking.value || appOpened.value) return'))
-  assert.ok(app.includes('if (requestFullscreen) fullscreenRequest = enterMobileFullscreen'))
+  assert.ok(app.includes('if (requestFullscreen) void enterMobileFullscreen'))
   assert.ok(app.indexOf('await runEntryChecks(') < app.indexOf('appOpened.value = true'))
 })
-test('앱 진입과 홈 복귀 및 접근성을 유지한다', () => {
+test('앱 진입 및 접근성을 유지하고 상단 홈 버튼을 표준시로 교체한다', () => {
   assert.ok(app.includes('appOpened.value = true'))
-  assert.ok(app.includes('appOpened.value = false'))
-  assert.ok(app.includes('@click="goHome"'))
+  assert.ok(!app.includes('@click="goHome"'))
+  assert.ok(app.includes('class="standard-clock"'))
+  assert.ok(app.includes('clockLabel.time'))
+  assert.ok(app.includes('clockLabel.date'))
+  assert.ok(app.includes('setInterval(refreshClock, 1000)'))
+  assert.ok(app.includes('clearInterval(clockTimer)'))
+  assert.ok(app.includes("document.addEventListener('visibilitychange', refreshClock)"))
+  assert.ok(app.includes("document.removeEventListener('visibilitychange', refreshClock)"))
+  assert.ok(css.includes('.standard-clock-time'))
+  assert.ok(css.includes('tabular-nums'))
   assert.ok(app.includes('v-else class="rion-screen"'))
   assert.ok(css.includes('button:focus-visible'))
   assert.ok(css.includes('prefers-reduced-motion'))
