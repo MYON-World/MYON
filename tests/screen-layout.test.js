@@ -32,3 +32,8 @@ test('상단과 하단은 중앙 스크롤 영역 바깥에 배치한다', () =>
 })
 
 test('sample region headings are not visible', () => { assert.doesNotMatch(app, /<h2>[^<]*영역<\/h2>/) })
+
+test('중앙 스크롤은 허용하고 스크롤바만 숨긴다', () => {
+  assert.match(css, /\.rion-content\s*\{[^}]*overflow: auto[^}]*scrollbar-width: none/)
+  assert.match(css, /\.rion-content::-webkit-scrollbar\s*\{[^}]*display: none/)
+})
