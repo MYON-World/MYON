@@ -1,13 +1,14 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { sampleClock, formatClock } from './game-clock.js'
-import { checkRevision, runEntryChecks } from './entry-check.js'
+import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, cleanUpdateUrl, nextUpdateUrl, entryDecision } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
 import { stages, nextStage, availableWiki, linkedMissions, acceptLinked, finishLinked } from './story-progress.js'
 import { isMobileDevice, enterMobileFullscreen } from './fullscreen.js'
 
 const appOpened = ref(false)
 const checking = ref(false)
+const updateBlocked = ref(false)
 const status = ref('')
 const menus = [
   { id: 'current', label: '현재' },
@@ -46,13 +47,42 @@ async function openRion(requestFullscreen = false) {
   if (checking.value || appOpened.value) return
   checking.value = true
   if (requestFullscreen) void enterMobileFullscreen(document, isMobileDevice(navigator))
+  let navigating = false
+  updateBlocked.value = false
   try {
-    await runEntryChecks({
-      revisionCheck: () => checkRevision({ fetcher: fetch, url: new URL(`${import.meta.env.BASE_URL}revision.txt`, document.baseURI), revision: import.meta.env.VITE_BUILD_REVISION }),
-      onStep: message => { status.value = message }
+    const href = window.location.href
+    const version = await runEntryChecks({
+      revisionCheck: () => checkRevision({ fetcher: fetch, url: revisionRequestUrl(new URL(`${import.meta.env.BASE_URL}revision.txt`, document.baseURI)), revision: import.meta.env.VITE_BUILD_REVISION }),
+      onStep: message => { status.value = message },
+      requireVerified: updateAttempts(href) > 0
     })
+    const decision = entryDecision(version, href)
+    if (decision === 'reload') {
+      const target = nextUpdateUrl(href)
+      window.location.replace(target)
+      navigating = true
+      return
+    }
+    if (decision === 'blocked') {
+      updateBlocked.value = true
+      status.value = '업데이트 확인 실패 · 다시 시도해 주세요'
+      return
+    }
+    if (version === 'current' && updateAttempts(href) > 0) {
+      try { window.history.replaceState(window.history.state, '', cleanUpdateUrl(href)) } catch { /* URL cleanup is optional */ }
+    }
     appOpened.value = true
-  } finally { checking.value = false }
+  } catch {
+    updateBlocked.value = true
+    status.value = '업데이트 확인 실패 · 다시 시도해 주세요'
+  } finally {
+    if (!navigating && !updateBlocked.value) checking.value = false
+  }
+}
+
+function retryUpdate() {
+  const target = nextUpdateUrl(cleanUpdateUrl(window.location.href))
+  window.location.replace(target)
 }
 
 onMounted(() => {
@@ -79,6 +109,7 @@ onUnmounted(() => {
       <div class="rion-check-content">
         <RionSymbol />
         <p role="status" aria-live="polite">{{ status }}</p>
+        <button v-if="updateBlocked" class="story-action update-retry" type="button" @click="retryUpdate">다시 시도</button>
       </div>
     </section>
     <section v-else class="rion-screen" aria-label="리온 앱 화면">

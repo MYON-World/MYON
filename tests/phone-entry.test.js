@@ -97,3 +97,10 @@ test('파비콘 및 홈 화면 아이콘이 동일한 리온 디자인으로 연
     if(size >= 192) assert.ok(manifest.icons.some(icon => icon.src === 'icons/' + file && icon.sizes === size+'x'+size))
   }
 })
+
+test('자동 업데이트는 기존 화면 진입보다 먼저 처리한다', () => {
+  assert.ok(app.indexOf("if (decision === 'reload')") < app.indexOf('appOpened.value = true'))
+  assert.ok(app.includes('window.location.replace(target)'))
+  assert.ok(app.indexOf("if (decision === 'blocked')") < app.indexOf('appOpened.value = true'))
+  assert.ok(app.includes('v-if="updateBlocked"'))
+})
