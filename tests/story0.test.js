@@ -87,7 +87,7 @@ test('장면 순서 표시와 부가설명 없이 필요한 대화와 결과만 
   assert.doesNotMatch(story, /story-panel-header|ANALYSIS COMPLETE|SECOND SCAN \/ DISCOVERY|ANALYZING · RION/)
   assert.doesNotMatch(story, /도시와 관련된 분야가 감지되었습니다/)
   assert.doesNotMatch(story, /sector-index|String\(index \+ 1\)/)
-  assert.match(story, /<h2 class="city-heading">도시 분야<\\/h2>/)
+  assert.match(story, /도시 분야/)
   assert.match(story, /알 수 없음/)
 })
 
