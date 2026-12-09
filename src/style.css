@@ -6,128 +6,68 @@
   font-synthesis: none;
 }
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 280px; }
+body { margin: 0; min-width: 0; }
 button { font: inherit; }
-button:focus-visible { outline: 2px solid #adf7ed; outline-offset: 5px; }
+button:focus-visible { outline: 2px solid #adf7ed; outline-offset: 8px; }
 .entry-screen {
-  min-height: 100svh;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  background: #090e18;
+}
+.rion-home {
   display: grid;
   place-items: center;
-  padding: 12px;
-  background: radial-gradient(ellipse at 50% 40%, #1b283a 0%, #090e18 72%);
+  padding: 20px;
+  background: radial-gradient(ellipse at center, #142331 0%, #0b1420 38%, #090e18 75%);
 }
-.phone-frame {
-  position: relative;
-  width: min(100%, 390px, max(260px, 46dvh));
-  aspect-ratio: 9 / 19.5;
-  padding: 7px;
-  border: 1px solid #687484;
-  border-radius: 44px;
-  background: linear-gradient(135deg, #444f5d, #151c27 30%, #111720 70%, #586474);
-  box-shadow: 0 25px 70px #0009, 0 0 0 2px #080c12, inset 0 0 0 2px #8590a22b;
-}
-.phone-frame::before, .phone-frame::after {
-  content: "";
-  position: absolute;
-  width: 3px;
-  background: #596575;
-  border-radius: 2px;
-}
-.phone-frame::before { left: -3px; top: 23%; height: 11%; }
-.phone-frame::after { right: -3px; top: 31%; height: 9%; }
-.phone-screen {
-  height: 100%;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  isolation: isolate;
-  border-radius: 36px;
-  background:
-    radial-gradient(ellipse at 14% 15%, #7295b4aa, transparent 46%),
-    radial-gradient(ellipse at 100% 75%, #294f76, transparent 58%),
-    linear-gradient(152deg, #405e79, #243951 47%, #0c1d36);
-}
-.phone-screen:not(.app-open)::before {
-  content: "";
-  position: absolute;
-  inset: 28% -45% -40% -32%;
-  z-index: -1;
-  border-radius: 48%;
-  transform: rotate(-36deg);
-  background: linear-gradient(145deg, #b1c7da42, #6989a82b 32%, #101d32 66%);
-}
-.status-bar {
-  min-height: 50px;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 18px 8px;
-  font-size: 13px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-.camera {
-  position: absolute;
-  top: 13px;
-  left: 50%;
-  width: 11px;
-  height: 11px;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: radial-gradient(circle at 45% 40%, #20334b 0%, #06090e 55%);
-  box-shadow: 0 0 0 2px #0a101744;
-}
-.status-icons { display: flex; align-items: center; gap: 5px; }
-.phone-home { display: grid; flex: 1; place-items: center; padding-bottom: 16%; }
 .rion-app {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 9px;
-  padding: 8px;
-  border: none;
+  gap: 15px;
+  padding: 12px;
+  border: 0;
   background: transparent;
-  color: white;
+  color: #e4f1f5;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.rion-icon {
-  width: clamp(60px, 19vw, 77px);
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-  border-radius: 23%;
-  border: 1px solid #b4f7ee65;
-  background: linear-gradient(148deg, #284e63, #132b40 55%, #102133);
-  color: #a7fff0;
-  box-shadow: 0 7px 18px #081a2c70, inset 0 1px #fff3;
-  transition: transform .16s ease;
-}
-.rion-icon svg { width: 66%; height: 66%; }
-.rion-app:active .rion-icon { transform: scale(.92); }
-.app-label { font-size: 13px; font-weight: 550; text-shadow: 0 1px 4px #0018; }
-.phone-screen.app-open { background: #111e2b; }
-.rion-screen { flex: 1; }
-.rion-header { padding: 16px 20px; border-bottom: 1px solid #ffffff12; font-size: 18px; font-weight: 650; }
-.home-indicator, .home-control span {
+.rion-symbol {
   display: block;
-  width: 32%;
-  height: 4px;
-  border-radius: 4px;
-  background: #f3f6ffca;
+  width: clamp(92px, 24vw, 116px);
+  height: auto;
+  filter: drop-shadow(0 13px 20px #0008) drop-shadow(0 0 18px #63d8c51f);
+  transition: transform .2s ease, filter .2s ease;
 }
-.home-indicator { align-self: center; margin: 0 0 10px; }
+.app-label { font-size: 15px; font-weight: 600; letter-spacing: .08em; }
+@media (hover: hover) {
+  .rion-app:hover .rion-symbol { transform: translateY(-3px); filter: drop-shadow(0 15px 23px #0009) drop-shadow(0 0 25px #63d8c540); }
+}
+.rion-app:active .rion-symbol { transform: scale(.94); }
+.rion-screen { min-width: 0; background: #111e2b; }
+.rion-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(16px, env(safe-area-inset-top)) 20px 16px;
+  border-bottom: 1px solid #ffffff12;
+  font-size: 18px;
+  font-weight: 650;
+}
 .home-control {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 36px;
+  border: 1px solid #ffffff22;
+  border-radius: 8px;
   background: transparent;
-  border: 0;
+  color: inherit;
+  padding: 8px 14px;
+  font-size: 13px;
   cursor: pointer;
 }
+@media (max-width: 600px) {
+  .rion-symbol { width: clamp(78px, 22vw, 96px); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .rion-icon { transition: none; }
+  .rion-symbol { transition: none; }
+  .rion-app:hover .rion-symbol, .rion-app:active .rion-symbol { transform: none; }
 }
