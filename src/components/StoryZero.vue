@@ -36,23 +36,9 @@ const cityProblems = Object.freeze({
   '복지': '지원이 필요한 주민을 확인하는 체계가 작동하지 않습니다.'
 })
 const selectedSector = ref(null)
-const cityPage = ref('categories')
-
-function openSector(sector) {
-  if (scene.value !== 'city' || !citySectors.includes(sector)) return
-  selectedSector.value = sector
-  cityPage.value = 'issues'
-}
-function openIssue() {
-  if (scene.value !== 'city' || !selectedSector.value || cityPage.value !== 'issues') return
-  cityPage.value = 'detail'
-}
-function backToSectors() {
-  cityPage.value = 'categories'
-  selectedSector.value = null
-}
-function backToIssues() {
-  if (selectedSector.value) cityPage.value = 'issues'
+function toggleSector(sector) {
+  if (scene.value !== 'city') return
+  selectedSector.value = selectedSector.value === sector ? null : sector
 }
 const scene = ref('intro')
 const elapsed = ref(0)
@@ -162,32 +148,22 @@ onUnmounted(stopTimer)
             </template>
 
             <template v-else-if="scene === 'city'">
-              <nav class="city-menu" aria-label="도시 분야 메뉴">
-                <template v-if="cityPage === 'categories'">
-                  <h2 class="city-heading">도시 분야</h2>
-                  <div class="city-sector-grid">
-                    <button v-for="(sector, index) in citySectors" :key="sector" type="button"
-                            class="city-menu-button" :style="{ '--reveal-index': index }"
-                            @click="openSector(sector)">
-                      <span>{{ sector }}</span>
-                      <span class="menu-arrow" aria-hidden="true">›</span>
-                    </button>
-                  </div>
-                </template>
-                <template v-else-if="cityPage === 'issues'">
-                  <button type="button" class="city-back-button" @click="backToSectors">‹ 도시 분야</button>
-                  <h2 class="city-heading">{{ selectedSector }}</h2>
-                  <button type="button" class="city-menu-button city-submenu-button" @click="openIssue">
-                    <span>발견된 문제</span>
-                    <span class="menu-arrow" aria-hidden="true">›</span>
+              <div class="city-heading">
+                <p>분석 결과 · 도시 분야</p>
+              </div>
+              <ul class="city-sector-grid" aria-label="감지된 도시 분야">
+                <li v-for="(sector, index) in citySectors" :key="sector" :style="{ '--reveal-index': index }"
+                    :class="{ 'is-selected': selectedSector === sector }">
+                  <button type="button" class="sector-button" :aria-expanded="selectedSector === sector"
+                          :aria-controls="'sector-problem-' + index" @click="toggleSector(sector)">
+                    <span>{{ sector }}</span>
+                    <span class="sector-chevron" aria-hidden="true">{{ selectedSector === sector ? '−' : '+' }}</span>
                   </button>
-                </template>
-                <template v-else-if="cityPage === 'detail'">
-                  <button type="button" class="city-back-button" @click="backToIssues">‹ {{ selectedSector }}</button>
-                  <h2 class="city-heading">발견된 문제</h2>
-                  <p class="city-problem">{{ cityProblems[selectedSector] }}</p>
-                </template>
-              </nav>
+                  <p v-if="selectedSector === sector" :id="'sector-problem-' + index" class="sector-problem">
+                    {{ cityProblems[sector] }}
+                  </p>
+                </li>
+              </ul>
             </template>
           </div>
         </Transition>
@@ -225,6 +201,7 @@ onUnmounted(stopTimer)
   background: transparent;
   box-shadow: none;
 }
+.story-panel.is-city .scene-content { padding: 12px 0 24px; }
 .scene-viewport {
   flex: 1 1 auto;
   min-height: 0;
@@ -235,7 +212,6 @@ onUnmounted(stopTimer)
 }
 .scene-viewport::-webkit-scrollbar { display: none; width: 0; }
 .scene-content { padding: clamp(18px, 4svh, 33px) 27px 29px; }
-.story-panel.is-city .scene-content { padding: 12px 0 24px; }
 .scene-enter-active, .scene-leave-active { transition: opacity .25s ease, transform .25s ease; }
 .scene-enter-from { opacity: 0; transform: translateX(13px); }
 .scene-leave-to { opacity: 0; transform: translateX(-13px); }
@@ -347,70 +323,50 @@ onUnmounted(stopTimer)
 .result-caption { color: #abc9d3; font-size: 13px; font-weight: 680; }
 .result-card strong { color: #f3d5b1; font-size: clamp(22px, 4svh, 32px); font-weight: 780; }
 .dialogue-stack { display: grid; gap: 12px; }
-.city-menu { width: 100%; min-height: 0; }
-.city-heading {
-  margin: 0 0 18px;
-  color: #e1f8f5;
-  font-size: clamp(17px, 2.4vw, 21px);
-  font-weight: 750;
-}
-.city-sector-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 11px;
+.city-heading { margin-bottom: 20px; }
+.city-heading p { margin: 0; color: #d9f4ed; font-size: 15px; font-weight: 750; }
+.city-sector-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; padding: 0; margin: 0; list-style: none; }
+.city-sector-grid li {
+  min-width: 0;
   width: 100%;
+  border: 1px solid rgba(103, 206, 196, .22);
+  border-radius: 9px;
+  background: rgba(45, 112, 117, .14);
+  color: #e0f7f4;
+  overflow: hidden;
+  animation: sector-reveal .36s both;
+  animation-delay: calc(var(--reveal-index) * 45ms);
 }
-.city-menu-button {
+.city-sector-grid li.is-selected {
+  border-color: rgba(137, 238, 223, .65);
+  background: rgba(36, 103, 109, .24);
+}
+.sector-button {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   width: 100%;
-  min-width: 0;
-  min-height: 58px;
-  padding: 16px;
-  border: 1px solid rgba(103, 206, 196, .28);
-  border-radius: 10px;
-  background: linear-gradient(125deg, rgba(25, 65, 78, .78), rgba(12, 37, 55, .78));
-  color: #e0f7f4;
+  min-height: 48px;
+  padding: 12px 17px;
+  border: 0;
+  background: transparent;
+  color: inherit;
   font: inherit;
   font-size: 14px;
   font-weight: 730;
   text-align: left;
   word-break: keep-all;
   cursor: pointer;
-  transition: background .18s ease, border-color .18s ease, transform .18s ease;
-  animation: sector-reveal .3s both;
-  animation-delay: calc(var(--reveal-index, 0) * 30ms);
 }
-.city-menu-button:hover,
-.city-menu-button:focus-visible {
-  background: rgba(49, 110, 118, .65);
-  border-color: rgba(137, 238, 223, .7);
-}
-.city-menu-button:active { transform: scale(.99); }
-.menu-arrow { flex: none; color: #92e2d8; font-size: 23px; font-weight: 400; line-height: 1; }
-.city-back-button {
-  padding: 8px 0;
-  margin: 0 0 17px;
-  border: 0;
-  background: transparent;
-  color: #9fe8e1;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 650;
-  cursor: pointer;
-}
-.city-back-button:hover { color: #e3fffa; }
-.city-submenu-button { max-width: 100%; }
-.city-problem {
+.sector-button:hover { background: rgba(112, 216, 208, .09); }
+.sector-chevron { flex-shrink: 0; color: #89ded3; font-size: 19px; font-weight: 400; line-height: 1; }
+.sector-problem {
   margin: 0;
-  padding: 18px 21px;
-  border-left: 2px solid rgba(128, 232, 218, .65);
-  background: rgba(21, 54, 69, .4);
-  color: #d5e9ee;
-  font-size: 14px;
-  line-height: 1.9;
+  padding: 0 17px 15px;
+  color: #bdd8de;
+  font-size: 13px;
+  line-height: 1.75;
   word-break: keep-all;
 }
 @keyframes sector-reveal { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
@@ -418,7 +374,7 @@ onUnmounted(stopTimer)
 @keyframes breathe { 0%, 100% { box-shadow: 0 0 18px rgba(82, 219, 209, .1); } 50% { box-shadow: 0 0 40px rgba(82, 219, 209, .3); } }
 @keyframes sweep { from { transform: translateY(0); } to { transform: translateY(clamp(100px, 20svh, 178px)); } }
 @media (max-width: 680px) {
-  .city-sector-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .city-sector-grid { gap: 8px; }
   .analysis-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 580px) {
@@ -429,8 +385,8 @@ onUnmounted(stopTimer)
   .dialogue-text p { font-size: 13px; }
   .story-button { width: 100%; }
   .analysis-scene { height: clamp(105px, 22svh, 158px); }
-  .city-menu-button { min-height: 52px; padding: 13px 12px; font-size: 13px; }
-  .story-panel.is-city .scene-content { padding: 10px 0 20px; }
+  .sector-button { min-height: 45px; padding: 11px 13px; }
+  .sector-problem { padding: 0 13px 13px; }
 }
 @media (max-height: 500px) {
   .story-zero { padding: 6px 0; }
@@ -439,7 +395,7 @@ onUnmounted(stopTimer)
 }
 @media (prefers-reduced-motion: reduce) {
   .scene-enter-active, .scene-leave-active { transition: none; }
-  .scan-ring, .scan-core, .scan-sweep, .city-menu-button { animation: none; }
+  .scan-ring, .scan-core, .scan-sweep, .city-sector-grid li { animation: none; }
   .analysis-fill, .story-button { transition: none; }
 }
 </style>
