@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onUnmounted, ref } from 'vue'
 import MyonLogo from './components/MyonLogo.vue'
+import StandardClock from './components/StandardClock.vue'
 import { roadmap, changes } from './content.js'
 import { initialNavigation, navigate } from './navigation.js'
 import { TRAFFIC0_DURATION, initialTraffic0, departTraffic0, tickTraffic0 } from './traffic0.js'
@@ -8,11 +9,6 @@ import { TRAFFIC0_DURATION, initialTraffic0, departTraffic0, tickTraffic0 } from
 const navigation = ref({ ...initialNavigation })
 const traffic0 = ref({ ...initialTraffic0 })
 const traffic0Progress = computed(() => 100 * (TRAFFIC0_DURATION - traffic0.value.remaining) / TRAFFIC0_DURATION)
-const currentRegionName = computed(() => ({
-  start: '시작 지역',
-  traffic: '교통 0',
-  development: '개발 구역'
-}[navigation.value.region]))
 let trafficTimer = null
 
 function stopTrafficTimer() {
@@ -60,11 +56,11 @@ onUnmounted(stopTrafficTimer)
 
   <main v-else class="game-shell">
     <header class="game-header">
-      <MyonLogo size="small" />
-      <div class="game-header-right">
-        <span class="region-label">현재 지역: {{ currentRegionName }}</span>
-        <button type="button" class="text-button" @click="move('exit-game')">시작 화면</button>
+      <div class="game-header-brand">
+        <MyonLogo size="small" />
+        <span class="game-brand-name">마이온</span>
       </div>
+      <StandardClock />
     </header>
 
     <section v-if="navigation.region === 'start'" class="world-area" aria-labelledby="world-heading">

@@ -122,3 +122,19 @@ test('시작 지역에서 교통 0을 체험하고 되돌아올 수 있다', asy
   assert.match(app, /setInterval/)
   assert.match(app, /clearInterval/)
 })
+
+test('탑메뉴는 기존 심볼, 마이온, 한국 표준시간만 표시한다', async () => {
+  const app = await readFile(new URL('../src/App.vue', import.meta.url), 'utf8')
+  const logo = await readFile(new URL('../src/components/MyonLogo.vue', import.meta.url), 'utf8')
+  const clock = await readFile(new URL('../src/components/StandardClock.vue', import.meta.url), 'utf8')
+  const header = app.match(/<header class="game-header">[\s\S]*?<\/header>/)?.[0]
+  assert.ok(header)
+  assert.match(header, /<MyonLogo size="small"\s*\/>/)
+  assert.match(header, /마이온/)
+  assert.match(header, /<StandardClock\s*\/>/)
+  assert.doesNotMatch(header, /현재 지역|시작 화면/)
+  assert.match(logo, /myon-gate-outer/)
+  assert.match(clock, /Asia\/Seoul/)
+  assert.match(clock, /formatToParts/)
+  assert.match(clock, /clearInterval/)
+})
