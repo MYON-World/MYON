@@ -16,21 +16,11 @@ const citySectors = Object.freeze([
   '통신', '교육', '의료', '행정',
   '환경', '안전', '문화', '복지'
 ])
-const sceneOrder = ['intro', 'scan-first', 'unknown', 'apology', 'scan-retry', 'city']
-const sceneTitles = {
-  intro: '리온',
-  'scan-first': '상태 분석',
-  unknown: '분석 결과',
-  apology: '리온',
-  'scan-retry': '재분석',
-  city: '도시 분야 발견'
-}
 const scene = ref('intro')
 const elapsed = ref(0)
 const totalDuration = STEP_MS * steps.length
 const progress = computed(() => Math.min(100, Math.floor(elapsed.value / totalDuration * 100)))
 const activeIndex = computed(() => Math.min(steps.length - 1, Math.floor(elapsed.value / STEP_MS)))
-const currentStep = computed(() => sceneOrder.indexOf(scene.value) + 1)
 const statusText = computed(() => steps[activeIndex.value].detail)
 let timer = null
 
@@ -71,13 +61,6 @@ onUnmounted(stopTimer)
 <template>
   <section class="story-zero" aria-label="스토리 0">
     <div class="story-panel">
-      <div class="story-panel-header">
-        <div class="story-panel-title">
-          <span class="story-kicker">STORY 0</span>
-          <h2>{{ sceneTitles[scene] }}</h2>
-        </div>
-        <div class="scene-count" aria-label="현재 장면">{{ String(currentStep).padStart(2, '0') }} / 06</div>
-      </div>
       <div class="scene-viewport">
         <Transition name="scene" mode="out-in">
           <div :key="scene" class="scene-content">
@@ -100,7 +83,6 @@ onUnmounted(stopTimer)
                 <div class="chat-bubble chat-rion"><span>리온</span><p>다시 찾아볼께요</p></div>
               </div>
               <div class="scan-info">
-                <span class="scan-label">ANALYZING · RION</span>
                 <span class="scan-percent">{{ progress }}%</span>
               </div>
               <div class="analysis-scene" aria-hidden="true">
@@ -125,7 +107,6 @@ onUnmounted(stopTimer)
 
             <template v-else-if="scene === 'unknown'">
               <div class="result-card">
-                <span class="result-tag">ANALYSIS COMPLETE</span>
                 <span class="result-caption">분석 결과</span>
                 <strong>알 수 없음</strong>
               </div>
@@ -146,13 +127,10 @@ onUnmounted(stopTimer)
 
             <template v-else-if="scene === 'city'">
               <div class="city-heading">
-                <span>SECOND SCAN / DISCOVERY</span>
                 <p>분석 결과 · 도시 분야</p>
-                <strong>도시와 관련된 분야가 감지되었습니다.</strong>
               </div>
               <ul class="city-sector-grid" aria-label="감지된 도시 분야">
                 <li v-for="(sector, index) in citySectors" :key="sector" :style="{ '--reveal-index': index }">
-                  <span class="sector-index">{{ String(index + 1).padStart(2, '0') }}</span>
                   <span>{{ sector }}</span>
                 </li>
               </ul>
@@ -186,25 +164,6 @@ onUnmounted(stopTimer)
   background: linear-gradient(125deg, rgba(18, 53, 69, .96), rgba(8, 25, 43, .96));
   box-shadow: 0 18px 50px rgba(0, 6, 19, .27), inset 3px 0 rgba(122, 235, 216, .85);
 }
-.story-panel-header {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 21px 27px 17px;
-  border-bottom: 1px solid rgba(123, 201, 214, .14);
-}
-.story-kicker {
-  display: block;
-  margin-bottom: 7px;
-  color: #83c5ca;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: .16em;
-}
-.story-panel-title h2 { margin: 0; color: #ecfffb; font-size: 21px; font-weight: 760; }
-.scene-count { flex: 0 0 auto; color: #77aeba; font-size: 12px; font-weight: 700; letter-spacing: .11em; font-variant-numeric: tabular-nums; }
 .scene-viewport {
   flex: 1 1 auto;
   min-height: 0;
@@ -256,7 +215,6 @@ onUnmounted(stopTimer)
 .story-button:hover { transform: translateY(-2px); filter: brightness(1.08); }
 .story-button:active { transform: translateY(0); }
 .scan-info { display: flex; align-items: center; justify-content: space-between; gap: 15px; }
-.scan-label { color: #85cfd1; font-size: 11px; font-weight: 750; letter-spacing: .14em; }
 .scan-percent { color: #b6fff1; font-size: 20px; font-weight: 780; font-variant-numeric: tabular-nums; }
 .analysis-scene {
   position: relative;
@@ -324,14 +282,11 @@ onUnmounted(stopTimer)
   border-radius: 12px;
   background: rgba(9, 27, 43, .76);
 }
-.result-tag { color: #85cfd1; font-size: 10px; font-weight: 800; letter-spacing: .16em; }
 .result-caption { color: #abc9d3; font-size: 13px; font-weight: 680; }
 .result-card strong { color: #f3d5b1; font-size: clamp(22px, 4svh, 32px); font-weight: 780; }
 .dialogue-stack { display: grid; gap: 12px; }
 .city-heading { margin-bottom: 20px; }
-.city-heading > span { color: #8ee0d6; font-size: 10px; font-weight: 800; letter-spacing: .13em; }
-.city-heading p { margin: 9px 0 6px; color: #c8e9e8; font-size: 14px; font-weight: 750; }
-.city-heading strong { color: #a9cbd1; font-size: 13px; font-weight: 500; line-height: 1.7; }
+.city-heading p { margin: 0; color: #d9f4ed; font-size: 15px; font-weight: 750; }
 .city-sector-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 0; margin: 0; list-style: none; }
 .city-sector-grid li {
   display: flex;
@@ -350,7 +305,6 @@ onUnmounted(stopTimer)
   animation: sector-reveal .36s both;
   animation-delay: calc(var(--reveal-index) * 45ms);
 }
-.sector-index { color: #67b6b4; font-size: 10px; font-weight: 800; }
 @keyframes sector-reveal { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes orbit { to { transform: rotate(360deg); } }
 @keyframes breathe { 0%, 100% { box-shadow: 0 0 18px rgba(82, 219, 209, .1); } 50% { box-shadow: 0 0 40px rgba(82, 219, 209, .3); } }
@@ -361,8 +315,6 @@ onUnmounted(stopTimer)
 }
 @media (max-width: 580px) {
   .story-zero { padding: 10px 0; }
-  .story-panel-header { padding: 15px 18px 12px; }
-  .story-panel-title h2 { font-size: 18px; }
   .scene-content { padding: 20px 16px 23px; }
   .intro-dialogue { gap: 12px; }
   .rion-symbol { flex-basis: 38px; width: 38px; height: 38px; font-size: 17px; }
@@ -373,7 +325,6 @@ onUnmounted(stopTimer)
 }
 @media (max-height: 500px) {
   .story-zero { padding: 6px 0; }
-  .story-panel-header { padding-top: 10px; padding-bottom: 8px; }
   .scene-content { padding-top: 12px; padding-bottom: 13px; }
   .analysis-scene { height: 110px; }
 }

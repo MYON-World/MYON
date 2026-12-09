@@ -81,3 +81,12 @@ test('재분석 종료 후 도시 분야 16개를 한 장면에 표시한다', (
   assert.match(story, /city-sector-grid/)
   assert.doesNotMatch(story, /localStorage/)
 })
+
+test('장면 순서 표시와 부가설명 없이 필요한 대화와 결과만 보인다', () => {
+  assert.doesNotMatch(story, /scene-count|currentStep|sceneOrder|sceneTitles/)
+  assert.doesNotMatch(story, /story-panel-header|ANALYSIS COMPLETE|SECOND SCAN \/ DISCOVERY|ANALYZING · RION/)
+  assert.doesNotMatch(story, /도시와 관련된 분야가 감지되었습니다/)
+  assert.doesNotMatch(story, /sector-index|String\(index \+ 1\)/)
+  assert.match(story, /분석 결과 · 도시 분야/)
+  assert.match(story, /알 수 없음/)
+})
