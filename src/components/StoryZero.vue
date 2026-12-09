@@ -16,6 +16,30 @@ const citySectors = Object.freeze([
   '통신', '교육', '의료', '행정',
   '환경', '안전', '문화', '복지'
 ])
+// 각 분야에서 발견한 문제의 임시 초안. 선택 시 해당 분야의 문제만 표시한다.
+const cityProblems = Object.freeze({
+  '도시계획': '구역별 개발 기준이 불명확해 도시 확장이 멈춰 있습니다.',
+  '주거': '거주 가능한 주택이 부족하고 일부 지역은 비어 있습니다.',
+  '상업': '상점과 시장의 거래가 정상적으로 이루어지지 않습니다.',
+  '산업': '생산시설 일부가 정지되어 물자 공급이 불안정합니다.',
+  '교통': '이동 경로가 끊어져 지역 간 접근이 어렵습니다.',
+  '물류': '물자 배송이 지연되어 필요한 곳에 도착하지 못합니다.',
+  '에너지': '전력 공급이 불안정해 시설 가동이 중단되고 있습니다.',
+  '수도': '급수 시설 일부가 멈춰 물 공급이 원활하지 않습니다.',
+  '통신': '지역 간 통신이 끊기거나 신호가 불규칙하게 전달됩니다.',
+  '교육': '교육시설의 운영이 중단되고 학습 자료가 부족합니다.',
+  '의료': '의료시설의 기능이 저하되어 진료가 지연되고 있습니다.',
+  '행정': '도시 운영 기록이 누락되어 처리되지 않은 업무가 쌓여 있습니다.',
+  '환경': '폐기물 처리와 오염 감시가 정상적으로 작동하지 않습니다.',
+  '안전': '일부 지역의 위험 감지와 대응 체계가 멈춰 있습니다.',
+  '문화': '문화시설이 폐쇄되어 주민 활동이 줄어들고 있습니다.',
+  '복지': '지원이 필요한 주민을 확인하는 체계가 작동하지 않습니다.'
+})
+const selectedSector = ref(null)
+function toggleSector(sector) {
+  if (scene.value !== 'city') return
+  selectedSector.value = selectedSector.value === sector ? null : sector
+}
 const scene = ref('intro')
 const elapsed = ref(0)
 const totalDuration = STEP_MS * steps.length
@@ -59,8 +83,8 @@ onUnmounted(stopTimer)
 </script>
 
 <template>
-  <section class="story-zero" aria-label="스토리 0">
-    <div class="story-panel">
+  <section class="story-zero" :class="{ 'is-city': scene === 'city' }" aria-label="스토리 0">
+    <div class="story-panel" :class="{ 'is-city': scene === 'city' }">
       <div class="scene-viewport">
         <Transition name="scene" mode="out-in">
           <div :key="scene" class="scene-content">
@@ -128,8 +152,16 @@ onUnmounted(stopTimer)
                 <p>분석 결과 · 도시 분야</p>
               </div>
               <ul class="city-sector-grid" aria-label="감지된 도시 분야">
-                <li v-for="(sector, index) in citySectors" :key="sector" :style="{ '--reveal-index': index }">
-                  <span>{{ sector }}</span>
+                <li v-for="(sector, index) in citySectors" :key="sector" :style="{ '--reveal-index': index }"
+                    :class="{ 'is-selected': selectedSector === sector }">
+                  <button type="button" class="sector-button" :aria-expanded="selectedSector === sector"
+                          :aria-controls="'sector-problem-' + index" @click="toggleSector(sector)">
+                    <span>{{ sector }}</span>
+                    <span class="sector-chevron" aria-hidden="true">{{ selectedSector === sector ? '−' : '+' }}</span>
+                  </button>
+                  <p v-if="selectedSector === sector" :id="'sector-problem-' + index" class="sector-problem">
+                    {{ cityProblems[sector] }}
+                  </p>
                 </li>
               </ul>
             </template>
@@ -162,6 +194,7 @@ onUnmounted(stopTimer)
   background: linear-gradient(125deg, rgba(18, 53, 69, .96), rgba(8, 25, 43, .96));
   box-shadow: 0 18px 50px rgba(0, 6, 19, .27), inset 3px 0 rgba(122, 235, 216, .85);
 }
+.story-panel.is-city { width: 100%; }
 .scene-viewport {
   flex: 1 1 auto;
   min-height: 0;
@@ -285,30 +318,56 @@ onUnmounted(stopTimer)
 .dialogue-stack { display: grid; gap: 12px; }
 .city-heading { margin-bottom: 20px; }
 .city-heading p { margin: 0; color: #d9f4ed; font-size: 15px; font-weight: 750; }
-.city-sector-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 0; margin: 0; list-style: none; }
+.city-sector-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; padding: 0; margin: 0; list-style: none; }
 .city-sector-grid li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   min-width: 0;
-  min-height: 50px;
-  padding: 11px;
+  width: 100%;
   border: 1px solid rgba(103, 206, 196, .22);
   border-radius: 9px;
   background: rgba(45, 112, 117, .14);
   color: #e0f7f4;
-  font-size: 13px;
-  font-weight: 700;
-  word-break: keep-all;
+  overflow: hidden;
   animation: sector-reveal .36s both;
   animation-delay: calc(var(--reveal-index) * 45ms);
+}
+.city-sector-grid li.is-selected {
+  border-color: rgba(137, 238, 223, .65);
+  background: rgba(36, 103, 109, .24);
+}
+.sector-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 17px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 730;
+  text-align: left;
+  word-break: keep-all;
+  cursor: pointer;
+}
+.sector-button:hover { background: rgba(112, 216, 208, .09); }
+.sector-chevron { flex-shrink: 0; color: #89ded3; font-size: 19px; font-weight: 400; line-height: 1; }
+.sector-problem {
+  margin: 0;
+  padding: 0 17px 15px;
+  color: #bdd8de;
+  font-size: 13px;
+  line-height: 1.75;
+  word-break: keep-all;
 }
 @keyframes sector-reveal { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes orbit { to { transform: rotate(360deg); } }
 @keyframes breathe { 0%, 100% { box-shadow: 0 0 18px rgba(82, 219, 209, .1); } 50% { box-shadow: 0 0 40px rgba(82, 219, 209, .3); } }
 @keyframes sweep { from { transform: translateY(0); } to { transform: translateY(clamp(100px, 20svh, 178px)); } }
 @media (max-width: 680px) {
-  .city-sector-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .city-sector-grid { gap: 8px; }
   .analysis-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 580px) {
@@ -319,7 +378,8 @@ onUnmounted(stopTimer)
   .dialogue-text p { font-size: 13px; }
   .story-button { width: 100%; }
   .analysis-scene { height: clamp(105px, 22svh, 158px); }
-  .city-sector-grid li { min-height: 45px; padding: 10px; }
+  .sector-button { min-height: 45px; padding: 11px 13px; }
+  .sector-problem { padding: 0 13px 13px; }
 }
 @media (max-height: 500px) {
   .story-zero { padding: 6px 0; }

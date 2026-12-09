@@ -100,3 +100,24 @@ test('장면이 바뀌면 이전 유저 대사는 반복 표시하지 않는다'
   assert.doesNotMatch(scanningScene, /chat-user|해볼수 있는게 없어/)
   assert.match(story, /<Transition name="scene" mode="out-in">/)
 })
+
+test('도시 분야는 가로 전체 너비의 단일 목록으로 표시된다', () => {
+  assert.match(story, /:class="\{ 'is-city': scene === 'city' \}"/)
+  assert.match(story, /\.story-panel\.is-city \{ width: 100%; \}/)
+  assert.match(story, /\.city-sector-grid \{[^\n]*grid-template-columns: minmax\(0, 1fr\)/)
+  assert.match(story, /width: 100%;/)
+})
+
+test('도시 분야 16개는 각각 버튼으로 열고 닫으며 서로 다른 문제를 보여준다', () => {
+  const problems = story.match(/const cityProblems = Object\.freeze\(\{([\s\S]*?)\}\)/)?.[1]
+  assert.ok(problems)
+  const sectors = ['도시계획','주거','상업','산업','교통','물류','에너지','수도','통신','교육','의료','행정','환경','안전','문화','복지']
+  for (const sector of sectors) assert.ok(problems.includes("'" + sector + "':"))
+  assert.equal((problems.match(/': '/g) ?? []).length, 16)
+  assert.match(story, /const selectedSector = ref\(null\)/)
+  assert.match(story, /selectedSector\.value === sector \? null : sector/)
+  assert.match(story, /@click="toggleSector\(sector\)"/)
+  assert.match(story, /:aria-expanded="selectedSector === sector"/)
+  assert.match(story, /v-if="selectedSector === sector"/)
+  assert.match(story, /cityProblems\[sector\]/)
+})
