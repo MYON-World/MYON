@@ -11,11 +11,11 @@ const checking = ref(false)
 const updateBlocked = ref(false)
 const status = ref('')
 const menus = [
-  { id: 'current', label: '현재' },
+  { id: 'world', label: '월드' },
+  { id: 'missions', label: '임무' },
   { id: 'rion', label: '리온' },
-  { id: 'management', label: '경영', locked: true },
 ]
-const activeMenu = ref('current')
+const activeMenu = ref('world')
 const requests = ref({ available: [], accepted: [], active: null, search: null, completed: [], unlocks: [] })
 const availableMissions = computed(() => requests.value.available.map(id => catalog.find(m => m.id === id)).filter(Boolean))
 const acceptedMissions = computed(() => requests.value.accepted.map(q => ({ ...q, mission: catalog.find(m => m.id === q.id) })))
@@ -40,7 +40,10 @@ function scheduleMissionFrame() {
 function refreshMissions() {
   if (!appOpened.value) return
   missionNow.value = Date.now()
-  setMissionState(advanceFlow(requests.value, missionNow.value))
+  const wasActive = requests.value.active
+  const next = advanceFlow(requests.value, missionNow.value)
+  setMissionState(next)
+  if (wasActive && !next.active && activeMenu.value === 'world') activeMenu.value = 'missions'
   scheduleMissionFrame()
 }
 function acceptMission(id) {
@@ -53,7 +56,7 @@ function startMission(id) {
   if (!appOpened.value) return
   refreshMissions()
   setMissionState(startFlow(requests.value, id, missionNow.value))
-  activeMenu.value = 'current'
+  activeMenu.value = 'world'
   scheduleMissionFrame()
 }
 const clock = ref(sampleClock())
@@ -86,7 +89,7 @@ async function openRion(requestFullscreen = false) {
       status.value = '업데이트 확인 실패 · 다시 시도해 주세요'
       return
     }
-    if (version === 'current' && updateAttempts(href) > 0) {
+    if (version === 'world' && updateAttempts(href) > 0) {
       try { window.history.replaceState(window.history.state, '', cleanUpdateUrl(href)) } catch { /* URL cleanup is optional */ }
     }
     // Restore only after the version checks; older builds must not overwrite the save.
@@ -148,9 +151,9 @@ onUnmounted(() => {
         </time>
       </header>
       <div class="rion-content">
-        <div v-if="activeMenu === 'current'" class="menu-layout current-layout" aria-label="현재">
+        <div v-if="activeMenu === 'world'" class="menu-layout current-layout" aria-label="월드">
           <section class="layout-region information-region content-region" aria-label="정보 전달 영역">
-            <div class="story-message" aria-live="polite"><strong>리온</strong><p>{{ activeMission ? activeMission.request : '필요한 임무를 선택해 봐.' }}</p></div>
+            <div class="story-message" aria-live="polite"><strong>리온</strong><p>{{ activeMission ? activeMission.request : '임무 메뉴에서 수행할 임무를 선택해 봐.' }}</p></div>
           </section>
           <section v-if="activeMission" class="layout-region content-region repeat-board" aria-label="현재 진행 영역">
             <div class="story-heading"><strong>{{ activeMission.title }}</strong><span class="story-meta">{{ activeMission.type === 'single' ? '단일' : '반복' }} · Lv{{ activeMission.level }}</span></div>
@@ -165,7 +168,13 @@ onUnmounted(() => {
               </div>
             </div>
           </section>
-          <section v-else class="layout-region choice-region content-region repeat-board" aria-label="선택 및 갈림길 영역">
+          <section v-else class="layout-region content-region repeat-board" aria-label="활동 대기">
+            <button class="story-action" type="button" @click="activeMenu = 'missions'">임무 목록 보기</button>
+          </section>
+        </div>
+        <div v-else-if="activeMenu === 'missions'" class="menu-layout current-layout" aria-label="임무">
+          <h1>임무</h1>
+          <section class="layout-region choice-region content-region repeat-board" aria-label="선택 및 갈림길 영역">
             <div class="story-heading"><strong>임무 목록</strong><span class="story-meta">{{ availableMissions.length }}개</span></div>
             <div v-for="mission in availableMissions" :key="mission.id" class="story-block linked-mission repeat-card">
               <div class="story-heading"><h3>{{ mission.title }}</h3><span class="story-status">{{ mission.type === 'single' ? '단일' : '반복' }} · Lv{{ mission.level }}</span></div>
@@ -177,20 +186,24 @@ onUnmounted(() => {
               <progress class="mission-progress" :value="missionSearchProgress" max="100" aria-label="신규 임무 탐색 진행률"></progress>
             </div>
             <p v-if="!availableMissions.length && !requests.search" class="story-meta">현재 수락 가능한 임무가 없습니다.</p>
-            <button v-if="acceptedMissions.length" class="story-action" type="button" @click="activeMenu = 'rion'">수락한 임무 보기 · {{ acceptedMissions.length }}개</button>
+          </section>
+          <section class="layout-region content-region repeat-board" aria-label="수락한 임무">
+            <div class="story-heading"><strong>수락한 임무</strong><span class="story-meta">{{ acceptedMissions.length }}개</span></div>
+            <div v-for="quest in acceptedMissions" :key="quest.id" class="story-block linked-mission repeat-card">
+              <div class="story-heading"><h3>{{ quest.mission.title }}</h3><span class="story-meta">{{ requests.active?.id === quest.id ? '진행 중' : quest.step || quest.remaining < quest.duration ? '진행 보류' : '수락 완료' }}</span></div>
+              <p>{{ quest.mission.request }}</p>
+              <div v-if="requests.active?.id === quest.id || quest.step || quest.remaining < quest.duration" class="repeat-progress">
+                <span class="story-meta">현재 단계 · {{ quest.mission.steps[quest.step] }}</span>
+                <progress class="mission-progress" :value="requests.active?.id === quest.id ? missionProgress : (quest.duration - quest.remaining) / quest.duration * 100" max="100" aria-label="현재 단계 진행률"></progress>
+              </div>
+              <button class="story-action" type="button" @click="startMission(quest.id)">{{ requests.active?.id === quest.id ? '월드에서 보기' : '임무 진행' }}</button>
+            </div>
+            <p v-if="!acceptedMissions.length" class="story-meta">수락한 임무가 없습니다.</p>
           </section>
         </div>
         <div v-else-if="activeMenu === 'rion'" class="menu-layout user-rion-layout" aria-label="리온">
           <h1>리온</h1>
           <section class="layout-region information-region content-region" aria-label="유저 리온 상태"><div class="story-block"><div class="story-heading"><h3>유저 리온</h3><span class="story-meta">Lv0</span></div><p class="story-meta">연결 완료</p></div></section>
-          <section class="layout-region content-region repeat-board" aria-label="수락한 임무">
-            <div class="story-heading"><strong>수락한 임무</strong><span class="story-meta">{{ acceptedMissions.length }}개</span></div>
-            <div v-for="quest in acceptedMissions" :key="quest.id" class="story-block linked-mission repeat-card">
-              <div class="story-heading"><h3>{{ quest.mission.title }}</h3><span class="story-meta">{{ requests.active?.id === quest.id ? '진행 중' : quest.step || quest.remaining < quest.duration ? '진행 보류' : '수락 완료' }}</span></div>
-              <button class="story-action" type="button" @click="startMission(quest.id)">{{ requests.active?.id === quest.id ? '현재 진행 보기' : '임무 진행' }}</button>
-            </div>
-            <p v-if="!acceptedMissions.length" class="story-meta">수락한 임무가 없습니다.</p>
-          </section>
           <section class="layout-region content-region" aria-label="발견한 리온">
             <strong>발견한 리온</strong>
             <div v-for="name in requests.unlocks" :key="name" class="story-block">{{ name }}</div>
@@ -202,15 +215,15 @@ onUnmounted(() => {
         <button v-for="menu in menus" :key="menu.id" type="button" class="navigation-button"
           :class="{ 'is-active': activeMenu === menu.id }"
           :aria-current="activeMenu === menu.id ? 'page' : undefined"
-          :disabled="menu.locked" @click="activeMenu = menu.id">
+          @click="activeMenu = menu.id">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path v-if="menu.id === 'current'" d="M2 12h4l3-7 5 14 3-7h5" />
+            <g v-if="menu.id === 'world'"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20M4.5 6.5h15M4.5 17.5h15"/></g>
             <g v-else-if="menu.id === 'rion'">
               <ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(35 12 12)" />
               <ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-35 12 12)" />
               <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" />
             </g>
-            <g v-else><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></g>
+            <g v-else><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></g>
           </svg>
           <span>{{ menu.label }}</span>
         </button>
