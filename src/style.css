@@ -179,3 +179,10 @@ button:focus-visible { outline: 2px solid #adf7ed; outline-offset: 8px; }
 .repeat-card p { margin: 0; line-height: 1.35; }
 .repeat-card .story-action { padding: 6px 10px; min-height: 44px; }
 .repeat-progress { display: grid; gap: 5px; min-height: 44px; align-content: center; }
+
+/* Quest flow */
+.navigation-button:disabled { opacity: .45; cursor: default; }
+.quest-line { display: grid; gap: 0; }
+.quest-step { display: grid; gap: 5px; position: relative; padding: 8px 0 12px 15px; margin-left: 5px; border-left: 1px solid #ffffff25; font-size: 14px; }
+.quest-step::before { content: ''; position: absolute; top: 12px; left: -4px; width: 7px; height: 7px; border-radius: 50%; background: #83d9d0; }
+.quest-step:last-child { padding-bottom: 0; }

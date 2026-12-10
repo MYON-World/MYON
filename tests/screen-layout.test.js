@@ -8,7 +8,7 @@ const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8')
 test('현재가 기본 메뉴이며 세 메뉴만 제공한다', () => {
   assert.ok(app.includes("const activeMenu = ref('current')"))
   const menus = app.split('const menus = [')[1].split(']')[0]
-  assert.deepEqual([...menus.matchAll(/label: '([^']+)'/g)].map(match => match[1]), ['현재', '리온', '위키'])
+  assert.deepEqual([...menus.matchAll(/label: '([^']+)'/g)].map(match => match[1]), ['현재', '리온', '경영'])
   assert.ok(app.includes('@click="activeMenu = menu.id"'))
   assert.ok(app.includes(':aria-current="activeMenu === menu.id'))
 })
@@ -17,14 +17,16 @@ test('메뉴별 콘텐츠는 하나의 중앙 영역에서 전환한다', () => 
   const content = app.split('<div class="rion-content">')[1].split('<nav class="rion-navigation"')[0]
   assert.ok(content.includes("v-if=\"activeMenu === 'current'\""))
   assert.ok(content.includes("v-else-if=\"activeMenu === 'rion'\""))
-  assert.ok(content.includes('v-else class="menu-layout wiki-layout"'))
-  for (const region of ['정보 전달 영역','선택 및 갈림길 영역','유저 리온 상태','검색 영역','분류 및 탐색 영역','정보 열람 영역']) {
+  assert.ok(app.includes(':disabled="menu.locked"'))
+  assert.ok(!content.includes('wiki-layout'))
+  for (const region of ['정보 전달 영역','현재 진행 영역','선택 및 갈림길 영역','유저 리온 상태','수락한 임무','발견한 리온']) {
     assert.ok(content.includes(region), `누락된 영역: ${region}`)
   }
   const current = content.split('v-else-if="activeMenu === \'rion\'"')[0]
   assert.match(current, /class="[^"]*repeat-board[^"]*"/)
   assert.match(current, /v-for="mission in availableMissions"/)
-  assert.match(current, /v-if="requests\.active\?\.id === mission\.id" class="repeat-progress"/)
+  assert.match(current, /v-if="activeMission"/)
+  assert.match(current, /activeMission\.steps\.slice\(0, activeQuest\.step \+ 1\)/)
   assert.match(current, /<progress class="mission-progress" :value="missionProgress" max="100"/)
 })
 
@@ -44,8 +46,8 @@ test('중앙 스크롤은 허용하고 스크롤바만 숨긴다', () => {
 })
 
 
-test('위키 상세는 선택한 항목의 버튼 바로 아래에 표시한다', () => {
-  assert.match(app, /\<template v-for="entry in visibleWiki" :key="entry\.id">\s*<button[^>]*:aria-expanded="selectedWiki\?\.id === entry\.id"[^>]*>[\s\S]*?<\/button>\s*<article v-if="selectedWiki\?\.id === entry\.id"[^>]*>[\s\S]*?<\/article>\s*<\/template>/)
-  assert.doesNotMatch(app, /<article v-if="selectedWiki"/)
-  assert.ok(app.includes("wikiSelected = wikiSelected === entry.id ? '' : entry.id"))
+test('위키는 데이터 리온 도입 전 하단 메뉴에서 숨긴다', () => {
+  assert.doesNotMatch(app, /wiki-layout|label: '위키'/)
+  assert.match(app, /label: '경영', locked: true/)
+  assert.match(app, /@click="startMission\(quest.id\)"/)
 })

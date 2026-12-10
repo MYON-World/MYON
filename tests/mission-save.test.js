@@ -64,9 +64,9 @@ test('invalid, incompatible and unavailable storage is handled without throwing'
 
 test('app restores after update checks and writes only on state transitions', async () => {
   const app = await readFile(new URL('../src/App.vue', import.meta.url), 'utf8')
-  assert.ok(app.indexOf("if (decision === 'blocked')") < app.indexOf('loadMissionState() ?? initialRequests()'))
-  assert.ok(app.indexOf('loadMissionState() ?? initialRequests()') < app.indexOf('appOpened.value = true'))
-  assert.match(app, /if \(next === requests\.value\) return\s+requests\.value = next\s+saveMissionState\(next\)/)
+  assert.ok(app.indexOf("if (decision === 'blocked')") < app.indexOf('loadFlow(undefined, missionNow.value)'))
+  assert.ok(app.indexOf('loadFlow(undefined, missionNow.value)') < app.indexOf('appOpened.value = true'))
+  assert.match(app, /if \(next === requests\.value\) return\s+requests\.value = next\s+saveFlow\(next\)/)
   assert.match(app, /requestAnimationFrame\(/)
   assert.match(app, /cancelAnimationFrame\(/)
   assert.match(app, /addEventListener\('visibilitychange', refreshMissions\)/)
