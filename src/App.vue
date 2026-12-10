@@ -5,6 +5,7 @@ import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, clea
 import RionSymbol from './components/RionSymbol.vue'
 import { repeatMissions, initialRequests, acceptRequest, advanceRequests, requestProgress, searchProgress, missionWiki } from './repeat-missions.js'
 import { isMobileDevice, enterMobileFullscreen } from './fullscreen.js'
+import { loadMissionState, saveMissionState } from './mission-save.js'
 
 const appOpened = ref(false)
 const checking = ref(false)
@@ -16,20 +17,36 @@ const menus = [
   { id: 'wiki', label: '위키' },
 ]
 const activeMenu = ref('current')
-const requests = ref(initialRequests())
+const requests = ref({ available: [], active: null, search: null })
 const availableMissions = computed(() => requests.value.available.map(id => repeatMissions.find(m => m.id === id)).filter(Boolean))
 const activeMission = computed(() => repeatMissions.find(m => m.id === requests.value.active?.id))
 const missionNow = ref(Date.now())
 const missionProgress = computed(() => requestProgress(requests.value, missionNow.value))
 const missionSearchProgress = computed(() => searchProgress(requests.value, missionNow.value))
-let missionTimer
+let missionFrame = null
+function setMissionState(next) {
+  if (next === requests.value) return
+  requests.value = next
+  saveMissionState(next)
+}
+function scheduleMissionFrame() {
+  if (missionFrame !== null || document.hidden || (!requests.value.active && !requests.value.search)) return
+  missionFrame = requestAnimationFrame(() => {
+    missionFrame = null
+    refreshMissions()
+  })
+}
 function refreshMissions() {
+  if (!appOpened.value) return
   missionNow.value = Date.now()
-  requests.value = advanceRequests(requests.value, missionNow.value)
+  setMissionState(advanceRequests(requests.value, missionNow.value))
+  scheduleMissionFrame()
 }
 function acceptMission(id) {
+  if (!appOpened.value) return
   refreshMissions()
-  requests.value = acceptRequest(requests.value, id, missionNow.value)
+  setMissionState(acceptRequest(requests.value, id, missionNow.value))
+  scheduleMissionFrame()
 }
 const wikiQuery = ref('')
 const wikiCategory = ref('전체')
@@ -75,7 +92,11 @@ async function openRion(requestFullscreen = false) {
     if (version === 'current' && updateAttempts(href) > 0) {
       try { window.history.replaceState(window.history.state, '', cleanUpdateUrl(href)) } catch { /* URL cleanup is optional */ }
     }
+    // Restore only after the version checks; older builds must not overwrite the save.
+    missionNow.value = Date.now()
+    setMissionState(advanceRequests(loadMissionState() ?? initialRequests(), missionNow.value))
     appOpened.value = true
+    scheduleMissionFrame()
   } catch {
     updateBlocked.value = true
     status.value = '업데이트 확인 실패 · 다시 시도해 주세요'
@@ -92,15 +113,16 @@ function retryUpdate() {
 onMounted(() => {
   refreshClock()
   clockTimer = setInterval(refreshClock, 1000)
-  missionTimer = setInterval(refreshMissions, 200)
   document.addEventListener('visibilitychange', refreshMissions)
+  window.addEventListener('pageshow', refreshMissions)
   document.addEventListener('visibilitychange', refreshClock)
   void openRion()
 })
 onUnmounted(() => {
   clearInterval(clockTimer)
-  clearInterval(missionTimer)
+  if (missionFrame !== null) cancelAnimationFrame(missionFrame)
   document.removeEventListener('visibilitychange', refreshMissions)
+  window.removeEventListener('pageshow', refreshMissions)
   document.removeEventListener('visibilitychange', refreshClock)
 })
 </script>
