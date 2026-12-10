@@ -42,3 +42,10 @@ test('중앙 스크롤은 허용하고 스크롤바만 숨긴다', () => {
   assert.match(css, /\.rion-content\s*\{[^}]*overflow: auto[^}]*scrollbar-width: none/)
   assert.match(css, /\.rion-content::-webkit-scrollbar\s*\{[^}]*display: none/)
 })
+
+
+test('위키 상세는 선택한 항목의 버튼 바로 아래에 표시한다', () => {
+  assert.match(app, /\<template v-for="entry in visibleWiki" :key="entry\.id">\s*<button[^>]*:aria-expanded="selectedWiki\?\.id === entry\.id"[^>]*>[\s\S]*?<\/button>\s*<article v-if="selectedWiki\?\.id === entry\.id"[^>]*>[\s\S]*?<\/article>\s*<\/template>/)
+  assert.doesNotMatch(app, /<article v-if="selectedWiki"/)
+  assert.ok(app.includes("wikiSelected = wikiSelected === entry.id ? '' : entry.id"))
+})

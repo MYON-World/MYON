@@ -163,12 +163,14 @@ onUnmounted(() => {
           <section class="layout-region primary-region content-region" aria-label="정보 열람 영역">
             
             <div class="wiki-list">
-              <button v-for="entry in visibleWiki" :key="entry.id" type="button" class="wiki-entry" :aria-expanded="selectedWiki?.id === entry.id" @click="wikiSelected = wikiSelected === entry.id ? '' : entry.id">
-                <span>{{ entry.title }}</span><small>{{ entry.category }}</small>
-              </button>
+              <template v-for="entry in visibleWiki" :key="entry.id">
+                <button type="button" class="wiki-entry" :aria-expanded="selectedWiki?.id === entry.id" @click="wikiSelected = wikiSelected === entry.id ? '' : entry.id">
+                  <span>{{ entry.title }}</span><small>{{ entry.category }}</small>
+                </button>
+                <article v-if="selectedWiki?.id === entry.id" class="story-block"><h3>{{ entry.title }}</h3><p>{{ entry.text }}</p></article>
+              </template>
               <p v-if="!visibleWiki.length" class="story-meta">검색 결과가 없습니다.</p>
             </div>
-            <article v-if="selectedWiki" class="story-block"><h3>{{ selectedWiki.title }}</h3><p>{{ selectedWiki.text }}</p></article>
           </section>
         </div>
       </div>
