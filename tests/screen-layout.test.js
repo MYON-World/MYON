@@ -18,9 +18,14 @@ test('메뉴별 콘텐츠는 하나의 중앙 영역에서 전환한다', () => 
   assert.ok(content.includes("v-if=\"activeMenu === 'current'\""))
   assert.ok(content.includes("v-else-if=\"activeMenu === 'rion'\""))
   assert.ok(content.includes('v-else class="menu-layout wiki-layout"'))
-  for (const region of ['정보 전달 영역','현재 진행 영역','선택 및 갈림길 영역','유저 리온 상태','검색 영역','분류 및 탐색 영역','정보 열람 영역']) {
-    assert.ok(content.includes(region))
+  for (const region of ['정보 전달 영역','선택 및 갈림길 영역','유저 리온 상태','검색 영역','분류 및 탐색 영역','정보 열람 영역']) {
+    assert.ok(content.includes(region), `누락된 영역: ${region}`)
   }
+  const current = content.split('v-else-if="activeMenu === \'rion\'"')[0]
+  assert.match(current, /class="[^"]*repeat-board[^"]*"/)
+  assert.match(current, /v-for="mission in availableMissions"/)
+  assert.match(current, /v-if="requests\.active\?\.id === mission\.id" class="repeat-progress"/)
+  assert.match(current, /<progress class="mission-progress" :value="missionProgress" max="100"/)
 })
 
 test('상단과 하단은 중앙 스크롤 영역 바깥에 배치한다', () => {
