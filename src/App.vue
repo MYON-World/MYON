@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, cleanUpdateUrl, nextUpdateUrl, entryDecision } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
-import { stages, nextStage, availableWiki, linkedMissions, acceptLinked, finishLinked } from './story-progress.js'
+import { repeatMissions, initialRequests, acceptRequest, finishRequest, refillRequests, missionWiki } from './repeat-missions.js'
 import { isMobileDevice, enterMobileFullscreen } from './fullscreen.js'
 
 const appOpened = ref(false)
@@ -16,21 +16,17 @@ const menus = [
   { id: 'wiki', label: '위키' },
 ]
 const activeMenu = ref('current')
-const storyStage = ref(0)
-const linked = ref({ active: null, done: [] })
-const storyScene = computed(() => stages[storyStage.value])
-function advanceStory() { storyStage.value = nextStage(storyStage.value) }
-function acceptMission(id) { linked.value = acceptLinked(storyStage.value, linked.value, id) }
-function finishMission(id) { linked.value = finishLinked(linked.value, id) }
-const storyMessage = computed(() => storyStage.value !== 3 ? storyScene.value.message :
-  linked.value.active ? linkedMissions.find(m => m.id === linked.value.active).desc :
-  linked.value.done.length === linkedMissions.length ? '장터와 관련된 정보 확인을 모두 마쳤어.' :
-  '장터 안내를 수정했어. 이와 관련해서 더 확인할 수 있는 일들이 있어.')
-const missionTasks = ['상인에게 새로운 위치 확인', '장터 안내 수정']
+const requests = ref(initialRequests())
+const availableMissions = computed(() => repeatMissions.filter(m => requests.value.available.includes(m.id)))
+const activeMission = computed(() => repeatMissions.find(m => m.id === requests.value.active))
+const canRefill = computed(() => requests.value.available.length + (requests.value.active === null ? 0 : 1) < repeatMissions.length)
+function acceptMission(id) { requests.value = acceptRequest(requests.value, id) }
+function finishMission(id) { requests.value = finishRequest(requests.value, id) }
+function requestMore() { requests.value = refillRequests(requests.value) }
 const wikiQuery = ref('')
 const wikiCategory = ref('전체')
 const wikiSelected = ref('')
-const unlockedWiki = computed(() => availableWiki(storyStage.value))
+const unlockedWiki = computed(() => missionWiki)
 const wikiCategories = computed(() => ['전체', ...new Set(unlockedWiki.value.map(entry => entry.category))])
 const visibleWiki = computed(() => unlockedWiki.value.filter(entry =>
   (wikiCategory.value === '전체' || entry.category === wikiCategory.value) &&
@@ -123,35 +119,24 @@ onUnmounted(() => {
       <div class="rion-content">
         <div v-if="activeMenu === 'current'" class="menu-layout current-layout" aria-label="현재">
           <section class="layout-region information-region content-region" aria-label="정보 전달 영역">
-            
-            <div class="story-message" aria-live="polite"><strong>리온</strong><p>{{ storyMessage }}</p></div>
+            <div class="story-message" aria-live="polite"><strong>리온</strong><p>{{ activeMission ? activeMission.request : '도시에서 필요한 업무를 선택해 봐.' }}</p></div>
           </section>
-          <section class="layout-region primary-region content-region" aria-label="현재 진행 영역">
-            
-            <div v-if="storyStage === 0" class="story-block"><h3>메인스토리 1 · 첫 응답</h3></div>
-            <div v-else class="story-block">
-              <div class="story-heading"><h3>장터 안내 수정</h3><span class="story-status">{{ storyStage === 3 ? '완료' : '진행 중' }}</span></div>
-              <p class="story-meta">동네 장터 · 정보 · 일회성</p>
-              <ul class="mission-tasks">
-                <li v-for="(task, index) in missionTasks" :key="task" :class="{ 'task-done': storyStage > index + 1 }">
-                  <span aria-hidden="true">{{ storyStage > index + 1 ? '✓' : '○' }}</span>{{ task }}
-                </li>
-              </ul>
-              <progress class="mission-progress" :value="storyStage - 1" max="2" aria-label="장터 안내 수정 진행률"></progress>
+          <section v-if="activeMission" class="layout-region primary-region content-region" aria-label="현재 진행 영역">
+            <div class="story-block linked-mission">
+              <div class="story-heading"><h3>{{ activeMission.title }}</h3><span class="story-status">진행 중 · Lv{{ activeMission.level }}</span></div>
+              <p>{{ activeMission.request }}</p>
+              <button class="story-action" type="button" @click="finishMission(activeMission.id)">업무 완료</button>
             </div>
           </section>
           <section class="layout-region choice-region content-region" aria-label="선택 및 갈림길 영역">
-            
-            <button v-if="storyScene.action" class="story-action" type="button" @click="advanceStory">{{ storyScene.action }}</button>
-            <template v-else>
-              <div class="story-heading"><strong>연계 임무</strong><span class="story-meta">{{ linked.done.length }}/{{ linkedMissions.length }} 완료</span></div>
-              <div v-for="mission in linkedMissions" :key="mission.id" class="story-block linked-mission">
-                <div class="story-heading"><h3>{{ mission.title }}</h3><span v-if="linked.done.includes(mission.id)" class="story-status">완료</span></div>
-                <p class="story-meta">동네 장터 · 정보</p>
-                <template v-if="linked.active === mission.id"><p>{{ mission.desc }}</p><button class="story-action" type="button" @click="finishMission(mission.id)">확인 완료</button></template>
-                <button v-else-if="!linked.done.includes(mission.id)" class="story-action" type="button" :disabled="linked.active !== null" @click="acceptMission(mission.id)">임무 수락</button>
-              </div>
-            </template>
+            <div class="story-heading"><strong>반복 업무</strong><span class="story-meta">{{ availableMissions.length }}개</span></div>
+            <div v-for="mission in availableMissions" :key="mission.id" class="story-block linked-mission">
+              <div class="story-heading"><h3>{{ mission.title }}</h3><span class="story-status">Lv{{ mission.level }}</span></div>
+              <p>{{ mission.request }}</p>
+              <button class="story-action" type="button" :disabled="requests.active !== null" @click="acceptMission(mission.id)">업무 수락</button>
+            </div>
+            <p v-if="!availableMissions.length" class="story-meta">새로운 업무 요청을 확인해 봐.</p>
+            <button v-if="canRefill" class="story-action" type="button" @click="requestMore">새 업무 요청</button>
           </section>
         </div>
         <div v-else-if="activeMenu === 'rion'" class="menu-layout user-rion-layout" aria-label="리온">
