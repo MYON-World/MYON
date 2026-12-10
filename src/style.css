@@ -168,3 +168,14 @@ button:focus-visible { outline: 2px solid #adf7ed; outline-offset: 8px; }
 .story-action:disabled { opacity: .45; cursor: default; }
 
 .update-retry { min-width: 120px; }
+
+/* Compact Lv0 mission board: an active mission stays in its original slot. */
+.current-layout { gap: 8px; padding: 10px 14px; }
+.current-layout .information-region { min-height: 0; padding: 6px; }
+.current-layout .story-message { padding: 8px; }
+.current-layout .story-message p { margin-top: 4px; }
+.current-layout .repeat-board { gap: 7px; padding: 8px; }
+.repeat-card { gap: 5px; padding: 8px; }
+.repeat-card p { margin: 0; line-height: 1.35; }
+.repeat-card .story-action { padding: 6px 10px; min-height: 44px; }
+.repeat-progress { display: grid; gap: 5px; min-height: 44px; align-content: center; }

@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, cleanUpdateUrl, nextUpdateUrl, entryDecision } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
-import { repeatMissions, initialRequests, acceptRequest, finishRequest, refillRequests, missionWiki } from './repeat-missions.js'
+import { repeatMissions, initialRequests, acceptRequest, advanceRequests, requestProgress, missionWiki } from './repeat-missions.js'
 import { isMobileDevice, enterMobileFullscreen } from './fullscreen.js'
 
 const appOpened = ref(false)
@@ -17,12 +17,19 @@ const menus = [
 ]
 const activeMenu = ref('current')
 const requests = ref(initialRequests())
-const availableMissions = computed(() => repeatMissions.filter(m => requests.value.available.includes(m.id)))
-const activeMission = computed(() => repeatMissions.find(m => m.id === requests.value.active))
-const canRefill = computed(() => requests.value.available.length + (requests.value.active === null ? 0 : 1) < repeatMissions.length)
-function acceptMission(id) { requests.value = acceptRequest(requests.value, id) }
-function finishMission(id) { requests.value = finishRequest(requests.value, id) }
-function requestMore() { requests.value = refillRequests(requests.value) }
+const availableMissions = computed(() => requests.value.available.map(id => repeatMissions.find(m => m.id === id)).filter(Boolean))
+const activeMission = computed(() => repeatMissions.find(m => m.id === requests.value.active?.id))
+const missionNow = ref(Date.now())
+const missionProgress = computed(() => requestProgress(requests.value, missionNow.value))
+let missionTimer
+function refreshMissions() {
+  missionNow.value = Date.now()
+  requests.value = advanceRequests(requests.value, missionNow.value)
+}
+function acceptMission(id) {
+  refreshMissions()
+  requests.value = acceptRequest(requests.value, id, missionNow.value)
+}
 const wikiQuery = ref('')
 const wikiCategory = ref('전체')
 const wikiSelected = ref('')
@@ -84,11 +91,15 @@ function retryUpdate() {
 onMounted(() => {
   refreshClock()
   clockTimer = setInterval(refreshClock, 1000)
+  missionTimer = setInterval(refreshMissions, 200)
+  document.addEventListener('visibilitychange', refreshMissions)
   document.addEventListener('visibilitychange', refreshClock)
   void openRion()
 })
 onUnmounted(() => {
   clearInterval(clockTimer)
+  clearInterval(missionTimer)
+  document.removeEventListener('visibilitychange', refreshMissions)
   document.removeEventListener('visibilitychange', refreshClock)
 })
 </script>
@@ -119,24 +130,19 @@ onUnmounted(() => {
       <div class="rion-content">
         <div v-if="activeMenu === 'current'" class="menu-layout current-layout" aria-label="현재">
           <section class="layout-region information-region content-region" aria-label="정보 전달 영역">
-            <div class="story-message" aria-live="polite"><strong>리온</strong><p>{{ activeMission ? activeMission.request : '도시에서 필요한 업무를 선택해 봐.' }}</p></div>
+            <div class="story-message" aria-live="polite"><strong>리온</strong><p>{{ activeMission ? activeMission.request : '필요한 업무를 선택해 봐.' }}</p></div>
           </section>
-          <section v-if="activeMission" class="layout-region primary-region content-region" aria-label="현재 진행 영역">
-            <div class="story-block linked-mission">
-              <div class="story-heading"><h3>{{ activeMission.title }}</h3><span class="story-status">진행 중 · Lv{{ activeMission.level }}</span></div>
-              <p>{{ activeMission.request }}</p>
-              <button class="story-action" type="button" @click="finishMission(activeMission.id)">업무 완료</button>
-            </div>
-          </section>
-          <section class="layout-region choice-region content-region" aria-label="선택 및 갈림길 영역">
+          <section class="layout-region choice-region content-region repeat-board" aria-label="선택 및 갈림길 영역">
             <div class="story-heading"><strong>반복 업무</strong><span class="story-meta">{{ availableMissions.length }}개</span></div>
-            <div v-for="mission in availableMissions" :key="mission.id" class="story-block linked-mission">
+            <div v-for="mission in availableMissions" :key="mission.id" class="story-block linked-mission repeat-card">
               <div class="story-heading"><h3>{{ mission.title }}</h3><span class="story-status">Lv{{ mission.level }}</span></div>
               <p>{{ mission.request }}</p>
-              <button class="story-action" type="button" :disabled="requests.active !== null" @click="acceptMission(mission.id)">업무 수락</button>
+              <div v-if="requests.active?.id === mission.id" class="repeat-progress">
+                <span class="story-status">진행 중</span>
+                <progress class="mission-progress" :value="missionProgress" max="100" aria-label="업무 진행률"></progress>
+              </div>
+              <button v-else class="story-action" type="button" :disabled="requests.active !== null" @click="acceptMission(mission.id)">업무 수락</button>
             </div>
-            <p v-if="!availableMissions.length" class="story-meta">새로운 업무 요청을 확인해 봐.</p>
-            <button v-if="canRefill" class="story-action" type="button" @click="requestMore">새 업무 요청</button>
           </section>
         </div>
         <div v-else-if="activeMenu === 'rion'" class="menu-layout user-rion-layout" aria-label="리온">

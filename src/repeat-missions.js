@@ -242,19 +242,37 @@ export const repeatMissions = Object.freeze([
   }
 ].map(Object.freeze))
 
-export function initialRequests() {
-  return { available: repeatMissions.map(m => m.id), active: null }
+export const REQUEST_LIMIT = 3
+function draw(excluded, random, catalog) {
+  const candidates = catalog.map(m => m.id).filter(id => !excluded.includes(id))
+  return candidates.length ? candidates[Math.floor(random() * candidates.length)] : null
 }
-export function acceptRequest(state, id) {
+export function initialRequests(random = Math.random, catalog = repeatMissions) {
+  const available = []
+  while (available.length < REQUEST_LIMIT) {
+    const id = draw(available, random, catalog)
+    if (id === null) break
+    available.push(id)
+  }
+  return { available, active: null }
+}
+export function acceptRequest(state, id, now = Date.now(), random = Math.random) {
   if (state.active !== null || !state.available.includes(id)) return state
-  return { available: state.available.filter(value => value !== id), active: id }
+  const duration = (10 + Math.floor(random() * 51)) * 1000
+  return { available: state.available, active: { id, start: now, end: now + duration } }
 }
-export function finishRequest(state, id) {
-  if (id === null || state.active !== id) return state
-  return { available: state.available, active: null }
+export function requestProgress(state, now = Date.now()) {
+  if (!state.active) return 0
+  return Math.max(0, Math.min(100, (now - state.active.start) / (state.active.end - state.active.start) * 100))
 }
-export function refillRequests(state) {
-  return { available: repeatMissions.filter(m => m.id !== state.active).map(m => m.id), active: state.active }
+export function advanceRequests(state, now = Date.now(), random = Math.random, catalog = repeatMissions) {
+  if (!state.active || now < state.active.end) return state
+  const completed = state.active.id
+  const remaining = state.available.filter(id => id !== completed)
+  // Prefer a different type immediately, but allow reuse if the catalog is small.
+  const next = draw([...remaining, completed], random, catalog) ?? draw(remaining, random, catalog)
+  const available = state.available.flatMap(id => id === completed ? (next === null ? [] : [next]) : [id])
+  return { available, active: null }
 }
 export const missionWiki = Object.freeze([...new Set(repeatMissions.map(m => m.title.split('/')[0]))].map((field, i) => ({
   id: 'field-' + i, category: '분야', title: field,
