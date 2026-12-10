@@ -247,6 +247,7 @@ function draw(excluded, random, catalog) {
   const candidates = catalog.map(m => m.id).filter(id => !excluded.includes(id))
   return candidates.length ? candidates[Math.floor(random() * candidates.length)] : null
 }
+export const SEARCH_DURATION = 10000
 export function initialRequests(random = Math.random, catalog = repeatMissions) {
   const available = []
   while (available.length < REQUEST_LIMIT) {
@@ -254,25 +255,39 @@ export function initialRequests(random = Math.random, catalog = repeatMissions) 
     if (id === null) break
     available.push(id)
   }
-  return { available, active: null }
+  return { available, active: null, search: null }
 }
 export function acceptRequest(state, id, now = Date.now(), random = Math.random) {
   if (state.active !== null || !state.available.includes(id)) return state
   const duration = (10 + Math.floor(random() * 51)) * 1000
-  return { available: state.available, active: { id, start: now, end: now + duration } }
+  return { ...state, active: { id, start: now, end: now + duration } }
 }
 export function requestProgress(state, now = Date.now()) {
   if (!state.active) return 0
   return Math.max(0, Math.min(100, (now - state.active.start) / (state.active.end - state.active.start) * 100))
 }
+export function searchProgress(state, now = Date.now()) {
+  if (!state.search) return 0
+  return Math.max(0, Math.min(100, (now - state.search.start) / (state.search.end - state.search.start) * 100))
+}
+function finishSearch(state, now, random, catalog) {
+  if (!state.search || now < state.search.end) return state
+  const next = draw([...state.available, state.search.completed], random, catalog) ?? draw(state.available, random, catalog)
+  const available = next === null || state.available.length >= REQUEST_LIMIT ? state.available : [...state.available, next]
+  return { ...state, available, search: null }
+}
 export function advanceRequests(state, now = Date.now(), random = Math.random, catalog = repeatMissions) {
+  // An earlier search expires no later than the next mission, whose minimum duration is 10 seconds.
+  state = finishSearch(state, now, random, catalog)
   if (!state.active || now < state.active.end) return state
-  const completed = state.active.id
-  const remaining = state.available.filter(id => id !== completed)
-  // Prefer a different type immediately, but allow reuse if the catalog is small.
-  const next = draw([...remaining, completed], random, catalog) ?? draw(remaining, random, catalog)
-  const available = state.available.flatMap(id => id === completed ? (next === null ? [] : [next]) : [id])
-  return { available, active: null }
+  const { id, end } = state.active
+  const pending = {
+    available: state.available.filter(value => value !== id),
+    active: null,
+    search: { completed: id, start: end, end: end + SEARCH_DURATION }
+  }
+  // Account for elapsed time when the tab resumes after one or both deadlines.
+  return finishSearch(pending, now, random, catalog)
 }
 export const missionWiki = Object.freeze([...new Set(repeatMissions.map(m => m.title.split('/')[0]))].map((field, i) => ({
   id: 'field-' + i, category: '분야', title: field,

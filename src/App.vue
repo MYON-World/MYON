@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, cleanUpdateUrl, nextUpdateUrl, entryDecision } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
-import { repeatMissions, initialRequests, acceptRequest, advanceRequests, requestProgress, missionWiki } from './repeat-missions.js'
+import { repeatMissions, initialRequests, acceptRequest, advanceRequests, requestProgress, searchProgress, missionWiki } from './repeat-missions.js'
 import { isMobileDevice, enterMobileFullscreen } from './fullscreen.js'
 
 const appOpened = ref(false)
@@ -21,6 +21,7 @@ const availableMissions = computed(() => requests.value.available.map(id => repe
 const activeMission = computed(() => repeatMissions.find(m => m.id === requests.value.active?.id))
 const missionNow = ref(Date.now())
 const missionProgress = computed(() => requestProgress(requests.value, missionNow.value))
+const missionSearchProgress = computed(() => searchProgress(requests.value, missionNow.value))
 let missionTimer
 function refreshMissions() {
   missionNow.value = Date.now()
@@ -142,6 +143,10 @@ onUnmounted(() => {
                 <progress class="mission-progress" :value="missionProgress" max="100" aria-label="업무 진행률"></progress>
               </div>
               <button v-else class="story-action" type="button" :disabled="requests.active !== null" @click="acceptMission(mission.id)">업무 수락</button>
+            </div>
+            <div v-if="requests.search" class="story-block repeat-card repeat-progress">
+              <span class="story-status">신규 임무 탐색 중...</span>
+              <progress class="mission-progress" :value="missionSearchProgress" max="100" aria-label="신규 임무 탐색 진행률"></progress>
             </div>
           </section>
         </div>

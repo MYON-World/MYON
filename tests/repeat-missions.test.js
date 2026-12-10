@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { repeatMissions, initialRequests, acceptRequest, advanceRequests, requestProgress, missionWiki } from '../src/repeat-missions.js'
+import { repeatMissions, initialRequests, acceptRequest, advanceRequests, requestProgress, searchProgress, missionWiki } from '../src/repeat-missions.js'
 test('catalog preserves 40 original requests and 20 fields', async () => {
   const source = await readFile(new URL('../status/archion.md', import.meta.url), 'utf8')
   const rows = [...source.matchAll(/^\| ([^|\n]+\/[^|\n]+) \| ([^|\n]+) \|$/gm)].map(m => [m[1].trim(), m[2].trim()])
@@ -19,7 +19,7 @@ test('three random unique slots, including newly added candidates', () => {
   assert.equal(new Set(first.available).size, 3)
   assert.equal(initialRequests(() => 0, extra.slice(0, 2)).available.length, 2)
 })
-test('duration is sampled only on acceptance; progress and refill follow deadline', () => {
+test('duration is sampled only on acceptance; completion starts a ten-second search', () => {
   const state = initialRequests(() => 0)
   const id = state.available[1]
   const active = acceptRequest(state, id, 1000, () => 0)
@@ -29,15 +29,38 @@ test('duration is sampled only on acceptance; progress and refill follow deadlin
   assert.equal(acceptRequest(state, 'unknown', 1000), state)
   assert.equal(requestProgress(active, 6000), 50)
   assert.equal(advanceRequests(active, 10999), active)
-  const next = advanceRequests(active, 11000, () => 0)
-  assert.equal(next.active, null)
+  const pending = advanceRequests(active, 11000, () => 0)
+  assert.equal(pending.active, null)
+  assert.deepEqual(pending.available, [state.available[0], state.available[2]])
+  assert.equal(searchProgress(pending, 11000), 0)
+  assert.equal(searchProgress(pending, 16000), 50)
+  assert.equal(advanceRequests(pending, 20999), pending)
+  const next = advanceRequests(pending, 21000, () => 0)
+  assert.equal(next.search, null)
   assert.equal(next.available.length, 3)
-  assert.equal(next.available[0], state.available[0])
-  assert.equal(next.available[2], state.available[2])
+  assert.deepEqual(next.available.slice(0, 2), pending.available)
   assert.ok(!next.available.includes(id))
   assert.equal(new Set(next.available).size, 3)
-  assert.equal(advanceRequests(next, 12000), next)
+  assert.equal(advanceRequests(next, 22000), next)
+  assert.deepEqual(advanceRequests(active, 50000, () => 0), next)
   assert.equal(acceptRequest(state, id, 0, () => .99999).active.end, 60000)
+})
+test('another mission can run during search; coincident deadlines refill before starting the next search', () => {
+  const state = initialRequests(() => 0)
+  const pending = advanceRequests(acceptRequest(state, state.available[1], 0, () => 0), 10000, () => 0)
+  const active = acceptRequest(pending, state.available[0], 10000, () => 0)
+  assert.equal(active.search, pending.search)
+  const next = advanceRequests(active, 20000, () => 0)
+  assert.equal(next.active, null)
+  assert.equal(next.available.length, 2)
+  assert.equal(next.available[0], state.available[2])
+  assert.equal(next.search.start, 20000)
+  assert.equal(next.search.end, 30000)
+  const filled = advanceRequests(next, 30000, () => 0)
+  assert.equal(filled.available.length, 3)
+  assert.equal(filled.search, null)
+  assert.equal(new Set(filled.available).size, 3)
+  assert.deepEqual(advanceRequests(active, 40000, () => 0), filled)
 })
 test('every catalog mission can be accepted, completed and rotated', () => {
   for (let i = 0; i < repeatMissions.length; i++) {
@@ -45,15 +68,19 @@ test('every catalog mission can be accepted, completed and rotated', () => {
     const id = repeatMissions[i].id
     assert.ok(state.available.includes(id))
     const active = acceptRequest(state, id, 0, () => 0)
-    const next = advanceRequests(active, 10000, () => 0)
+    const next = advanceRequests(active, 20000, () => 0)
     assert.equal(next.available.length, 3)
     assert.ok(!next.available.includes(id))
+    assert.equal(new Set(next.available).size, 3)
   }
 })
 test('screen has one compact board and no duration or manual completion controls', async () => {
   const app = await readFile(new URL('../src/App.vue', import.meta.url), 'utf8')
   assert.match(app, /v-for="mission in availableMissions"/)
   assert.match(app, /:value="missionProgress"/)
+  assert.match(app, /v-if="requests\.search"/)
+  assert.match(app, /:value="missionSearchProgress"/)
+  assert.ok(app.indexOf('v-for="mission in availableMissions"') < app.indexOf('v-if="requests.search"'))
   assert.match(app, /setInterval\(refreshMissions, 200\)/)
   assert.doesNotMatch(app, /story-progress|storyStage|localStorage|장터 안내 수정|업무 완료|새 업무 요청|남은 시간|소요 시간/)
 })
