@@ -108,7 +108,15 @@ const examples = {
     "연구개발"
   ]
 }
-export const regions = Object.freeze(rows.map(([id,name,entries])=>Object.freeze({id,name,cities:Object.freeze(entries.split(' ').map(entry=>{const [slug,name]=entry.split(':');const cityId=id+'/'+slug;return Object.freeze({id:cityId,name,regionId:id,country:'KR',specialties:Object.freeze(examples[cityId]??[]),startFacility:'행정복지센터'})}))})))
+const byName = (a,b) => a.name.localeCompare(b.name, 'ko')
+export const regions = Object.freeze(rows.map(([id,name,entries]) => {
+  const cities = entries.split(' ').map(entry => {
+    const [slug,name] = entry.split(':')
+    const cityId = id + '/' + slug
+    return Object.freeze({id:cityId,name,regionId:id,country:'KR',specialties:Object.freeze(examples[cityId]??[]),startFacility:'행정복지센터'})
+  }).sort(byName)
+  return Object.freeze({id,name,cities:Object.freeze(cities)})
+}).sort(byName))
 export const cities = Object.freeze(regions.flatMap(r=>r.cities))
 export const findCity = id=>cities.find(c=>c.id===id)??null
 export const findRegion = id=>regions.find(r=>r.id===id)??null

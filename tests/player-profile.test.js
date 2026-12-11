@@ -16,3 +16,11 @@ test('world entry requires registration; existing saves are not overwritten befo
  for(const name of ['refreshMissions','acceptMission','startMission'])assert.match(app,new RegExp('function '+name+'\\([^)]*\\) \\{\\s+if \\(!appOpened.value \\|\\| !player.value\\) return'))
  assert.match(app,/function finishRegistration\(profile\) \{\s+player.value = profile\s+missionNow.value = Date.now\(\)\s+setMissionState\(loadFlow\(undefined, missionNow.value\)\)/)
 })
+
+test('regions and their cities are sorted in Korean alphabetical order without changing IDs',()=>{
+ const sorted=items=>items.every((item,i)=>i===0||items[i-1].name.localeCompare(item.name,'ko')<=0)
+ assert.ok(sorted(regions))
+ for(const region of regions)assert.ok(sorted(region.cities),region.name)
+ assert.deepEqual(regions.slice(0,4).map(r=>r.name),['강원특별자치도','경기도','경상남도','경상북도'])
+ assert.deepEqual(regions.find(r=>r.id==='gyeonggi').cities.slice(0,5).map(c=>c.name),['고양시','과천시','광명시','광주시','구리시'])
+})
