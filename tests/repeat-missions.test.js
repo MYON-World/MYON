@@ -74,14 +74,10 @@ test('every catalog mission can be accepted, completed and rotated', () => {
     assert.equal(new Set(next.available).size, 3)
   }
 })
-test('screen has one compact board and no duration or manual completion controls', async () => {
+test('current Lv0 screen uses direct actions without time or random search', async () => {
   const app = await readFile(new URL('../src/App.vue', import.meta.url), 'utf8')
   assert.match(app, /v-for="mission in availableMissions"/)
-  assert.match(app, /:value="missionProgress"/)
-  assert.match(app, /v-if="requests\.search"/)
-  assert.match(app, /:value="missionSearchProgress"/)
-  assert.ok(app.indexOf('v-for="mission in availableMissions"') < app.indexOf('v-if="requests.search"'))
-  assert.match(app, /requestAnimationFrame\(/)
-  assert.doesNotMatch(app, /setInterval\(refreshMissions/)
-  assert.doesNotMatch(app, /story-progress|storyStage|장터 안내 수정|업무 완료|새 업무 요청|남은 시간|소요 시간/)
+  assert.match(app, /@click="finishMissionStep"/)
+  assert.doesNotMatch(app, /missionProgress|missionSearchProgress|requests\.search|requestAnimationFrame\(/)
+  assert.doesNotMatch(app, /story-progress|storyStage|장터 안내 수정/)
 })

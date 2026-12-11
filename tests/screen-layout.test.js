@@ -32,7 +32,9 @@ test('메뉴별 콘텐츠는 하나의 중앙 영역에서 전환한다', () => 
   assert.match(current, /class="[^"]*repeat-board[^"]*"/)
   assert.match(current, /v-if="activeMission"/)
   assert.match(current, /activeMission\.steps\.slice\(0, activeQuest\.step \+ 1\)/)
-  assert.match(current, /<progress class="mission-progress" :value="missionProgress" max="100"/)
+  assert.match(current, /@click="finishMissionStep"/)
+  assert.match(current, /<FieldActivities :player="player" :state="fieldState"/)
+  assert.doesNotMatch(current, /:value="missionProgress"/)
 })
 
 test('상단과 하단은 중앙 스크롤 영역 바깥에 배치한다', () => {

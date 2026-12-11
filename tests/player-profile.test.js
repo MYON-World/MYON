@@ -16,8 +16,8 @@ test('world entry requires registration; existing saves are not overwritten befo
  const registration=await readFile(new URL('../src/components/StartRegistration.vue',import.meta.url),'utf8')
  assert.match(registration,/createSessionProfile\(/)
  assert.doesNotMatch(registration,/\bsaveProfile\(/)
- for(const name of ['refreshMissions','acceptMission','startMission'])assert.match(app,new RegExp('function '+name+'\\([^)]*\\) \\{\\s+if \\(!appOpened.value \\|\\| !player.value\\) return'))
- assert.match(app,/function finishRegistration\(profile\) \{\s+if \(!appOpened.value \|\| player.value\) return\s+player.value = profile\s+missionNow.value = Date.now\(\)\s+setMissionState\(loadFlow\(undefined, missionNow.value\)\)/)
+ for(const name of ['acceptMission','startMission','finishMissionStep'])assert.match(app,new RegExp('function '+name+'\\([^)]*\\) \\{\\s+if \\(!appOpened.value \\|\\| !player.value\\) return'))
+ assert.match(app,/function finishRegistration\(profile\) \{\s+if \(!appOpened.value \|\| player.value\) return\s+player.value = profile\s+setMissionState\(loadFlow\(\)\)/)
 })
 
 test('regions and their cities are sorted in Korean alphabetical order without changing IDs',()=>{
