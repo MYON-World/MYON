@@ -48,7 +48,8 @@ function startMission(id) {
   activeMenu.value = 'world'
 }
 function finishMissionStep() {
-  if (!appOpened.value || !player.value || !activeMission.value) return
+  if (!appOpened.value || !player.value) return
+  if (!activeMission.value) return
   const wasActive = requests.value.active
   const step = activeMission.value.steps[activeQuest.value.step]
   const next = completeStep(requests.value, wasActive.id)
