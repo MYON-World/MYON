@@ -3,11 +3,9 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, cleanUpdateUrl, nextUpdateUrl, entryDecision } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
-import StartRegistration from './components/StartRegistration.vue'
-import { findCity, findRegion } from './world-regions.js'
-import { catalog, acceptFlow, startFlow, completeStep, loadFlow, saveFlow } from './instant-quest-flow.js'
-import FieldActivities from './components/FieldActivities.vue'
-import { createFieldState, facilityName } from './field-functions.js'
+import openingText from '../story/0.md?raw'
+import { createTransportMission, acceptTransportMission, moveTransport, readOpening } from './transport-mission.js'
+import TransportMission from './components/TransportMission.vue'
 import { isMobileDevice, enterMobileFullscreen } from './fullscreen.js'
 
 const appOpened = ref(false)
@@ -20,42 +18,16 @@ const menus = [
   { id: 'rion', label: '리온' },
 ]
 const activeMenu = ref('world')
-const player = ref(null)
-const playerCity = computed(() => findCity(player.value?.currentCityId))
-const residenceCity = computed(() => findCity(player.value?.residenceCityId))
-const playerRegion = computed(() => findRegion(playerCity.value?.regionId))
-const genderLabel = computed(() => ({ male: '남성', female: '여성', unspecified: '미지정' })[player.value?.gender])
-const fieldState = ref(createFieldState())
-const requests = ref({ available: [], accepted: [], active: null, completed: [], unlocks: [] })
-const availableMissions = computed(() => requests.value.available.map(id => catalog.find(m => m.id === id)).filter(Boolean))
-const acceptedMissions = computed(() => requests.value.accepted.map(q => ({ ...q, mission: catalog.find(m => m.id === q.id) })))
-const activeQuest = computed(() => acceptedMissions.value.find(q => q.id === requests.value.active?.id))
-const activeMission = computed(() => activeQuest.value?.mission)
-const missionMessage = ref('')
-function setMissionState(next) {
-  if (next === requests.value) return
-  requests.value = next
-  saveFlow(next)
+const opening = readOpening(openingText)
+const mission = ref(createTransportMission())
+const rionAvailable = computed(() => mission.value.kind === 'repeat' || mission.value.phase === 'accepted')
+function acceptMission() {
+  if (!appOpened.value) return
+  mission.value = acceptTransportMission(mission.value)
 }
-function acceptMission(id) {
-  if (!appOpened.value || !player.value) return
-  setMissionState(acceptFlow(requests.value, id))
-}
-function startMission(id) {
-  if (!appOpened.value || !player.value) return
-  setMissionState(startFlow(requests.value, id))
-  missionMessage.value = ''
-  activeMenu.value = 'world'
-}
-function finishMissionStep() {
-  if (!appOpened.value || !player.value) return
-  if (!activeMission.value) return
-  const wasActive = requests.value.active
-  const step = activeMission.value.steps[activeQuest.value.step]
-  const next = completeStep(requests.value, wasActive.id)
-  setMissionState(next)
-  missionMessage.value = step + ' 완료'
-  if (wasActive && !next.active && activeMenu.value === 'world') activeMenu.value = 'missions'
+function move() {
+  if (!appOpened.value) return
+  mission.value = moveTransport(mission.value)
 }
 const clock = ref(sampleClock())
 const clockLabel = computed(() => formatClock(clock.value.nowMs))
@@ -90,7 +62,7 @@ async function openRion(requestFullscreen = false) {
     if (version === 'world' && updateAttempts(href) > 0) {
       try { window.history.replaceState(window.history.state, '', cleanUpdateUrl(href)) } catch { /* URL cleanup is optional */ }
     }
-    // Player registration is session-only. Existing saved profiles are not read or written.
+    // The new opening runs in session memory only; legacy saves are not loaded.
     appOpened.value = true
   } catch {
     updateBlocked.value = true
@@ -98,13 +70,6 @@ async function openRion(requestFullscreen = false) {
   } finally {
     if (!navigating && !updateBlocked.value) checking.value = false
   }
-}
-
-function finishRegistration(profile) {
-  if (!appOpened.value || player.value) return
-  player.value = profile
-  setMissionState(loadFlow())
-  activeMenu.value = 'world'
 }
 
 function retryUpdate() {
@@ -148,68 +113,24 @@ onUnmounted(() => {
         </time>
       </header>
       <div class="rion-content">
-        <StartRegistration v-if="!player" @registered="finishRegistration" />
-        <template v-else>
-        <div v-if="activeMenu === 'world'" class="menu-layout current-layout" aria-label="월드">
-          <section class="layout-region content-region" aria-label="현재 위치"><div class="story-heading"><strong>{{ playerCity.name }}</strong><span class="story-meta">{{ playerRegion.name }}</span></div><span class="story-meta">{{ facilityName(player) }}</span></section>
-          <section class="layout-region information-region content-region" aria-label="정보 전달 영역">
-            <div class="story-message" aria-live="polite"><strong>리온</strong><p>{{ activeMission ? activeMission.request : '현재 도시에서 활동하거나 임무를 선택해 봐.' }}</p></div>
+        <div v-if="activeMenu === 'world' || activeMenu === 'missions'" class="menu-layout current-layout" :aria-label="activeMenu === 'world' ? '월드' : '임무'">
+          <section v-if="activeMenu === 'world' && mission.kind === 'check'" class="layout-region content-region information-region" aria-label="첫 이야기">
+            <div class="story-block"><p>{{ opening.narration }}</p></div>
+            <div class="story-message"><strong>{{ opening.speaker }}</strong><p>{{ opening.dialogue }}</p></div>
           </section>
-          <section v-if="activeMission" class="layout-region content-region repeat-board" aria-label="현재 진행 영역">
-            <div class="story-heading"><strong>{{ activeMission.title }}</strong><span class="story-meta">{{ activeMission.type === 'single' ? '단일' : '반복' }} · Lv{{ activeMission.level }}</span></div>
-            <div class="story-block quest-line">
-              <div v-for="(step, i) in activeMission.steps.slice(0, activeQuest.step + 1)" :key="i" class="quest-step">
-                <strong>{{ step }}</strong>
-                <span v-if="i < activeQuest.step" class="story-status">완료</span>
-                <button v-else class="story-action" type="button" @click="finishMissionStep">수행</button>
-              </div>
-            </div>
-          </section>
-          <section v-else class="layout-region content-region repeat-board" aria-label="활동 대기">
-            <button class="story-action" type="button" @click="activeMenu = 'missions'">임무 목록 보기</button>
-          </section>
-          <FieldActivities :player="player" :state="fieldState" @profile="player = $event" @state="fieldState = $event" />
-        </div>
-        <div v-else-if="activeMenu === 'missions'" class="menu-layout current-layout" aria-label="임무">
-          <h1>임무</h1>
-          <p v-if="missionMessage" role="status" class="story-meta">{{ missionMessage }}</p>
-          <section class="layout-region choice-region content-region repeat-board" aria-label="선택 및 갈림길 영역">
-            <div class="story-heading"><strong>임무 목록</strong><span class="story-meta">{{ availableMissions.length }}개</span></div>
-            <div v-for="mission in availableMissions" :key="mission.id" class="story-block linked-mission repeat-card">
-              <div class="story-heading"><h3>{{ mission.title }}</h3><span class="story-status">{{ mission.type === 'single' ? '단일' : '반복' }} · Lv{{ mission.level }}</span></div>
-              <p>{{ mission.request }}</p>
-              <button class="story-action" type="button" @click="acceptMission(mission.id)">임무 수락</button>
-            </div>
-            <p v-if="!availableMissions.length" class="story-meta">현재 수락 가능한 임무가 없습니다.</p>
-          </section>
-          <section class="layout-region content-region repeat-board" aria-label="수락한 임무">
-            <div class="story-heading"><strong>수락한 임무</strong><span class="story-meta">{{ acceptedMissions.length }}개</span></div>
-            <div v-for="quest in acceptedMissions" :key="quest.id" class="story-block linked-mission repeat-card">
-              <div class="story-heading"><h3>{{ quest.mission.title }}</h3><span class="story-meta">{{ requests.active?.id === quest.id ? '진행 중' : quest.step ? '진행 보류' : '수락 완료' }}</span></div>
-              <p>{{ quest.mission.request }}</p>
-              <p v-if="requests.active?.id === quest.id || quest.step" class="story-meta">현재 단계 · {{ quest.mission.steps[quest.step] }}</p>
-              <button class="story-action" type="button" @click="startMission(quest.id)">{{ requests.active?.id === quest.id ? '월드에서 보기' : '임무 진행' }}</button>
-            </div>
-            <p v-if="!acceptedMissions.length" class="story-meta">수락한 임무가 없습니다.</p>
-          </section>
+          <TransportMission :mission="mission" @accept="acceptMission" @move="move" />
         </div>
         <div v-else-if="activeMenu === 'rion'" class="menu-layout user-rion-layout" aria-label="리온">
-          <h1>리온</h1>
-          <section class="layout-region information-region content-region" aria-label="유저 리온 상태"><div class="story-block"><div class="story-heading"><h3>유저 리온</h3><span class="story-meta">Lv0</span></div><p class="story-meta">연결 완료</p></div></section>
-          <section class="layout-region content-region" aria-label="유저 정보"><div class="story-heading"><strong>{{ player.name }}</strong><span class="story-meta">{{ genderLabel }} · {{ player.age }}세</span></div><p class="story-meta">거주 지역 · {{ residenceCity.name }}</p></section>
-          <section class="layout-region content-region" aria-label="발견한 리온">
-            <strong>발견한 리온</strong>
-            <div v-for="name in requests.unlocks" :key="name" class="story-block">{{ name }}</div>
-            <p v-if="!requests.unlocks.length" class="story-meta">추가로 발견한 리온이 없습니다.</p>
+          <section v-if="rionAvailable" class="layout-region content-region">
+            <div class="story-heading"><strong>교통리온</strong><span class="story-meta">Lv.0</span></div>
           </section>
         </div>
-        </template>
       </div>
       <nav class="rion-navigation" aria-label="주 메뉴">
         <button v-for="menu in menus" :key="menu.id" type="button" class="navigation-button"
           :class="{ 'is-active': activeMenu === menu.id }"
           :aria-current="activeMenu === menu.id ? 'page' : undefined"
-          :disabled="!player && menu.id !== 'world'" @click="activeMenu = menu.id">
+          :disabled="menu.id === 'rion' && !rionAvailable" @click="activeMenu = menu.id">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <g v-if="menu.id === 'world'"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20M4.5 6.5h15M4.5 17.5h15"/></g>
             <g v-else-if="menu.id === 'rion'">
