@@ -3,6 +3,9 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, cleanUpdateUrl, nextUpdateUrl, entryDecision } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
+import StartRegistration from './components/StartRegistration.vue'
+import { loadProfile } from './player-profile.js'
+import { findCity, findRegion } from './world-regions.js'
 import { catalog, acceptFlow, startFlow, advanceFlow, flowProgress, flowSearchProgress, loadFlow, saveFlow } from './quest-flow.js'
 import { isMobileDevice, enterMobileFullscreen } from './fullscreen.js'
 
@@ -16,6 +19,10 @@ const menus = [
   { id: 'rion', label: '리온' },
 ]
 const activeMenu = ref('world')
+const player = ref(null)
+const playerCity = computed(() => findCity(player.value?.cityId))
+const playerRegion = computed(() => findRegion(playerCity.value?.regionId))
+const genderLabel = computed(() => ({ male: '남성', female: '여성', unspecified: '미지정' })[player.value?.gender])
 const requests = ref({ available: [], accepted: [], active: null, search: null, completed: [], unlocks: [] })
 const availableMissions = computed(() => requests.value.available.map(id => catalog.find(m => m.id === id)).filter(Boolean))
 const acceptedMissions = computed(() => requests.value.accepted.map(q => ({ ...q, mission: catalog.find(m => m.id === q.id) })))
@@ -38,7 +45,7 @@ function scheduleMissionFrame() {
   })
 }
 function refreshMissions() {
-  if (!appOpened.value) return
+  if (!appOpened.value || !player.value) return
   missionNow.value = Date.now()
   const wasActive = requests.value.active
   const next = advanceFlow(requests.value, missionNow.value)
@@ -47,13 +54,13 @@ function refreshMissions() {
   scheduleMissionFrame()
 }
 function acceptMission(id) {
-  if (!appOpened.value) return
+  if (!appOpened.value || !player.value) return
   refreshMissions()
   setMissionState(acceptFlow(requests.value, id, missionNow.value))
   scheduleMissionFrame()
 }
 function startMission(id) {
-  if (!appOpened.value) return
+  if (!appOpened.value || !player.value) return
   refreshMissions()
   setMissionState(startFlow(requests.value, id, missionNow.value))
   activeMenu.value = 'world'
@@ -93,8 +100,11 @@ async function openRion(requestFullscreen = false) {
       try { window.history.replaceState(window.history.state, '', cleanUpdateUrl(href)) } catch { /* URL cleanup is optional */ }
     }
     // Restore only after the version checks; older builds must not overwrite the save.
-    missionNow.value = Date.now()
-    setMissionState(loadFlow(undefined, missionNow.value))
+    player.value = loadProfile()
+    if (player.value) {
+      missionNow.value = Date.now()
+      setMissionState(loadFlow(undefined, missionNow.value))
+    }
     appOpened.value = true
     scheduleMissionFrame()
   } catch {
@@ -103,6 +113,14 @@ async function openRion(requestFullscreen = false) {
   } finally {
     if (!navigating && !updateBlocked.value) checking.value = false
   }
+}
+
+function finishRegistration(profile) {
+  player.value = profile
+  missionNow.value = Date.now()
+  setMissionState(loadFlow(undefined, missionNow.value))
+  activeMenu.value = 'world'
+  scheduleMissionFrame()
 }
 
 function retryUpdate() {
@@ -151,7 +169,10 @@ onUnmounted(() => {
         </time>
       </header>
       <div class="rion-content">
+        <StartRegistration v-if="!player" @registered="finishRegistration" />
+        <template v-else>
         <div v-if="activeMenu === 'world'" class="menu-layout current-layout" aria-label="월드">
+          <section class="layout-region content-region" aria-label="현재 위치"><div class="story-heading"><strong>{{ playerCity.name }}</strong><span class="story-meta">{{ playerRegion.name }}</span></div><span class="story-meta">행정복지센터</span></section>
           <section class="layout-region information-region content-region" aria-label="정보 전달 영역">
             <div class="story-message" aria-live="polite"><strong>리온</strong><p>{{ activeMission ? activeMission.request : '임무 메뉴에서 수행할 임무를 선택해 봐.' }}</p></div>
           </section>
@@ -204,18 +225,20 @@ onUnmounted(() => {
         <div v-else-if="activeMenu === 'rion'" class="menu-layout user-rion-layout" aria-label="리온">
           <h1>리온</h1>
           <section class="layout-region information-region content-region" aria-label="유저 리온 상태"><div class="story-block"><div class="story-heading"><h3>유저 리온</h3><span class="story-meta">Lv0</span></div><p class="story-meta">연결 완료</p></div></section>
+          <section class="layout-region content-region" aria-label="유저 정보"><div class="story-heading"><strong>{{ player.name }}</strong><span class="story-meta">{{ genderLabel }} · {{ player.age }}세</span></div><p class="story-meta">시작 도시 · {{ playerCity.name }}</p></section>
           <section class="layout-region content-region" aria-label="발견한 리온">
             <strong>발견한 리온</strong>
             <div v-for="name in requests.unlocks" :key="name" class="story-block">{{ name }}</div>
             <p v-if="!requests.unlocks.length" class="story-meta">추가로 발견한 리온이 없습니다.</p>
           </section>
         </div>
+        </template>
       </div>
       <nav class="rion-navigation" aria-label="주 메뉴">
         <button v-for="menu in menus" :key="menu.id" type="button" class="navigation-button"
           :class="{ 'is-active': activeMenu === menu.id }"
           :aria-current="activeMenu === menu.id ? 'page' : undefined"
-          @click="activeMenu = menu.id">
+          :disabled="!player && menu.id !== 'world'" @click="activeMenu = menu.id">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <g v-if="menu.id === 'world'"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20M4.5 6.5h15M4.5 17.5h15"/></g>
             <g v-else-if="menu.id === 'rion'">
