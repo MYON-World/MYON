@@ -38,11 +38,8 @@ test('stopping settles finished trips and cancels the partial trip; restart keep
   assert.equal(formatDuration(3661), '01:01:01')
 })
 
-test('game starts with taxi selection and no story or mission imports', async () => {
+test('빈 원페이지는 택시 기능을 화면에 노출하지 않는다', async () => {
   const app = await readFile(new URL('../src/App.vue', import.meta.url), 'utf8')
-  assert.match(app, /운송 \/ 교통/)
-  assert.match(app, /@click="enterTaxi"/)
-  assert.match(app, /@click="toggleTaxi"/)
-  assert.match(app, /<nav v-if="entered"/)
-  assert.doesNotMatch(app, /TransportMission|openingText|localStorage|경영/)
+  assert.match(app, /<section class="rion-content" aria-label="콘텐츠 영역"><\/section>/)
+  assert.doesNotMatch(app, /enterTaxi|toggleTaxi|개인택시|운송 \/ 교통|<nav/)
 })
