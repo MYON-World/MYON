@@ -4,7 +4,7 @@ import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, cleanUpdateUrl, nextUpdateUrl, entryDecision } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
 import openingText from '../story/0.md?raw'
-import { createTransportMission, acceptTransportMission, moveTransport, readOpening } from './transport-mission.js'
+import { createTransportMission, acceptTransportMission, moveTransport, refreshTransportMission, remainingMissionSeconds, readOpening } from './transport-mission.js'
 import TransportMission from './components/TransportMission.vue'
 import { isMobileDevice, enterMobileFullscreen } from './fullscreen.js'
 
@@ -27,12 +27,23 @@ function acceptMission() {
 }
 function move() {
   if (!appOpened.value) return
-  mission.value = moveTransport(mission.value)
+  const now = Date.now()
+  const next = moveTransport(mission.value, now)
+  if (next === mission.value) return
+  mission.value = next
+  refreshClock()
+  clearTimeout(missionTimer)
+  missionTimer = setTimeout(refreshClock, Math.max(0, next.nextAt - Date.now()))
 }
 const clock = ref(sampleClock())
 const clockLabel = computed(() => formatClock(clock.value.nowMs))
 let clockTimer
-function refreshClock() { clock.value = sampleClock(clock.value) }
+let missionTimer
+const remainingSeconds = computed(() => remainingMissionSeconds(mission.value, clock.value.nowMs))
+function refreshClock() {
+  clock.value = sampleClock(clock.value)
+  mission.value = refreshTransportMission(mission.value, clock.value.nowMs)
+}
 
 async function openRion(requestFullscreen = false) {
   if (checking.value || appOpened.value) return
@@ -85,6 +96,7 @@ onMounted(() => {
 })
 onUnmounted(() => {
   clearInterval(clockTimer)
+  clearTimeout(missionTimer)
   document.removeEventListener('visibilitychange', refreshClock)
 })
 </script>
@@ -118,7 +130,7 @@ onUnmounted(() => {
             <div class="story-block"><p>{{ opening.narration }}</p></div>
             <div class="story-message"><strong>{{ opening.speaker }}</strong><p>{{ opening.dialogue }}</p></div>
           </section>
-          <TransportMission :mission="mission" @accept="acceptMission" @move="move" />
+          <TransportMission :mission="mission" :remaining-seconds="remainingSeconds" @accept="acceptMission" @move="move" />
         </div>
         <div v-else-if="activeMenu === 'rion'" class="menu-layout user-rion-layout" aria-label="리온">
           <section v-if="rionAvailable" class="layout-region content-region">
