@@ -164,3 +164,9 @@ button:focus-visible { outline: 2px solid #adf7ed; outline-offset: 8px; }
 .current-layout .repeat-board { gap: 7px; padding: 8px; }
 .navigation-button:disabled { opacity: .45; cursor: default; }
 .story-block p:first-child { margin-top: 0; }
+
+/* Personal taxi preview */
+.menu-layout .taxi-title { font-size: 22px; }
+.taxi-accent { color: #83d9d0; }
+.taxi-number { font-size: 26px; font-variant-numeric: tabular-nums; }
+.taxi-progress { width: 100%; height: 7px; accent-color: #83d9d0; }

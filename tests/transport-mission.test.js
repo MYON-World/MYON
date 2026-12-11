@@ -54,16 +54,3 @@ test('every repeat requires a fresh acceptance and full ten-second wait', () => 
   assert.equal(createTransportMission().kind, 'check')
 })
 
-test('app uses the shared mission and new story only, without legacy registration or saves', async () => {
-  const app = await readFile(new URL('../src/App.vue', import.meta.url), 'utf8')
-  const component = await readFile(new URL('../src/components/TransportMission.vue', import.meta.url), 'utf8')
-  assert.match(app, /story\/0\.md\?raw/)
-  assert.match(app, /<TransportMission :mission="mission" :remaining-seconds="remainingSeconds" @accept="acceptMission" @move="move"/)
-  assert.doesNotMatch(app, /StartRegistration|FieldActivities|world-regions|localStorage|loadFlow|saveFlow/)
-  assert.match(component, /임무 완료/)
-  assert.match(component, /다음 임무 등장까지/)
-  assert.match(app, /clearTimeout\(missionTimer\)/)
-  assert.match(component, /임무 수락/)
-  assert.match(component, />이동</)
-  assert.doesNotMatch(component, /setTimeout|setInterval/)
-})

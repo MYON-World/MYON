@@ -3,9 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, cleanUpdateUrl, nextUpdateUrl, entryDecision } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
-import openingText from '../story/0.md?raw'
-import { createTransportMission, acceptTransportMission, moveTransport, refreshTransportMission, remainingMissionSeconds, readOpening } from './transport-mission.js'
-import TransportMission from './components/TransportMission.vue'
+import { TRIP_MS, createTaxi, settleTaxi, startTaxi, stopTaxi, taxiDisplay, formatDuration } from './taxi.js'
 import { isMobileDevice, enterMobileFullscreen } from './fullscreen.js'
 
 const appOpened = ref(false)
@@ -13,36 +11,31 @@ const checking = ref(false)
 const updateBlocked = ref(false)
 const status = ref('')
 const menus = [
-  { id: 'world', label: '월드' },
-  { id: 'missions', label: '임무' },
+  { id: 'drive', label: '운행' },
+  { id: 'record', label: '현황' },
   { id: 'rion', label: '리온' },
 ]
-const activeMenu = ref('world')
-const opening = readOpening(openingText)
-const mission = ref(createTransportMission())
-const rionAvailable = computed(() => mission.value.kind === 'repeat' || mission.value.phase === 'accepted')
-function acceptMission() {
-  if (!appOpened.value) return
-  mission.value = acceptTransportMission(mission.value)
-}
-function move() {
-  if (!appOpened.value) return
-  const now = Date.now()
-  const next = moveTransport(mission.value, now)
-  if (next === mission.value) return
-  mission.value = next
-  refreshClock()
-  clearTimeout(missionTimer)
-  missionTimer = setTimeout(refreshClock, Math.max(0, next.nextAt - Date.now()))
-}
+const activeMenu = ref('drive')
+const entered = ref(false)
+const taxi = ref(createTaxi())
 const clock = ref(sampleClock())
 const clockLabel = computed(() => formatClock(clock.value.nowMs))
+const display = computed(() => taxiDisplay(taxi.value, clock.value.nowMs))
+const fmt = n => n.toLocaleString('ko-KR')
 let clockTimer
-let missionTimer
-const remainingSeconds = computed(() => remainingMissionSeconds(mission.value, clock.value.nowMs))
 function refreshClock() {
   clock.value = sampleClock(clock.value)
-  mission.value = refreshTransportMission(mission.value, clock.value.nowMs)
+  taxi.value = settleTaxi(taxi.value, clock.value.nowMs)
+}
+function enterTaxi() {
+  if (!appOpened.value || entered.value) return
+  entered.value = true
+}
+function toggleTaxi() {
+  if (!appOpened.value || !entered.value) return
+  const now = Date.now()
+  taxi.value = taxi.value.running ? stopTaxi(taxi.value, now) : startTaxi(taxi.value, now)
+  refreshClock()
 }
 
 async function openRion(requestFullscreen = false) {
@@ -73,7 +66,7 @@ async function openRion(requestFullscreen = false) {
     if (version === 'world' && updateAttempts(href) > 0) {
       try { window.history.replaceState(window.history.state, '', cleanUpdateUrl(href)) } catch { /* URL cleanup is optional */ }
     }
-    // The new opening runs in session memory only; legacy saves are not loaded.
+    // Taxi progress is session-only; existing saves are not loaded.
     appOpened.value = true
   } catch {
     updateBlocked.value = true
@@ -96,7 +89,6 @@ onMounted(() => {
 })
 onUnmounted(() => {
   clearInterval(clockTimer)
-  clearTimeout(missionTimer)
   document.removeEventListener('visibilitychange', refreshClock)
 })
 </script>
@@ -125,26 +117,48 @@ onUnmounted(() => {
         </time>
       </header>
       <div class="rion-content">
-        <div v-if="activeMenu === 'world' || activeMenu === 'missions'" class="menu-layout current-layout" :aria-label="activeMenu === 'world' ? '월드' : '임무'">
-          <section v-if="activeMenu === 'world' && mission.kind === 'check'" class="layout-region content-region information-region" aria-label="첫 이야기">
-            <div class="story-block"><p>{{ opening.narration }}</p></div>
-            <div class="story-message"><strong>{{ opening.speaker }}</strong><p>{{ opening.dialogue }}</p></div>
+        <div v-if="!entered" class="menu-layout current-layout">
+          <p class="story-meta">플레이 선택</p>
+          <section class="layout-region content-region">
+            <span>운송 / 교통</span>
+            <h1 class="taxi-title">택시</h1>
+            <button class="story-action" type="button" @click="enterTaxi">시작</button>
           </section>
-          <TransportMission :mission="mission" :remaining-seconds="remainingSeconds" @accept="acceptMission" @move="move" />
         </div>
-        <div v-else-if="activeMenu === 'rion'" class="menu-layout user-rion-layout" aria-label="리온">
-          <section v-if="rionAvailable" class="layout-region content-region">
-            <div class="story-heading"><strong>교통리온</strong><span class="story-meta">Lv.0</span></div>
+        <div v-else-if="activeMenu === 'drive'" class="menu-layout current-layout" aria-label="운행">
+          <div class="story-heading"><strong>개인택시</strong><span class="taxi-accent">{{ taxi.running ? '영업 중' : '영업 종료' }}</span></div>
+          <section class="layout-region content-region">
+            <div class="story-heading"><span class="story-meta">운행 차량</span><strong>1대</strong></div>
+            <div class="story-heading"><span class="story-meta">운전자</span><strong>유저</strong></div>
+            <div class="story-meta">영업 수입</div>
+            <strong class="taxi-number">{{ fmt(taxi.revenue) }} M</strong>
+            <span class="story-meta">{{ taxi.running ? '승객 운송 중 · ' + display.seconds + '초' : '운행 대기' }}</span>
+            <progress class="taxi-progress" :max="TRIP_MS" :value="display.progress" aria-label="승객 운송 진행률"></progress>
+          </section>
+          <button class="story-action" type="button" @click="toggleTaxi">{{ taxi.running ? '영업 종료' : '영업 시작' }}</button>
+        </div>
+        <div v-else-if="activeMenu === 'record'" class="menu-layout current-layout" aria-label="현황">
+          <section class="layout-region content-region">
+            <strong>운행 현황</strong>
+            <div class="story-heading"><span class="story-meta">운송 완료</span><strong>{{ fmt(taxi.trips) }}건</strong></div>
+            <div class="story-heading"><span class="story-meta">누적 운행 시간</span><strong>{{ formatDuration(display.elapsed) }}</strong></div>
+            <div class="story-heading"><span class="story-meta">누적 운임 수입</span><strong>{{ fmt(taxi.revenue) }} M</strong></div>
+          </section>
+        </div>
+        <div v-else-if="activeMenu === 'rion'" class="menu-layout current-layout" aria-label="리온">
+          <section class="layout-region content-region">
+            <div class="story-heading"><strong>교통리온</strong><span class="taxi-accent">Lv.0</span></div>
+            <span class="story-meta">택시 · 개인 운행</span>
           </section>
         </div>
       </div>
-      <nav class="rion-navigation" aria-label="주 메뉴">
+      <nav v-if="entered" class="rion-navigation" aria-label="주 메뉴">
         <button v-for="menu in menus" :key="menu.id" type="button" class="navigation-button"
           :class="{ 'is-active': activeMenu === menu.id }"
           :aria-current="activeMenu === menu.id ? 'page' : undefined"
-          :disabled="menu.id === 'rion' && !rionAvailable" @click="activeMenu = menu.id">
+          @click="activeMenu = menu.id">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <g v-if="menu.id === 'world'"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20M4.5 6.5h15M4.5 17.5h15"/></g>
+            <g v-if="menu.id === 'drive'"><path d="m5 9 2-5h10l2 5M4 9h16a2 2 0 0 1 2 2v6H2v-6a2 2 0 0 1 2-2ZM5 17v3M19 17v3M5 13h2M17 13h2"/></g>
             <g v-else-if="menu.id === 'rion'">
               <ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(35 12 12)" />
               <ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-35 12 12)" />
