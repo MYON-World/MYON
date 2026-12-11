@@ -42,3 +42,15 @@ test('residence transfer is allowed only at destination welfare center',()=>{
  assert.equal(transferred.residenceCityId,'seoul/seoul');assert.equal(transferred.currentCityId,'seoul/seoul');assert.equal(transferred.cityId,'gyeonggi/suwon');assert.equal(profile.residenceCityId,'gyeonggi/suwon')
  assert.ok(changeResidence({...center,currentCityId:'invalid'},'invalid').error)
 })
+
+test('all 85 cities have three approved non-transport initial specialties',()=>{
+ assert.equal(cities.length,85)
+ assert.equal(cities.reduce((n,c)=>n+c.specialties.length,0),255)
+ const transport=new Set(['교통','버스','철도','항공','선박','공항','항만','해운','물류'])
+ for(const c of cities){assert.equal(c.specialties.length,3,c.id);assert.equal(new Set(c.specialties).size,3,c.id);assert.ok(c.specialties.every(s=>!transport.has(s)),c.id)}
+ assert.deepEqual(findCity('gyeonggi/suwon').specialties,['전자기기','반도체','연구개발'])
+ assert.deepEqual(findCity('gyeonggi/gwangju').specialties,['가구','식품가공','건축자재'])
+ assert.deepEqual(findCity('jeonnam-gwangju/gwangju').specialties,['인공지능','자동차','광학기기'])
+ assert.deepEqual(findCity('busan/busan').specialties,['수산업','조선','금융'])
+ assert.deepEqual(findCity('gyeongnam/sacheon').specialties,['항공기제조','우주기술','정밀기기'])
+})
