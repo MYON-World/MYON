@@ -4,7 +4,6 @@ import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, cleanUpdateUrl, nextUpdateUrl, entryDecision } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
 import StartRegistration from './components/StartRegistration.vue'
-import { loadProfile } from './player-profile.js'
 import { findCity, findRegion } from './world-regions.js'
 import { catalog, acceptFlow, startFlow, advanceFlow, flowProgress, flowSearchProgress, loadFlow, saveFlow } from './quest-flow.js'
 import { isMobileDevice, enterMobileFullscreen } from './fullscreen.js'
@@ -20,7 +19,8 @@ const menus = [
 ]
 const activeMenu = ref('world')
 const player = ref(null)
-const playerCity = computed(() => findCity(player.value?.cityId))
+const playerCity = computed(() => findCity(player.value?.currentCityId))
+const residenceCity = computed(() => findCity(player.value?.residenceCityId))
 const playerRegion = computed(() => findRegion(playerCity.value?.regionId))
 const genderLabel = computed(() => ({ male: '남성', female: '여성', unspecified: '미지정' })[player.value?.gender])
 const requests = ref({ available: [], accepted: [], active: null, search: null, completed: [], unlocks: [] })
@@ -99,14 +99,8 @@ async function openRion(requestFullscreen = false) {
     if (version === 'world' && updateAttempts(href) > 0) {
       try { window.history.replaceState(window.history.state, '', cleanUpdateUrl(href)) } catch { /* URL cleanup is optional */ }
     }
-    // Restore only after the version checks; older builds must not overwrite the save.
-    player.value = loadProfile()
-    if (player.value) {
-      missionNow.value = Date.now()
-      setMissionState(loadFlow(undefined, missionNow.value))
-    }
+    // Player registration is session-only. Existing saved profiles are not read or written.
     appOpened.value = true
-    scheduleMissionFrame()
   } catch {
     updateBlocked.value = true
     status.value = '업데이트 확인 실패 · 다시 시도해 주세요'
@@ -116,6 +110,7 @@ async function openRion(requestFullscreen = false) {
 }
 
 function finishRegistration(profile) {
+  if (!appOpened.value || player.value) return
   player.value = profile
   missionNow.value = Date.now()
   setMissionState(loadFlow(undefined, missionNow.value))
@@ -225,7 +220,7 @@ onUnmounted(() => {
         <div v-else-if="activeMenu === 'rion'" class="menu-layout user-rion-layout" aria-label="리온">
           <h1>리온</h1>
           <section class="layout-region information-region content-region" aria-label="유저 리온 상태"><div class="story-block"><div class="story-heading"><h3>유저 리온</h3><span class="story-meta">Lv0</span></div><p class="story-meta">연결 완료</p></div></section>
-          <section class="layout-region content-region" aria-label="유저 정보"><div class="story-heading"><strong>{{ player.name }}</strong><span class="story-meta">{{ genderLabel }} · {{ player.age }}세</span></div><p class="story-meta">시작 도시 · {{ playerCity.name }}</p></section>
+          <section class="layout-region content-region" aria-label="유저 정보"><div class="story-heading"><strong>{{ player.name }}</strong><span class="story-meta">{{ genderLabel }} · {{ player.age }}세</span></div><p class="story-meta">거주 지역 · {{ residenceCity.name }}</p></section>
           <section class="layout-region content-region" aria-label="발견한 리온">
             <strong>발견한 리온</strong>
             <div v-for="name in requests.unlocks" :key="name" class="story-block">{{ name }}</div>

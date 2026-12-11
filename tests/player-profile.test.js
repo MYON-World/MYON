@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {regions,cities,findCity} from '../src/world-regions.js'
-import {loadProfile,saveProfile,validateProfile,PROFILE_KEY} from '../src/player-profile.js'
+import {loadProfile,saveProfile,validateProfile,PROFILE_KEY,createSessionProfile,changeResidence} from '../src/player-profile.js'
 const makeStorage=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)}}
 test('16 regions, 85 unique game cities, no fixed start',()=>{assert.equal(regions.length,16);assert.equal(cities.length,85);assert.equal(new Set(cities.map(c=>c.id)).size,85);assert.equal(findCity(''),null);assert.ok(cities.every(c=>c.startFacility==='행정복지센터'));assert.notEqual(findCity('gyeonggi/gwangju').id,findCity('jeonnam-gwangju/gwangju').id)})
 test('every city can be registered; no occupation field',()=>{for(const c of cities){const s=makeStorage();const r=saveProfile({cityId:c.id,name:'테스트',gender:'unspecified',age:20},s);assert.equal(r.profile.cityId,c.id);assert.deepEqual(loadProfile(s),r.profile);assert.equal('occupation' in r.profile,false)}})
@@ -12,9 +12,12 @@ test('world entry requires registration; existing saves are not overwritten befo
  const app=await readFile(new URL('../src/App.vue',import.meta.url),'utf8')
  assert.ok(app.includes('<StartRegistration v-if="!player" @registered="finishRegistration" />'))
  assert.ok(app.includes(':disabled="!player && menu.id !== \'world\'"'))
- assert.match(app,/player.value = loadProfile\(\)\s+if \(player.value\) \{\s+missionNow.value = Date.now\(\)\s+setMissionState\(loadFlow\(undefined, missionNow.value\)\)/)
+ assert.doesNotMatch(app,/\bloadProfile\(/)
+ const registration=await readFile(new URL('../src/components/StartRegistration.vue',import.meta.url),'utf8')
+ assert.match(registration,/createSessionProfile\(/)
+ assert.doesNotMatch(registration,/\bsaveProfile\(/)
  for(const name of ['refreshMissions','acceptMission','startMission'])assert.match(app,new RegExp('function '+name+'\\([^)]*\\) \\{\\s+if \\(!appOpened.value \\|\\| !player.value\\) return'))
- assert.match(app,/function finishRegistration\(profile\) \{\s+player.value = profile\s+missionNow.value = Date.now\(\)\s+setMissionState\(loadFlow\(undefined, missionNow.value\)\)/)
+ assert.match(app,/function finishRegistration\(profile\) \{\s+if \(!appOpened.value \|\| player.value\) return\s+player.value = profile\s+missionNow.value = Date.now\(\)\s+setMissionState\(loadFlow\(undefined, missionNow.value\)\)/)
 })
 
 test('regions and their cities are sorted in Korean alphabetical order without changing IDs',()=>{
@@ -23,4 +26,19 @@ test('regions and their cities are sorted in Korean alphabetical order without c
  for(const region of regions)assert.ok(sorted(region.cities),region.name)
  assert.deepEqual(regions.slice(0,4).map(r=>r.name),['강원특별자치도','경기도','경상남도','경상북도'])
  assert.deepEqual(regions.find(r=>r.id==='gyeonggi').cities.slice(0,5).map(c=>c.name),['고양시','과천시','광명시','광주시','구리시'])
+})
+
+test('session registration separates residence and location for all cities',()=>{
+ for(const c of cities){const result=createSessionProfile({cityId:c.id,name:'테스트',gender:'unspecified',age:20});assert.equal(result.profile.currentCityId,c.id);assert.equal(result.profile.residenceCityId,c.id);assert.equal(result.profile.facility,'administrative-welfare-center')}
+ assert.ok(createSessionProfile({cityId:'',name:'테스트',gender:'male',age:20}).error)
+})
+test('residence transfer is allowed only at destination welfare center',()=>{
+ const {profile}=createSessionProfile({cityId:'gyeonggi/suwon',name:'테스트',gender:'male',age:20})
+ assert.ok(changeResidence(profile,'seoul/seoul').error)
+ const visiting={...profile,currentCityId:'seoul/seoul',facility:'station'}
+ assert.ok(changeResidence(visiting,'seoul/seoul').error)
+ const center={...visiting,facility:'administrative-welfare-center'}
+ const transferred=changeResidence(center,'seoul/seoul').profile
+ assert.equal(transferred.residenceCityId,'seoul/seoul');assert.equal(transferred.currentCityId,'seoul/seoul');assert.equal(transferred.cityId,'gyeonggi/suwon');assert.equal(profile.residenceCityId,'gyeonggi/suwon')
+ assert.ok(changeResidence({...center,currentCityId:'invalid'},'invalid').error)
 })

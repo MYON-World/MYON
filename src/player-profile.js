@@ -18,3 +18,17 @@ export function saveProfile(input,storage){
  const result=validateProfile(input);if(result.error)return result
  try{(storage??globalThis.localStorage).setItem(PROFILE_KEY,JSON.stringify({version:1,profile:result.profile}));return result}catch{return {error:"정보를 저장할 수 없어. 브라우저 저장소를 확인하고 다시 시도해 줘."}}
 }
+
+// Session only: existing persisted profiles are left untouched while saving is disabled.
+export function createSessionProfile(input) {
+ const result=validateProfile(input)
+ if(result.error)return result
+ const p=result.profile
+ return {profile:{...p,residenceCityId:p.cityId,currentCityId:p.cityId}}
+}
+
+// A transfer can only register the city of the administrative welfare center actually visited.
+export function changeResidence(player,targetCityId) {
+ if(!player || !findCity(targetCityId) || player.currentCityId!==targetCityId || player.facility!=='administrative-welfare-center')return {error:'변경할 도시의 행정복지센터에서 전입 등록해 줘.'}
+ return {profile:{...player,residenceCityId:targetCityId}}
+}

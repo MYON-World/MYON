@@ -1,7 +1,7 @@
 <script setup>
 import {computed,ref} from 'vue'
 import {regions,findRegion,findCity} from '../world-regions.js'
-import {saveProfile} from '../player-profile.js'
+import {createSessionProfile} from '../player-profile.js'
 const emit=defineEmits(['registered'])
 const regionId=ref(''),cityId=ref(''),step=ref('region')
 const name=ref(''),gender=ref(''),age=ref(''),error=ref('')
@@ -10,7 +10,7 @@ const city=computed(()=>findCity(cityId.value))
 function pickRegion(id){regionId.value=id;cityId.value='';step.value='city';error.value=''}
 function pickCity(id){cityId.value=id;step.value='confirm';error.value=''}
 function back(){error.value='';if(step.value==='city'){regionId.value='';step.value='region'}else if(step.value==='confirm'){cityId.value='';step.value='city'}else if(step.value==='register'){step.value='confirm'}}
-function register(){const result=saveProfile({cityId:cityId.value,name:name.value,gender:gender.value,age:age.value});if(result.error){error.value=result.error;return}emit('registered',result.profile)}
+function register(){const result=createSessionProfile({cityId:cityId.value,name:name.value,gender:gender.value,age:age.value});if(result.error){error.value=result.error;return}emit('registered',result.profile)}
 </script>
 <template>
  <div class="menu-layout current-layout registration-layout" aria-label="시작 지역 및 유저 등록">
