@@ -8,7 +8,7 @@ const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8')
 const symbol = await readFile(new URL('../src/components/RionSymbol.vue', import.meta.url), 'utf8')
 
 test('원페이지는 시작 선택이나 콘텐츠 없이 헤더와 빈 본문만 표시한다', () => {
-  assert.match(app, /<main class="rion-screen"/)
+  assert.match(app, /<section v-else class="rion-screen"/)
   assert.match(app, /<header class="rion-header">/)
   assert.match(app, /<section class="rion-content" aria-label="콘텐츠 영역"><\/section>/)
   for (const text of ['플레이 선택', '운송 / 교통', '개인택시', '영업 시작', '운행 현황', '<nav', 'rion-navigation', 'enterTaxi', 'toggleTaxi']) {
