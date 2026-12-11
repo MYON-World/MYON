@@ -11,10 +11,11 @@ test('원페이지는 시작 선택이나 콘텐츠 없이 헤더와 빈 본문�
   assert.match(app, /<main class="rion-screen"/)
   assert.match(app, /<header class="rion-header">/)
   assert.match(app, /<section class="rion-content" aria-label="콘텐츠 영역"><\/section>/)
-  for (const text of ['플레이 선택', '운송 / 교통', '개인택시', '영업 시작', '운행 현황', '<nav', 'rion-navigation', 'enterTaxi', 'toggleTaxi', 'appOpened']) {
+  for (const text of ['플레이 선택', '운송 / 교통', '개인택시', '영업 시작', '운행 현황', '<nav', 'rion-navigation', 'enterTaxi', 'toggleTaxi']) {
     assert.ok(!app.includes(text), text)
   }
-  assert.ok(!app.includes('v-if='))
+  assert.match(app, /v-if="!appOpened" class="rion-check"/)
+  assert.match(app, /v-else class="rion-screen"/)
   assert.ok(css.includes('grid-template-rows: auto minmax(0, 1fr)'))
   assert.ok(!css.includes('.rion-navigation'))
 })

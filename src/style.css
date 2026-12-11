@@ -50,3 +50,52 @@ body { margin: 0; min-width: 0; }
   overflow: auto;
   overscroll-behavior: contain;
 }
+
+/* Existing loading screen and revision checks, restored without game content. */
+button { font: inherit; }
+button:focus-visible { outline: 2px solid #adf7ed; outline-offset: 2px; }
+.entry-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  background: #090e18;
+}
+.rion-check {
+  display: grid;
+  place-items: center;
+  background: #000;
+  padding: 20px;
+}
+.rion-check-content {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  text-align: center;
+}
+.rion-check .rion-symbol {
+  width: clamp(78px, 22vw, 96px);
+  height: auto;
+  animation: rion-check-pulse 1.6s ease-in-out infinite;
+}
+.rion-check-content p {
+  color: #b3dcd9;
+  font-size: 14px;
+  min-height: 2.5em;
+  margin: 0;
+}
+@keyframes rion-check-pulse { 50% { opacity: .65; } }
+.story-action {
+  border: 1px solid #83d9d066;
+  background: #ffffff08;
+  color: #c8f6f1;
+  border-radius: 8px;
+  padding: 12px;
+  text-align: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.update-retry { min-width: 120px; }
+@media (prefers-reduced-motion: reduce) {
+  .rion-check .rion-symbol { animation: none; }
+}
