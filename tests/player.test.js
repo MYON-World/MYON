@@ -6,7 +6,8 @@ import {
   createPlayer, arrive, nextDrive, unlockTaxiTime, startTaxiRide, tickTaxiRide,
   rideDistanceKm, rideProgress, switchContent, availableTaxiUpgrades,
   taxiFareWon, canStartTaxiUpgrade, upgradeBlockReason, startTaxiUpgrade,
-  upgradeRemainingSeconds, tickTaxiUpgrade, advanceTaxi
+  upgradeRemainingSeconds, tickTaxiUpgrade, advanceTaxi,
+  buyTaxiGrowth, taxiGrowthPrice, TAXI_GROWTH_DEFAULTS
 } from '../src/player.js'
 
 const eligible = (experience, random = () => 0) => ({ ...createPlayer(random), experience })
@@ -84,7 +85,9 @@ test('funds unlock: free, 1 min, earlier time upgrade required, can drive while 
   assert.equal(state.upgradeInProgress,null)
   assert.equal(state.startedAtMs,2000)
   const arrived=tickTaxiRide(state,242000)
-  assert.equal(arrived.taxiFunds,BASE_FARE_WON)
+  assert.equal(arrived.taxiFunds,BASE_FARE_WON * 0.9)
+  assert.equal(arrived.lastMaintenanceWon,480)
+  assert.equal(arrived.lastNetWon,4320)
   assert.equal(arrived.lastFareWon,4800)
 })
 
@@ -110,7 +113,8 @@ test('surcharge: 12000 won / 2 min, and base tariff + 100 won per 131 m beyond 1
   const started=startTaxiRide({...state,durationMinutes:4},200000)
   const arrived=tickTaxiRide(started,440000)
   assert.equal(arrived.lastFareWon,5900)
-  assert.equal(arrived.taxiFunds,17900)
+  assert.equal(arrived.taxiFunds,17310)
+  assert.equal(arrived.lastMaintenanceWon,590)
 })
 
 test('auto unlock: 30000 won / 5 min after surcharge, repeats rides and pays each once', () => {
@@ -128,10 +132,10 @@ test('auto unlock: 30000 won / 5 min after surcharge, repeats rides and pays eac
   assert.equal(state.durationMinutes,4)
   state=advanceTaxi(state,541000,()=>0)
   assert.equal(state.experience,26)
-  assert.equal(state.taxiFunds,35900)
+  assert.equal(state.taxiFunds,35310)
   assert.equal(state.startedAtMs,541000)
   state=advanceTaxi(state,1021000,()=>0) // two more 4-minute trips
-  assert.equal(state.taxiFunds,47700)
+  assert.equal(state.taxiFunds,45930)
   assert.equal(state.experience,28)
   assert.equal(state.startedAtMs,1021000)
   assert.equal(advanceTaxi(state,1021000,()=>0),state)
@@ -196,4 +200,65 @@ test('EXP thresholds and progress remain valid after a level-up', () => {
   assert.equal(high.experience % EXP_PER_LEVEL,1)
   assert.equal(({...high,experience:3000}).experience % EXP_PER_LEVEL,0)
   assert.equal(availableTaxiUpgrades(createPlayer(()=>0)).length,0)
+})
+
+test('maintenance 10% of fare and additive growth bonuses, only after funds unlock', () => {
+  const funded={...eligible(26),timeUnlocked:true,fundsUnlocked:true,surchargeUnlocked:true,
+    comfortLevel:2,serviceLevel:1,durationMinutes:4,taxiFunds:10000}
+  const arrived=tickTaxiRide(startTaxiRide(funded,1000),241000)
+  assert.equal(arrived.lastFareWon,5900)
+  assert.equal(arrived.lastBonusWon,800)
+  assert.equal(arrived.lastMaintenanceWon,590)
+  assert.equal(arrived.lastNetWon,6110)
+  assert.equal(arrived.taxiFunds,16110)
+  assert.equal(nextDrive(arrived,()=>0).lastNetWon,0)
+  const locked={...funded,fundsUnlocked:false}
+  const unpaid=tickTaxiRide(startTaxiRide(locked,1000),241000)
+  assert.equal(unpaid.lastFareWon,0)
+  assert.equal(unpaid.lastMaintenanceWon,0)
+  assert.equal(unpaid.lastBonusWon,0)
+})
+
+test('growth buys deduct correct costs, increase bonus levels, double next costs and prevent overdraft', () => {
+  let state={...eligible(26),fundsUnlocked:true,taxiFunds:400000}
+  assert.equal(taxiGrowthPrice(state,'comfort'),50000)
+  assert.equal(taxiGrowthPrice(state,'service'),100000)
+  state=buyTaxiGrowth(state,'comfort')
+  assert.equal(state.comfortLevel,1)
+  assert.equal(state.taxiFunds,350000)
+  assert.equal(taxiGrowthPrice(state,'comfort'),100000)
+  state=buyTaxiGrowth(state,'comfort')
+  assert.equal(state.comfortLevel,2)
+  assert.equal(state.taxiFunds,250000)
+  assert.equal(taxiGrowthPrice(state,'comfort'),200000)
+  state=buyTaxiGrowth(state,'service')
+  assert.equal(state.serviceLevel,1)
+  assert.equal(state.taxiFunds,150000)
+  assert.equal(taxiGrowthPrice(state,'service'),200000)
+  assert.equal(buyTaxiGrowth(state,'service'),state)
+  assert.equal(buyTaxiGrowth(state,'comfort'),state)
+  assert.equal(buyTaxiGrowth({...state,fundsUnlocked:false},'service').serviceLevel,1)
+})
+
+test('vehicle replacement buys stage 2 once, preserving existing fares and speed', () => {
+  const initial={...createPlayer(()=>0),fundsUnlocked:true,taxiFunds:999999}
+  assert.equal(buyTaxiGrowth(initial,'replace'),initial)
+  const replaced=buyTaxiGrowth({...initial,taxiFunds:1200000},'replace')
+  assert.equal(replaced.vehicleTier,2)
+  assert.equal(replaced.taxiFunds,200000)
+  assert.equal(replaced.comfortLevel,0)
+  assert.equal(replaced.serviceLevel,0)
+  assert.equal(taxiGrowthPrice(replaced,'replace'),Infinity)
+  assert.equal(buyTaxiGrowth(replaced,'replace'),replaced)
+  assert.equal(createPlayer(()=>0).vehicleTier,TAXI_GROWTH_DEFAULTS.vehicleTier)
+})
+
+test('automatic trip catch-up applies maintenance and bonuses exactly once per arrival', () => {
+  const base={...eligible(25),timeUnlocked:true,fundsUnlocked:true,surchargeUnlocked:true,
+    autoUnlocked:true,comfortLevel:1,serviceLevel:1,taxiFunds:100000,
+    durationMinutes:4,startedAtMs:1000}
+  const done=advanceTaxi(base,721000,()=>0)
+  assert.equal(done.experience,28)
+  assert.equal(done.taxiFunds,117730)
+  assert.equal(done.startedAtMs,721000)
 })

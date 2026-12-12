@@ -1,4 +1,5 @@
 // Permanent, per-browser MYON save. Never read legacy test or prototype storage.
+import { TAXI_GROWTH_DEFAULTS } from './player.js'
 export const SAVE_DB_NAME = 'myon-world-player'
 export const SAVE_STORE = 'saves'
 export const SAVE_KEY = 'main-v1'
@@ -8,6 +9,7 @@ export const SAVE_VERSION = 1
 // rejects proxies (DataCloneError). Always persist a plain, detached snapshot.
 export function snapshotPlayerForSave(player) {
   return {
+    ...TAXI_GROWTH_DEFAULTS,
     ...player,
     upgradeInProgress: player.upgradeInProgress
       ? { ...player.upgradeInProgress }
@@ -27,6 +29,10 @@ export function validSavedPlayer(player) {
   if (typeof player.contentId !== 'string' || !player.contentId) return false
   if (!validDistance(player.distanceKm) || !validDuration(player.durationMinutes)) return false
   if (!validMoney(player.taxiFunds) || !validMoney(player.lastFareWon)) return false
+  for (const field of ['comfortLevel', 'serviceLevel', 'lastMaintenanceWon', 'lastBonusWon', 'lastNetWon']) {
+    if (player[field] !== undefined && !validMoney(player[field])) return false
+  }
+  if (player.vehicleTier !== undefined && ![1, 2].includes(player.vehicleTier)) return false
   if (!validTimestamp(player.startedAtMs) || typeof player.arrived !== 'boolean') return false
   for (const key of ['timeUnlocked', 'fundsUnlocked', 'surchargeUnlocked', 'autoUnlocked']) {
     if (typeof player[key] !== 'boolean') return false
@@ -73,7 +79,7 @@ export async function loadPlayerSave(idb = globalThis.indexedDB) {
     if (record?.version !== SAVE_VERSION || !validSavedPlayer(record.player)) {
       throw new Error('Saved game format is invalid; original data was not overwritten')
     }
-    return record.player
+    return snapshotPlayerForSave(record.player)
   } finally {
     db.close()
   }

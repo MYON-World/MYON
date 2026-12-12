@@ -4,7 +4,7 @@ import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, cleanUpdateUrl, nextUpdateUrl, entryDecision } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
 import { loadPlayerSave, persistPlayerSave, snapshotPlayerForSave } from './save.js'
-import { EXP_PER_LEVEL, createPlayer, nextDrive, startTaxiUpgrade, startTaxiRide, advanceTaxi, rideProgress, availableTaxiUpgrades, isUpgradeUnlocked, canStartTaxiUpgrade, upgradeBlockReason, upgradeRemainingSeconds } from './player.js'
+import { EXP_PER_LEVEL, createPlayer, nextDrive, startTaxiUpgrade, startTaxiRide, advanceTaxi, rideProgress, availableTaxiUpgrades, isUpgradeUnlocked, canStartTaxiUpgrade, upgradeBlockReason, upgradeRemainingSeconds, buyTaxiGrowth, taxiGrowthPrice } from './player.js'
 import { selectedContent } from './level-data.js'
 
 const appOpened = ref(false)
@@ -100,6 +100,10 @@ function beginUpgrade(id) {
   player.value = startTaxiUpgrade(player.value, id, Date.now())
 }
 
+function buyGrowth(kind) {
+  player.value = buyTaxiGrowth(player.value, kind)
+}
+
 function retryUpdate() {
   if (saveBlocked.value) {
     window.location.reload()
@@ -182,7 +186,7 @@ onUnmounted(() => {
             </template>
             <p v-if="player.arrived" class="taxi-arrival" role="status">
               도착 완료 · 경험치 +1
-              <span v-if="player.fundsUnlocked"> · 운임 {{ krw(player.lastFareWon) }}</span>
+              <span v-if="player.fundsUnlocked"> · 순수입 {{ krw(player.lastNetWon) }}</span>
             </p>
           </section>
           <button class="story-action taxi-button" type="button" :disabled="isDriving || player.autoUnlocked" @click="drive">
@@ -209,6 +213,28 @@ onUnmounted(() => {
               </template>
             </div>
           </div>
+          <section v-if="player.fundsUnlocked" class="taxi-growth" aria-label="택시 차량 성장">
+            <h2 class="taxi-growth-title">차량 성장 · {{ player.vehicleTier }}단계</h2>
+            <p class="taxi-growth-note">정비비 · 운임의 10% 자동 차감</p>
+            <button class="story-action taxi-growth-button" type="button"
+              :disabled="player.taxiFunds < taxiGrowthPrice(player, 'comfort')"
+              @click="buyGrowth('comfort')">
+              편의시설 Lv.{{ player.comfortLevel }} · {{ krw(taxiGrowthPrice(player, 'comfort')) }}
+              · 보너스 +200원/회
+            </button>
+            <button class="story-action taxi-growth-button" type="button"
+              :disabled="player.taxiFunds < taxiGrowthPrice(player, 'service')"
+              @click="buyGrowth('service')">
+              서비스 Lv.{{ player.serviceLevel }} · {{ krw(taxiGrowthPrice(player, 'service')) }}
+              · 보너스 +400원/회
+            </button>
+            <button v-if="player.vehicleTier === 1" class="story-action taxi-growth-button"
+              type="button" :disabled="player.taxiFunds < taxiGrowthPrice(player, 'replace')"
+              @click="buyGrowth('replace')">
+              차량 교체 · 1,000,000원 · 2단계
+            </button>
+            <p v-else class="taxi-upgrade-status">차량 2단계 · 교체 완료</p>
+          </section>
         </div>
       </section>
     </section>

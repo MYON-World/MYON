@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createPlayer, advanceTaxi } from '../src/player.js'
+import { createPlayer, advanceTaxi, buyTaxiGrowth } from '../src/player.js'
 import { reactive } from 'vue'
 import { SAVE_DB_NAME, SAVE_KEY, validSavedPlayer, loadPlayerSave, persistPlayerSave, snapshotPlayerForSave } from '../src/save.js'
 
@@ -75,7 +75,7 @@ test('saved running auto ride catches up after reopening', async () => {
   const restored = await loadPlayerSave(idb)
   const advanced = advanceTaxi(restored, 241000, () => 0)
   assert.equal(advanced.experience, 26)
-  assert.equal(advanced.taxiFunds, 45900)
+  assert.equal(advanced.taxiFunds, 45310)
   assert.equal(advanced.startedAtMs, 241000)
   assert.equal(advanced.arrived, false)
 })
@@ -119,4 +119,24 @@ test('nested Vue proxy for pending upgrade also persists and loads safely', asyn
   state.upgradeInProgress.startedAtMs = 1234
   assert.equal((await loadPlayerSave(idb)).taxiFunds, 12500)
   assert.equal((await loadPlayerSave(idb)).upgradeInProgress.startedAtMs, 987654321)
+})
+
+test('legacy v1 player data migrates without losing experience or funds', async () => {
+  const idb=fakeIndexedDB()
+  const previous={...createPlayer(()=>0),experience:93,taxiFunds:87000,
+    fundsUnlocked:true,surchargeUnlocked:true}
+  await persistPlayerSave(previous,idb)
+  for(const field of ['comfortLevel','serviceLevel','vehicleTier','lastMaintenanceWon','lastBonusWon','lastNetWon']) {
+    delete idb.inspect().player[field] // Simulates an actual save from the earlier release.
+  }
+  const loaded=await loadPlayerSave(idb)
+  assert.equal(loaded.experience,93)
+  assert.equal(loaded.taxiFunds,87000)
+  assert.equal(loaded.comfortLevel,0)
+  assert.equal(loaded.vehicleTier,1)
+  const improved=buyTaxiGrowth({...loaded,taxiFunds:150000},'comfort')
+  await persistPlayerSave(improved,idb)
+  const restored=await loadPlayerSave(idb)
+  assert.equal(restored.comfortLevel,1)
+  assert.equal(restored.taxiFunds,100000)
 })

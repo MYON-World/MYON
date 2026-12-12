@@ -14,6 +14,46 @@ export const BASE_DISTANCE_METERS = 1600
 export const EXTRA_DISTANCE_METERS = 131
 export const EXTRA_FARE_WON = 100
 
+// Taxi-only spending. Bonuses do not change the existing tariff.
+export const TAXI_MAINTENANCE_RATE = 0.10
+export const TAXI_COMFORT_BASE_COST = 50_000
+export const TAXI_SERVICE_BASE_COST = 100_000
+export const TAXI_REPLACEMENT_COST = 1_000_000
+export const TAXI_COMFORT_BONUS = 200
+export const TAXI_SERVICE_BONUS = 400
+
+export const TAXI_GROWTH_DEFAULTS = Object.freeze({
+  comfortLevel: 0, serviceLevel: 0, vehicleTier: 1,
+  lastMaintenanceWon: 0, lastBonusWon: 0, lastNetWon: 0
+})
+
+export function taxiGrowthPrice(player, kind) {
+  if (kind === 'replace') return (player.vehicleTier ?? 1) === 2 ? Infinity : TAXI_REPLACEMENT_COST
+  const level = kind === 'comfort' ? player.comfortLevel ?? 0 : kind === 'service' ? player.serviceLevel ?? 0 : null
+  if (level === null || !Number.isSafeInteger(level) || level < 0) return Infinity
+  const base = kind === 'comfort' ? TAXI_COMFORT_BASE_COST : TAXI_SERVICE_BASE_COST
+  const cost = base * (2 ** level)
+  return Number.isSafeInteger(cost) ? cost : Infinity
+}
+
+export function buyTaxiGrowth(player, kind) {
+  if (player.contentId !== 'taxi' || !player.fundsUnlocked) return player
+  const cost = taxiGrowthPrice(player, kind)
+  if (!Number.isSafeInteger(cost) || player.taxiFunds < cost) return player
+  if (kind === 'comfort') return {
+    ...player, taxiFunds: player.taxiFunds - cost,
+    comfortLevel: (player.comfortLevel ?? 0) + 1
+  }
+  if (kind === 'service') return {
+    ...player, taxiFunds: player.taxiFunds - cost,
+    serviceLevel: (player.serviceLevel ?? 0) + 1
+  }
+  if (kind === 'replace' && (player.vehicleTier ?? 1) === 1) return {
+    ...player, taxiFunds: player.taxiFunds - cost, vehicleTier: 2
+  }
+  return player
+}
+
 // Taxi-only upgrades: automatically appear at the experience threshold.
 export const TAXI_UPGRADES = Object.freeze([
   Object.freeze({ id: 'time', label: '시간운행', requiredExp: 10, costWon: 0, durationSeconds: 0, prerequisite: null }),
@@ -67,6 +107,7 @@ export function createPlayer(random = Math.random) {
     distanceKm: randomDistance(random), durationMinutes: null,
     timeUnlocked: false, fundsUnlocked: false, surchargeUnlocked: false, autoUnlocked: false,
     taxiFunds: 0, lastFareWon: 0, upgradeInProgress: null,
+    ...TAXI_GROWTH_DEFAULTS,
     startedAtMs: null, arrived: false
   }
 }
@@ -85,11 +126,18 @@ function completed(player) {
     ? rideDistanceKm(player.durationMinutes * 60, player.durationMinutes * 60)
     : player.distanceKm
   const fare = player.fundsUnlocked ? taxiFareWon(distance, player.surchargeUnlocked) : 0
+  const bonus = player.fundsUnlocked
+    ? (player.comfortLevel ?? 0) * TAXI_COMFORT_BONUS + (player.serviceLevel ?? 0) * TAXI_SERVICE_BONUS
+    : 0
+  const maintenance = Math.floor(fare * TAXI_MAINTENANCE_RATE)
+  const net = fare + bonus - maintenance
   return {
     ...player,
     experience,
     level: player.level + (experience % EXP_PER_LEVEL === 0 ? 1 : 0),
-    taxiFunds: player.taxiFunds + fare, lastFareWon: fare, arrived: true
+    taxiFunds: player.taxiFunds + net, lastFareWon: fare,
+    lastMaintenanceWon: maintenance, lastBonusWon: bonus, lastNetWon: net,
+    arrived: true
   }
 }
 
@@ -145,10 +193,12 @@ export function nextDrive(player, random = Math.random) {
   if (player.timeUnlocked) {
     return {
       ...player, durationMinutes: randomRideMinutes(random),
-      distanceKm: null, startedAtMs: null, arrived: false, lastFareWon: 0
+      distanceKm: null, startedAtMs: null, arrived: false, lastFareWon: 0,
+      lastMaintenanceWon: 0, lastBonusWon: 0, lastNetWon: 0
     }
   }
-  return { ...player, distanceKm: randomDistance(random), arrived: false, lastFareWon: 0 }
+  return { ...player, distanceKm: randomDistance(random), arrived: false, lastFareWon: 0,
+    lastMaintenanceWon: 0, lastBonusWon: 0, lastNetWon: 0 }
 }
 
 // While automatic driving is unlocked, every due journey is settled once and the
