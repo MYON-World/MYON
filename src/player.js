@@ -14,12 +14,12 @@ export const BASE_DISTANCE_METERS = 1600
 export const EXTRA_DISTANCE_METERS = 131
 export const EXTRA_FARE_WON = 100
 
-// Taxi-only upgrades: automatically appear at the completed-ride threshold.
+// Taxi-only upgrades: automatically appear at the experience threshold.
 export const TAXI_UPGRADES = Object.freeze([
-  Object.freeze({ id: 'time', label: '시간운행', requiredRides: 10, costWon: 0, durationSeconds: 0, prerequisite: null }),
-  Object.freeze({ id: 'funds', label: '자금', requiredRides: 15, costWon: 0, durationSeconds: 60, prerequisite: 'time' }),
-  Object.freeze({ id: 'surcharge', label: '추가요금', requiredRides: 20, costWon: 12000, durationSeconds: 120, prerequisite: 'funds' }),
-  Object.freeze({ id: 'auto', label: '자동운행', requiredRides: 25, costWon: 30000, durationSeconds: 300, prerequisite: 'surcharge' })
+  Object.freeze({ id: 'time', label: '시간운행', requiredExp: 10, costWon: 0, durationSeconds: 0, prerequisite: null }),
+  Object.freeze({ id: 'funds', label: '자금', requiredExp: 15, costWon: 0, durationSeconds: 60, prerequisite: 'time' }),
+  Object.freeze({ id: 'surcharge', label: '추가요금', requiredExp: 20, costWon: 12000, durationSeconds: 120, prerequisite: 'funds' }),
+  Object.freeze({ id: 'auto', label: '자동운행', requiredExp: 25, costWon: 30000, durationSeconds: 300, prerequisite: 'surcharge' })
 ])
 
 const UPGRADE_FLAGS = Object.freeze({
@@ -29,7 +29,7 @@ const UPGRADE_FLAGS = Object.freeze({
 
 export function availableTaxiUpgrades(player) {
   if (player.contentId !== 'taxi') return []
-  return TAXI_UPGRADES.filter(upgrade => player.tripsCompleted >= upgrade.requiredRides)
+  return TAXI_UPGRADES.filter(upgrade => player.experience >= upgrade.requiredExp)
 }
 
 export function isUpgradeUnlocked(player, upgradeId) {
@@ -41,7 +41,7 @@ export function upgradeBlockReason(player, upgradeId) {
   const upgrade = TAXI_UPGRADES.find(x => x.id === upgradeId)
   if (!upgrade || player.contentId !== 'taxi') return '사용 불가'
   if (isUpgradeUnlocked(player, upgradeId)) return '해금 완료'
-  if (player.tripsCompleted < upgrade.requiredRides) return '운행 횟수 부족'
+  if (player.experience < upgrade.requiredExp) return '운행 횟수 부족'
   if (player.upgradeInProgress) return '다른 업그레이드 진행 중'
   if (upgrade.prerequisite && !isUpgradeUnlocked(player, upgrade.prerequisite)) return '이전 업그레이드 해금 필요'
   if (player.taxiFunds < upgrade.costWon) return '택시 전용 자금 부족'
@@ -63,7 +63,7 @@ export const randomRideMinutes = (random = Math.random) => randomInteger(MIN_RID
 
 export function createPlayer(random = Math.random) {
   return {
-    level: 1, experience: 1, contentId: 'taxi', tripsCompleted: 0,
+    level: 1, experience: 1, contentId: 'taxi',
     distanceKm: randomDistance(random), durationMinutes: null,
     timeUnlocked: false, fundsUnlocked: false, surchargeUnlocked: false, autoUnlocked: false,
     taxiFunds: 0, lastFareWon: 0, upgradeInProgress: null,
@@ -87,7 +87,7 @@ function completed(player) {
   const fare = player.fundsUnlocked ? taxiFareWon(distance, player.surchargeUnlocked) : 0
   return {
     ...player,
-    experience, tripsCompleted: player.tripsCompleted + 1,
+    experience,
     level: player.level + (experience % EXP_PER_LEVEL === 0 ? 1 : 0),
     taxiFunds: player.taxiFunds + fare, lastFareWon: fare, arrived: true
   }

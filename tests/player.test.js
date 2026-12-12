@@ -9,20 +9,18 @@ import {
   upgradeRemainingSeconds, tickTaxiUpgrade, advanceTaxi
 } from '../src/player.js'
 
-const eligible = (rides, random = () => 0) => ({ ...createPlayer(random), tripsCompleted: rides })
+const eligible = (experience, random = () => 0) => ({ ...createPlayer(random), experience })
 
-test('initial taxi: 3~10 km, immediate arrival, no fare, EXP +1, rides +1', () => {
+test('initial taxi: 3~10 km, immediate arrival, no fare, EXP +1', () => {
   assert.equal(randomDistance(()=>0),3)
   assert.equal(randomDistance(()=>0.99999),10)
   const first=createPlayer(()=>0)
   assert.equal(first.experience,1)
-  assert.equal(first.tripsCompleted,0)
   assert.equal(first.taxiFunds,0)
   assert.equal(first.timeUnlocked,false)
   const finished=startTaxiRide(first,1000)
   assert.equal(finished.arrived,true)
   assert.equal(finished.experience,2)
-  assert.equal(finished.tripsCompleted,1)
   assert.equal(finished.lastFareWon,0)
   assert.equal(startTaxiRide(finished,2000),finished)
   const next=nextDrive(finished,()=>0.9999)
@@ -30,18 +28,18 @@ test('initial taxi: 3~10 km, immediate arrival, no fare, EXP +1, rides +1', () =
   assert.equal(next.arrived,false)
 })
 
-test('appearance is counted by arrivals, not EXP or player level', () => {
-  assert.deepEqual(TAXI_UPGRADES.map(x=>[x.id,x.requiredRides,x.costWon,x.durationSeconds]),[
+test('upgrade appearance follows EXP, not player level', () => {
+  assert.deepEqual(TAXI_UPGRADES.map(x=>[x.id,x.requiredExp,x.costWon,x.durationSeconds]),[
     ['time',10,0,0],['funds',15,0,60],
     ['surcharge',20,12000,120],['auto',25,30000,300]
   ])
   const names=n=>availableTaxiUpgrades(eligible(n)).map(x=>x.id)
-  for (const [rides,expected] of [
+  for (const [experience,expected] of [
     [0,[]],[9,[]],[10,['time']],[14,['time']],
     [15,['time','funds']],[19,['time','funds']],
     [20,['time','funds','surcharge']],[24,['time','funds','surcharge']],
     [25,['time','funds','surcharge','auto']]
-  ]) assert.deepEqual(names(rides),expected)
+  ]) assert.deepEqual(names(experience),expected)
   assert.equal(canStartTaxiUpgrade(eligible(9),'time'),false)
   assert.equal(canStartTaxiUpgrade(eligible(10),'time'),true)
 })
@@ -56,15 +54,14 @@ test('time unlock is immediate, preserves arrival, and switches to 4~12 min ride
   assert.equal(timed.timeUnlocked,true)
   assert.equal(timed.distanceKm,null)
   assert.equal(timed.durationMinutes,4)
-  assert.equal(timed.experience,1)
+  assert.equal(timed.experience,10)
   const newRide=nextDrive(timed,()=>0)
   const started=startTaxiRide(newRide,1000)
   assert.equal(started.startedAtMs,1000)
   assert.equal(tickTaxiRide(started,240999),started)
   const done=tickTaxiRide(started,241000)
   assert.equal(done.arrived,true)
-  assert.equal(done.tripsCompleted,11)
-  assert.equal(done.experience,2)
+  assert.equal(done.experience,11)
   assert.equal(done.lastFareWon,0)
   assert.equal(tickTaxiRide(done,300000),done)
 })
@@ -89,7 +86,6 @@ test('funds unlock: free, 1 min, earlier time upgrade required, can drive while 
   const arrived=tickTaxiRide(state,242000)
   assert.equal(arrived.taxiFunds,BASE_FARE_WON)
   assert.equal(arrived.lastFareWon,4800)
-  assert.equal(arrived.tripsCompleted,16)
 })
 
 test('surcharge: 12000 won / 2 min, and base tariff + 100 won per 131 m beyond 1.6 km', () => {
@@ -131,13 +127,12 @@ test('auto unlock: 30000 won / 5 min after surcharge, repeats rides and pays eac
   assert.equal(state.startedAtMs,301000)
   assert.equal(state.durationMinutes,4)
   state=advanceTaxi(state,541000,()=>0)
-  assert.equal(state.tripsCompleted,26)
-  assert.equal(state.experience,2)
+  assert.equal(state.experience,26)
   assert.equal(state.taxiFunds,35900)
   assert.equal(state.startedAtMs,541000)
   state=advanceTaxi(state,1021000,()=>0) // two more 4-minute trips
-  assert.equal(state.tripsCompleted,28)
   assert.equal(state.taxiFunds,47700)
+  assert.equal(state.experience,28)
   assert.equal(state.startedAtMs,1021000)
   assert.equal(advanceTaxi(state,1021000,()=>0),state)
 })
@@ -174,13 +169,12 @@ test('EXP 1000 levels up without next content; continuing taxi keeps upgrades', 
   }
   assert.equal(state.experience,3000)
   assert.equal(state.level,4)
-  assert.equal(state.tripsCompleted,2999)
   assert.equal(selectedContent(state.contentId,state.level)?.id,'taxi')
   assert.deepEqual(unlockedContents(state.level).map(x=>x.id),['taxi'])
   assert.deepEqual(Object.keys(LEVEL_CONTENTS),['1'])
 })
 
-test('content switching resets taxi experience, funds, upgrade timers and achievements', () => {
+test('content switching resets taxi experience, funds and upgrade timers', () => {
   const levels={1:{id:'taxi',title:'택시'},2:{id:'other',title:'신규'}}
   const developed={...eligible(25),level:7,experience:950,timeUnlocked:true,
     fundsUnlocked:true,surchargeUnlocked:true,autoUnlocked:true,
@@ -189,10 +183,17 @@ test('content switching resets taxi experience, funds, upgrade timers and achiev
   assert.equal(switched.level,7)
   assert.equal(switched.experience,1)
   assert.equal(switched.taxiFunds,0)
-  assert.equal(switched.tripsCompleted,0)
   assert.equal(switched.autoUnlocked,false)
   assert.equal(switched.upgradeInProgress,null)
   const returned=switchContent(switched,'taxi',()=>0,levels)
   assert.deepEqual(returned,{...createPlayer(()=>0),level:7})
   assert.equal(switchContent(developed,'taxi',()=>0,levels),developed)
+})
+
+test('EXP thresholds and progress remain valid after a level-up', () => {
+  const high={...createPlayer(()=>0),level:4,experience:3001}
+  assert.deepEqual(availableTaxiUpgrades(high).map(x=>x.id),['time','funds','surcharge','auto'])
+  assert.equal(high.experience % EXP_PER_LEVEL,1)
+  assert.equal(({...high,experience:3000}).experience % EXP_PER_LEVEL,0)
+  assert.equal(availableTaxiUpgrades(createPlayer(()=>0)).length,0)
 })

@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, cleanUpdateUrl, nextUpdateUrl, entryDecision } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
-import { createPlayer, nextDrive, startTaxiUpgrade, startTaxiRide, advanceTaxi, rideProgress, availableTaxiUpgrades, isUpgradeUnlocked, canStartTaxiUpgrade, upgradeBlockReason, upgradeRemainingSeconds } from './player.js'
+import { EXP_PER_LEVEL, createPlayer, nextDrive, startTaxiUpgrade, startTaxiRide, advanceTaxi, rideProgress, availableTaxiUpgrades, isUpgradeUnlocked, canStartTaxiUpgrade, upgradeBlockReason, upgradeRemainingSeconds } from './player.js'
 import { selectedContent } from './level-data.js'
 
 const appOpened = ref(false)
@@ -15,6 +15,7 @@ const clockLabel = computed(() => formatClock(clock.value.nowMs))
 const player = ref(createPlayer())
 const activeContent = computed(() => selectedContent(player.value.contentId, player.value.level))
 const taxiUpgrades = computed(() => availableTaxiUpgrades(player.value))
+const levelExperience = computed(() => player.value.experience % EXP_PER_LEVEL)
 const progress = computed(() => rideProgress(player.value, clock.value.nowMs))
 const isDriving = computed(() => player.value.timeUnlocked && player.value.startedAtMs !== null && !player.value.arrived)
 const upgradeClock = computed(() => upgradeRemainingSeconds(player.value, clock.value.nowMs))
@@ -115,13 +116,18 @@ onUnmounted(() => {
         </time>
       </header>
       <div class="user-level" aria-label="유저 레벨과 경험치">
-        <span>유저 레벨 <strong>Lv.{{ player.level }}</strong></span>
-        <span class="user-exp">경험치 {{ player.experience.toLocaleString('ko-KR') }}</span>
+        <div class="user-level-row">
+          <strong>Lv.{{ player.level }}</strong>
+          <span class="user-exp">{{ levelExperience.toLocaleString('ko-KR') }} / 1,000 EXP</span>
+        </div>
+        <div class="user-exp-track" role="progressbar" :aria-valuenow="levelExperience"
+          aria-valuemin="0" :aria-valuemax="EXP_PER_LEVEL" aria-label="레벨 경험치">
+          <div class="user-exp-fill" :style="{ width: (levelExperience / EXP_PER_LEVEL * 100) + '%' }"></div>
+        </div>
       </div>
       <section class="rion-content" aria-label="콘텐츠 영역">
         <div class="taxi-page">
           <h1 class="taxi-title">{{ activeContent?.title }}</h1>
-          <p class="taxi-completed-count">완료 운행 {{ player.tripsCompleted }}회</p>
           <p v-if="player.fundsUnlocked" class="taxi-wallet">택시 전용 자금 <strong>{{ krw(player.taxiFunds) }}</strong></p>
           <section class="taxi-card" aria-label="택시 운행">
             <span class="taxi-label">{{ player.timeUnlocked ? '운행 시간' : '운행 거리' }}</span>
@@ -131,7 +137,7 @@ onUnmounted(() => {
             </strong>
             <template v-if="player.timeUnlocked">
               <p v-if="isDriving" class="taxi-time-detail" role="status">남은 시간 {{ rideTimeLabel(progress.remainingSeconds) }}</p>
-              <p class="taxi-time-detail">이동 {{ progress.distanceKm.toFixed(2) }} / {{ progress.totalKm.toFixed(2) }} km · 50 km/h 기준</p>
+              <p class="taxi-time-detail">이동 {{ progress.distanceKm.toFixed(2) }} / {{ progress.totalKm.toFixed(2) }} km</p>
             </template>
             <p v-if="player.arrived" class="taxi-arrival" role="status">
               도착 완료 · 경험치 +1
