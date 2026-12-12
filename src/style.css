@@ -131,3 +131,8 @@ button:focus-visible { outline: 2px solid #adf7ed; outline-offset: 2px; }
 .taxi-distance small { font-size: 17px; color: #b7c9d6; }
 .taxi-arrival { color: #83d9d0; font-size: 13px; margin: 0; }
 .taxi-button { width: 100%; }
+
+/* Taxi time-upgrade test interface; original shell remains unchanged. */
+.taxi-time-detail { margin: 0; color: #b7c9d6; font-size: 13px; font-variant-numeric: tabular-nums; text-align: center; }
+.taxi-upgrade { width: 100%; }
+.taxi-button:disabled { cursor: default; opacity: .65; }

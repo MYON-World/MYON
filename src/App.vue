@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, cleanUpdateUrl, nextUpdateUrl, entryDecision } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
-import { createPlayer, loadPlayer, savePlayer, arrive, nextDrive } from './player.js'
+import { createPlayer, nextDrive, unlockTaxiTime, startTaxiRide, tickTaxiRide, rideProgress } from './player.js'
 import { selectedContent } from './level-data.js'
 
 const appOpened = ref(false)
@@ -14,10 +14,17 @@ const clock = ref(sampleClock())
 const clockLabel = computed(() => formatClock(clock.value.nowMs))
 const player = ref(createPlayer())
 const activeContent = computed(() => selectedContent(player.value.contentId, player.value.level))
+const progress = computed(() => rideProgress(player.value, clock.value.nowMs))
+const isDriving = computed(() => player.value.timeUnlocked && player.value.startedAtMs !== null && !player.value.arrived)
+function rideTimeLabel(seconds) {
+  const whole = Math.max(0, Math.ceil(seconds))
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2,'0')}`
+}
 
 let clockTimer
 function refreshClock() {
   clock.value = sampleClock(clock.value)
+  player.value = tickTaxiRide(player.value, clock.value.nowMs)
 }
 
 async function openRion() {
@@ -61,8 +68,12 @@ async function openRion() {
 }
 
 function drive() {
-  player.value = player.value.arrived ? nextDrive(player.value) : arrive(player.value)
-  savePlayer(window.localStorage, player.value)
+  if (isDriving.value) return
+  player.value = player.value.arrived ? nextDrive(player.value) : startTaxiRide(player.value, Date.now())
+}
+
+function unlockTime() {
+  player.value = unlockTaxiTime(player.value)
 }
 
 function retryUpdate() {
@@ -71,7 +82,7 @@ function retryUpdate() {
 }
 
 onMounted(() => {
-  player.value = loadPlayer(window.localStorage)
+  // Testing mode: no player progress is loaded or persisted.
   refreshClock()
   clockTimer = setInterval(refreshClock, 1000)
   document.addEventListener('visibilitychange', refreshClock)
@@ -108,12 +119,22 @@ onUnmounted(() => {
         <div class="taxi-page">
           <h1 class="taxi-title">{{ activeContent?.title }}</h1>
           <section class="taxi-card" aria-label="택시 운행">
-            <span class="taxi-label">운행 거리</span>
-            <strong class="taxi-distance">{{ player.distanceKm }} <small>km</small></strong>
+            <span class="taxi-label">{{ player.timeUnlocked ? '운행 시간' : '운행 거리' }}</span>
+            <strong class="taxi-distance">
+              {{ player.timeUnlocked ? player.durationMinutes : player.distanceKm }}
+              <small>{{ player.timeUnlocked ? '분' : 'km' }}</small>
+            </strong>
+            <template v-if="player.timeUnlocked">
+              <p v-if="isDriving" class="taxi-time-detail" role="status">남은 시간 {{ rideTimeLabel(progress.remainingSeconds) }}</p>
+              <p class="taxi-time-detail">이동 {{ progress.distanceKm.toFixed(2) }} / {{ progress.totalKm.toFixed(2) }} km · 50 km/h 기준</p>
+            </template>
             <p v-if="player.arrived" class="taxi-arrival" role="status">도착 완료 · 경험치 +1</p>
           </section>
-          <button class="story-action taxi-button" type="button" @click="drive">
-            {{ player.arrived ? '다음 운행' : '운행 시작' }}
+          <button class="story-action taxi-button" type="button" :disabled="isDriving" @click="drive">
+            {{ player.arrived ? '다음 운행' : isDriving ? '운행 중' : '운행 시작' }}
+          </button>
+          <button v-if="!player.timeUnlocked" class="story-action taxi-upgrade" type="button" @click="unlockTime">
+            시간운행 해금
           </button>
         </div>
       </section>

@@ -1,52 +1,102 @@
-import { selectedContent, unlockedContents } from './level-data.js'
+import { unlockedContents } from './level-data.js'
 
 export const EXP_PER_LEVEL = 1000
-export const STORAGE_KEY = 'myon-player-v1'
 export const MIN_DISTANCE = 3
 export const MAX_DISTANCE = 10
+export const MIN_RIDE_MINUTES = 4
+export const MAX_RIDE_MINUTES = 12
+export const CITY_SPEED_KMH = 50
+// Temporary test setting; the user has not yet fixed acceleration/braking rates.
+export const RAMP_SECONDS = 15
 
-export function randomDistance(random = Math.random) {
-  const value = Number(random())
-  const unit = Number.isFinite(value) ? Math.max(0, Math.min(value, 0.999999999)) : 0
-  return MIN_DISTANCE + Math.floor(unit * (MAX_DISTANCE - MIN_DISTANCE + 1))
+function randomInteger(min, max, random = Math.random) {
+  const n = Number(random())
+  const u = Number.isFinite(n) ? Math.max(0, Math.min(n, 0.999999999)) : 0
+  return min + Math.floor(u * (max - min + 1))
 }
+
+export const randomDistance = (random = Math.random) => randomInteger(MIN_DISTANCE, MAX_DISTANCE, random)
+export const randomRideMinutes = (random = Math.random) => randomInteger(MIN_RIDE_MINUTES, MAX_RIDE_MINUTES, random)
 
 export function createPlayer(random = Math.random) {
-  return { level: 1, experience: 1, contentId: 'taxi', distanceKm: randomDistance(random), arrived: false }
+  return {
+    level: 1, experience: 1, contentId: 'taxi',
+    distanceKm: randomDistance(random), durationMinutes: null,
+    timeUnlocked: false, startedAtMs: null, arrived: false
+  }
 }
 
-export function arrive(player) {
-  if (player.contentId !== 'taxi' || player.arrived) return player
+function completed(player) {
   const experience = player.experience + 1
   return { ...player, experience, level: player.level + (experience % EXP_PER_LEVEL === 0 ? 1 : 0), arrived: true }
 }
 
+// Without the time upgrade, driving immediately reaches the destination.
+export function arrive(player) {
+  if (player.contentId !== 'taxi' || player.arrived || player.timeUnlocked) return player
+  return completed(player)
+}
+
+export function unlockTaxiTime(player, random = Math.random) {
+  if (player.contentId !== 'taxi' || player.timeUnlocked || player.startedAtMs !== null) return player
+  return {
+    ...player, timeUnlocked: true, distanceKm: null,
+    durationMinutes: randomRideMinutes(random), startedAtMs: null, arrived: false
+  }
+}
+
+export function startTaxiRide(player, nowMs = Date.now()) {
+  if (player.contentId !== 'taxi' || player.arrived || player.startedAtMs !== null) return player
+  if (!player.timeUnlocked) return arrive(player)
+  return { ...player, startedAtMs: nowMs }
+}
+
+export function tickTaxiRide(player, nowMs = Date.now()) {
+  if (player.contentId !== 'taxi' || !player.timeUnlocked || player.arrived || player.startedAtMs === null) return player
+  if (nowMs - player.startedAtMs < player.durationMinutes * 60_000) return player
+  return completed(player)
+}
+
 export function nextDrive(player, random = Math.random) {
   if (player.contentId !== 'taxi' || !player.arrived) return player
-  return { ...player, arrived: false, distanceKm: randomDistance(random) }
+  if (player.timeUnlocked) {
+    return { ...player, durationMinutes: randomRideMinutes(random), distanceKm: null, startedAtMs: null, arrived: false }
+  }
+  return { ...player, distanceKm: randomDistance(random), arrived: false }
 }
 
-// Content switches do not keep per-content checkpoints or experience.
+// 0→50km/h, cruise, then 50→0km/h; integrated distance, not a flat speed.
+export function rideDistanceKm(totalSeconds, elapsedSeconds, rampSeconds = RAMP_SECONDS) {
+  if (!(totalSeconds > 0)) return 0
+  const r = Math.min(Math.max(0, rampSeconds), totalSeconds / 2)
+  const t = Math.min(Math.max(0, elapsedSeconds), totalSeconds)
+  const v = CITY_SPEED_KMH / 3600
+  if (r === 0) return v * t
+  if (t < r) return v * t * t / (2 * r)
+  if (t <= totalSeconds - r) return v * (t - r / 2)
+  return v * (totalSeconds - r) - v * (totalSeconds - t) ** 2 / (2 * r)
+}
+
+export function rideProgress(player, nowMs = Date.now()) {
+  if (!player.timeUnlocked || player.durationMinutes == null) return null
+  const totalSeconds = player.durationMinutes * 60
+  const elapsedSeconds = player.startedAtMs === null ? 0 : Math.min(totalSeconds, Math.max(0, (nowMs - player.startedAtMs) / 1000))
+  return {
+    totalSeconds,
+    elapsedSeconds,
+    remainingSeconds: Math.ceil(totalSeconds - elapsedSeconds),
+    distanceKm: rideDistanceKm(totalSeconds, elapsedSeconds),
+    totalKm: rideDistanceKm(totalSeconds, totalSeconds)
+  }
+}
+
+// Switching always loses current-content experience and its upgrades.
 export function switchContent(player, contentId, random = Math.random, data) {
   if (contentId === player.contentId || !unlockedContents(player.level, data).some(x => x.id === contentId)) return player
-  return { level: player.level, experience: 1, contentId, distanceKm: contentId === 'taxi' ? randomDistance(random) : null, arrived: false }
-}
-
-export function loadPlayer(storage, random = Math.random) {
-  try {
-    const saved = JSON.parse(storage?.getItem(STORAGE_KEY) ?? 'null')
-    if (saved && Number.isSafeInteger(saved.level) && saved.level >= 1 &&
-        Number.isSafeInteger(saved.experience) && saved.experience >= 1 &&
-        saved.contentId === 'taxi' && selectedContent(saved.contentId, saved.level)?.id === saved.contentId &&
-        Number.isInteger(saved.distanceKm) && saved.distanceKm >= MIN_DISTANCE &&
-        saved.distanceKm <= MAX_DISTANCE && typeof saved.arrived === 'boolean') {
-      return { level: saved.level, experience: saved.experience, contentId: saved.contentId, distanceKm: saved.distanceKm, arrived: saved.arrived }
-    }
-  } catch { /* Missing or blocked storage: use new progress. */ }
-  return createPlayer(random)
-}
-
-export function savePlayer(storage, player) {
-  try { storage?.setItem(STORAGE_KEY, JSON.stringify(player)); return true }
-  catch { return false }
+  if (contentId === 'taxi') return { ...createPlayer(random), level: player.level }
+  return {
+    level: player.level, experience: 1, contentId,
+    distanceKm: null, durationMinutes: null, timeUnlocked: false,
+    startedAtMs: null, arrived: false
+  }
 }

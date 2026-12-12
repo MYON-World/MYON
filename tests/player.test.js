@@ -1,60 +1,85 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { LEVEL_CONTENTS, unlockedContents, selectedContent } from '../src/level-data.js'
-import { EXP_PER_LEVEL, STORAGE_KEY, randomDistance, createPlayer, arrive, nextDrive, switchContent, loadPlayer, savePlayer } from '../src/player.js'
+import {
+  EXP_PER_LEVEL, randomDistance, randomRideMinutes, createPlayer,
+  arrive, nextDrive, unlockTaxiTime, startTaxiRide, tickTaxiRide,
+  rideDistanceKm, rideProgress, switchContent
+} from '../src/player.js'
 
-test('3~10km 양끝 포함, 8개 정수 거리 랜덤', () => {
-  assert.equal(randomDistance(() => 0), 3)
-  assert.equal(randomDistance(() => 0.999999999), 10)
-  for (let i = 0; i < 8; i++) assert.equal(randomDistance(() => (i+0.1)/8), 3+i)
+test('미해금 시 3~10km 랜덤 배정과 즉시 도착, 경험치 1 증가', () => {
+  assert.equal(randomDistance(()=>0), 3)
+  assert.equal(randomDistance(()=>0.999999), 10)
+  const beginning=createPlayer(()=>0)
+  assert.equal(beginning.experience, 1)
+  assert.equal(beginning.timeUnlocked, false)
+  assert.equal(beginning.distanceKm, 3)
+  const arrived=startTaxiRide(beginning,1000)
+  assert.equal(arrived.experience, 2)
+  assert.equal(arrived.arrived, true)
+  assert.equal(startTaxiRide(arrived,2000),arrived)
+  const next=nextDrive(arrived,()=>0.999999)
+  assert.equal(next.distanceKm,10)
+  assert.equal(next.experience,2)
+  assert.equal(next.arrived,false)
 })
 
-test('시작 즉시 도착, 경험치 +1, 중복 지급 차단', () => {
-  const start = createPlayer(() => 0)
-  assert.deepEqual(start, { level:1,experience:1,contentId:'taxi',distanceKm:3,arrived:false })
-  const end = arrive(start)
-  assert.equal(end.arrived, true)
-  assert.equal(end.experience, 2)
-  assert.equal(arrive(end), end)
-  const next = nextDrive(end, () => 0.9999)
-  assert.equal(next.distanceKm, 10)
-  assert.equal(next.arrived, false)
-  assert.equal(next.experience, 2)
-  assert.equal(nextDrive(next), next)
+test('시간 해금은 첫 회 즉시 적용, 이후 4~12분 운행', () => {
+  assert.equal(randomRideMinutes(()=>0), 4)
+  assert.equal(randomRideMinutes(()=>0.9999999), 12)
+  const upgraded=unlockTaxiTime(createPlayer(()=>0),()=>0)
+  assert.equal(upgraded.timeUnlocked,true)
+  assert.equal(upgraded.distanceKm,null)
+  assert.equal(upgraded.durationMinutes,4)
+  assert.equal(upgraded.experience,1)
+  assert.equal(unlockTaxiTime(upgraded),upgraded)
+  assert.equal(arrive(upgraded),upgraded)
+  const started=startTaxiRide(upgraded,1000)
+  assert.equal(started.startedAtMs,1000)
+  assert.equal(startTaxiRide(started,3000),started)
+  assert.equal(tickTaxiRide(started,240999),started)
+  const arrived=tickTaxiRide(started,241000)
+  assert.equal(arrived.arrived,true)
+  assert.equal(arrived.experience,2)
+  assert.equal(tickTaxiRide(arrived,300000),arrived)
+  const next=nextDrive(arrived,()=>0.9999999)
+  assert.equal(next.durationMinutes,12)
+  assert.equal(next.startedAtMs,null)
+  assert.equal(next.timeUnlocked,true)
 })
 
-test('경험치 1000마다 상한 없이 레벨업, 추가 레벨 없어도 택시 유지', () => {
-  assert.equal(EXP_PER_LEVEL, 1000)
-  let state = createPlayer(() => 0)
-  for (let i = 0; i < 2999; i++) {
-    state = arrive(state)
-    if(i !== 2998) state = nextDrive(state, () => 0)
+test('50km/h 가속·정속·감속이 시간에 따른 실제 거리로 적분된다', () => {
+  const all=rideDistanceKm(240,240)
+  assert.ok(Math.abs(all - 50*(240-15)/3600)<1e-9)
+  assert.equal(rideDistanceKm(240,0),0)
+  assert.ok(rideDistanceKm(240,10)<rideDistanceKm(240,20))
+  assert.ok(rideDistanceKm(240,240)>rideDistanceKm(240,230))
+  assert.ok(rideDistanceKm(240,120)>0)
+  const p=rideProgress({...unlockTaxiTime(createPlayer(()=>0),()=>0),startedAtMs:500},120500)
+  assert.equal(p.remainingSeconds,120)
+  assert.ok(Math.abs(p.distanceKm-p.totalKm/2)<1e-9)
+})
+
+test('경험치 1000마다 다음 레벨 데이터와 무관하게 레벨 상승', () => {
+  assert.equal(EXP_PER_LEVEL,1000)
+  let state=createPlayer(()=>0)
+  for(let i=0;i<2999;i++) {
+    state=arrive(state)
+    if(i!==2998) state=nextDrive(state,()=>0)
   }
-  assert.equal(state.experience, 3000)
-  assert.equal(state.level, 4)
-  assert.equal(selectedContent(state.contentId, state.level)?.id, 'taxi')
-  assert.deepEqual(unlockedContents(state.level).map(c => c.id), ['taxi'])
-  assert.deepEqual(Object.keys(LEVEL_CONTENTS), ['1'])
+  assert.equal(state.experience,3000)
+  assert.equal(state.level,4)
+  assert.equal(selectedContent(state.contentId,state.level)?.id,'taxi')
+  assert.deepEqual(unlockedContents(state.level).map(x=>x.id),['taxi'])
+  assert.deepEqual(Object.keys(LEVEL_CONTENTS),['1'])
 })
 
-test('콘텐츠 변경 시 레벨 유지, 경험치 1부터, 기존 진행 폐기', () => {
-  const data={1:{id:'taxi',title:'택시 운전'},2:{id:'other',title:'새 콘텐츠'}}
-  const state={level:3,experience:745,contentId:'taxi',distanceKm:8,arrived:true}
-  const newOne=switchContent(state,'other',()=>0,data)
-  assert.deepEqual(newOne, {level:3,experience:1,contentId:'other',distanceKm:null,arrived:false})
-  assert.deepEqual(switchContent(newOne,'taxi',()=>0,data), {level:3,experience:1,contentId:'taxi',distanceKm:3,arrived:false})
-  assert.equal(switchContent(state,'unknown',()=>0,data),state)
+test('콘텐츠 변경은 시간 업그레이드까지 폐기, 레벨만 유지', () => {
+  const data={1:{id:'taxi',title:'택시 운전'},2:{id:'other',title:'신규 콘텐츠'}}
+  const state={...unlockTaxiTime(createPlayer(()=>0),()=>0),level:5,experience:777,startedAtMs:500}
+  const other=switchContent(state,'other',()=>0,data)
+  assert.deepEqual(other,{level:5,experience:1,contentId:'other',distanceKm:null,durationMinutes:null,timeUnlocked:false,startedAtMs:null,arrived:false})
+  assert.deepEqual(switchContent(other,'taxi',()=>0,data),{...createPlayer(()=>0),level:5})
   assert.equal(switchContent(state,'taxi',()=>0,data),state)
-})
-
-test('현재 진행과 레벨만 저장하고 새로고침 시 복원', () => {
-  const map = new Map()
-  const store={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)}
-  const saved=arrive({...createPlayer(()=>0),level:11,experience:1020})
-  assert.equal(savePlayer(store,saved),true)
-  assert.deepEqual(loadPlayer(store,()=>0),saved)
-  assert.ok(map.has(STORAGE_KEY))
-  map.set(STORAGE_KEY,'{broken')
-  assert.deepEqual(loadPlayer(store,()=>0),createPlayer(()=>0))
-  assert.equal(savePlayer({setItem(){throw Error('storage denied')}},saved),false)
+  assert.equal(switchContent(state,'unavailable',()=>0,data),state)
 })
