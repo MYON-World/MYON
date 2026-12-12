@@ -8,8 +8,16 @@ export const SAVE_VERSION = 1
 // Vue's reactive player is a Proxy. IndexedDB's structured-clone algorithm
 // rejects proxies (DataCloneError). Always persist a plain, detached snapshot.
 export function snapshotPlayerForSave(player) {
-  const base = { pendingLevelChoices: 0, ...player }
-  if (base.contentId !== 'taxi') return base
+  const base = {
+    pendingLevelChoices: 0,
+    taxiManagementUnlocked: player.contentId === 'taxi' && player.experience >= 1000,
+    ...player
+  }
+  if (base.contentId === 'taxi' && base.experience >= 1000) base.taxiManagementUnlocked = true
+  if (base.contentId === 'taxi-management') {
+    // Deeply detach Vue proxies in vehicle lists, jobs and upgrades.
+    return JSON.parse(JSON.stringify(base))
+  }
   return {
     ...TAXI_GROWTH_DEFAULTS,
     ...base,
@@ -29,9 +37,47 @@ export function validSavedPlayer(player) {
   if (!Number.isSafeInteger(player.level) || player.level < 1) return false
   if (!Number.isSafeInteger(player.experience) || player.experience < 1) return false
   // A new content must add its own schema before it can be activated.
-  if (player.contentId !== 'taxi') return false
+  if (!['taxi','taxi-management'].includes(player.contentId)) return false
   if (player.pendingLevelChoices !== undefined &&
       (!Number.isSafeInteger(player.pendingLevelChoices) || player.pendingLevelChoices < 0)) return false
+  if (player.taxiManagementUnlocked !== undefined && typeof player.taxiManagementUnlocked !== 'boolean') return false
+  if (player.contentId === 'taxi-management') {
+    const m = player.management
+    if (!m || typeof m !== 'object' || !validMoney(m.funds) || !validMoney(m.earnedTotal) ||
+      !Array.isArray(m.vehicles) || !Array.isArray(m.missions) ||
+      !Number.isSafeInteger(m.nextVehicleId) || m.nextVehicleId < 1 ||
+      !Number.isSafeInteger(m.nextMissionId) || m.nextMissionId < 1 ||
+      !validTimestamp(m.nextPurchaseAtMs) || !validTimestamp(m.nextMissionAtMs) ||
+      !m.upgrades || typeof m.upgrades !== 'object') return false
+    if (player.taxiManagementUnlocked !== true) return false
+    for (const car of m.vehicles) {
+      if (!Number.isSafeInteger(car.id) || car.id < 1 ||
+        !validMoney(car.purchasePriceWon) || !validMoney(car.ownPaidWon) ||
+        !validMoney(car.subsidyWon) || !validMoney(car.repaidWon) ||
+        car.repaidWon > car.subsidyWon ||
+        !validMoney(car.earnedWon) || !Number.isSafeInteger(car.tripsCompleted) ||
+        car.tripsCompleted < 0 || !Number.isSafeInteger(car.durability) ||
+        !Number.isSafeInteger(car.maxDurability) ||
+        car.durability < 0 || car.durability > car.maxDurability || car.maxDurability > 1000 ||
+        car.maxDurability < 1 || !validDuration(car.durationMinutes) ||
+        !validTimestamp(car.startedAtMs) || !validTimestamp(car.acquiredAtMs)) return false
+    }
+    for (const job of m.missions) {
+      if (!Number.isSafeInteger(job.id) || !validMoney(job.grossWon) ||
+        !Number.isFinite(job.dueAtMs) || job.dueAtMs < 0) return false
+    }
+    if (m.missionOffer && (!validMoney(m.missionOffer.grossWon) ||
+      !Number.isFinite(m.missionOffer.durationMs) || m.missionOffer.durationMs <= 0)) return false
+    if (m.upgradeInProgress && (
+      typeof m.upgradeInProgress.id !== 'string' ||
+      !Number.isFinite(m.upgradeInProgress.doneAtMs))) return false
+    if (m.usedListing && (!validMoney(m.usedListing.priceWon) ||
+      !Number.isSafeInteger(m.usedListing.durability))) return false
+    for (const count of Object.values(m.upgrades)) {
+      if (!Number.isSafeInteger(count) || count < 0) return false
+    }
+    return true
+  }
   if (!validDistance(player.distanceKm) || !validDuration(player.durationMinutes)) return false
   if (!validMoney(player.taxiFunds) || !validMoney(player.lastFareWon)) return false
   for (const field of ['comfortLevel', 'serviceLevel', 'lastMaintenanceWon', 'lastBonusWon', 'lastNetWon']) {

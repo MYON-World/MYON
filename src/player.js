@@ -103,7 +103,7 @@ export const randomRideMinutes = (random = Math.random) => randomInteger(MIN_RID
 
 export function createPlayer(random = Math.random) {
   return {
-    level: 1, experience: 1, contentId: 'taxi', pendingLevelChoices: 0,
+    level: 1, experience: 1, contentId: 'taxi', pendingLevelChoices: 0, taxiManagementUnlocked: false,
     distanceKm: randomDistance(random), durationMinutes: null,
     timeUnlocked: false, fundsUnlocked: false, surchargeUnlocked: false, autoUnlocked: false,
     taxiFunds: 0, lastFareWon: 0, upgradeInProgress: null,
@@ -137,6 +137,7 @@ function completed(player) {
     experience,
     level: player.level + (leveledUp ? 1 : 0),
     pendingLevelChoices: (player.pendingLevelChoices ?? 0) + (leveledUp ? 1 : 0),
+    taxiManagementUnlocked: player.taxiManagementUnlocked === true || experience >= 1000,
     taxiFunds: player.taxiFunds + net, lastFareWon: fare,
     lastMaintenanceWon: maintenance, lastBonusWon: bonus, lastNetWon: net,
     arrived: true

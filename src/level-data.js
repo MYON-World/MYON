@@ -1,6 +1,7 @@
 // Add a new level's content here only when the content is implemented.
 export const LEVEL_CONTENTS = Object.freeze({
   1: Object.freeze({ id: 'taxi', title: '택시 운전' }),
+  2: Object.freeze({ id: 'taxi-management', title: '택시 경영' }),
 })
 
 export function unlockedContents(level, data = LEVEL_CONTENTS) {

@@ -3,10 +3,13 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, cleanUpdateUrl, nextUpdateUrl, entryDecision } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
+import TaxiManagement from './components/TaxiManagement.vue'
 import { loadPlayerSave, persistPlayerSave, snapshotPlayerForSave } from './save.js'
 import { EXP_PER_LEVEL, createPlayer, nextDrive, startTaxiUpgrade, startTaxiRide, advanceTaxi, rideProgress, availableTaxiUpgrades, isUpgradeUnlocked, canStartTaxiUpgrade, upgradeBlockReason, upgradeRemainingSeconds, buyTaxiGrowth, taxiGrowthPrice } from './player.js'
 import { selectedContent } from './level-data.js'
 import { selectableContents, chooseLevelContent } from './content-selection.js'
+import { createManagementPlayer, advanceManagement, buyManagementVehicle, sellManagementVehicle,
+  repairManagementVehicle, acceptManagementMission, startManagementUpgrade } from './taxi-management.js'
 
 const appOpened = ref(false)
 const checking = ref(false)
@@ -20,8 +23,11 @@ const player = ref(createPlayer())
 const activeContent = computed(() => selectedContent(player.value.contentId, player.value.level))
 const taxiUpgrades = computed(() => availableTaxiUpgrades(player.value).filter(upgrade => !isUpgradeUnlocked(player.value, upgrade.id)))
 // Register a new content starter only with its complete implementation.
-const contentStarters = { taxi: () => createPlayer() }
-const levelChoices = computed(() => selectableContents(player.value.level, contentStarters))
+const contentStarters = {
+  taxi: () => createPlayer(),
+  'taxi-management': () => createManagementPlayer(Date.now())
+}
+const levelChoices = computed(() => selectableContents(player.value.level, contentStarters, undefined, player.value))
 const levelExperience = computed(() => player.value.experience % EXP_PER_LEVEL)
 const progress = computed(() => rideProgress(player.value, clock.value.nowMs))
 const isDriving = computed(() => player.value.timeUnlocked && player.value.startedAtMs !== null && !player.value.arrived)
@@ -52,7 +58,9 @@ watch(player, state => queueSave(state), { flush: 'sync' })
 
 function refreshClock() {
   clock.value = sampleClock(clock.value)
-  player.value = advanceTaxi(player.value, clock.value.nowMs)
+  player.value = player.value.contentId === 'taxi-management'
+    ? advanceManagement(player.value, clock.value.nowMs)
+    : advanceTaxi(player.value, clock.value.nowMs)
 }
 
 async function openRion() {
@@ -110,6 +118,16 @@ function buyGrowth(kind) {
 
 function selectLevelContent(id) {
   player.value = chooseLevelContent(player.value, id, contentStarters)
+}
+
+function handleManagementAction({kind,id}) {
+  const now=Date.now()
+  const latest=advanceManagement(player.value,now)
+  if (kind === 'buy') player.value = buyManagementVehicle(latest,id,now)
+  else if (kind === 'sell') player.value = sellManagementVehicle(latest,id,now)
+  else if (kind === 'repair') player.value = repairManagementVehicle(latest,id)
+  else if (kind === 'accept') player.value = acceptManagementMission(latest,now)
+  else if (kind === 'upgrade') player.value = startManagementUpgrade(latest,id,now)
 }
 
 function retryUpdate() {
@@ -248,6 +266,8 @@ onUnmounted(() => {
             </button>
           </section>
         </div>
+        <TaxiManagement v-else-if="player.contentId === 'taxi-management'"
+          :player="player" :now-ms="clock.nowMs" @action="handleManagementAction"/>
       </section>
     </section>
   </main>

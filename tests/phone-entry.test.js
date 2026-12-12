@@ -19,6 +19,10 @@ test('로딩 후 레벨과 거리 택시가 원페이지에 표시된다', () =>
   assert.match(app, /levelChoices/)
   assert.match(app, /@click="selectLevelContent\(choice.id\)"/)
   assert.match(app, /v-if="player.contentId === 'taxi'"/)
+  assert.match(app, /TaxiManagement/)
+  assert.match(app, /handleManagementAction/)
+  assert.match(app, /advanceManagement/)
+  assert.match(app, /levelChoices/)
   assert.match(app, /availableTaxiUpgrades\(player.value\)\.filter\(upgrade => !isUpgradeUnlocked\(player.value, upgrade.id\)\)/)
   assert.match(app, /player.upgradeInProgress\?\.id === upgrade.id/)
   assert.equal(app.includes('해금 완료'), false)
@@ -91,4 +95,17 @@ test('리온 심볼, 표준시 및 아이콘 연결을 유지한다', async () =
     assert.equal(png.readUInt32BE(20), size)
     if(size >= 192) assert.ok(manifest.icons.some(icon => icon.src === 'icons/' + file && icon.sizes === size+'x'+size))
   }
+})
+
+test('management sub-tabs keep the original top-level shell and save flow', async () => {
+  const component=await readFile(new URL('../src/components/TaxiManagement.vue',import.meta.url),'utf8')
+  for(const name of ['차량','임무','업글','신차 구입','외주 수락','업그레이드 시작']) {
+    assert.ok(component.includes(name),name)
+  }
+  assert.match(component, /management-tabs/)
+  assert.match(component, /vehicleSellQuote/)
+  assert.match(component, /managementUpgradeQuote/)
+  assert.match(app, /createManagementPlayer/)
+  assert.match(css, /management-tab.is-active/)
+  assert.match(css, /scrollbar-width: none/)
 })

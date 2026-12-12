@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { createPlayer, advanceTaxi, buyTaxiGrowth } from '../src/player.js'
 import { reactive } from 'vue'
 import { chooseLevelContent } from '../src/content-selection.js'
+import { createManagementPlayer, buyManagementVehicle, advanceManagement } from '../src/taxi-management.js'
 import { SAVE_DB_NAME, SAVE_KEY, validSavedPlayer, loadPlayerSave, persistPlayerSave, snapshotPlayerForSave } from '../src/save.js'
 
 // Minimal IndexedDB transaction mock; transaction completion, not the request
@@ -157,4 +158,29 @@ test('level-up content choice survives browser reload and legacy saves get zero 
   assert.equal((await loadPlayerSave(idb)).taxiFunds,65000)
   delete idb.inspect().player.pendingLevelChoices
   assert.equal((await loadPlayerSave(idb)).pendingLevelChoices,0)
+})
+
+test('management vehicles, mission timers and unlock qualification persist as plain objects', async () => {
+  const idb=fakeIndexedDB()
+  let p=createManagementPlayer(1000,()=>0)
+  p=buyManagementVehicle(p,'new',1000,()=>0)
+  p=advanceManagement(p,241000,()=>0)
+  assert.equal(p.management.vehicles.length,1)
+  const proxy=reactive(p)
+  assert.doesNotThrow(()=>structuredClone(snapshotPlayerForSave(proxy)))
+  await persistPlayerSave(proxy,idb)
+  const loaded=await loadPlayerSave(idb)
+  assert.deepEqual(loaded,p)
+  assert.equal(loaded.taxiManagementUnlocked,true)
+  assert.equal(loaded.management.vehicles[0].tripsCompleted,1)
+})
+
+test('legacy taxi save at EXP 1000 receives permanent management eligibility', async () => {
+  const idb=fakeIndexedDB()
+  const p={...createPlayer(()=>0),experience:1000,level:2,pendingLevelChoices:1}
+  await persistPlayerSave(p,idb)
+  delete idb.inspect().player.taxiManagementUnlocked
+  const loaded=await loadPlayerSave(idb)
+  assert.equal(loaded.taxiManagementUnlocked,true)
+  assert.equal(loaded.experience,1000)
 })

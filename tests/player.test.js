@@ -175,6 +175,7 @@ test('EXP 1000 levels up without next content; continuing taxi keeps upgrades', 
   assert.equal(state.experience,3000)
   assert.equal(state.level,4)
   assert.equal(state.pendingLevelChoices,3)
+  assert.equal(state.taxiManagementUnlocked,true)
   assert.equal(selectedContent(state.contentId,state.level)?.id,'taxi')
   assert.deepEqual(unlockedContents(state.level).map(x=>x.id),['taxi'])
   assert.deepEqual(Object.keys(LEVEL_CONTENTS),['1'])
@@ -278,7 +279,7 @@ test('level 2 choice offers only implemented content and keeps taxi state on sam
   assert.deepEqual(selectableContents(2,starters,catalog).map(x=>x.id),['taxi','taxi-management'])
   assert.deepEqual(selectableContents(9,starters,catalog).map(x=>x.id),['taxi','taxi-management'])
   const advanced={...eligible(1000),level:2,pendingLevelChoices:1,
-    timeUnlocked:true,fundsUnlocked:true,autoUnlocked:true,taxiFunds:998000,
+    timeUnlocked:true,fundsUnlocked:true,autoUnlocked:true,taxiManagementUnlocked:true,taxiFunds:998000,
     comfortLevel:3,vehicleTier:2,startedAtMs:12345}
   assert.equal(chooseLevelContent(advanced,'unfinished',starters,catalog),advanced)
   const kept=chooseLevelContent(advanced,'taxi',starters,catalog)
@@ -307,4 +308,22 @@ test('each level-up queues a separate choice, including delayed automatic trips'
   const twice=chooseLevelContent(once,'taxi',starters)
   assert.equal(twice.pendingLevelChoices,0)
   assert.equal(twice.level,3)
+})
+
+test('management choice is gated by 1000 taxi-driving EXP and survives switching', () => {
+  const catalog={1:{id:'taxi',title:'택시 운전'},2:{id:'taxi-management',title:'택시 경영'}}
+  const starters={taxi:()=>createPlayer(()=>0),
+    'taxi-management':()=>({contentId:'taxi-management',experience:1,management:{},taxiManagementUnlocked:true})}
+  let state={...createPlayer(()=>0),level:2,experience:999,pendingLevelChoices:1}
+  assert.deepEqual(selectableContents(2,starters,catalog,state).map(x=>x.id),['taxi'])
+  assert.equal(chooseLevelContent(state,'taxi-management',starters,catalog),state)
+  state=arrive(state)
+  assert.equal(state.experience,1000)
+  assert.equal(state.taxiManagementUnlocked,true)
+  const switched=chooseLevelContent(state,'taxi-management',starters,catalog)
+  assert.equal(switched.contentId,'taxi-management')
+  assert.equal(switched.taxiManagementUnlocked,true)
+  const later=switchContent(switched,'taxi',()=>0,catalog,starters)
+  assert.equal(later.taxiManagementUnlocked,true)
+  assert.equal(later.experience,1)
 })
