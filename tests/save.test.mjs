@@ -62,7 +62,7 @@ test('new browser starts empty; player, progress and pending upgrade survive rel
     upgradeInProgress: { id: 'surcharge', startedAtMs: 2000 } }
   await persistPlayerSave(state, idb)
   const restored = await loadPlayerSave(idb)
-  assert.deepEqual(restored, state)
+  assert.deepEqual(restored, {...state,taxiManagementUnlocked:true})
   assert.equal(idb.inspect().version, 1)
   assert.notStrictEqual(restored, state)
 })
@@ -183,4 +183,16 @@ test('legacy taxi save at EXP 1000 receives permanent management eligibility', a
   const loaded=await loadPlayerSave(idb)
   assert.equal(loaded.taxiManagementUnlocked,true)
   assert.equal(loaded.experience,1000)
+})
+
+test('automatic outsourced missions repay offline time at historical offer intervals', async () => {
+  const idb=fakeIndexedDB()
+  let p=createManagementPlayer(0,()=>0)
+  p={...p,management:{...p.management,upgrades:{outsourceAuto:1},autoSinceMs:0}}
+  p=advanceManagement(p,1_800_000,()=>0)
+  assert.equal(p.management.funds,300_000)
+  assert.equal(p.management.missions.length,1)
+  assert.equal(p.management.nextMissionAtMs,2_400_000)
+  await persistPlayerSave(p,idb)
+  assert.equal((await loadPlayerSave(idb)).management.nextMissionAtMs,2_400_000)
 })

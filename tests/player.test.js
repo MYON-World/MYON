@@ -177,8 +177,8 @@ test('EXP 1000 levels up without next content; continuing taxi keeps upgrades', 
   assert.equal(state.pendingLevelChoices,3)
   assert.equal(state.taxiManagementUnlocked,true)
   assert.equal(selectedContent(state.contentId,state.level)?.id,'taxi')
-  assert.deepEqual(unlockedContents(state.level).map(x=>x.id),['taxi'])
-  assert.deepEqual(Object.keys(LEVEL_CONTENTS),['1'])
+  assert.deepEqual(unlockedContents(state.level).map(x=>x.id),['taxi','taxi-management'])
+  assert.deepEqual(Object.keys(LEVEL_CONTENTS),['1','2'])
 })
 
 test('switching starts an isolated new content session and retains global level', () => {
@@ -288,7 +288,7 @@ test('level 2 choice offers only implemented content and keeps taxi state on sam
   assert.equal(chooseLevelContent(kept,'taxi-management',starters,catalog),kept)
   const switched=chooseLevelContent(advanced,'taxi-management',starters,catalog)
   assert.deepEqual(switched,{contentId:'taxi-management',experience:1,companyFunds:0,
-    level:2,pendingLevelChoices:0})
+    level:2,pendingLevelChoices:0,taxiManagementUnlocked:true})
 })
 
 test('each level-up queues a separate choice, including delayed automatic trips', () => {

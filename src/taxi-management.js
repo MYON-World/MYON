@@ -57,7 +57,8 @@ export function createManagementPlayer(nowMs=Date.now(),random=Math.random) {
     management:{
       funds:0, earnedTotal:0, vehicles:[], nextVehicleId:1, nextPurchaseAtMs:0,
       upgrades:{}, upgradeInProgress:null,
-      missionOffer:offer(random), nextMissionAtMs:null, missions:[], nextMissionId:1,
+      missionOffer:offer(random), missionOfferAtMs:nowMs,
+      nextMissionAtMs:null, missions:[], nextMissionId:1, autoSinceMs:null,
       usedListing:null
     }
   }
@@ -131,7 +132,7 @@ export function acceptManagementMission(player,nowMs=Date.now()) {
   if(!m.missionOffer) return player
   const mission={id:m.nextMissionId,grossWon:m.missionOffer.grossWon,
     dueAtMs:nowMs+m.missionOffer.durationMs}
-  return {...player,management:{...m,missionOffer:null,
+  return {...player,management:{...m,missionOffer:null,missionOfferAtMs:null,
     nextMissionAtMs:nowMs+missionIntervalMs(m),nextMissionId:m.nextMissionId+1,
     missions:[...m.missions,mission]}}
 }
@@ -171,7 +172,8 @@ export function advanceManagement(player,nowMs=Date.now(),random=Math.random) {
     for(let i=0;i<m.missions.length;i++) candidate('missionDone',m.missions[i].dueAtMs,i)
     if(m.nextMissionAtMs!==null) candidate('missionOffer',m.nextMissionAtMs)
     if(m.upgradeInProgress) candidate('upgrade',m.upgradeInProgress.doneAtMs)
-    if(m.missionOffer && levelOf(m,'outsourceAuto')>0) candidate('autoAccept',nowMs)
+    if(m.missionOffer && levelOf(m,'outsourceAuto')>0)
+      candidate('autoAccept',Math.max(m.missionOfferAtMs??nowMs,m.autoSinceMs??nowMs))
     if(!event) break
     changed=true
     if(event.type==='ride'){
@@ -203,18 +205,21 @@ export function advanceManagement(player,nowMs=Date.now(),random=Math.random) {
       addExperience()
     }else if(event.type==='missionOffer'){
       m.missionOffer=offer(random)
+      m.missionOfferAtMs=event.time
       m.nextMissionAtMs=null
     }else if(event.type==='upgrade'){
       const id=m.upgradeInProgress.id
       m.upgrades[id]=levelOf(m,id)+1
       m.upgradeInProgress=null
       if(id==='usedCarUnlock') m.usedListing=usedOffer(random)
+      if(id==='outsourceAuto') m.autoSinceMs=event.time
     }else if(event.type==='autoAccept'){
       const picked=m.missionOffer
       m.missions.push({id:m.nextMissionId,grossWon:picked.grossWon,
         dueAtMs:event.time+picked.durationMs})
       m.nextMissionId++
       m.missionOffer=null
+      m.missionOfferAtMs=null
       m.nextMissionAtMs=event.time+missionIntervalMs(m)
     }
   }
