@@ -9,6 +9,19 @@ export const CITY_SPEED_KMH = 50
 // Temporary test setting; the user has not yet fixed acceleration/braking rates.
 export const RAMP_SECONDS = 15
 
+// Automatically appear after these numbers of completed taxi rides.
+export const TAXI_UPGRADES = Object.freeze([
+  Object.freeze({ id: 'time', label: '시간운행', requiredRides: 10 }),
+  Object.freeze({ id: 'funds', label: '자금', requiredRides: 15 }),
+  Object.freeze({ id: 'surcharge', label: '추가요금', requiredRides: 20 }),
+  Object.freeze({ id: 'auto', label: '자동운행', requiredRides: 25 })
+])
+
+export function availableTaxiUpgrades(player) {
+  if (player.contentId !== 'taxi') return []
+  return TAXI_UPGRADES.filter(upgrade => player.tripsCompleted >= upgrade.requiredRides)
+}
+
 function randomInteger(min, max, random = Math.random) {
   const n = Number(random())
   const u = Number.isFinite(n) ? Math.max(0, Math.min(n, 0.999999999)) : 0
@@ -20,7 +33,7 @@ export const randomRideMinutes = (random = Math.random) => randomInteger(MIN_RID
 
 export function createPlayer(random = Math.random) {
   return {
-    level: 1, experience: 1, contentId: 'taxi',
+    level: 1, experience: 1, contentId: 'taxi', tripsCompleted: 0,
     distanceKm: randomDistance(random), durationMinutes: null,
     timeUnlocked: false, startedAtMs: null, arrived: false
   }
@@ -28,7 +41,7 @@ export function createPlayer(random = Math.random) {
 
 function completed(player) {
   const experience = player.experience + 1
-  return { ...player, experience, level: player.level + (experience % EXP_PER_LEVEL === 0 ? 1 : 0), arrived: true }
+  return { ...player, experience, tripsCompleted: player.tripsCompleted + 1, level: player.level + (experience % EXP_PER_LEVEL === 0 ? 1 : 0), arrived: true }
 }
 
 // Without the time upgrade, driving immediately reaches the destination.
@@ -38,7 +51,7 @@ export function arrive(player) {
 }
 
 export function unlockTaxiTime(player, random = Math.random) {
-  if (player.contentId !== 'taxi' || player.timeUnlocked || player.startedAtMs !== null) return player
+  if (player.contentId !== 'taxi' || player.timeUnlocked || player.tripsCompleted < 10 || player.startedAtMs !== null) return player
   return {
     ...player, timeUnlocked: true, distanceKm: null,
     durationMinutes: randomRideMinutes(random), startedAtMs: null, arrived: false
@@ -95,7 +108,7 @@ export function switchContent(player, contentId, random = Math.random, data) {
   if (contentId === player.contentId || !unlockedContents(player.level, data).some(x => x.id === contentId)) return player
   if (contentId === 'taxi') return { ...createPlayer(random), level: player.level }
   return {
-    level: player.level, experience: 1, contentId,
+    level: player.level, experience: 1, contentId, tripsCompleted: 0,
     distanceKm: null, durationMinutes: null, timeUnlocked: false,
     startedAtMs: null, arrived: false
   }

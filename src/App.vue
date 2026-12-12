@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, cleanUpdateUrl, nextUpdateUrl, entryDecision } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
-import { createPlayer, nextDrive, unlockTaxiTime, startTaxiRide, tickTaxiRide, rideProgress } from './player.js'
+import { createPlayer, nextDrive, unlockTaxiTime, startTaxiRide, tickTaxiRide, rideProgress, availableTaxiUpgrades } from './player.js'
 import { selectedContent } from './level-data.js'
 
 const appOpened = ref(false)
@@ -14,6 +14,7 @@ const clock = ref(sampleClock())
 const clockLabel = computed(() => formatClock(clock.value.nowMs))
 const player = ref(createPlayer())
 const activeContent = computed(() => selectedContent(player.value.contentId, player.value.level))
+const taxiUpgrades = computed(() => availableTaxiUpgrades(player.value))
 const progress = computed(() => rideProgress(player.value, clock.value.nowMs))
 const isDriving = computed(() => player.value.timeUnlocked && player.value.startedAtMs !== null && !player.value.arrived)
 function rideTimeLabel(seconds) {
@@ -118,6 +119,7 @@ onUnmounted(() => {
       <section class="rion-content" aria-label="콘텐츠 영역">
         <div class="taxi-page">
           <h1 class="taxi-title">{{ activeContent?.title }}</h1>
+          <p class="taxi-completed-count">완료 운행 {{ player.tripsCompleted }}회</p>
           <section class="taxi-card" aria-label="택시 운행">
             <span class="taxi-label">{{ player.timeUnlocked ? '운행 시간' : '운행 거리' }}</span>
             <strong class="taxi-distance">
@@ -133,9 +135,16 @@ onUnmounted(() => {
           <button class="story-action taxi-button" type="button" :disabled="isDriving" @click="drive">
             {{ player.arrived ? '다음 운행' : isDriving ? '운행 중' : '운행 시작' }}
           </button>
-          <button v-if="!player.timeUnlocked" class="story-action taxi-upgrade" type="button" @click="unlockTime">
-            시간운행 해금
-          </button>
+          <div v-if="taxiUpgrades.length" class="taxi-upgrades" aria-label="택시 업그레이드">
+            <template v-for="upgrade in taxiUpgrades" :key="upgrade.id">
+              <button v-if="upgrade.id === 'time' && !player.timeUnlocked"
+                class="story-action taxi-upgrade" type="button" @click="unlockTime">시간운행 해금</button>
+              <p v-else-if="upgrade.id === 'time'" class="taxi-upgrade-status">시간운행 · 해금 완료</p>
+              <button v-else class="story-action taxi-upgrade" type="button" disabled>
+                {{ upgrade.label }} 해금 · 세부 조건 미정
+              </button>
+            </template>
+          </div>
         </div>
       </section>
     </section>
