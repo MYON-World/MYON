@@ -29,6 +29,7 @@ test('로딩 후 레벨과 거리 택시가 원페이지에 표시된다', () =>
   assert.equal(app.includes('localStorage'), false)
   assert.match(app, /loadPlayerSave\(\)/)
   assert.match(app, /persistPlayerSave\(/)
+  assert.match(app, /snapshotPlayerForSave\(player.value\)/)
   assert.match(app, /watch\(player,/)
   for (const word of ['플레이 선택', '운송 / 교통', '<nav', 'rion-navigation', 'toggleTaxi']) assert.equal(app.includes(word), false)
   assert.match(css, /grid-template-rows: auto auto minmax\(0, 1fr\)/)

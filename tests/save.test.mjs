@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createPlayer, advanceTaxi } from '../src/player.js'
-import { SAVE_DB_NAME, SAVE_KEY, validSavedPlayer, loadPlayerSave, persistPlayerSave } from '../src/save.js'
+import { reactive } from 'vue'
+import { SAVE_DB_NAME, SAVE_KEY, validSavedPlayer, loadPlayerSave, persistPlayerSave, snapshotPlayerForSave } from '../src/save.js'
 
 // Minimal IndexedDB transaction mock; transaction completion, not the request
 // success event, is the point at which a write is considered durable.
@@ -87,4 +88,35 @@ test('invalid or unsupported saves never silently replace player data', async ()
   await assert.rejects(persistPlayerSave({ taxiFunds: 0 }, idb))
   assert.equal(await loadPlayerSave(idb), null)
   await assert.rejects(loadPlayerSave({}))
+})
+
+test('first-visit Vue reactive player is cloned safely before IndexedDB write', async () => {
+  const idb = fakeIndexedDB()
+  const state = reactive(createPlayer(() => 0))
+  // This was the actual first-visit crash: IndexedDB cannot store Proxy values.
+  assert.throws(() => structuredClone(state), { name: 'DataCloneError' })
+  const snapshot = snapshotPlayerForSave(state)
+  assert.deepEqual(snapshot, createPlayer(() => 0))
+  assert.doesNotThrow(() => structuredClone(snapshot))
+  await persistPlayerSave(state, idb)
+  assert.deepEqual(await loadPlayerSave(idb), createPlayer(() => 0))
+})
+
+test('nested Vue proxy for pending upgrade also persists and loads safely', async () => {
+  const idb = fakeIndexedDB()
+  const state = reactive({
+    ...createPlayer(() => 0),
+    experience: 21, timeUnlocked: true, fundsUnlocked: true,
+    taxiFunds: 12500, durationMinutes: 7, distanceKm: null,
+    upgradeInProgress: { id: 'surcharge', startedAtMs: 987654321 }
+  })
+  const snapshot = snapshotPlayerForSave(state)
+  assert.doesNotThrow(() => structuredClone(snapshot))
+  assert.notStrictEqual(snapshot.upgradeInProgress, state.upgradeInProgress)
+  await persistPlayerSave(state, idb)
+  assert.deepEqual(await loadPlayerSave(idb), snapshot)
+  state.taxiFunds = 22222
+  state.upgradeInProgress.startedAtMs = 1234
+  assert.equal((await loadPlayerSave(idb)).taxiFunds, 12500)
+  assert.equal((await loadPlayerSave(idb)).upgradeInProgress.startedAtMs, 987654321)
 })

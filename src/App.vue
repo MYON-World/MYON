@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, cleanUpdateUrl, nextUpdateUrl, entryDecision } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
-import { loadPlayerSave, persistPlayerSave } from './save.js'
+import { loadPlayerSave, persistPlayerSave, snapshotPlayerForSave } from './save.js'
 import { EXP_PER_LEVEL, createPlayer, nextDrive, startTaxiUpgrade, startTaxiRide, advanceTaxi, rideProgress, availableTaxiUpgrades, isUpgradeUnlocked, canStartTaxiUpgrade, upgradeBlockReason, upgradeRemainingSeconds } from './player.js'
 import { selectedContent } from './level-data.js'
 
@@ -37,7 +37,7 @@ let latestSave = 0
 // the temporary new-player state created before IndexedDB has finished reading.
 function queueSave(state) {
   if (!canSave) return
-  const snapshot = { ...state, upgradeInProgress: state.upgradeInProgress ? { ...state.upgradeInProgress } : null }
+  const snapshot = snapshotPlayerForSave(state)
   const revision = ++latestSave
   saveQueue = saveQueue.catch(() => {}).then(() => persistPlayerSave(snapshot))
     .then(() => { if (revision === latestSave) saveFailed.value = false })
@@ -117,7 +117,7 @@ async function initialize() {
       player.value = saved
     } else {
       // A first visit must have a durable initial game before opening.
-      await persistPlayerSave(player.value)
+      await persistPlayerSave(snapshotPlayerForSave(player.value))
     }
     canSave = true
     refreshClock() // Catch up elapsed rides and unlock timers after reopening.

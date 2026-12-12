@@ -4,6 +4,17 @@ export const SAVE_STORE = 'saves'
 export const SAVE_KEY = 'main-v1'
 export const SAVE_VERSION = 1
 
+// Vue's reactive player is a Proxy. IndexedDB's structured-clone algorithm
+// rejects proxies (DataCloneError). Always persist a plain, detached snapshot.
+export function snapshotPlayerForSave(player) {
+  return {
+    ...player,
+    upgradeInProgress: player.upgradeInProgress
+      ? { ...player.upgradeInProgress }
+      : null
+  }
+}
+
 const validMoney = value => Number.isSafeInteger(value) && value >= 0
 const validTimestamp = value => value === null || (Number.isFinite(value) && value >= 0)
 const validDistance = value => value === null || (Number.isInteger(value) && value >= 3 && value <= 10)
@@ -69,7 +80,8 @@ export async function loadPlayerSave(idb = globalThis.indexedDB) {
 }
 
 export async function persistPlayerSave(player, idb = globalThis.indexedDB) {
-  if (!validSavedPlayer(player)) throw new Error('Invalid player data was not saved')
+  const snapshot = snapshotPlayerForSave(player)
+  if (!validSavedPlayer(snapshot)) throw new Error('Invalid player data was not saved')
   const db = await openSaveDatabase(idb)
   try {
     await new Promise((resolve, reject) => {
@@ -77,7 +89,7 @@ export async function persistPlayerSave(player, idb = globalThis.indexedDB) {
       const request = transaction.objectStore(SAVE_STORE).put({
         version: SAVE_VERSION,
         updatedAtMs: Date.now(),
-        player
+        player: snapshot
       }, SAVE_KEY)
       request.onerror = () => reject(request.error || new Error('Save write failed'))
       transaction.oncomplete = resolve
