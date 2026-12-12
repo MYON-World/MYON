@@ -47,9 +47,13 @@ body { margin: 0; min-width: 0; }
 .rion-content {
   min-width: 0;
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
+.rion-content::-webkit-scrollbar { display: none; }
 
 /* Existing loading screen and revision checks, restored without game content. */
 button { font: inherit; }

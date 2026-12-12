@@ -17,7 +17,7 @@ const clock = ref(sampleClock())
 const clockLabel = computed(() => formatClock(clock.value.nowMs))
 const player = ref(createPlayer())
 const activeContent = computed(() => selectedContent(player.value.contentId, player.value.level))
-const taxiUpgrades = computed(() => availableTaxiUpgrades(player.value))
+const taxiUpgrades = computed(() => availableTaxiUpgrades(player.value).filter(upgrade => !isUpgradeUnlocked(player.value, upgrade.id)))
 const levelExperience = computed(() => player.value.experience % EXP_PER_LEVEL)
 const progress = computed(() => rideProgress(player.value, clock.value.nowMs))
 const isDriving = computed(() => player.value.timeUnlocked && player.value.startedAtMs !== null && !player.value.arrived)
@@ -194,10 +194,7 @@ onUnmounted(() => {
           </button>
           <div v-if="taxiUpgrades.length" class="taxi-upgrades" aria-label="택시 업그레이드">
             <div v-for="upgrade in taxiUpgrades" :key="upgrade.id" class="taxi-upgrade-item">
-              <p v-if="isUpgradeUnlocked(player, upgrade.id)" class="taxi-upgrade-status">
-                {{ upgrade.label }} · 해금 완료
-              </p>
-              <p v-else-if="player.upgradeInProgress?.id === upgrade.id" class="taxi-upgrade-status" role="status">
+              <p v-if="player.upgradeInProgress?.id === upgrade.id" class="taxi-upgrade-status" role="status">
                 {{ upgrade.label }} · 해금 중 {{ rideTimeLabel(upgradeClock) }}
               </p>
               <template v-else>
@@ -233,7 +230,6 @@ onUnmounted(() => {
               @click="buyGrowth('replace')">
               차량 교체 · 1,000,000원 · 2단계
             </button>
-            <p v-else class="taxi-upgrade-status">차량 2단계 · 교체 완료</p>
           </section>
         </div>
       </section>
