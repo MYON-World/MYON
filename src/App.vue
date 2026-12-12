@@ -1,14 +1,17 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, cleanUpdateUrl, nextUpdateUrl, entryDecision } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
+import { loadPlayerSave, persistPlayerSave } from './save.js'
 import { EXP_PER_LEVEL, createPlayer, nextDrive, startTaxiUpgrade, startTaxiRide, advanceTaxi, rideProgress, availableTaxiUpgrades, isUpgradeUnlocked, canStartTaxiUpgrade, upgradeBlockReason, upgradeRemainingSeconds } from './player.js'
 import { selectedContent } from './level-data.js'
 
 const appOpened = ref(false)
 const checking = ref(false)
 const updateBlocked = ref(false)
+const saveBlocked = ref(false)
+const saveFailed = ref(false)
 const status = ref('업데이트 확인 중…')
 const clock = ref(sampleClock())
 const clockLabel = computed(() => formatClock(clock.value.nowMs))
@@ -26,6 +29,23 @@ function rideTimeLabel(seconds) {
 }
 
 let clockTimer
+let canSave = false
+let saveQueue = Promise.resolve()
+let latestSave = 0
+
+// Save every real state transition in order; never overwrite a loaded game with
+// the temporary new-player state created before IndexedDB has finished reading.
+function queueSave(state) {
+  if (!canSave) return
+  const snapshot = { ...state, upgradeInProgress: state.upgradeInProgress ? { ...state.upgradeInProgress } : null }
+  const revision = ++latestSave
+  saveQueue = saveQueue.catch(() => {}).then(() => persistPlayerSave(snapshot))
+    .then(() => { if (revision === latestSave) saveFailed.value = false })
+    .catch(() => { saveFailed.value = true })
+}
+
+watch(player, state => queueSave(state), { flush: 'sync' })
+
 function refreshClock() {
   clock.value = sampleClock(clock.value)
   player.value = advanceTaxi(player.value, clock.value.nowMs)
@@ -81,17 +101,37 @@ function beginUpgrade(id) {
 }
 
 function retryUpdate() {
+  if (saveBlocked.value) {
+    window.location.reload()
+    return
+  }
   const target = nextUpdateUrl(cleanUpdateUrl(window.location.href))
   if (target) window.location.replace(target)
 }
 
-onMounted(() => {
-  // Testing mode: no player progress is loaded or persisted.
-  refreshClock()
-  clockTimer = setInterval(refreshClock, 1000)
-  document.addEventListener('visibilitychange', refreshClock)
-  void openRion()
-})
+async function initialize() {
+  try {
+    status.value = '저장 데이터 불러오는 중…'
+    const saved = await loadPlayerSave()
+    if (saved) {
+      player.value = saved
+    } else {
+      // A first visit must have a durable initial game before opening.
+      await persistPlayerSave(player.value)
+    }
+    canSave = true
+    refreshClock() // Catch up elapsed rides and unlock timers after reopening.
+    clockTimer = setInterval(refreshClock, 1000)
+    document.addEventListener('visibilitychange', refreshClock)
+    await openRion()
+  } catch {
+    saveBlocked.value = true
+    updateBlocked.value = true
+    status.value = '저장소 연결 실패 · 다시 시도해 주세요'
+  }
+}
+
+onMounted(() => { void initialize() })
 onUnmounted(() => {
   clearInterval(clockTimer)
   document.removeEventListener('visibilitychange', refreshClock)
@@ -129,6 +169,7 @@ onUnmounted(() => {
         <div class="taxi-page">
           <h1 class="taxi-title">{{ activeContent?.title }}</h1>
           <p v-if="player.fundsUnlocked" class="taxi-wallet">택시 전용 자금 <strong>{{ krw(player.taxiFunds) }}</strong></p>
+          <p v-if="saveFailed" class="taxi-upgrade-hint" role="alert">자동저장 실패</p>
           <section class="taxi-card" aria-label="택시 운행">
             <span class="taxi-label">{{ player.timeUnlocked ? '운행 시간' : '운행 거리' }}</span>
             <strong class="taxi-distance">
