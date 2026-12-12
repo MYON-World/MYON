@@ -5,18 +5,18 @@ import { readFile } from 'node:fs/promises'
 const app = await readFile(new URL('../src/App.vue', import.meta.url), 'utf8')
 const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8')
 
-test('로딩 후 기존 디자인과 빈 원페이지만 표시한다', () => {
+test('로딩 후 레벨과 거리 택시가 원페이지에 표시된다', () => {
   assert.match(app, /v-if="!appOpened" class="rion-check"/)
   assert.match(app, /v-else class="rion-screen"/)
   assert.match(app, /<header class="rion-header">/)
-  assert.match(app, /<section class="rion-content" aria-label="콘텐츠 영역"><\/section>/)
-  for (const phrase of ['플레이 선택', '운송 / 교통', '개인택시', '영업 시작', '운행 현황', '<nav', 'rion-navigation', 'enterTaxi', 'toggleTaxi']) {
-    assert.equal(app.includes(phrase), false, phrase)
-  }
-  assert.match(css, /grid-template-rows: auto minmax\(0, 1fr\)/)
+  assert.match(app, /class="user-level"/)
+  assert.match(app, /class="taxi-page"/)
+  assert.match(app, /@click="drive"/)
+  assert.match(app, /player.distanceKm/)
+  for (const word of ['플레이 선택', '운송 / 교통', '<nav', 'rion-navigation', 'toggleTaxi']) assert.equal(app.includes(word), false)
+  assert.match(css, /grid-template-rows: auto auto minmax\(0, 1fr\)/)
   assert.match(css, /height: 100dvh/)
   assert.match(css, /background: #111e2b/)
-  assert.equal(css.includes('.rion-navigation'), false)
 })
 
 test('리온 로딩 및 업데이트 확인 절차를 유지한다', () => {

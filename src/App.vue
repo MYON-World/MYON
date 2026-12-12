@@ -3,6 +3,8 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, cleanUpdateUrl, nextUpdateUrl, entryDecision } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
+import { createPlayer, loadPlayer, savePlayer, arrive, nextDrive } from './player.js'
+import { selectedContent } from './level-data.js'
 
 const appOpened = ref(false)
 const checking = ref(false)
@@ -10,6 +12,8 @@ const updateBlocked = ref(false)
 const status = ref('업데이트 확인 중…')
 const clock = ref(sampleClock())
 const clockLabel = computed(() => formatClock(clock.value.nowMs))
+const player = ref(createPlayer())
+const activeContent = computed(() => selectedContent(player.value.contentId, player.value.level))
 
 let clockTimer
 function refreshClock() {
@@ -56,12 +60,18 @@ async function openRion() {
   }
 }
 
+function drive() {
+  player.value = player.value.arrived ? nextDrive(player.value) : arrive(player.value)
+  savePlayer(window.localStorage, player.value)
+}
+
 function retryUpdate() {
   const target = nextUpdateUrl(cleanUpdateUrl(window.location.href))
   if (target) window.location.replace(target)
 }
 
 onMounted(() => {
+  player.value = loadPlayer(window.localStorage)
   refreshClock()
   clockTimer = setInterval(refreshClock, 1000)
   document.addEventListener('visibilitychange', refreshClock)
@@ -90,7 +100,23 @@ onUnmounted(() => {
           <span class="standard-clock-date">{{ clockLabel.date }}</span>
         </time>
       </header>
-      <section class="rion-content" aria-label="콘텐츠 영역"></section>
+      <div class="user-level" aria-label="유저 레벨과 경험치">
+        <span>유저 레벨 <strong>Lv.{{ player.level }}</strong></span>
+        <span class="user-exp">경험치 {{ player.experience.toLocaleString('ko-KR') }}</span>
+      </div>
+      <section class="rion-content" aria-label="콘텐츠 영역">
+        <div class="taxi-page">
+          <h1 class="taxi-title">{{ activeContent?.title }}</h1>
+          <section class="taxi-card" aria-label="택시 운행">
+            <span class="taxi-label">운행 거리</span>
+            <strong class="taxi-distance">{{ player.distanceKm }} <small>km</small></strong>
+            <p v-if="player.arrived" class="taxi-arrival" role="status">도착 완료 · 경험치 +1</p>
+          </section>
+          <button class="story-action taxi-button" type="button" @click="drive">
+            {{ player.arrived ? '다음 운행' : '운행 시작' }}
+          </button>
+        </div>
+      </section>
     </section>
   </main>
 </template>
