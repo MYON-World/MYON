@@ -1,4 +1,4 @@
-import { unlockedContents } from './level-data.js'
+import { switchToContent } from './content-selection.js'
 
 export const EXP_PER_LEVEL = 1000
 export const MIN_DISTANCE = 3
@@ -103,7 +103,7 @@ export const randomRideMinutes = (random = Math.random) => randomInteger(MIN_RID
 
 export function createPlayer(random = Math.random) {
   return {
-    level: 1, experience: 1, contentId: 'taxi',
+    level: 1, experience: 1, contentId: 'taxi', pendingLevelChoices: 0,
     distanceKm: randomDistance(random), durationMinutes: null,
     timeUnlocked: false, fundsUnlocked: false, surchargeUnlocked: false, autoUnlocked: false,
     taxiFunds: 0, lastFareWon: 0, upgradeInProgress: null,
@@ -122,6 +122,7 @@ export function taxiFareWon(distanceKm, surchargeUnlocked = false) {
 
 function completed(player) {
   const experience = player.experience + 1
+  const leveledUp = experience % EXP_PER_LEVEL === 0
   const distance = player.timeUnlocked
     ? rideDistanceKm(player.durationMinutes * 60, player.durationMinutes * 60)
     : player.distanceKm
@@ -134,7 +135,8 @@ function completed(player) {
   return {
     ...player,
     experience,
-    level: player.level + (experience % EXP_PER_LEVEL === 0 ? 1 : 0),
+    level: player.level + (leveledUp ? 1 : 0),
+    pendingLevelChoices: (player.pendingLevelChoices ?? 0) + (leveledUp ? 1 : 0),
     taxiFunds: player.taxiFunds + net, lastFareWon: fare,
     lastMaintenanceWon: maintenance, lastBonusWon: bonus, lastNetWon: net,
     arrived: true
@@ -256,13 +258,9 @@ export function rideProgress(player, nowMs = Date.now()) {
   }
 }
 
-// Switching content forfeits all taxi-only progress and funds; MYON common funds
-// remain locked with balance zero until their own feature is developed.
-export function switchContent(player, contentId, random = Math.random, data) {
-  if (contentId === player.contentId || !unlockedContents(player.level, data).some(x => x.id === contentId)) return player
-  if (contentId === 'taxi') return { ...createPlayer(random), level: player.level }
-  return {
-    ...createPlayer(random), level: player.level, experience: 1, contentId,
-    distanceKm: null, durationMinutes: null
-  }
+// Compatibility utility for content switching. Each content requires its own
+// initializer; no taxi-only fields are copied into another content's state.
+export function switchContent(player, contentId, random = Math.random, data, otherStarters = {}) {
+  const starters = { taxi: () => createPlayer(random), ...otherStarters }
+  return switchToContent(player, contentId, starters, data)
 }

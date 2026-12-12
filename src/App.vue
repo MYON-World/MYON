@@ -6,6 +6,7 @@ import RionSymbol from './components/RionSymbol.vue'
 import { loadPlayerSave, persistPlayerSave, snapshotPlayerForSave } from './save.js'
 import { EXP_PER_LEVEL, createPlayer, nextDrive, startTaxiUpgrade, startTaxiRide, advanceTaxi, rideProgress, availableTaxiUpgrades, isUpgradeUnlocked, canStartTaxiUpgrade, upgradeBlockReason, upgradeRemainingSeconds, buyTaxiGrowth, taxiGrowthPrice } from './player.js'
 import { selectedContent } from './level-data.js'
+import { selectableContents, chooseLevelContent } from './content-selection.js'
 
 const appOpened = ref(false)
 const checking = ref(false)
@@ -18,6 +19,9 @@ const clockLabel = computed(() => formatClock(clock.value.nowMs))
 const player = ref(createPlayer())
 const activeContent = computed(() => selectedContent(player.value.contentId, player.value.level))
 const taxiUpgrades = computed(() => availableTaxiUpgrades(player.value).filter(upgrade => !isUpgradeUnlocked(player.value, upgrade.id)))
+// Register a new content starter only with its complete implementation.
+const contentStarters = { taxi: () => createPlayer() }
+const levelChoices = computed(() => selectableContents(player.value.level, contentStarters))
 const levelExperience = computed(() => player.value.experience % EXP_PER_LEVEL)
 const progress = computed(() => rideProgress(player.value, clock.value.nowMs))
 const isDriving = computed(() => player.value.timeUnlocked && player.value.startedAtMs !== null && !player.value.arrived)
@@ -104,6 +108,10 @@ function buyGrowth(kind) {
   player.value = buyTaxiGrowth(player.value, kind)
 }
 
+function selectLevelContent(id) {
+  player.value = chooseLevelContent(player.value, id, contentStarters)
+}
+
 function retryUpdate() {
   if (saveBlocked.value) {
     window.location.reload()
@@ -170,7 +178,15 @@ onUnmounted(() => {
         </div>
       </div>
       <section class="rion-content" aria-label="콘텐츠 영역">
-        <div class="taxi-page">
+        <section v-if="player.pendingLevelChoices > 0" class="level-choice" aria-label="레벨업 콘텐츠 선택">
+          <h2 class="level-choice-title">Lv.{{ player.level }} · 콘텐츠 선택</h2>
+          <p v-if="player.pendingLevelChoices > 1" class="level-choice-note">남은 선택 {{ player.pendingLevelChoices }}회</p>
+          <button v-for="choice in levelChoices" :key="choice.id"
+            class="story-action level-choice-button" type="button" @click="selectLevelContent(choice.id)">
+            {{ choice.title }} · {{ choice.id === player.contentId ? '계속하기' : '새로 시작' }}
+          </button>
+        </section>
+        <div v-if="player.contentId === 'taxi'" class="taxi-page">
           <h1 class="taxi-title">{{ activeContent?.title }}</h1>
           <p v-if="player.fundsUnlocked" class="taxi-wallet">택시 전용 자금 <strong>{{ krw(player.taxiFunds) }}</strong></p>
           <p v-if="saveFailed" class="taxi-upgrade-hint" role="alert">자동저장 실패</p>

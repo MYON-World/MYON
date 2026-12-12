@@ -8,11 +8,13 @@ export const SAVE_VERSION = 1
 // Vue's reactive player is a Proxy. IndexedDB's structured-clone algorithm
 // rejects proxies (DataCloneError). Always persist a plain, detached snapshot.
 export function snapshotPlayerForSave(player) {
+  const base = { pendingLevelChoices: 0, ...player }
+  if (base.contentId !== 'taxi') return base
   return {
     ...TAXI_GROWTH_DEFAULTS,
-    ...player,
-    upgradeInProgress: player.upgradeInProgress
-      ? { ...player.upgradeInProgress }
+    ...base,
+    upgradeInProgress: base.upgradeInProgress
+      ? { ...base.upgradeInProgress }
       : null
   }
 }
@@ -26,7 +28,10 @@ export function validSavedPlayer(player) {
   if (!player || typeof player !== 'object' || Array.isArray(player)) return false
   if (!Number.isSafeInteger(player.level) || player.level < 1) return false
   if (!Number.isSafeInteger(player.experience) || player.experience < 1) return false
-  if (typeof player.contentId !== 'string' || !player.contentId) return false
+  // A new content must add its own schema before it can be activated.
+  if (player.contentId !== 'taxi') return false
+  if (player.pendingLevelChoices !== undefined &&
+      (!Number.isSafeInteger(player.pendingLevelChoices) || player.pendingLevelChoices < 0)) return false
   if (!validDistance(player.distanceKm) || !validDuration(player.durationMinutes)) return false
   if (!validMoney(player.taxiFunds) || !validMoney(player.lastFareWon)) return false
   for (const field of ['comfortLevel', 'serviceLevel', 'lastMaintenanceWon', 'lastBonusWon', 'lastNetWon']) {

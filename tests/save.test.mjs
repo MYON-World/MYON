@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createPlayer, advanceTaxi, buyTaxiGrowth } from '../src/player.js'
 import { reactive } from 'vue'
+import { chooseLevelContent } from '../src/content-selection.js'
 import { SAVE_DB_NAME, SAVE_KEY, validSavedPlayer, loadPlayerSave, persistPlayerSave, snapshotPlayerForSave } from '../src/save.js'
 
 // Minimal IndexedDB transaction mock; transaction completion, not the request
@@ -139,4 +140,21 @@ test('legacy v1 player data migrates without losing experience or funds', async 
   const restored=await loadPlayerSave(idb)
   assert.equal(restored.comfortLevel,1)
   assert.equal(restored.taxiFunds,100000)
+})
+
+test('level-up content choice survives browser reload and legacy saves get zero pending', async () => {
+  const idb=fakeIndexedDB()
+  const waiting={...createPlayer(()=>0),level:2,experience:1000,
+    taxiFunds:65000,fundsUnlocked:true,comfortLevel:2,pendingLevelChoices:1}
+  await persistPlayerSave(waiting,idb)
+  const restored=await loadPlayerSave(idb)
+  assert.equal(restored.pendingLevelChoices,1)
+  assert.equal(restored.taxiFunds,65000)
+  assert.equal(restored.comfortLevel,2)
+  const chosen=chooseLevelContent(restored,'taxi',{taxi:()=>createPlayer(()=>0)})
+  await persistPlayerSave(chosen,idb)
+  assert.equal((await loadPlayerSave(idb)).pendingLevelChoices,0)
+  assert.equal((await loadPlayerSave(idb)).taxiFunds,65000)
+  delete idb.inspect().player.pendingLevelChoices
+  assert.equal((await loadPlayerSave(idb)).pendingLevelChoices,0)
 })
