@@ -13,7 +13,7 @@ body { margin: 0; min-width: 0; }
   height: 100vh;
   height: 100dvh;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
   background: #111e2b;
 }
@@ -104,19 +104,13 @@ button:focus-visible { outline: 2px solid #adf7ed; outline-offset: 2px; }
   .rion-check .rion-symbol { animation: none; }
 }
 
-/* Lv.1 taxi content within the existing one-page design. */
-.user-level {
-  display: grid;
-  gap: 7px;
-  padding: 10px 20px 12px;
-  border-bottom: 1px solid #ffffff12;
-  font-size: 14px;
-}
-.user-level-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.user-level strong { color: #83d9d0; }
-.user-exp { color: #b7c9d6; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.user-exp-track { height: 8px; overflow: hidden; border-radius: 999px; background: #ffffff20; }
-.user-exp-fill { height: 100%; border-radius: inherit; background: #83d9d0; transition: width 180ms ease-out; }
+/* Taxi content in the original one-page design. */
+.content-switch { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
+  max-width:600px; margin:14px auto 0; padding:0 20px; }
+.content-switch-button { min-height:44px; border:1px solid #ffffff2a; border-radius:8px;
+  color:#b7c9d6; background:#ffffff08; cursor:pointer; font:inherit; }
+.content-switch-button.active { color:#83d9d0; border-color:#83d9d0; font-weight:700;
+  background:#83d9d017; }
 .taxi-page { display: grid; gap: 14px; max-width: 600px; padding: 18px 20px; margin: 0 auto; }
 .taxi-title { font-size: 18px; font-weight: 650; margin: 0; }
 .taxi-card {

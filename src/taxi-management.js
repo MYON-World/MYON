@@ -1,4 +1,4 @@
-import { EXP_PER_LEVEL, randomRideMinutes, rideDistanceKm, taxiFareWon } from './player.js'
+import { randomRideMinutes, rideDistanceKm, taxiFareWon } from './player.js'
 
 // Trial balance values are deliberately kept in one module for later tuning.
 export const VEHICLE_PRICE_WON = 25_000_000
@@ -52,8 +52,7 @@ function usedOffer(random=Math.random) {
 
 export function createManagementPlayer(nowMs=Date.now(),random=Math.random) {
   return {
-    contentId:'taxi-management', level:2, experience:1, pendingLevelChoices:0,
-    taxiManagementUnlocked:true,
+    contentId:'taxi-management', taxiManagementUnlocked:true, savedContents:{},
     management:{
       funds:0, earnedTotal:0, vehicles:[], nextVehicleId:1, nextPurchaseAtMs:0,
       upgrades:{}, upgradeInProgress:null,
@@ -155,9 +154,6 @@ export function advanceManagement(player,nowMs=Date.now(),random=Math.random) {
   const m={...current,vehicles:current.vehicles.map(v=>({...v})),
     missions:current.missions.map(job=>({...job})),upgrades:{...current.upgrades}}
   let changed=false
-  let experience=player.experience,level=player.level
-  let pending=player.pendingLevelChoices??0
-  const addExperience=()=>{ experience++;if(experience%EXP_PER_LEVEL===0){level++;pending++} }
   for(let steps=0;steps<2000;steps++){
     let event=null
     const candidate=(type,time,idx=-1)=>{
@@ -195,14 +191,12 @@ export function advanceManagement(player,nowMs=Date.now(),random=Math.random) {
         v.durability=Math.max(0,v.durability-(10-levelOf(m,'durabilityLoss')))
       v.startedAtMs=v.durability>0?event.time:null
       v.durationMinutes=randomRideMinutes(random)
-      addExperience()
     }else if(event.type==='missionDone'){
       const mission=m.missions.splice(event.idx,1)[0]
       const rate=outsourceRate(m)+levelOf(m,'municipalityBonus')
       const earned=Math.floor(mission.grossWon*rate/100)
       m.funds+=earned
       m.earnedTotal+=earned
-      addExperience()
     }else if(event.type==='missionOffer'){
       m.missionOffer=offer(random)
       m.missionOfferAtMs=event.time
@@ -223,5 +217,5 @@ export function advanceManagement(player,nowMs=Date.now(),random=Math.random) {
       m.nextMissionAtMs=event.time+missionIntervalMs(m)
     }
   }
-  return changed?{...player,experience,level,pendingLevelChoices:pending,management:m}:player
+  return changed?{...player,management:m}:player
 }

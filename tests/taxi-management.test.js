@@ -18,7 +18,8 @@ test('fresh management: initial 10 slots, supported first car, individual automa
   assert.equal(p.management.vehicles[0].tripsCompleted,1)
   assert.equal(p.management.funds,53)
   assert.equal(p.management.vehicles[0].repaidWon,5257)
-  assert.equal(p.experience,2)
+  assert.equal('experience' in p,false)
+  assert.equal('level' in p,false)
 })
 test('outsourcing pays 20% with no owned vehicle and new offer after 10 min',()=>{
   let p=createManagementPlayer(0,zero)

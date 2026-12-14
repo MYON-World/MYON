@@ -5,9 +5,8 @@ import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, clea
 import RionSymbol from './components/RionSymbol.vue'
 import TaxiManagement from './components/TaxiManagement.vue'
 import { loadPlayerSave, persistPlayerSave, snapshotPlayerForSave } from './save.js'
-import { EXP_PER_LEVEL, createPlayer, nextDrive, startTaxiUpgrade, startTaxiRide, advanceTaxi, rideProgress, availableTaxiUpgrades, isUpgradeUnlocked, canStartTaxiUpgrade, upgradeBlockReason, upgradeRemainingSeconds, buyTaxiGrowth, taxiGrowthPrice } from './player.js'
-import { selectedContent } from './level-data.js'
-import { selectableContents, chooseLevelContent } from './content-selection.js'
+import { createPlayer, nextDrive, startTaxiUpgrade, startTaxiRide, advanceTaxi, rideProgress, availableTaxiUpgrades, isUpgradeUnlocked, canStartTaxiUpgrade, upgradeBlockReason, upgradeRemainingSeconds, buyTaxiGrowth, taxiGrowthPrice } from './player.js'
+import { selectableContents, switchToContent } from './content-selection.js'
 import { createManagementPlayer, advanceManagement, buyManagementVehicle, sellManagementVehicle,
   repairManagementVehicle, acceptManagementMission, startManagementUpgrade } from './taxi-management.js'
 
@@ -20,15 +19,14 @@ const status = ref('업데이트 확인 중…')
 const clock = ref(sampleClock())
 const clockLabel = computed(() => formatClock(clock.value.nowMs))
 const player = ref(createPlayer())
-const activeContent = computed(() => selectedContent(player.value.contentId, player.value.level))
+const activeContent = computed(() => selectableContents(player.value).find(c => c.id===player.value.contentId))
 const taxiUpgrades = computed(() => availableTaxiUpgrades(player.value).filter(upgrade => !isUpgradeUnlocked(player.value, upgrade.id)))
 // Register a new content starter only with its complete implementation.
 const contentStarters = {
   taxi: () => createPlayer(),
   'taxi-management': () => createManagementPlayer(Date.now())
 }
-const levelChoices = computed(() => selectableContents(player.value.level, contentStarters, undefined, player.value))
-const levelExperience = computed(() => player.value.experience % EXP_PER_LEVEL)
+const contentChoices = computed(() => selectableContents(player.value))
 const progress = computed(() => rideProgress(player.value, clock.value.nowMs))
 const isDriving = computed(() => player.value.timeUnlocked && player.value.startedAtMs !== null && !player.value.arrived)
 const upgradeClock = computed(() => upgradeRemainingSeconds(player.value, clock.value.nowMs))
@@ -116,8 +114,13 @@ function buyGrowth(kind) {
   player.value = buyTaxiGrowth(player.value, kind)
 }
 
-function selectLevelContent(id) {
-  player.value = chooseLevelContent(player.value, id, contentStarters)
+function selectContent(id) {
+  const restored = switchToContent(player.value, id, contentStarters)
+  if (restored === player.value) return
+  const now = Date.now()
+  player.value = restored.contentId === 'taxi'
+    ? advanceTaxi(restored, now)
+    : advanceManagement(restored, now)
 }
 
 function handleManagementAction({kind,id}) {
@@ -185,25 +188,13 @@ onUnmounted(() => {
           <span class="standard-clock-date">{{ clockLabel.date }}</span>
         </time>
       </header>
-      <div class="user-level" aria-label="유저 레벨과 경험치">
-        <div class="user-level-row">
-          <strong>Lv.{{ player.level }}</strong>
-          <span class="user-exp">{{ levelExperience.toLocaleString('ko-KR') }} / 1,000 EXP</span>
-        </div>
-        <div class="user-exp-track" role="progressbar" :aria-valuenow="levelExperience"
-          aria-valuemin="0" :aria-valuemax="EXP_PER_LEVEL" aria-label="레벨 경험치">
-          <div class="user-exp-fill" :style="{ width: (levelExperience / EXP_PER_LEVEL * 100) + '%' }"></div>
-        </div>
-      </div>
       <section class="rion-content" aria-label="콘텐츠 영역">
-        <section v-if="player.pendingLevelChoices > 0" class="level-choice" aria-label="레벨업 콘텐츠 선택">
-          <h2 class="level-choice-title">Lv.{{ player.level }} · 콘텐츠 선택</h2>
-          <p v-if="player.pendingLevelChoices > 1" class="level-choice-note">남은 선택 {{ player.pendingLevelChoices }}회</p>
-          <button v-for="choice in levelChoices" :key="choice.id"
-            class="story-action level-choice-button" type="button" @click="selectLevelContent(choice.id)">
-            {{ choice.title }} · {{ choice.id === player.contentId ? '계속하기' : '새로 시작' }}
-          </button>
-        </section>
+        <nav v-if="player.taxiManagementUnlocked" class="content-switch" aria-label="콘텐츠 전환">
+          <button v-for="choice in contentChoices" :key="choice.id" type="button"
+            :aria-current="choice.id === player.contentId ? 'page' : undefined"
+            :class="['content-switch-button',{active:choice.id===player.contentId}]"
+            @click="selectContent(choice.id)">{{ choice.title }}</button>
+        </nav>
         <div v-if="player.contentId === 'taxi'" class="taxi-page">
           <h1 class="taxi-title">{{ activeContent?.title }}</h1>
           <p v-if="player.fundsUnlocked" class="taxi-wallet">택시 전용 자금 <strong>{{ krw(player.taxiFunds) }}</strong></p>
@@ -219,7 +210,7 @@ onUnmounted(() => {
               <p class="taxi-time-detail">이동 {{ progress.distanceKm.toFixed(2) }} / {{ progress.totalKm.toFixed(2) }} km</p>
             </template>
             <p v-if="player.arrived" class="taxi-arrival" role="status">
-              도착 완료 · 경험치 +1
+              도착 완료
               <span v-if="player.fundsUnlocked"> · 순수입 {{ krw(player.lastNetWon) }}</span>
             </p>
           </section>

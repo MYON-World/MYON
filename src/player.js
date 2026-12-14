@@ -1,6 +1,3 @@
-import { switchToContent } from './content-selection.js'
-
-export const EXP_PER_LEVEL = 1000
 export const MIN_DISTANCE = 3
 export const MAX_DISTANCE = 10
 export const MIN_RIDE_MINUTES = 4
@@ -54,22 +51,27 @@ export function buyTaxiGrowth(player, kind) {
   return player
 }
 
-// Taxi-only upgrades: automatically appear at the experience threshold.
+// Existing appearance milestones are preserved: old EXP began at 1,
+// so 10/15/20/25 EXP correspond to 9/14/19/24 completed rides.
 export const TAXI_UPGRADES = Object.freeze([
-  Object.freeze({ id: 'time', label: '시간운행', requiredExp: 10, costWon: 0, durationSeconds: 0, prerequisite: null }),
-  Object.freeze({ id: 'funds', label: '자금', requiredExp: 15, costWon: 0, durationSeconds: 60, prerequisite: 'time' }),
-  Object.freeze({ id: 'surcharge', label: '추가요금', requiredExp: 20, costWon: 12000, durationSeconds: 120, prerequisite: 'funds' }),
-  Object.freeze({ id: 'auto', label: '자동운행', requiredExp: 25, costWon: 30000, durationSeconds: 300, prerequisite: 'surcharge' })
+  Object.freeze({ id:'time', label:'시간운행', requiredRides:9, costWon:0, durationSeconds:0, prerequisite:null }),
+  Object.freeze({ id:'funds', label:'자금', requiredRides:14, costWon:0, durationSeconds:60, prerequisite:'time' }),
+  Object.freeze({ id:'surcharge', label:'추가요금', requiredRides:19, costWon:12000, durationSeconds:120, prerequisite:'funds' }),
+  Object.freeze({ id:'auto', label:'자동운행', requiredRides:24, costWon:30000, durationSeconds:300, prerequisite:'surcharge' }),
+  Object.freeze({ id:'management', label:'택시 경영 진출', requiredRides:0, costWon:50000, durationSeconds:600, prerequisite:'auto' })
 ])
 
 const UPGRADE_FLAGS = Object.freeze({
   time: 'timeUnlocked', funds: 'fundsUnlocked',
-  surcharge: 'surchargeUnlocked', auto: 'autoUnlocked'
+  surcharge: 'surchargeUnlocked', auto: 'autoUnlocked',
+  management: 'taxiManagementUnlocked'
 })
 
 export function availableTaxiUpgrades(player) {
   if (player.contentId !== 'taxi') return []
-  return TAXI_UPGRADES.filter(upgrade => player.experience >= upgrade.requiredExp)
+  return TAXI_UPGRADES.filter(upgrade =>
+    (player.ridesCompleted ?? 0) >= upgrade.requiredRides &&
+    (upgrade.id !== 'management' || player.autoUnlocked))
 }
 
 export function isUpgradeUnlocked(player, upgradeId) {
@@ -81,7 +83,8 @@ export function upgradeBlockReason(player, upgradeId) {
   const upgrade = TAXI_UPGRADES.find(x => x.id === upgradeId)
   if (!upgrade || player.contentId !== 'taxi') return '사용 불가'
   if (isUpgradeUnlocked(player, upgradeId)) return '해금 완료'
-  if (player.experience < upgrade.requiredExp) return '운행 횟수 부족'
+  if ((player.ridesCompleted ?? 0) < upgrade.requiredRides) return '운행 횟수 부족'
+  if (upgrade.id === 'management' && !player.autoUnlocked) return '자동운행 해금 필요'
   if (player.upgradeInProgress) return '다른 업그레이드 진행 중'
   if (upgrade.prerequisite && !isUpgradeUnlocked(player, upgrade.prerequisite)) return '이전 업그레이드 해금 필요'
   if (player.taxiFunds < upgrade.costWon) return '택시 전용 자금 부족'
@@ -103,7 +106,7 @@ export const randomRideMinutes = (random = Math.random) => randomInteger(MIN_RID
 
 export function createPlayer(random = Math.random) {
   return {
-    level: 1, experience: 1, contentId: 'taxi', pendingLevelChoices: 0, taxiManagementUnlocked: false,
+    contentId:'taxi', ridesCompleted:0, taxiManagementUnlocked:false, savedContents:{},
     distanceKm: randomDistance(random), durationMinutes: null,
     timeUnlocked: false, fundsUnlocked: false, surchargeUnlocked: false, autoUnlocked: false,
     taxiFunds: 0, lastFareWon: 0, upgradeInProgress: null,
@@ -121,8 +124,6 @@ export function taxiFareWon(distanceKm, surchargeUnlocked = false) {
 }
 
 function completed(player) {
-  const experience = player.experience + 1
-  const leveledUp = experience % EXP_PER_LEVEL === 0
   const distance = player.timeUnlocked
     ? rideDistanceKm(player.durationMinutes * 60, player.durationMinutes * 60)
     : player.distanceKm
@@ -134,10 +135,7 @@ function completed(player) {
   const net = fare + bonus - maintenance
   return {
     ...player,
-    experience,
-    level: player.level + (leveledUp ? 1 : 0),
-    pendingLevelChoices: (player.pendingLevelChoices ?? 0) + (leveledUp ? 1 : 0),
-    taxiManagementUnlocked: player.taxiManagementUnlocked === true || experience >= 1000,
+    ridesCompleted: (player.ridesCompleted ?? 0) + 1,
     taxiFunds: player.taxiFunds + net, lastFareWon: fare,
     lastMaintenanceWon: maintenance, lastBonusWon: bonus, lastNetWon: net,
     arrived: true
@@ -259,9 +257,3 @@ export function rideProgress(player, nowMs = Date.now()) {
   }
 }
 
-// Compatibility utility for content switching. Each content requires its own
-// initializer; no taxi-only fields are copied into another content's state.
-export function switchContent(player, contentId, random = Math.random, data, otherStarters = {}) {
-  const starters = { taxi: () => createPlayer(random), ...otherStarters }
-  return switchToContent(player, contentId, starters, data)
-}

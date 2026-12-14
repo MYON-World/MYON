@@ -1,28 +1,30 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { LEVEL_CONTENTS, unlockedContents, selectedContent } from '../src/level-data.js'
-import { selectableContents, chooseLevelContent } from '../src/content-selection.js'
+import { createManagementPlayer } from '../src/taxi-management.js'
+import { selectableContents, switchToContent } from '../src/content-selection.js'
 import {
-  EXP_PER_LEVEL, TAXI_UPGRADES, BASE_FARE_WON, randomDistance, randomRideMinutes,
+  TAXI_UPGRADES, BASE_FARE_WON, randomDistance, randomRideMinutes,
   createPlayer, arrive, nextDrive, unlockTaxiTime, startTaxiRide, tickTaxiRide,
-  rideDistanceKm, rideProgress, switchContent, availableTaxiUpgrades,
+  rideDistanceKm, rideProgress, availableTaxiUpgrades,
   taxiFareWon, canStartTaxiUpgrade, upgradeBlockReason, startTaxiUpgrade,
   upgradeRemainingSeconds, tickTaxiUpgrade, advanceTaxi,
   buyTaxiGrowth, taxiGrowthPrice, TAXI_GROWTH_DEFAULTS
 } from '../src/player.js'
 
-const eligible = (experience, random = () => 0) => ({ ...createPlayer(random), experience })
+// Legacy EXP started at one, so old test milestones map to completed rides -1.
+const eligible = (historicalExp, random = () => 0) =>
+  ({ ...createPlayer(random), ridesCompleted: Math.max(0,historicalExp-1) })
 
-test('initial taxi: 3~10 km, immediate arrival, no fare, EXP +1', () => {
+test('initial taxi: 3~10 km, immediate arrival, no fare, completed ride +1', () => {
   assert.equal(randomDistance(()=>0),3)
   assert.equal(randomDistance(()=>0.99999),10)
   const first=createPlayer(()=>0)
-  assert.equal(first.experience,1)
+  assert.equal(first.ridesCompleted,0)
   assert.equal(first.taxiFunds,0)
   assert.equal(first.timeUnlocked,false)
   const finished=startTaxiRide(first,1000)
   assert.equal(finished.arrived,true)
-  assert.equal(finished.experience,2)
+  assert.equal(finished.ridesCompleted,1)
   assert.equal(finished.lastFareWon,0)
   assert.equal(startTaxiRide(finished,2000),finished)
   const next=nextDrive(finished,()=>0.9999)
@@ -30,10 +32,11 @@ test('initial taxi: 3~10 km, immediate arrival, no fare, EXP +1', () => {
   assert.equal(next.arrived,false)
 })
 
-test('upgrade appearance follows EXP, not player level', () => {
-  assert.deepEqual(TAXI_UPGRADES.map(x=>[x.id,x.requiredExp,x.costWon,x.durationSeconds]),[
-    ['time',10,0,0],['funds',15,0,60],
-    ['surcharge',20,12000,120],['auto',25,30000,300]
+test('upgrade appearance follows completed rides, not level', () => {
+  assert.deepEqual(TAXI_UPGRADES.map(x=>[x.id,x.requiredRides,x.costWon,x.durationSeconds]),[
+    ['time',9,0,0],['funds',14,0,60],
+    ['surcharge',19,12000,120],['auto',24,30000,300],
+    ['management',0,50000,600]
   ])
   const names=n=>availableTaxiUpgrades(eligible(n)).map(x=>x.id)
   for (const [experience,expected] of [
@@ -56,14 +59,14 @@ test('time unlock is immediate, preserves arrival, and switches to 4~12 min ride
   assert.equal(timed.timeUnlocked,true)
   assert.equal(timed.distanceKm,null)
   assert.equal(timed.durationMinutes,4)
-  assert.equal(timed.experience,10)
+  assert.equal(timed.ridesCompleted,9)
   const newRide=nextDrive(timed,()=>0)
   const started=startTaxiRide(newRide,1000)
   assert.equal(started.startedAtMs,1000)
   assert.equal(tickTaxiRide(started,240999),started)
   const done=tickTaxiRide(started,241000)
   assert.equal(done.arrived,true)
-  assert.equal(done.experience,11)
+  assert.equal(done.ridesCompleted,10)
   assert.equal(done.lastFareWon,0)
   assert.equal(tickTaxiRide(done,300000),done)
 })
@@ -132,12 +135,12 @@ test('auto unlock: 30000 won / 5 min after surcharge, repeats rides and pays eac
   assert.equal(state.startedAtMs,301000)
   assert.equal(state.durationMinutes,4)
   state=advanceTaxi(state,541000,()=>0)
-  assert.equal(state.experience,26)
+  assert.equal(state.ridesCompleted,25)
   assert.equal(state.taxiFunds,35310)
   assert.equal(state.startedAtMs,541000)
   state=advanceTaxi(state,1021000,()=>0) // two more 4-minute trips
   assert.equal(state.taxiFunds,45930)
-  assert.equal(state.experience,28)
+  assert.equal(state.ridesCompleted,27)
   assert.equal(state.startedAtMs,1021000)
   assert.equal(advanceTaxi(state,1021000,()=>0),state)
 })
@@ -165,49 +168,8 @@ test('50km/h with acceleration and braking, and trip progress', () => {
   assert.ok(Math.abs(p.distanceKm-p.totalKm/2)<1e-9)
 })
 
-test('EXP 1000 levels up without next content; continuing taxi keeps upgrades', () => {
-  assert.equal(EXP_PER_LEVEL,1000)
-  let state=createPlayer(()=>0)
-  for(let i=0;i<2999;i++){
-    state=arrive(state)
-    if(i!==2998)state=nextDrive(state,()=>0)
-  }
-  assert.equal(state.experience,3000)
-  assert.equal(state.level,4)
-  assert.equal(state.pendingLevelChoices,3)
-  assert.equal(state.taxiManagementUnlocked,true)
-  assert.equal(selectedContent(state.contentId,state.level)?.id,'taxi')
-  assert.deepEqual(unlockedContents(state.level).map(x=>x.id),['taxi','taxi-management'])
-  assert.deepEqual(Object.keys(LEVEL_CONTENTS),['1','2'])
-})
 
-test('switching starts an isolated new content session and retains global level', () => {
-  const levels={1:{id:'taxi',title:'택시'},2:{id:'other',title:'신규'}}
-  const developed={...eligible(25),level:7,experience:950,timeUnlocked:true,
-    fundsUnlocked:true,surchargeUnlocked:true,autoUnlocked:true,
-    taxiFunds:105000,upgradeInProgress:null,pendingLevelChoices:1}
-  const starters={other:()=>({contentId:'other',experience:1,companyFunds:0})}
-  assert.equal(switchContent(developed,'other',()=>0,levels),developed) // not implemented
-  const switched=switchContent(developed,'other',()=>0,levels,starters)
-  assert.equal(switched.level,7)
-  assert.equal(switched.experience,1)
-  assert.equal(switched.companyFunds,0)
-  assert.equal(switched.pendingLevelChoices,1)
-  assert.equal('taxiFunds' in switched,false)
-  assert.equal('autoUnlocked' in switched,false)
-  assert.equal('upgradeInProgress' in switched,false)
-  const returned=switchContent(switched,'taxi',()=>0,levels)
-  assert.deepEqual(returned,{...createPlayer(()=>0),level:7,pendingLevelChoices:1})
-  assert.equal(switchContent(developed,'taxi',()=>0,levels,starters),developed)
-})
 
-test('EXP thresholds and progress remain valid after a level-up', () => {
-  const high={...createPlayer(()=>0),level:4,experience:3001}
-  assert.deepEqual(availableTaxiUpgrades(high).map(x=>x.id),['time','funds','surcharge','auto'])
-  assert.equal(high.experience % EXP_PER_LEVEL,1)
-  assert.equal(({...high,experience:3000}).experience % EXP_PER_LEVEL,0)
-  assert.equal(availableTaxiUpgrades(createPlayer(()=>0)).length,0)
-})
 
 test('maintenance 10% of fare and additive growth bonuses, only after funds unlock', () => {
   const funded={...eligible(26),timeUnlocked:true,fundsUnlocked:true,surchargeUnlocked:true,
@@ -265,65 +227,74 @@ test('automatic trip catch-up applies maintenance and bonuses exactly once per a
     autoUnlocked:true,comfortLevel:1,serviceLevel:1,taxiFunds:100000,
     durationMinutes:4,startedAtMs:1000}
   const done=advanceTaxi(base,721000,()=>0)
-  assert.equal(done.experience,28)
+  assert.equal(done.ridesCompleted,27)
   assert.equal(done.taxiFunds,117730)
   assert.equal(done.startedAtMs,721000)
 })
 
-test('level 2 choice offers only implemented content and keeps taxi state on same selection', () => {
-  const catalog={1:{id:'taxi',title:'택시 운전'},2:{id:'taxi-management',title:'택시 경영'},
-    3:{id:'unfinished',title:'미완성'}}
-  const starters={taxi:()=>createPlayer(()=>0),
-    'taxi-management':()=>({contentId:'taxi-management',experience:1,companyFunds:0})}
-  assert.deepEqual(selectableContents(1,starters,catalog).map(x=>x.id),['taxi'])
-  assert.deepEqual(selectableContents(2,starters,catalog).map(x=>x.id),['taxi','taxi-management'])
-  assert.deepEqual(selectableContents(9,starters,catalog).map(x=>x.id),['taxi','taxi-management'])
-  const advanced={...eligible(1000),level:2,pendingLevelChoices:1,
-    timeUnlocked:true,fundsUnlocked:true,autoUnlocked:true,taxiManagementUnlocked:true,taxiFunds:998000,
-    comfortLevel:3,vehicleTier:2,startedAtMs:12345}
-  assert.equal(chooseLevelContent(advanced,'unfinished',starters,catalog),advanced)
-  const kept=chooseLevelContent(advanced,'taxi',starters,catalog)
-  assert.equal(kept.pendingLevelChoices,0)
-  assert.deepEqual(kept,{...advanced,pendingLevelChoices:0})
-  assert.equal(chooseLevelContent(kept,'taxi-management',starters,catalog),kept)
-  const switched=chooseLevelContent(advanced,'taxi-management',starters,catalog)
-  assert.deepEqual(switched,{contentId:'taxi-management',experience:1,companyFunds:0,
-    level:2,pendingLevelChoices:0,taxiManagementUnlocked:true})
-})
 
-test('each level-up queues a separate choice, including delayed automatic trips', () => {
-  const initial={...createPlayer(()=>0),level:2,experience:1999,
-    pendingLevelChoices:1,timeUnlocked:true,fundsUnlocked:true,
-    autoUnlocked:true,surchargeUnlocked:true,taxiFunds:300000,
-    durationMinutes:4,startedAtMs:1000}
-  const caughtUp=advanceTaxi(initial,481000,()=>0)
-  assert.equal(caughtUp.experience,2001)
-  assert.equal(caughtUp.level,3)
-  assert.equal(caughtUp.pendingLevelChoices,2)
-  const starters={taxi:()=>createPlayer(()=>0)}
-  const once=chooseLevelContent(caughtUp,'taxi',starters)
-  assert.equal(once.pendingLevelChoices,1)
-  assert.equal(once.taxiFunds,caughtUp.taxiFunds)
-  assert.equal(once.experience,caughtUp.experience)
-  const twice=chooseLevelContent(once,'taxi',starters)
-  assert.equal(twice.pendingLevelChoices,0)
-  assert.equal(twice.level,3)
-})
 
-test('management choice is gated by 1000 taxi-driving EXP and survives switching', () => {
-  const catalog={1:{id:'taxi',title:'택시 운전'},2:{id:'taxi-management',title:'택시 경영'}}
+
+test('level and EXP are absent; 1,000 rides do not interrupt taxi operation',()=>{
+  let state=createPlayer(()=>0)
+  assert.equal('level' in state,false)
+  assert.equal('experience' in state,false)
+  assert.deepEqual(selectableContents(state).map(x=>x.id),['taxi'])
+  for(let i=0;i<1000;i++) {
+    state=arrive(state)
+    if(i<999)state=nextDrive(state,()=>0)
+  }
+  assert.equal(state.ridesCompleted,1000)
+  assert.equal('pendingLevelChoices' in state,false)
+  assert.equal(state.taxiManagementUnlocked,false)
+})
+test('management unlock is an upgrade after automatic driving: 50,000 won and 10 minutes',()=>{
+  const base={...eligible(25),timeUnlocked:true,fundsUnlocked:true,surchargeUnlocked:true,
+    autoUnlocked:true,taxiFunds:60000}
+  assert.deepEqual(availableTaxiUpgrades(base).map(u=>u.id),
+    ['time','funds','surcharge','auto','management'])
+  assert.equal(canStartTaxiUpgrade(base,'management'),true)
+  const started=startTaxiUpgrade(base,'management',1000)
+  assert.equal(started.taxiFunds,10000)
+  assert.equal(started.taxiManagementUnlocked,false)
+  assert.equal(upgradeRemainingSeconds(started,1000),600)
+  assert.equal(tickTaxiUpgrade(started,600999).taxiManagementUnlocked,false)
+  const done=tickTaxiUpgrade(started,601000)
+  assert.equal(done.taxiManagementUnlocked,true)
+  assert.deepEqual(selectableContents(done).map(x=>x.id),['taxi','taxi-management'])
+  assert.equal(availableTaxiUpgrades(done).some(u=>u.id==='management'),true)
+  assert.equal(startTaxiUpgrade(done,'management'),done)
+  assert.equal('level' in done,false)
+})
+test('content switching preserves both independent progress and historical timers',()=>{
   const starters={taxi:()=>createPlayer(()=>0),
-    'taxi-management':()=>({contentId:'taxi-management',experience:1,management:{},taxiManagementUnlocked:true})}
-  let state={...createPlayer(()=>0),level:2,experience:999,pendingLevelChoices:1}
-  assert.deepEqual(selectableContents(2,starters,catalog,state).map(x=>x.id),['taxi'])
-  assert.equal(chooseLevelContent(state,'taxi-management',starters,catalog),state)
-  state=arrive(state)
-  assert.equal(state.experience,1000)
-  assert.equal(state.taxiManagementUnlocked,true)
-  const switched=chooseLevelContent(state,'taxi-management',starters,catalog)
-  assert.equal(switched.contentId,'taxi-management')
-  assert.equal(switched.taxiManagementUnlocked,true)
-  const later=switchContent(switched,'taxi',()=>0,catalog,starters)
-  assert.equal(later.taxiManagementUnlocked,true)
-  assert.equal(later.experience,1)
+    'taxi-management':()=>createManagementPlayer(1000,()=>0)}
+  const taxi={...eligible(25),autoUnlocked:true,timeUnlocked:true,fundsUnlocked:true,
+    surchargeUnlocked:true,startedAtMs:1000,durationMinutes:4,
+    taxiFunds:105000,comfortLevel:3,vehicleTier:2,taxiManagementUnlocked:true}
+  assert.equal(switchToContent(taxi,'not-implemented',starters),taxi)
+  assert.equal(switchToContent(taxi,'taxi',starters),taxi)
+  const first=switchToContent(taxi,'taxi-management',starters)
+  assert.equal(first.contentId,'taxi-management')
+  assert.equal(first.management.funds,0)
+  assert.equal(first.savedContents.taxi.taxiFunds,105000)
+  assert.equal('level' in first,false)
+  const developed={...first,management:{...first.management,funds:1200000}}
+  const back=switchToContent(developed,'taxi',starters)
+  assert.equal(back.taxiFunds,105000)
+  assert.equal(back.comfortLevel,3)
+  assert.equal(back.vehicleTier,2)
+  assert.equal(back.startedAtMs,1000)
+  assert.equal(back.savedContents['taxi-management'].management.funds,1200000)
+  const again=switchToContent(back,'taxi-management',starters)
+  assert.equal(again.management.funds,1200000)
+  assert.equal(again.taxiManagementUnlocked,true)
+})
+test('low funds and incomplete auto unlock prevent premature management access',()=>{
+  const before={...eligible(25),autoUnlocked:false,taxiFunds:200000}
+  assert.equal(availableTaxiUpgrades(before).some(u=>u.id==='management'),false)
+  assert.equal(startTaxiUpgrade(before,'management'),before)
+  const short={...before,autoUnlocked:true,taxiFunds:49999}
+  assert.equal(canStartTaxiUpgrade(short,'management'),false)
+  assert.equal(upgradeBlockReason(short,'management'),'택시 전용 자금 부족')
 })
