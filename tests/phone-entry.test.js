@@ -109,6 +109,7 @@ test('management sub-tabs keep the original top-level shell and save flow', asyn
     assert.ok(component.includes(name),name)
   }
   assert.match(component, /management-tabs/)
+  assert.doesNotMatch(component, /<h1 class="taxi-title">택시 경영<\/h1>/)
   assert.match(component, /연금복권 이벤트/)
   assert.match(component, /selectAction\('lotteryBuy'\)/)
   assert.match(component, /lotterySchedule/)

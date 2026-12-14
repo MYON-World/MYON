@@ -41,7 +41,6 @@ function selectAction(kind,id){emit('action',{kind,id})}
 
 <template>
   <div class="management-page">
-    <h1 class="taxi-title">택시 경영</h1>
     <section class="management-money" aria-label="경영 자금">
       <span>회사 운영 자금</span><strong>{{ money(m.funds) }}</strong>
       <small>보유 {{ m.vehicles.length.toLocaleString('ko-KR') }} / {{ fleetLimit(m).toLocaleString('ko-KR') }}대 · 차량별 자동운행</small>
