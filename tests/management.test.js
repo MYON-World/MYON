@@ -2,13 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createManagementPlayer, buyManagementVehicle, advanceManagement, acceptManagementMission,
   sellManagementVehicle, vehicleSellQuote, repairManagementVehicle, startManagementUpgrade,
-  managementUpgradeQuote, fleetLimit } from '../src/taxi-management.js'
+  managementUpgradeQuote, fleetLimit } from '../src/management.js'
 
 const zero=()=>0
 test('fresh management: initial 10 slots, supported first car, individual automatic income and debt',()=>{
   let p=createManagementPlayer(1000,zero)
   assert.equal(fleetLimit(p.management),10)
   assert.equal(p.management.funds,0)
+  assert.equal(p.contentId,'management')
+  assert.deepEqual(Object.keys(p).sort(),['contentId','management'])
   p=buyManagementVehicle(p,'new',1000,zero)
   assert.equal(p.management.vehicles.length,1)
   assert.equal(p.management.vehicles[0].subsidyWon,25_000_000)

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createManagementPlayer, advanceManagement } from '../src/taxi-management.js'
+import { createManagementPlayer, advanceManagement } from '../src/management.js'
 import { LOTTERY_RANKS, LOTTERY_TICKET_PRICE_WON, lotterySchedule,
   lotteryRankForSeed, pensionPaymentAt, canBuyLotteryTicket,
   buyLotteryTicket, advanceLottery } from '../src/lottery.js'

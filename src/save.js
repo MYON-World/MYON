@@ -1,6 +1,6 @@
 // Permanent per-browser save. Read historical v1 records, migrate only in
 // memory and never reset/replace a save that does not validate.
-import { TAXI_GROWTH_DEFAULTS } from './player.js'
+import { createManagementPlayer } from './management.js'
 import { LOTTERY_RANKS, createLotteryState } from './lottery.js'
 export const SAVE_DB_NAME='myon-world-player'
 export const SAVE_STORE='saves'
@@ -17,45 +17,23 @@ const validLegacy=v=>
   (v.pendingLevelChoices===undefined||
     (Number.isSafeInteger(v.pendingLevelChoices)&&v.pendingLevelChoices>=0))
 
-function normalizeMode(value) {
-  const { level: _level, experience: _exp, pendingLevelChoices: _pending,
-    savedContents: _contents, ...rest } = value
-  if(rest.contentId === 'taxi-management') return {
-    ...rest, management: { ...rest.management,
-      lottery: rest.management?.lottery ?? createLotteryState() }
-  }
-  if(rest.contentId !== 'taxi') return rest
-  return {
-    ...TAXI_GROWTH_DEFAULTS,
-    ...rest,
-    ridesCompleted: Number.isSafeInteger(rest.ridesCompleted)
-      ? rest.ridesCompleted
-      : Math.max(0, (Number.isSafeInteger(value.experience) ? value.experience : 1)-1),
-    upgradeInProgress: rest.upgradeInProgress ? {...rest.upgradeInProgress}:null
-  }
-}
-
-// Reuse existing IndexedDB location and key: no destructive schema change.
+// Only management data is stored after migration. Historical driver records are
+// validated on load, then excluded from the new snapshot.
 export function snapshotPlayerForSave(player) {
-  const savedContents=player.savedContents??{}
-  const prepared=normalizeMode(player)
-  const snapshots={}
-  for(const [id,state] of Object.entries(savedContents)) snapshots[id]=normalizeMode(state)
-  const legacyTaxi=player.contentId==='taxi' && player.experience>=1000
-  const inactiveTaxi=savedContents.taxi
-  const unlocked = player.taxiManagementUnlocked===true ||
-    player.contentId==='taxi-management' ||
-    legacyTaxi ||
-    (inactiveTaxi?.taxiManagementUnlocked===true) ||
-    (inactiveTaxi?.experience>=1000) ||
-    savedContents['taxi-management']!==undefined
-  return JSON.parse(JSON.stringify({...prepared,taxiManagementUnlocked:unlocked,
-    savedContents:snapshots}))
+  if(!player || player.contentId!=='management' || !player.management)
+    throw new Error('Only a management player can be saved')
+  return JSON.parse(JSON.stringify({
+    contentId:'management',
+    management:{
+      ...player.management,
+      lottery:player.management.lottery??createLotteryState()
+    }
+  }))
 }
 
 function validMode(player) {
   if(!player || typeof player!=='object' || Array.isArray(player) || !validLegacy(player)) return false
-  if(!['taxi','taxi-management'].includes(player.contentId)) return false
+  if(!['taxi','taxi-management','management'].includes(player.contentId)) return false
   if(player.taxiManagementUnlocked!==undefined && typeof player.taxiManagementUnlocked!=='boolean') return false
   if(player.contentId==='taxi') {
     if(player.ridesCompleted!==undefined && (!Number.isSafeInteger(player.ridesCompleted)||player.ridesCompleted<0)) return false
@@ -133,8 +111,9 @@ function validMode(player) {
   return true
 }
 
-export function validSavedPlayer(player) {
-  if(!validMode(player))return false
+// Old v1 driver and taxi-management state must be valid before any conversion.
+function validLegacySavedPlayer(player) {
+  if(!validMode(player) || !['taxi','taxi-management'].includes(player.contentId))return false
   const store=player.savedContents??{}
   if(!store || typeof store!=='object' || Array.isArray(store))return false
   for(const [key,state] of Object.entries(store)){
@@ -142,10 +121,23 @@ export function validSavedPlayer(player) {
       !validMode(state)||state.contentId!==key||
       state.savedContents!==undefined) return false
   }
-  // A running management company implies the unlock even for legacy files
-  // where that field was absent.
-  if(player.contentId==='taxi-management' && player.taxiManagementUnlocked===false) return false
+  if(player.contentId==='taxi-management' && player.taxiManagementUnlocked===false)return false
   return true
+}
+
+export function validSavedPlayer(player) {
+  return !!player && player.contentId==='management' &&
+    Object.keys(player).length===2 &&
+    Object.prototype.hasOwnProperty.call(player,'management') &&
+    validMode(player)
+}
+
+function migrateHistoricalSave(player,nowMs=Date.now()) {
+  const company=player.contentId==='taxi-management'
+    ? player : player.savedContents?.['taxi-management']
+  return snapshotPlayerForSave(company
+    ? {contentId:'management',management:company.management}
+    : createManagementPlayer(nowMs))
 }
 
 function openSaveDatabase(idb) {
@@ -175,10 +167,11 @@ export async function loadPlayerSave(idb=globalThis.indexedDB) {
       tx.onabort=()=>reject(new Error('Save read aborted'))
     })
     if(record===undefined)return null
-    if(record?.version!==SAVE_VERSION||!validSavedPlayer(record.player)) {
-      throw new Error('Saved game format is invalid; original data was not overwritten')
-    }
-    return snapshotPlayerForSave(record.player)
+    if(record?.version!==SAVE_VERSION)
+      throw new Error('Saved game version is invalid; original data was not overwritten')
+    if(validSavedPlayer(record.player))return snapshotPlayerForSave(record.player)
+    if(validLegacySavedPlayer(record.player))return migrateHistoricalSave(record.player)
+    throw new Error('Saved game format is invalid; original data was not overwritten')
   }finally{db.close()}
 }
 

@@ -67,7 +67,7 @@ export function pensionPaymentAt(drawAtMs, installmentIndex) {
 }
 
 export function canBuyLotteryTicket(player, nowMs = Date.now()) {
-  if (player?.contentId !== 'taxi-management') return false
+  if (player?.contentId !== 'management') return false
   const m = player.management
   const schedule = lotterySchedule(nowMs)
   return schedule.canBuyNow &&
@@ -92,7 +92,7 @@ export function buyLotteryTicket(player, nowMs = Date.now(), random = Math.rando
 }
 
 export function advanceLottery(player, nowMs = Date.now()) {
-  if (player?.contentId !== 'taxi-management') return player
+  if (player?.contentId !== 'management') return player
   const m = player.management
   const tickets = m.lottery?.tickets ?? []
   if (tickets.length === 0) return player

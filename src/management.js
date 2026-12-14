@@ -1,4 +1,34 @@
-import { randomRideMinutes, rideDistanceKm, taxiFareWon } from './player.js'
+// Taxi is the first business operated within the broader MYON management game.
+const MIN_RIDE_MINUTES=4
+const MAX_RIDE_MINUTES=12
+const CITY_SPEED_KMH=50
+const RAMP_SECONDS=15
+const BASE_FARE_WON=4800
+const BASE_DISTANCE_METERS=1600
+const EXTRA_DISTANCE_METERS=131
+const EXTRA_FARE_WON=100
+const randomRideMinutes=(random=Math.random)=>{
+  const n=Number(random())
+  const u=Number.isFinite(n)?Math.max(0,Math.min(n,.999999999)):0
+  return MIN_RIDE_MINUTES+Math.floor(u*(MAX_RIDE_MINUTES-MIN_RIDE_MINUTES+1))
+}
+export function rideDistanceKm(totalSeconds, elapsedSeconds, rampSeconds = RAMP_SECONDS) {
+  if (!(totalSeconds > 0)) return 0
+  const r = Math.min(Math.max(0, rampSeconds), totalSeconds / 2)
+  const t = Math.min(Math.max(0, elapsedSeconds), totalSeconds)
+  const v = CITY_SPEED_KMH / 3600
+  if (r === 0) return v * t
+  if (t < r) return v * t * t / (2 * r)
+  if (t <= totalSeconds - r) return v * (t - r / 2)
+  return v * (totalSeconds - r) - v * (totalSeconds - t) ** 2 / (2 * r)
+}
+
+function taxiFareWon(distanceKm,surchargeUnlocked=false){
+  if(!surchargeUnlocked)return BASE_FARE_WON
+  const extraMeters=Math.max(0,distanceKm*1000-BASE_DISTANCE_METERS)
+  const units=Math.floor((extraMeters+1e-7)/EXTRA_DISTANCE_METERS)
+  return BASE_FARE_WON+units*EXTRA_FARE_WON
+}
 import { createLotteryState, advanceLottery } from './lottery.js'
 
 // Trial balance values are deliberately kept in one module for later tuning.
@@ -53,7 +83,7 @@ function usedOffer(random=Math.random) {
 
 export function createManagementPlayer(nowMs=Date.now(),random=Math.random) {
   return {
-    contentId:'taxi-management', taxiManagementUnlocked:true, savedContents:{},
+    contentId:'management',
     management:{
       funds:0, earnedTotal:0, vehicles:[], nextVehicleId:1, nextPurchaseAtMs:0,
       upgrades:{}, upgradeInProgress:null,
@@ -74,7 +104,7 @@ function nextVehicle(m,price,subsidy,own,condition,nowMs,random) {
 }
 
 export function buyManagementVehicle(player,kind,nowMs=Date.now(),random=Math.random) {
-  if(player.contentId!=='taxi-management') return player
+  if(player.contentId!=='management') return player
   const m=player.management
   if(m.vehicles.length>=fleetLimit(m) || nowMs<m.nextPurchaseAtMs) return player
   const isUsed=kind==='used'
@@ -102,7 +132,7 @@ export function vehicleSellQuote(vehicle,m,nowMs=Date.now()) {
 }
 
 export function sellManagementVehicle(player,id,nowMs=Date.now()) {
-  if(player.contentId!=='taxi-management') return player
+  if(player.contentId!=='management') return player
   const m=player.management
   const target=m.vehicles.find(v=>v.id===id)
   if(!target) return player
@@ -113,7 +143,7 @@ export function sellManagementVehicle(player,id,nowMs=Date.now()) {
 }
 
 export function repairManagementVehicle(player,id) {
-  if(player.contentId!=='taxi-management') return player
+  if(player.contentId!=='management') return player
   const m=player.management
   if(!levelOf(m,'repairUnlock')) return player
   const v=m.vehicles.find(v=>v.id===id)
@@ -127,7 +157,7 @@ export function repairManagementVehicle(player,id) {
 }
 
 export function acceptManagementMission(player,nowMs=Date.now()) {
-  if(player.contentId!=='taxi-management') return player
+  if(player.contentId!=='management') return player
   const m=player.management
   if(!m.missionOffer) return player
   const mission={id:m.nextMissionId,grossWon:m.missionOffer.grossWon,
@@ -138,7 +168,7 @@ export function acceptManagementMission(player,nowMs=Date.now()) {
 }
 
 export function startManagementUpgrade(player,id,nowMs=Date.now()) {
-  if(player.contentId!=='taxi-management') return player
+  if(player.contentId!=='management') return player
   const m=player.management
   if(m.upgradeInProgress) return player
   const q=managementUpgradeQuote(m,id)
@@ -150,7 +180,7 @@ export function startManagementUpgrade(player,id,nowMs=Date.now()) {
 }
 
 export function advanceManagement(player,nowMs=Date.now(),random=Math.random) {
-  if(player.contentId!=='taxi-management') return player
+  if(player.contentId!=='management') return player
   const current=player.management
   const m={...current,vehicles:current.vehicles.map(v=>({...v})),
     missions:current.missions.map(job=>({...job})),upgrades:{...current.upgrades}}

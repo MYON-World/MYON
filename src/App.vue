@@ -3,12 +3,10 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { sampleClock, formatClock } from './game-clock.js'
 import { checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts, cleanUpdateUrl, nextUpdateUrl, entryDecision } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
-import TaxiManagement from './components/TaxiManagement.vue'
+import Management from './components/Management.vue'
 import { loadPlayerSave, persistPlayerSave, snapshotPlayerForSave } from './save.js'
-import { createPlayer, nextDrive, startTaxiUpgrade, startTaxiRide, advanceTaxi, rideProgress, availableTaxiUpgrades, isUpgradeUnlocked, canStartTaxiUpgrade, upgradeBlockReason, upgradeRemainingSeconds, buyTaxiGrowth, taxiGrowthPrice } from './player.js'
-import { selectableContents, switchToContent } from './content-selection.js'
 import { createManagementPlayer, advanceManagement, buyManagementVehicle, sellManagementVehicle,
-  repairManagementVehicle, acceptManagementMission, startManagementUpgrade } from './taxi-management.js'
+  repairManagementVehicle, acceptManagementMission, startManagementUpgrade } from './management.js'
 import { buyLotteryTicket } from './lottery.js'
 
 const appOpened = ref(false)
@@ -19,22 +17,7 @@ const saveFailed = ref(false)
 const status = ref('업데이트 확인 중…')
 const clock = ref(sampleClock())
 const clockLabel = computed(() => formatClock(clock.value.nowMs))
-const player = ref(createPlayer())
-const activeContent = computed(() => selectableContents(player.value).find(c => c.id===player.value.contentId))
-const taxiUpgrades = computed(() => availableTaxiUpgrades(player.value).filter(upgrade => !isUpgradeUnlocked(player.value, upgrade.id)))
-// Register a new content starter only with its complete implementation.
-const contentStarters = {
-  taxi: () => createPlayer(),
-  'taxi-management': () => createManagementPlayer(Date.now())
-}
-const progress = computed(() => rideProgress(player.value, clock.value.nowMs))
-const isDriving = computed(() => player.value.timeUnlocked && player.value.startedAtMs !== null && !player.value.arrived)
-const upgradeClock = computed(() => upgradeRemainingSeconds(player.value, clock.value.nowMs))
-const krw = value => Number(value).toLocaleString('ko-KR') + '원'
-function rideTimeLabel(seconds) {
-  const whole = Math.max(0, Math.ceil(seconds))
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2,'0')}`
-}
+const player = ref(createManagementPlayer())
 
 let clockTimer
 let canSave = false
@@ -56,9 +39,7 @@ watch(player, state => queueSave(state), { flush: 'sync' })
 
 function refreshClock() {
   clock.value = sampleClock(clock.value)
-  player.value = player.value.contentId === 'taxi-management'
-    ? advanceManagement(player.value, clock.value.nowMs)
-    : advanceTaxi(player.value, clock.value.nowMs)
+  player.value = advanceManagement(player.value, clock.value.nowMs)
 }
 
 async function openRion() {
@@ -101,26 +82,6 @@ async function openRion() {
   }
 }
 
-function drive() {
-  if (isDriving.value || player.value.autoUnlocked) return
-  player.value = player.value.arrived ? nextDrive(player.value) : startTaxiRide(player.value, Date.now())
-}
-
-function beginUpgrade(id) {
-  player.value = startTaxiUpgrade(player.value, id, Date.now())
-}
-
-function buyGrowth(kind) {
-  player.value = buyTaxiGrowth(player.value, kind)
-}
-
-function enterManagement() {
-  if (player.value.contentId !== 'taxi' || !player.value.taxiManagementUnlocked) return
-  const restored = switchToContent(player.value, 'taxi-management', contentStarters)
-  if (restored === player.value) return
-  player.value = advanceManagement(restored, Date.now())
-}
-
 function handleManagementAction({kind,id}) {
   const now=Date.now()
   const latest=advanceManagement(player.value,now)
@@ -145,12 +106,10 @@ async function initialize() {
   try {
     status.value = '저장 데이터 불러오는 중…'
     const saved = await loadPlayerSave()
-    if (saved) {
-      player.value = saved
-    } else {
-      // A first visit must have a durable initial game before opening.
-      await persistPlayerSave(snapshotPlayerForSave(player.value))
-    }
+    if (saved) player.value = saved
+    // Persist the migrated management-only state before opening the game.
+    // On write failure the original IndexedDB record remains intact.
+    await persistPlayerSave(snapshotPlayerForSave(player.value))
     canSave = true
     refreshClock() // Catch up elapsed rides and unlock timers after reopening.
     clockTimer = setInterval(refreshClock, 1000)
@@ -188,72 +147,7 @@ onUnmounted(() => {
         </time>
       </header>
       <section class="rion-content" aria-label="콘텐츠 영역">
-        <div v-if="player.contentId === 'taxi'" class="taxi-page">
-          <h1 class="taxi-title">{{ activeContent?.title }}</h1>
-          <p v-if="player.fundsUnlocked" class="taxi-wallet">택시 전용 자금 <strong>{{ krw(player.taxiFunds) }}</strong></p>
-          <p v-if="saveFailed" class="taxi-upgrade-hint" role="alert">자동저장 실패</p>
-          <section class="taxi-card" aria-label="택시 운행">
-            <span class="taxi-label">{{ player.timeUnlocked ? '운행 시간' : '운행 거리' }}</span>
-            <strong class="taxi-distance">
-              {{ player.timeUnlocked ? player.durationMinutes : player.distanceKm }}
-              <small>{{ player.timeUnlocked ? '분' : 'km' }}</small>
-            </strong>
-            <template v-if="player.timeUnlocked">
-              <p v-if="isDriving" class="taxi-time-detail" role="status">남은 시간 {{ rideTimeLabel(progress.remainingSeconds) }}</p>
-              <p class="taxi-time-detail">이동 {{ progress.distanceKm.toFixed(2) }} / {{ progress.totalKm.toFixed(2) }} km</p>
-            </template>
-            <p v-if="player.arrived" class="taxi-arrival" role="status">
-              도착 완료
-              <span v-if="player.fundsUnlocked"> · 순수입 {{ krw(player.lastNetWon) }}</span>
-            </p>
-          </section>
-          <button class="story-action taxi-button" type="button" :disabled="isDriving || player.autoUnlocked" @click="drive">
-            {{ player.autoUnlocked ? '자동운행 중' : player.arrived ? '다음 운행' : isDriving ? '운행 중' : '운행 시작' }}
-          </button>
-          <div v-if="taxiUpgrades.length" class="taxi-upgrades" aria-label="택시 업그레이드">
-            <div v-for="upgrade in taxiUpgrades" :key="upgrade.id" class="taxi-upgrade-item">
-              <p v-if="player.upgradeInProgress?.id === upgrade.id" class="taxi-upgrade-status" role="status">
-                {{ upgrade.label }} · 해금 중 {{ rideTimeLabel(upgradeClock) }}
-              </p>
-              <template v-else>
-                <button class="story-action taxi-upgrade" type="button"
-                  :disabled="!canStartTaxiUpgrade(player, upgrade.id)"
-                  @click="beginUpgrade(upgrade.id)">
-                  {{ upgrade.label }} 해금 · {{ upgrade.costWon ? krw(upgrade.costWon) : '무료' }} ·
-                  {{ upgrade.durationSeconds ? upgrade.durationSeconds / 60 + '분' : '즉시' }}
-                </button>
-                <p v-if="upgradeBlockReason(player, upgrade.id)" class="taxi-upgrade-hint">
-                  {{ upgradeBlockReason(player, upgrade.id) }}
-                </p>
-              </template>
-            </div>
-          </div>
-          <button v-if="player.taxiManagementUnlocked" class="story-action taxi-button"
-            type="button" @click="enterManagement">택시 경영 진출</button>
-          <section v-if="player.fundsUnlocked" class="taxi-growth" aria-label="택시 차량 성장">
-            <h2 class="taxi-growth-title">차량 성장 · {{ player.vehicleTier }}단계</h2>
-            <p class="taxi-growth-note">정비비 · 운임의 10% 자동 차감</p>
-            <button class="story-action taxi-growth-button" type="button"
-              :disabled="player.taxiFunds < taxiGrowthPrice(player, 'comfort')"
-              @click="buyGrowth('comfort')">
-              편의시설 Lv.{{ player.comfortLevel }} · {{ krw(taxiGrowthPrice(player, 'comfort')) }}
-              · 보너스 +200원/회
-            </button>
-            <button class="story-action taxi-growth-button" type="button"
-              :disabled="player.taxiFunds < taxiGrowthPrice(player, 'service')"
-              @click="buyGrowth('service')">
-              서비스 Lv.{{ player.serviceLevel }} · {{ krw(taxiGrowthPrice(player, 'service')) }}
-              · 보너스 +400원/회
-            </button>
-            <button v-if="player.vehicleTier === 1" class="story-action taxi-growth-button"
-              type="button" :disabled="player.taxiFunds < taxiGrowthPrice(player, 'replace')"
-              @click="buyGrowth('replace')">
-              차량 교체 · 1,000,000원 · 2단계
-            </button>
-          </section>
-        </div>
-        <TaxiManagement v-else-if="player.contentId === 'taxi-management'"
-          :player="player" :now-ms="clock.nowMs" @action="handleManagementAction"/>
+        <Management :player="player" :now-ms="clock.nowMs" @action="handleManagementAction"/>
       </section>
     </section>
   </main>

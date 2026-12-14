@@ -104,57 +104,7 @@ button:focus-visible { outline: 2px solid #adf7ed; outline-offset: 2px; }
   .rion-check .rion-symbol { animation: none; }
 }
 
-/* Taxi content in the original one-page design. */
-.taxi-page { display: grid; gap: 14px; max-width: 600px; padding: 18px 20px; margin: 0 auto; }
-.taxi-title { font-size: 18px; font-weight: 650; margin: 0; }
-.taxi-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  min-height: 180px;
-  padding: 20px;
-  border: 1px solid #ffffff20;
-  border-radius: 8px;
-}
-.taxi-label { font-size: 13px; color: #b7c9d6; }
-.taxi-distance { font-size: 36px; font-variant-numeric: tabular-nums; }
-.taxi-distance small { font-size: 17px; color: #b7c9d6; }
-.taxi-arrival { color: #83d9d0; font-size: 13px; margin: 0; }
-.taxi-button { width: 100%; }
-
-/* Taxi time-upgrade test interface; original shell remains unchanged. */
-.taxi-time-detail { margin: 0; color: #b7c9d6; font-size: 13px; font-variant-numeric: tabular-nums; text-align: center; }
-.taxi-upgrade { width: 100%; }
-.taxi-button:disabled { cursor: default; opacity: .65; }
-
-/* Upgrade availability appears only after the configured completed ride count. */
-.taxi-upgrades { display: grid; gap: 9px; }
-.taxi-upgrade:disabled { opacity: .6; cursor: default; }
-.taxi-upgrade-status { margin: 0; font-size: 13px; color: #83d9d0; padding: 9px 0; }
-
-/* Taxi-only balance and unlock countdowns; keep the existing one-page shell. */
-.taxi-wallet { margin: 0; padding: 10px 12px; border: 1px solid #ffffff20; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: #b7c9d6; }
-.taxi-wallet strong { font-size: 16px; color: #f3f6ff; font-variant-numeric: tabular-nums; }
-.taxi-upgrade-item { display: grid; gap: 4px; }
-.taxi-upgrade-hint { font-size: 12px; color: #b7c9d6; margin: 0 0 2px; }
-
-/* Compact taxi growth controls inside the existing mobile one-page layout. */
-.taxi-growth { display: grid; gap: 9px; padding-top: 12px; border-top: 1px solid #ffffff20; }
-.taxi-growth-title { margin: 0; font-size: 15px; font-weight: 650; }
-.taxi-growth-note { margin: 0; color: #b7c9d6; font-size: 12px; }
-.taxi-growth-button { width: 100%; }
-.taxi-growth-button:disabled { opacity: .6; cursor: default; }
-
-/* Level-up choice appears only at actual level-up; existing content stays below. */
-.level-choice { display: grid; gap: 9px; max-width: 600px; margin: 0 auto; padding: 14px 20px;
-  border-bottom: 1px solid #ffffff20; }
-.level-choice-title { margin: 0; font-size: 15px; font-weight: 650; color: #83d9d0; }
-.level-choice-note { margin: 0; color: #b7c9d6; font-size: 12px; }
-.level-choice-button { width: 100%; }
-
-/* Independent Lv.2 management content: same shell, three mobile-friendly tabs. */
+/* MYON management one-page shell and mobile-friendly tabs. *//* Independent Lv.2 management content: same shell, three mobile-friendly tabs. */
 .management-page { display:grid;gap:14px;max-width:600px;margin:0 auto;padding:18px 20px 34px; }
 .management-money { display:grid;gap:6px;padding:15px;border:1px solid #ffffff22;border-radius:8px; }
 .management-money span,.management-money small { color:#b7c9d6;font-size:12px; }

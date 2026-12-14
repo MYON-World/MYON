@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { VEHICLE_PRICE_WON, MANAGEMENT_UPGRADES, managementUpgradeQuote,
-  fleetLimit, outsourceRate, purchaseCooldownMs, vehicleSellQuote, missionIntervalMs } from '../taxi-management.js'
+  fleetLimit, outsourceRate, purchaseCooldownMs, vehicleSellQuote, missionIntervalMs } from '../management.js'
 import { LOTTERY_RANKS, LOTTERY_TICKET_PRICE_WON, lotterySchedule,
   canBuyLotteryTicket, pensionPaymentAt } from '../lottery.js'
 
@@ -46,7 +46,7 @@ function selectAction(kind,id){emit('action',{kind,id})}
       <small>보유 {{ m.vehicles.length.toLocaleString('ko-KR') }} / {{ fleetLimit(m).toLocaleString('ko-KR') }}대 · 차량별 자동운행</small>
     </section>
 
-    <div class="management-tabs" role="tablist" aria-label="택시 경영 메뉴">
+    <div class="management-tabs" role="tablist" aria-label="경영 메뉴">
       <button v-for="item in [{id:'vehicle',name:'차량'},{id:'mission',name:'임무'},{id:'upgrade',name:'업글'}]"
         :key="item.id" type="button" role="tab"
         :aria-selected="tab===item.id" :class="['management-tab',{'is-active':tab===item.id}]"

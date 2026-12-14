@@ -1,9 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createPlayer, advanceTaxi, buyTaxiGrowth } from '../src/player.js'
 import { reactive } from 'vue'
-import { switchToContent } from '../src/content-selection.js'
-import { createManagementPlayer, buyManagementVehicle, advanceManagement } from '../src/taxi-management.js'
+import { createManagementPlayer, buyManagementVehicle, advanceManagement } from '../src/management.js'
 import { buyLotteryTicket, advanceLottery } from '../src/lottery.js'
 import { SAVE_DB_NAME, SAVE_KEY, validSavedPlayer, loadPlayerSave, persistPlayerSave, snapshotPlayerForSave } from '../src/save.js'
 
@@ -54,236 +52,183 @@ function fakeIndexedDB() {
   }
 }
 
-test('new browser starts empty; player, progress and pending upgrade survive reload', async () => {
-  const idb = fakeIndexedDB()
-  assert.equal(await loadPlayerSave(idb), null)
-  const state = { ...createPlayer(() => 0), ridesCompleted: 2024,taxiManagementUnlocked:true,
-    timeUnlocked: true, fundsUnlocked: true, taxiFunds: 28000,
-    durationMinutes: 4, distanceKm: null, startedAtMs: 1000,
-    upgradeInProgress: { id: 'surcharge', startedAtMs: 2000 } }
-  await persistPlayerSave(state, idb)
-  const restored = await loadPlayerSave(idb)
-  assert.deepEqual(restored, state)
-  assert.equal(idb.inspect().version, 1)
-  assert.notStrictEqual(restored, state)
-})
 
-test('saved running auto ride catches up after reopening', async () => {
-  const idb = fakeIndexedDB()
-  const state = { ...createPlayer(() => 0), ridesCompleted: 24,
-    timeUnlocked: true, fundsUnlocked: true, surchargeUnlocked: true,
-    autoUnlocked: true, taxiFunds: 40000, distanceKm: null,
-    durationMinutes: 4, startedAtMs: 1000 }
-  await persistPlayerSave(state, idb)
-  const restored = await loadPlayerSave(idb)
-  const advanced = advanceTaxi(restored, 241000, () => 0)
-  assert.equal(advanced.ridesCompleted, 25)
-  assert.equal(advanced.taxiFunds, 45310)
-  assert.equal(advanced.startedAtMs, 241000)
-  assert.equal(advanced.arrived, false)
-})
-
-test('invalid or unsupported saves never silently replace player data', async () => {
-  const idb = fakeIndexedDB()
-  assert.equal(validSavedPlayer(createPlayer(() => 0)), true)
-  assert.equal(validSavedPlayer({ ...createPlayer(() => 0), taxiFunds: -3 }), false)
-  assert.equal(validSavedPlayer({ ...createPlayer(() => 0), ridesCompleted: NaN }), false)
-  await assert.rejects(persistPlayerSave({ taxiFunds: 0 }, idb))
-  assert.equal(await loadPlayerSave(idb), null)
-  await assert.rejects(loadPlayerSave({}))
-})
-
-test('first-visit Vue reactive player is cloned safely before IndexedDB write', async () => {
-  const idb = fakeIndexedDB()
-  const state = reactive(createPlayer(() => 0))
-  // This was the actual first-visit crash: IndexedDB cannot store Proxy values.
-  assert.throws(() => structuredClone(state), { name: 'DataCloneError' })
-  const snapshot = snapshotPlayerForSave(state)
-  assert.deepEqual(snapshot, createPlayer(() => 0))
-  assert.doesNotThrow(() => structuredClone(snapshot))
-  await persistPlayerSave(state, idb)
-  assert.deepEqual(await loadPlayerSave(idb), createPlayer(() => 0))
-})
-
-test('nested Vue proxy for pending upgrade also persists and loads safely', async () => {
-  const idb = fakeIndexedDB()
-  const state = reactive({
-    ...createPlayer(() => 0),
-    ridesCompleted: 20, timeUnlocked: true, fundsUnlocked: true,
-    taxiFunds: 12500, durationMinutes: 7, distanceKm: null,
-    upgradeInProgress: { id: 'surcharge', startedAtMs: 987654321 }
-  })
-  const snapshot = snapshotPlayerForSave(state)
-  assert.doesNotThrow(() => structuredClone(snapshot))
-  assert.notStrictEqual(snapshot.upgradeInProgress, state.upgradeInProgress)
-  await persistPlayerSave(state, idb)
-  assert.deepEqual(await loadPlayerSave(idb), snapshot)
-  state.taxiFunds = 22222
-  state.upgradeInProgress.startedAtMs = 1234
-  assert.equal((await loadPlayerSave(idb)).taxiFunds, 12500)
-  assert.equal((await loadPlayerSave(idb)).upgradeInProgress.startedAtMs, 987654321)
-})
-
-test('legacy v1 player data migrates to completed rides without losing funds', async () => {
-  const idb=fakeIndexedDB()
-  const previous={...createPlayer(()=>0),ridesCompleted:92,taxiFunds:87000,
-    fundsUnlocked:true,surchargeUnlocked:true}
-  await persistPlayerSave(previous,idb)
-  // Mutate the stored record to match an actual pre-migration v1 browser.
-  idb.inspect().player.level=1
-  idb.inspect().player.experience=93
-  idb.inspect().player.pendingLevelChoices=0
-  delete idb.inspect().player.ridesCompleted
-  delete idb.inspect().player.savedContents
-  for(const field of ['comfortLevel','serviceLevel','vehicleTier','lastMaintenanceWon','lastBonusWon','lastNetWon']) {
-    delete idb.inspect().player[field] // Simulates an actual save from the earlier release.
+const zero=()=>0
+function legacyTaxi(overrides={}){
+  return {
+    contentId:'taxi', ridesCompleted:25, taxiManagementUnlocked:true, savedContents:{},
+    distanceKm:null, durationMinutes:4, timeUnlocked:true, fundsUnlocked:true,
+    surchargeUnlocked:true, autoUnlocked:true,
+    taxiFunds:55000, lastFareWon:6000, upgradeInProgress:null,
+    startedAtMs:1000, arrived:false, ...overrides
   }
-  const loaded=await loadPlayerSave(idb)
-  assert.equal(loaded.ridesCompleted,92)
-  assert.equal('experience' in loaded,false)
-  assert.equal('level' in loaded,false)
-  assert.equal(loaded.taxiFunds,87000)
-  assert.equal(loaded.comfortLevel,0)
-  assert.equal(loaded.vehicleTier,1)
-  const improved=buyTaxiGrowth({...loaded,taxiFunds:150000},'comfort')
-  await persistPlayerSave(improved,idb)
-  const restored=await loadPlayerSave(idb)
-  assert.equal(restored.comfortLevel,1)
-  assert.equal(restored.taxiFunds,100000)
-})
+}
+function asLegacyManager(player,overrides={}){
+  return {...player, contentId:'taxi-management',
+    taxiManagementUnlocked:true,savedContents:{},...overrides}
+}
+const storeOriginal=(idb,player)=>{idb.inspect().player=structuredClone(player)}
 
-
-test('management vehicles, mission timers and unlock qualification persist as plain objects', async () => {
+test('new visitors start in management with 0 funds and zero vehicles',async()=>{
   const idb=fakeIndexedDB()
-  let p=createManagementPlayer(1000,()=>0)
-  p=buyManagementVehicle(p,'new',1000,()=>0)
-  p=advanceManagement(p,241000,()=>0)
-  assert.equal(p.management.vehicles.length,1)
-  const proxy=reactive(p)
-  assert.doesNotThrow(()=>structuredClone(snapshotPlayerForSave(proxy)))
-  await persistPlayerSave(proxy,idb)
-  const loaded=await loadPlayerSave(idb)
-  assert.deepEqual(loaded,p)
-  assert.equal(loaded.taxiManagementUnlocked,true)
-  assert.equal(loaded.management.vehicles[0].tripsCompleted,1)
-})
-
-test('historical 1,000 EXP unlock survives removal of the level system', async () => {
-  const idb=fakeIndexedDB()
-  const p=createPlayer(()=>0)
+  assert.equal(await loadPlayerSave(idb),null)
+  const p=createManagementPlayer(1000,zero)
+  assert.equal(p.contentId,'management')
+  assert.equal(p.management.funds,0)
+  assert.equal(p.management.vehicles.length,0)
+  assert.equal(validSavedPlayer(p),true)
+  assert.deepEqual(Object.keys(p).sort(),['contentId','management'])
   await persistPlayerSave(p,idb)
-  idb.inspect().player.experience=1000
-  idb.inspect().player.level=2
-  idb.inspect().player.pendingLevelChoices=1
-  delete idb.inspect().player.ridesCompleted
-  delete idb.inspect().player.taxiManagementUnlocked
-  delete idb.inspect().player.savedContents
-  const loaded=await loadPlayerSave(idb)
-  assert.equal(loaded.taxiManagementUnlocked,true)
-  assert.equal(loaded.ridesCompleted,999)
-  assert.equal('experience' in loaded,false)
+  assert.deepEqual(await loadPlayerSave(idb),p)
+  assert.equal(idb.inspect().version,1)
 })
 
-test('automatic outsourced missions repay offline time at historical offer intervals', async () => {
+test('Vue reactive company states snapshot as plain IndexedDB objects',async()=>{
   const idb=fakeIndexedDB()
-  let p=createManagementPlayer(0,()=>0)
+  const p=reactive(createManagementPlayer(1000,zero))
+  assert.throws(()=>structuredClone(p),{name:'DataCloneError'})
+  const plain=snapshotPlayerForSave(p)
+  assert.doesNotThrow(()=>structuredClone(plain))
+  await persistPlayerSave(p,idb)
+  assert.deepEqual(await loadPlayerSave(idb),plain)
+  p.management.funds=420
+  assert.equal((await loadPlayerSave(idb)).management.funds,0)
+})
+
+test('historical taxi-only save migrates to a new management company, not old taxi funds',async()=>{
+  const idb=fakeIndexedDB()
+  await persistPlayerSave(createManagementPlayer(1000,zero),idb)
+  const taxi=legacyTaxi({taxiFunds:321654})
+  storeOriginal(idb,taxi)
+  const migrated=await loadPlayerSave(idb)
+  assert.equal(migrated.contentId,'management')
+  assert.equal(migrated.management.funds,0)
+  assert.equal(migrated.management.vehicles.length,0)
+  assert.equal('savedContents' in migrated,false)
+  assert.equal('taxiFunds' in migrated,false)
+  assert.equal('taxiManagementUnlocked' in migrated,false)
+  await persistPlayerSave(migrated,idb)
+  assert.deepEqual(idb.inspect().player,migrated)
+  assert.deepEqual(await loadPlayerSave(idb),migrated)
+})
+
+test('historical driver save with an inactive company restores the company exactly',async()=>{
+  const idb=fakeIndexedDB()
+  const company=buyManagementVehicle(createManagementPlayer(1000,zero),'new',1000,zero)
+  const oldCompany=asLegacyManager(company)
+  const taxi=legacyTaxi({taxiFunds:999999,savedContents:{
+    'taxi-management':({...oldCompany,savedContents:undefined})
+  }})
+  delete taxi.savedContents['taxi-management'].savedContents
+  await persistPlayerSave(createManagementPlayer(1000,zero),idb)
+  storeOriginal(idb,taxi)
+  const migrated=await loadPlayerSave(idb)
+  assert.deepEqual(migrated.management,company.management)
+  assert.equal(migrated.management.vehicles.length,1)
+  assert.equal(migrated.management.vehicles[0].startedAtMs,1000)
+  assert.equal('taxiFunds' in migrated,false)
+  await persistPlayerSave(migrated,idb)
+  assert.deepEqual(await loadPlayerSave(idb),migrated)
+})
+
+test('previous active management fleet and all timers retain their values and legacy EXP is omitted',async()=>{
+  const idb=fakeIndexedDB()
+  let p=buyManagementVehicle(createManagementPlayer(1000,zero),'new',1000,zero)
+  p=advanceManagement(p,241000,zero)
+  p={...p,management:{...p.management,funds:350000,
+    upgrades:{outsourceRate:4}, upgradeInProgress:{id:'purchaseCooldown',doneAtMs:980000}}}
+  await persistPlayerSave(p,idb)
+  const legacy=asLegacyManager(p,{level:3,experience:1100,pendingLevelChoices:1,
+    savedContents:{taxi:(()=>{const {savedContents:removed,...rest}=legacyTaxi({taxiFunds:270000});return rest})()}})
+  storeOriginal(idb,legacy)
+  const loaded=await loadPlayerSave(idb)
+  assert.deepEqual(loaded.management,p.management)
+  assert.equal(loaded.management.vehicles[0].tripsCompleted,1)
+  assert.equal(loaded.management.upgradeInProgress.doneAtMs,980000)
+  assert.equal('level' in loaded,false)
+  assert.equal('experience' in loaded,false)
+  assert.equal('savedContents' in loaded,false)
+  await persistPlayerSave(loaded,idb)
+  assert.deepEqual(await loadPlayerSave(idb),loaded)
+})
+
+test('company fleet income and outsourced missions still catch up offline',async()=>{
+  const idb=fakeIndexedDB()
+  let p=buyManagementVehicle(createManagementPlayer(0,zero),'new',0,zero)
   p={...p,management:{...p.management,upgrades:{outsourceAuto:1},autoSinceMs:0}}
-  p=advanceManagement(p,1_800_000,()=>0)
-  assert.equal(p.management.funds,300_000)
+  p=advanceManagement(p,1800000,zero)
   assert.equal(p.management.missions.length,1)
-  assert.equal(p.management.nextMissionAtMs,2_400_000)
+  assert.equal(p.management.nextMissionAtMs,2400000)
+  assert.equal(p.management.vehicles.length,1)
   await persistPlayerSave(p,idb)
-  assert.equal((await loadPlayerSave(idb)).management.nextMissionAtMs,2_400_000)
+  assert.equal((await loadPlayerSave(idb)).management.nextMissionAtMs,2400000)
 })
 
-test('old pending level selection becomes access to management without wiping taxi balance',async()=>{
+test('old management without lottery receives empty record without changing company',async()=>{
   const idb=fakeIndexedDB()
-  let old={...createPlayer(()=>0),taxiFunds:65000,fundsUnlocked:true,
-    comfortLevel:2}
-  await persistPlayerSave(old,idb)
-  const raw=idb.inspect().player
-  raw.experience=1000;raw.level=2;raw.pendingLevelChoices=1
-  delete raw.ridesCompleted;delete raw.savedContents;delete raw.taxiManagementUnlocked
-  const restored=await loadPlayerSave(idb)
-  assert.equal(restored.taxiFunds,65000)
-  assert.equal(restored.taxiManagementUnlocked,true)
-  const starters={taxi:()=>createPlayer(()=>0),
-    'taxi-management':()=>createManagementPlayer(1000,()=>0)}
-  const mgmt=switchToContent(restored,'taxi-management',starters)
-  await persistPlayerSave(mgmt,idb)
-  const loaded=await loadPlayerSave(idb)
-  assert.equal(loaded.management.funds,0)
-  assert.equal(loaded.savedContents.taxi.taxiFunds,65000)
-  assert.equal(loaded.savedContents.taxi.comfortLevel,2)
-  const back=switchToContent(loaded,'taxi',starters)
-  assert.equal(back.taxiFunds,65000)
-  assert.equal(back.ridesCompleted,999)
-})
-test('active old management fleet, income, timer and finished research survive schema migration',async()=>{
-  const idb=fakeIndexedDB()
-  let manager=buyManagementVehicle(createManagementPlayer(1000,()=>0),'new',1000,()=>0)
-  manager=advanceManagement(manager,241000,()=>0)
-  await persistPlayerSave(manager,idb)
-  const raw=idb.inspect().player
-  raw.level=5;raw.experience=4321;raw.pendingLevelChoices=3
-  delete raw.savedContents
-  const loaded=await loadPlayerSave(idb)
-  assert.equal(loaded.management.vehicles[0].tripsCompleted,1)
-  assert.equal(loaded.management.vehicles[0].repaidWon,manager.management.vehicles[0].repaidWon)
-  assert.equal(loaded.management.funds,manager.management.funds)
-  assert.equal(loaded.management.nextPurchaseAtMs,manager.management.nextPurchaseAtMs)
-  assert.equal(loaded.taxiManagementUnlocked,true)
-  assert.equal('level' in loaded,false)
-})
-test('invalid legacy data blocks loading and is not overwritten',async()=>{
-  const idb=fakeIndexedDB()
-  await persistPlayerSave(createPlayer(()=>0),idb)
-  idb.inspect().player.experience=-1
-  await assert.rejects(loadPlayerSave(idb))
-  assert.equal(idb.inspect().player.experience,-1)
-})
-
-test('old running management save gains empty lottery without losing vehicles or timers',async()=>{
-  const idb=fakeIndexedDB()
-  let p=buyManagementVehicle(createManagementPlayer(1000,()=>0),'new',1000,()=>0)
+  const p=buyManagementVehicle(createManagementPlayer(1000,zero),'new',1000,zero)
   await persistPlayerSave(p,idb)
-  delete idb.inspect().player.management.lottery
+  const old=asLegacyManager(p)
+  delete old.management.lottery
+  storeOriginal(idb,old)
   const restored=await loadPlayerSave(idb)
   assert.deepEqual(restored.management.lottery,{tickets:[]})
-  assert.equal(restored.management.vehicles.length,1)
-  assert.equal(restored.management.vehicles[0].startedAtMs,1000)
-  await persistPlayerSave(restored,idb)
-  assert.deepEqual((await loadPlayerSave(idb)).management.lottery,{tickets:[]})
+  assert.deepEqual(restored.management.vehicles,p.management.vehicles)
 })
 
-test('pending ticket and annual pension payouts survive reload without reroll',async()=>{
+test('lottery ticket, prizes and paid pension installments survive the mode migration',async()=>{
   const idb=fakeIndexedDB()
   const start=Date.parse('2026-12-10T12:00:00Z')
   const draw=Date.parse('2026-12-17T11:00:00Z')
-  let p=createManagementPlayer(start,()=>0)
+  let p=createManagementPlayer(start,zero)
   p={...p,management:{...p.management,funds:11000}}
-  p=buyLotteryTicket(p,start,()=>0)
+  p=buyLotteryTicket(p,start,zero)
   await persistPlayerSave(p,idb)
-  let saved=await loadPlayerSave(idb)
-  assert.equal(saved.management.lottery.tickets[0].rank,null)
-  saved=advanceLottery(saved,draw)
-  assert.equal(saved.management.lottery.tickets[0].rank,1)
-  assert.equal(saved.management.funds,510000)
-  await persistPlayerSave(saved,idb)
-  const refreshed=await loadPlayerSave(idb)
-  assert.equal(refreshed.management.lottery.tickets[0].paidInstallments,1)
-  assert.equal(advanceLottery(refreshed,draw),refreshed)
-  assert.equal(refreshed.management.funds,510000)
+  storeOriginal(idb,asLegacyManager(p))
+  let restored=await loadPlayerSave(idb)
+  assert.equal(restored.management.lottery.tickets[0].rank,null)
+  restored=advanceLottery(restored,draw)
+  assert.equal(restored.management.lottery.tickets[0].rank,1)
+  assert.equal(restored.management.funds,510000)
+  await persistPlayerSave(restored,idb)
+  const reloaded=await loadPlayerSave(idb)
+  assert.equal(reloaded.management.lottery.tickets[0].paidInstallments,1)
+  assert.equal(advanceLottery(reloaded,draw),reloaded)
+  assert.equal(reloaded.management.funds,510000)
 })
 
-test('corrupt lottery record blocks loading without overwriting original record',async()=>{
+test('corrupted old management or driver saves are rejected and original records preserved',async()=>{
   const idb=fakeIndexedDB()
-  const start=Date.parse('2026-12-10T12:00:00Z')
-  let p=createManagementPlayer(start,()=>0)
+  await persistPlayerSave(createManagementPlayer(1000,zero),idb)
+  const invalidCompany=asLegacyManager(createManagementPlayer(1000,zero))
+  invalidCompany.management.funds=-1
+  storeOriginal(idb,invalidCompany)
+  await assert.rejects(loadPlayerSave(idb))
+  assert.equal(idb.inspect().player.management.funds,-1)
+  const invalidTaxi=legacyTaxi({taxiFunds:-123})
+  storeOriginal(idb,invalidTaxi)
+  await assert.rejects(loadPlayerSave(idb))
+  assert.equal(idb.inspect().player.taxiFunds,-123)
+})
+
+test('corrupted lottery or unsupported formats cannot be silently reset',async()=>{
+  const idb=fakeIndexedDB()
+  let p=createManagementPlayer(Date.parse('2026-12-10T12:00:00Z'),zero)
   p={...p,management:{...p.management,funds:1000}}
-  p=buyLotteryTicket(p,start,()=>0)
+  p=buyLotteryTicket(p,Date.parse('2026-12-10T12:00:00Z'),zero)
   await persistPlayerSave(p,idb)
   idb.inspect().player.management.lottery.tickets[0].paidWon=6000000
   await assert.rejects(loadPlayerSave(idb))
   assert.equal(idb.inspect().player.management.lottery.tickets[0].paidWon,6000000)
+  await assert.rejects(persistPlayerSave({contentId:'taxi'},idb))
+  await assert.rejects(loadPlayerSave({}))
+})
+
+test('management-only snapshot excludes legacy driver/selection metadata',()=>{
+  const source={...createManagementPlayer(1000,zero),
+    taxiFunds:12345, savedContents:{taxi:legacyTaxi()},taxiManagementUnlocked:true,level:100}
+  const snapshot=snapshotPlayerForSave(source)
+  assert.deepEqual(Object.keys(snapshot).sort(),['contentId','management'])
+  assert.equal('taxiFunds' in snapshot,false)
+  assert.equal('savedContents' in snapshot,false)
 })
