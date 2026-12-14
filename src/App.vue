@@ -146,6 +146,9 @@ onUnmounted(() => {
           <span class="standard-clock-date">{{ clockLabel.date }}</span>
         </time>
       </header>
+      <div class="rion-notice" role="note" aria-label="공지사항">
+        <strong>공지</strong><span>MYON 게임 방향을 전면 재설계할 예정입니다.</span>
+      </div>
       <section class="rion-content" aria-label="콘텐츠 영역">
         <Management :player="player" :now-ms="clock.nowMs" @action="handleManagementAction"/>
       </section>

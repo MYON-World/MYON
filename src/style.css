@@ -13,10 +13,23 @@ body { margin: 0; min-width: 0; }
   height: 100vh;
   height: 100dvh;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   overflow: hidden;
   background: #111e2b;
 }
+.rion-notice {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 20px;
+  border-bottom: 1px solid #ffffff12;
+  background: #152b38;
+  color: #d5ebe8;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.rion-notice strong { color: #83d9d0; white-space: nowrap; }
 .rion-header {
   display: flex;
   align-items: center;
