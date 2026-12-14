@@ -26,7 +26,6 @@ const contentStarters = {
   taxi: () => createPlayer(),
   'taxi-management': () => createManagementPlayer(Date.now())
 }
-const contentChoices = computed(() => selectableContents(player.value))
 const progress = computed(() => rideProgress(player.value, clock.value.nowMs))
 const isDriving = computed(() => player.value.timeUnlocked && player.value.startedAtMs !== null && !player.value.arrived)
 const upgradeClock = computed(() => upgradeRemainingSeconds(player.value, clock.value.nowMs))
@@ -114,13 +113,11 @@ function buyGrowth(kind) {
   player.value = buyTaxiGrowth(player.value, kind)
 }
 
-function selectContent(id) {
-  const restored = switchToContent(player.value, id, contentStarters)
+function enterManagement() {
+  if (player.value.contentId !== 'taxi' || !player.value.taxiManagementUnlocked) return
+  const restored = switchToContent(player.value, 'taxi-management', contentStarters)
   if (restored === player.value) return
-  const now = Date.now()
-  player.value = restored.contentId === 'taxi'
-    ? advanceTaxi(restored, now)
-    : advanceManagement(restored, now)
+  player.value = advanceManagement(restored, Date.now())
 }
 
 function handleManagementAction({kind,id}) {
@@ -189,12 +186,6 @@ onUnmounted(() => {
         </time>
       </header>
       <section class="rion-content" aria-label="콘텐츠 영역">
-        <nav v-if="player.taxiManagementUnlocked" class="content-switch" aria-label="콘텐츠 전환">
-          <button v-for="choice in contentChoices" :key="choice.id" type="button"
-            :aria-current="choice.id === player.contentId ? 'page' : undefined"
-            :class="['content-switch-button',{active:choice.id===player.contentId}]"
-            @click="selectContent(choice.id)">{{ choice.title }}</button>
-        </nav>
         <div v-if="player.contentId === 'taxi'" class="taxi-page">
           <h1 class="taxi-title">{{ activeContent?.title }}</h1>
           <p v-if="player.fundsUnlocked" class="taxi-wallet">택시 전용 자금 <strong>{{ krw(player.taxiFunds) }}</strong></p>
@@ -235,6 +226,8 @@ onUnmounted(() => {
               </template>
             </div>
           </div>
+          <button v-if="player.taxiManagementUnlocked" class="story-action taxi-button"
+            type="button" @click="enterManagement">택시 경영 진출</button>
           <section v-if="player.fundsUnlocked" class="taxi-growth" aria-label="택시 차량 성장">
             <h2 class="taxi-growth-title">차량 성장 · {{ player.vehicleTier }}단계</h2>
             <p class="taxi-growth-note">정비비 · 운임의 10% 자동 차감</p>

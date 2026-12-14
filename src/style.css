@@ -105,12 +105,6 @@ button:focus-visible { outline: 2px solid #adf7ed; outline-offset: 2px; }
 }
 
 /* Taxi content in the original one-page design. */
-.content-switch { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
-  max-width:600px; margin:14px auto 0; padding:0 20px; }
-.content-switch-button { min-height:44px; border:1px solid #ffffff2a; border-radius:8px;
-  color:#b7c9d6; background:#ffffff08; cursor:pointer; font:inherit; }
-.content-switch-button.active { color:#83d9d0; border-color:#83d9d0; font-weight:700;
-  background:#83d9d017; }
 .taxi-page { display: grid; gap: 14px; max-width: 600px; padding: 18px 20px; margin: 0 auto; }
 .taxi-title { font-size: 18px; font-weight: 650; margin: 0; }
 .taxi-card {
