@@ -2,6 +2,8 @@
 import { computed, ref } from 'vue'
 import { VEHICLE_PRICE_WON, MANAGEMENT_UPGRADES, managementUpgradeQuote,
   fleetLimit, outsourceRate, purchaseCooldownMs, vehicleSellQuote, missionIntervalMs } from '../taxi-management.js'
+import { LOTTERY_RANKS, LOTTERY_TICKET_PRICE_WON, lotterySchedule,
+  canBuyLotteryTicket, pensionPaymentAt } from '../lottery.js'
 
 const props=defineProps({ player:{type:Object,required:true},nowMs:{type:Number,required:true} })
 const emit=defineEmits(['action'])
@@ -21,6 +23,19 @@ const displayVehicles=computed(()=>showAll.value?m.value.vehicles:m.value.vehicl
 const buyWait=computed(()=>Math.max(0,m.value.nextPurchaseAtMs-props.nowMs))
 const ownPrice=computed(()=>Math.floor(VEHICLE_PRICE_WON*level('subsidyDecrease')/100))
 const mayBuy=computed(()=>m.value.vehicles.length<fleetLimit(m.value) && buyWait.value===0)
+const schedule=computed(()=>lotterySchedule(props.nowMs))
+const tickets=computed(()=>m.value.lottery?.tickets??[])
+const currentTicket=computed(()=>tickets.value.find(ticket=>ticket.drawAtMs===schedule.value.drawAtMs))
+const latestResult=computed(()=>[...tickets.value].reverse().find(t=>t.rank!==null)??null)
+const lotteryBuyAllowed=computed(()=>canBuyLotteryTicket(props.player,props.nowMs))
+const formatKST=ms=>new Intl.DateTimeFormat('ko-KR',{
+  timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',weekday:'short',
+  hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+}).format(ms)
+const lotteryPrize=ticket=>LOTTERY_RANKS.find(x=>x.rank===ticket?.rank)??null
+const latestPayout=computed(()=>latestResult.value ? lotteryPrize(latestResult.value):null)
+const activePensions=computed(()=>tickets.value.filter(t=>t.rank!==null && t.rank<=3 &&
+  t.paidInstallments<lotteryPrize(t).installments))
 function selectAction(kind,id){emit('action',{kind,id})}
 </script>
 
@@ -99,6 +114,46 @@ function selectAction(kind,id){emit('action',{kind,id})}
           <p class="management-note">새 외주를 기다리는 중</p>
         </template>
         <p v-if="level('outsourceAuto')" class="management-note">외주 자동수락 활성화</p>
+      </div>
+      <div class="management-card" aria-label="연금복권 이벤트">
+        <div class="management-card-head"><strong>MYON 연금복권</strong><span>100% 당첨 · 1,000원</span></div>
+        <p>매주 목요일 20:00 자동 추첨 · 회차당 1장 · 번호 선택 없음</p>
+        <p>판매: 목요일 21:00 ~ 다음 목요일 19:00</p>
+        <p>다음 추첨 {{ formatKST(schedule.drawAtMs) }}</p>
+        <p v-if="currentTicket">이번 회차 구매 완료 · 추첨 대기</p>
+        <p v-else-if="!schedule.canBuyNow">지금은 판매 중단 시간</p>
+        <button class="story-action management-action" type="button"
+          :disabled="!lotteryBuyAllowed" @click="selectAction('lotteryBuy')">
+          {{ currentTicket ? '구매 완료' : schedule.canBuyNow ? '복권 1장 구매 · '+money(LOTTERY_TICKET_PRICE_WON) : '판매 준비 중' }}
+        </button>
+        <p v-if="latestResult && latestPayout" role="status">
+          최근 추첨 결과 · {{ formatKST(latestResult.drawAtMs) }} ·
+          {{ latestResult.rank }}등 당첨
+        </p>
+        <p v-if="latestResult && latestPayout">
+          {{ latestResult.rank<=3
+            ? '월 '+money(latestPayout.amountWon)+' × '+latestPayout.installments+'개월'
+            : '당첨금 '+money(latestPayout.amountWon) }}
+          · 지급 {{ latestResult.paidInstallments }} / {{ latestPayout.installments }}회
+        </p>
+        <p v-if="activePensions.length">진행 중 연금 {{ activePensions.length }}건</p>
+        <div v-for="pension in activePensions" :key="pension.drawAtMs" class="management-pension">
+          <p>{{ pension.rank }}등 · 월 {{ money(lotteryPrize(pension).amountWon) }}
+            · {{ pension.paidInstallments }} / {{ lotteryPrize(pension).installments }}회 지급</p>
+          <p>다음 지급 {{ formatKST(pensionPaymentAt(pension.drawAtMs,pension.paidInstallments)) }}</p>
+        </div>
+        <details class="management-lottery-details">
+          <summary>당첨 등수 및 이력</summary>
+          <p v-for="rank in LOTTERY_RANKS" :key="rank.rank">
+            {{ rank.rank }}등 · {{ rank.probability }}% ·
+            {{ rank.rank<=3 ? '월 '+money(rank.amountWon)+' × '+rank.installments+'개월'
+              : money(rank.amountWon) }}
+          </p>
+          <p v-for="ticket in [...tickets].reverse().slice(0,20)" :key="ticket.drawAtMs">
+            {{ formatKST(ticket.drawAtMs) }} ·
+            {{ ticket.rank===null?'추첨 대기':ticket.rank+'등 당첨 · '+money(ticket.paidWon)+' 지급' }}
+          </p>
+        </details>
       </div>
       <h2 class="management-subtitle">진행 중인 외주 · {{ m.missions.length }}건</h2>
       <p v-if="!m.missions.length" class="management-note">외주 수락 시 여기서 진행 시간을 확인할 수 있어.</p>

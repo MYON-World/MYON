@@ -1,6 +1,7 @@
 // Permanent per-browser save. Read historical v1 records, migrate only in
 // memory and never reset/replace a save that does not validate.
 import { TAXI_GROWTH_DEFAULTS } from './player.js'
+import { LOTTERY_RANKS, createLotteryState } from './lottery.js'
 export const SAVE_DB_NAME='myon-world-player'
 export const SAVE_STORE='saves'
 export const SAVE_KEY='main-v1'
@@ -19,6 +20,10 @@ const validLegacy=v=>
 function normalizeMode(value) {
   const { level: _level, experience: _exp, pendingLevelChoices: _pending,
     savedContents: _contents, ...rest } = value
+  if(rest.contentId === 'taxi-management') return {
+    ...rest, management: { ...rest.management,
+      lottery: rest.management?.lottery ?? createLotteryState() }
+  }
   if(rest.contentId !== 'taxi') return rest
   return {
     ...TAXI_GROWTH_DEFAULTS,
@@ -102,6 +107,28 @@ function validMode(player) {
     !Number.isSafeInteger(m.usedListing.durability)))return false
   for(const count of Object.values(m.upgrades)) {
     if(!Number.isSafeInteger(count)||count<0)return false
+  }
+  if(m.lottery!==undefined) {
+    if(!m.lottery || typeof m.lottery!=='object' || Array.isArray(m.lottery) ||
+      !Array.isArray(m.lottery.tickets))return false
+    const rounds=new Set()
+    for(const ticket of m.lottery.tickets) {
+      if(!ticket || typeof ticket!=='object' ||
+        !Number.isSafeInteger(ticket.drawAtMs)||ticket.drawAtMs<0||
+        !Number.isSafeInteger(ticket.purchasedAtMs)||ticket.purchasedAtMs<0||
+        ticket.purchasedAtMs>=ticket.drawAtMs ||
+        !Number.isSafeInteger(ticket.seed)||ticket.seed<0||ticket.seed>0xffffffff||
+        !Number.isSafeInteger(ticket.paidInstallments)||ticket.paidInstallments<0||
+        !validMoney(ticket.paidWon)||rounds.has(ticket.drawAtMs))return false
+      rounds.add(ticket.drawAtMs)
+      if(ticket.rank===null) {
+        if(ticket.paidInstallments!==0 || ticket.paidWon!==0)return false
+      } else {
+        const prize=LOTTERY_RANKS.find(x=>x.rank===ticket.rank)
+        if(!prize || ticket.paidInstallments>prize.installments ||
+          ticket.paidWon!==prize.amountWon*ticket.paidInstallments)return false
+      }
+    }
   }
   return true
 }

@@ -4,6 +4,7 @@ import { createPlayer, advanceTaxi, buyTaxiGrowth } from '../src/player.js'
 import { reactive } from 'vue'
 import { switchToContent } from '../src/content-selection.js'
 import { createManagementPlayer, buyManagementVehicle, advanceManagement } from '../src/taxi-management.js'
+import { buyLotteryTicket, advanceLottery } from '../src/lottery.js'
 import { SAVE_DB_NAME, SAVE_KEY, validSavedPlayer, loadPlayerSave, persistPlayerSave, snapshotPlayerForSave } from '../src/save.js'
 
 // Minimal IndexedDB transaction mock; transaction completion, not the request
@@ -240,4 +241,49 @@ test('invalid legacy data blocks loading and is not overwritten',async()=>{
   idb.inspect().player.experience=-1
   await assert.rejects(loadPlayerSave(idb))
   assert.equal(idb.inspect().player.experience,-1)
+})
+
+test('old running management save gains empty lottery without losing vehicles or timers',async()=>{
+  const idb=fakeIndexedDB()
+  let p=buyManagementVehicle(createManagementPlayer(1000,()=>0),'new',1000,()=>0)
+  await persistPlayerSave(p,idb)
+  delete idb.inspect().player.management.lottery
+  const restored=await loadPlayerSave(idb)
+  assert.deepEqual(restored.management.lottery,{tickets:[]})
+  assert.equal(restored.management.vehicles.length,1)
+  assert.equal(restored.management.vehicles[0].startedAtMs,1000)
+  await persistPlayerSave(restored,idb)
+  assert.deepEqual((await loadPlayerSave(idb)).management.lottery,{tickets:[]})
+})
+
+test('pending ticket and annual pension payouts survive reload without reroll',async()=>{
+  const idb=fakeIndexedDB()
+  const start=Date.parse('2026-12-10T12:00:00Z')
+  const draw=Date.parse('2026-12-17T11:00:00Z')
+  let p=createManagementPlayer(start,()=>0)
+  p={...p,management:{...p.management,funds:11000}}
+  p=buyLotteryTicket(p,start,()=>0)
+  await persistPlayerSave(p,idb)
+  let saved=await loadPlayerSave(idb)
+  assert.equal(saved.management.lottery.tickets[0].rank,null)
+  saved=advanceLottery(saved,draw)
+  assert.equal(saved.management.lottery.tickets[0].rank,1)
+  assert.equal(saved.management.funds,510000)
+  await persistPlayerSave(saved,idb)
+  const refreshed=await loadPlayerSave(idb)
+  assert.equal(refreshed.management.lottery.tickets[0].paidInstallments,1)
+  assert.equal(advanceLottery(refreshed,draw),refreshed)
+  assert.equal(refreshed.management.funds,510000)
+})
+
+test('corrupt lottery record blocks loading without overwriting original record',async()=>{
+  const idb=fakeIndexedDB()
+  const start=Date.parse('2026-12-10T12:00:00Z')
+  let p=createManagementPlayer(start,()=>0)
+  p={...p,management:{...p.management,funds:1000}}
+  p=buyLotteryTicket(p,start,()=>0)
+  await persistPlayerSave(p,idb)
+  idb.inspect().player.management.lottery.tickets[0].paidWon=6000000
+  await assert.rejects(loadPlayerSave(idb))
+  assert.equal(idb.inspect().player.management.lottery.tickets[0].paidWon,6000000)
 })

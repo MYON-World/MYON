@@ -9,6 +9,7 @@ import { createPlayer, nextDrive, startTaxiUpgrade, startTaxiRide, advanceTaxi, 
 import { selectableContents, switchToContent } from './content-selection.js'
 import { createManagementPlayer, advanceManagement, buyManagementVehicle, sellManagementVehicle,
   repairManagementVehicle, acceptManagementMission, startManagementUpgrade } from './taxi-management.js'
+import { buyLotteryTicket } from './lottery.js'
 
 const appOpened = ref(false)
 const checking = ref(false)
@@ -128,6 +129,7 @@ function handleManagementAction({kind,id}) {
   else if (kind === 'repair') player.value = repairManagementVehicle(latest,id)
   else if (kind === 'accept') player.value = acceptManagementMission(latest,now)
   else if (kind === 'upgrade') player.value = startManagementUpgrade(latest,id,now)
+  else if (kind === 'lotteryBuy') player.value = buyLotteryTicket(latest,now)
 }
 
 function retryUpdate() {

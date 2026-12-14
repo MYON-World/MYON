@@ -1,4 +1,5 @@
 import { randomRideMinutes, rideDistanceKm, taxiFareWon } from './player.js'
+import { createLotteryState, advanceLottery } from './lottery.js'
 
 // Trial balance values are deliberately kept in one module for later tuning.
 export const VEHICLE_PRICE_WON = 25_000_000
@@ -58,7 +59,7 @@ export function createManagementPlayer(nowMs=Date.now(),random=Math.random) {
       upgrades:{}, upgradeInProgress:null,
       missionOffer:offer(random), missionOfferAtMs:nowMs,
       nextMissionAtMs:null, missions:[], nextMissionId:1, autoSinceMs:null,
-      usedListing:null
+      usedListing:null, lottery:createLotteryState()
     }
   }
 }
@@ -217,5 +218,6 @@ export function advanceManagement(player,nowMs=Date.now(),random=Math.random) {
       m.nextMissionAtMs=event.time+missionIntervalMs(m)
     }
   }
-  return changed?{...player,management:m}:player
+  const advanced = changed ? {...player,management:m} : player
+  return advanceLottery(advanced,nowMs)
 }
