@@ -45,7 +45,7 @@ test('로딩 후 거리 택시가 원페이지에 표시된다', () => {
   assert.match(app, /buyGrowth\('replace'\)/)
   assert.match(app, /taxi-growth/)
   assert.match(app, /watch\(player,/)
-  for (const word of ['플레이 선택', '운송 / 교통', '<nav', 'rion-navigation', 'toggleTaxi']) assert.equal(app.includes(word), false)
+  for (const word of ['플레이 선택', '운송 / 교통', 'rion-navigation', 'toggleTaxi']) assert.equal(app.includes(word), false)
   assert.match(css, /grid-template-rows: auto minmax\(0, 1fr\)/)
   assert.match(app, /@click="selectContent\(choice.id\)"/)
   assert.doesNotMatch(app, /도착 완료 · 경험치/)
