@@ -1,21 +1,35 @@
 <script setup>
-import { computed } from 'vue'
-import { monthCalendar } from '../month-calendar.mjs'
+import { computed, ref } from 'vue'
+import { monthCalendar, clampMonthOffset, MAX_MONTH_OFFSET } from '../month-calendar.mjs'
 const props = defineProps({ nowMs: { type: Number, required: true } })
-const calendar = computed(() => monthCalendar(props.nowMs))
+const offset = ref(0)
+const calendar = computed(() => monthCalendar(props.nowMs, offset.value))
+const monthChoices = computed(() => Array.from({ length: MAX_MONTH_OFFSET + 1 }, (_, i) => {
+  const { year, month } = monthCalendar(props.nowMs, i)
+  return { offset: i, label: year + '년 ' + month + '월' }
+}))
+function move(delta) { offset.value = clampMonthOffset(offset.value + delta) }
 const weekdays = ['일', '월', '화', '수', '목', '금', '토']
 const weeks = computed(() => Array.from({length: calendar.value.cells.length / 7}, (_, i) => calendar.value.cells.slice(i * 7, i * 7 + 7)))
 </script>
 
 <template>
-  <section class="month-calendar" aria-label="이번 달 달력">
-    <h2>{{ calendar.year }}년 {{ calendar.month }}월</h2>
+  <section class="month-calendar" aria-label="월간 달력">
+    <div class="month-navigation">
+      <button type="button" aria-label="이전 달" :disabled="offset === 0" @click="move(-1)">‹</button>
+      <h2><select v-model.number="offset" aria-label="조회할 달">
+        <option v-for="choice in monthChoices" :key="choice.offset" :value="choice.offset">{{ choice.label }}</option>
+      </select></h2>
+      <button type="button" aria-label="다음 달" :disabled="offset === MAX_MONTH_OFFSET" @click="move(1)">›</button>
+    </div>
+    <p v-if="!calendar.holidayDataAvailable" class="holiday-note">이 달의 공식 공휴일 자료는 아직 반영되지 않았습니다.</p>
     <table :aria-label="calendar.year + '년 ' + calendar.month + '월 달력'">
       <thead><tr><th v-for="weekday in weekdays" :key="weekday" scope="col">{{ weekday }}</th></tr></thead>
       <tbody>
         <tr v-for="(week, i) in weeks" :key="i">
-          <td v-for="(cell, j) in week" :key="j" :class="{ 'is-today': cell?.today }">
+          <td v-for="(cell, j) in week" :key="j" :class="{ 'is-today': cell?.today, 'is-holiday': cell?.holiday }">
             <span v-if="cell" :aria-current="cell.today ? 'date' : undefined">{{ cell.day }}</span>
+            <small v-if="cell?.holiday" class="holiday-name">{{ cell.holiday }}</small>
           </td>
         </tr>
       </tbody>
@@ -25,11 +39,19 @@ const weeks = computed(() => Array.from({length: calendar.value.cells.length / 7
 
 <style scoped>
 .month-calendar { max-width: 600px; margin: 0 auto; padding: 20px 12px; }
-h2 { margin: 0 0 16px; text-align: center; font-size: 18px; font-weight: 650; }
+h2 { margin: 0; text-align: center; font-size: 18px; font-weight: 650; min-width: 0; }
+.month-navigation { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; align-items: center; gap: 8px; margin-bottom: 16px; }
+.month-navigation button { border: 1px solid #ffffff20; border-radius: 8px; background: #ffffff08; color: inherit; min-height: 44px; font-size: 24px; cursor: pointer; }
+.month-navigation button:disabled { opacity: .35; cursor: default; }
+select { max-width: 100%; background: #111e2b; border: 1px solid #ffffff20; border-radius: 8px; color: inherit; font: inherit; padding: 8px; }
+.holiday-note { color: #b7c9d6; font-size: 12px; margin: 0 0 12px; }
+td.is-holiday, td.is-holiday:last-child { color: #ff9b9b; }
+.holiday-name { display: block; color: #ff9b9b; font-size: 10px; line-height: 1.25; overflow-wrap: anywhere; padding: 2px; }
 table { width: 100%; table-layout: fixed; border-collapse: collapse; }
 th { font-size: 13px; font-weight: 500; color: #b7c9d6; padding: 10px 0; }
 td { height: clamp(44px, 11vw, 72px); vertical-align: top; text-align: center; border: 1px solid #ffffff12; padding: 7px 0; font-size: 14px; }
 th:first-child, td:first-child { color: #ff9b9b; }
 th:last-child, td:last-child { color: #93bcff; }
 td.is-today span { display: inline-grid; place-items: center; min-width: 28px; min-height: 28px; border-radius: 50%; background: #83d9d0; color: #111e2b; font-weight: 700; }
+td.is-today.is-holiday span { color: #8b1515; }
 </style>
