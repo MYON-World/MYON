@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import MonthCalendar from './MonthCalendar.vue'
 import HolidayCountdown from './HolidayCountdown.vue'
 import { dateKey, maxScheduleDate, normalizeSchedule, REPEAT_LABELS, expiresAt, nextLifecycleAt, nextUpcoming, scheduleChanges } from '../holiday-countdown.mjs'
@@ -28,6 +28,9 @@ const busy = ref(false)
 const error = ref('')
 const editing = ref('')
 const formOpen = ref(false)
+const formSection = ref(null)
+const editingRule = computed(() => original.value?.kind === 'repeat-rule')
+const repeatChoices = computed(() => editingRule.value ? Object.fromEntries(Object.entries(REPEAT_LABELS).filter(([value]) => value !== 'none')) : REPEAT_LABELS)
 const name = ref('')
 const date = ref('')
 const time = ref('09:00')
@@ -99,6 +102,23 @@ function edit(item) {
   error.value = ''
   formOpen.value = true
 }
+async function editRepeat(rule) {
+  editing.value = rule.id
+  original.value = { ...rule, weekdays: rule.weekdays ? [...rule.weekdays] : undefined }
+  name.value = rule.name
+  date.value = rule.date
+  time.value = rule.time
+  allDay.value = rule.allDay
+  repeat.value = rule.repeat
+  weekdays.value = [...(rule.weekdays || [])]
+  skipHolidays.value = rule.skipHolidays === true
+  repeatUntil.value = rule.repeatUntil || ''
+  endMode.value = repeatUntil.value ? 'date' : 'forever'
+  error.value = ''
+  formOpen.value = true
+  await nextTick()
+  formSection.value?.scrollIntoView({ block: 'start' })
+}
 function cancel() { formOpen.value = false; editing.value = ''; original.value = null; error.value = '' }
 async function submit() {
   if (!ready.value || busy.value) return
@@ -111,7 +131,7 @@ async function submit() {
   } catch (e) { error.value = e.message; return }
   busy.value = true
   try {
-    applyResult(await maintainSchedules(props.nowMs, { type: 'save', id: item.id, item, expected: original.value }))
+    applyResult(await maintainSchedules(props.nowMs, { type: editingRule.value ? 'edit-repeat' : 'save', id: item.id, item, expected: original.value }))
     cancel()
   } catch (e) { error.value = e.message || '일정을 저장하지 못했습니다. 다시 시도해 주세요.' }
   finally { busy.value = false }
@@ -127,11 +147,14 @@ async function remove(item) {
   finally { busy.value = false }
 }
 async function stopRepeat(rule) {
-  if (!ready.value || busy.value || !window.confirm('이후 반복 생성을 중단할까요? 이미 등록된 일정은 유지됩니다.')) return
+  if (!ready.value || busy.value || !window.confirm('반복 설정을 삭제할까요? 이미 등록된 일정은 유지됩니다.')) return
   busy.value = true
   error.value = ''
-  try { applyResult(await maintainSchedules(props.nowMs, { type: 'stop-repeat', id: rule.id })) }
-  catch { error.value = '반복 생성을 중단하지 못했습니다.' }
+  try {
+    applyResult(await maintainSchedules(props.nowMs, { type: 'stop-repeat', id: rule.id, expected: rule }))
+    if (editing.value === rule.id) cancel()
+  }
+  catch (e) { error.value = e.message || '반복 설정을 삭제하지 못했습니다.'; await nextTick(); formSection.value?.scrollIntoView({ block: 'start' }) }
   finally { busy.value = false }
 }
 </script>
@@ -153,17 +176,17 @@ async function stopRepeat(rule) {
     </Transition>
   </section>
   <MonthCalendar :now-ms="nowMs" :schedules="calendarSchedules" />
-  <section class="schedule-form" aria-label="개인 일정 추가">
+  <section ref="formSection" class="schedule-form" aria-label="개인 일정 추가">
     <button v-if="!ready" type="button" class="schedule-button" :disabled="busy" @click="load">{{ busy ? '일정 불러오는 중…' : '일정 다시 불러오기' }}</button>
     <button v-else-if="!formOpen" type="button" class="schedule-button" :disabled="busy" @click="startNew">+ 일정 추가</button>
     <form v-else @submit.prevent="submit">
-      <h2>{{ editing ? '일정 수정' : '일정 추가' }}</h2>
+      <h2>{{ editingRule ? '반복 설정 수정' : editing ? '일정 수정' : '일정 추가' }}</h2>
       <label>일정 이름<input v-model="name" required maxlength="100" placeholder="일정 이름" :disabled="busy" /></label>
-      <label>일정 날짜<input v-model="date" type="date" required :max="maxDate" :disabled="busy" /></label>
+      <label>{{ editingRule ? '반복 시작일' : '일정 날짜' }}<input v-model="date" type="date" required :max="maxDate" :disabled="busy" /></label>
       <label class="all-day"><input v-model="allDay" type="checkbox" :disabled="busy" /> 종일 일정</label>
       <label v-if="!allDay">일정 시간<input v-model="time" type="time" required :disabled="busy" /></label>
-      <label v-if="!editing">반복 설정<select v-model="repeat" :disabled="busy"><option v-for="(label, value) in REPEAT_LABELS" :key="value" :value="value">{{ label }}</option></select></label>
-      <template v-if="!editing && repeat !== 'none'">
+      <label v-if="!editing || editingRule">반복 설정<select v-model="repeat" :disabled="busy"><option v-for="(label, value) in repeatChoices" :key="value" :value="value">{{ label }}</option></select></label>
+      <template v-if="(!editing || editingRule) && repeat !== 'none'">
         <fieldset v-if="repeat === 'days'" class="weekday-picker">
           <legend>반복 요일</legend>
           <div class="weekday-options"><label v-for="day in dayChoices" :key="day.value"><input v-model="weekdays" type="checkbox" :value="day.value" :disabled="busy" /><span>{{ day.label }}</span></label></div>
@@ -173,6 +196,7 @@ async function stopRepeat(rule) {
         <label>반복 종료<select v-model="endMode" :disabled="busy"><option value="date">종료일 지정</option><option value="forever">무기한 반복</option></select></label>
         <label v-if="endMode === 'date'">반복 종료일<input v-model="repeatUntil" type="date" required :min="date" :disabled="busy" /></label>
       </template>
+      <small v-if="editingRule" class="holiday-hint">이미 생성된 개별 일정은 유지하며, 현재 날짜부터 7일 후까지의 생성 구간 이후에 변경 사항을 적용합니다.</small>
       <div class="form-actions">
         <button type="button" class="schedule-button" :disabled="busy" @click="cancel">취소</button>
         <button type="submit" class="schedule-button primary" :disabled="busy">{{ editing ? '수정' : '일정 추가' }}</button>
@@ -188,7 +212,10 @@ async function stopRepeat(rule) {
         <strong>{{ rule.name }}</strong>
         <small>{{ rule.repeat === 'days' ? dayChoices.filter(day => rule.weekdays?.includes(day.value)).map(day => day.label).join('·') : REPEAT_LABELS[rule.repeat] }}{{ rule.skipHolidays ? ' · 공휴일 제외' : '' }} · {{ rule.allDay ? '종일' : rule.time }} · {{ rule.repeatUntil ? rule.repeatUntil.replaceAll('-', '.') + '까지' : '무기한' }}</small>
       </div>
-      <button type="button" :disabled="busy || !ready" @click="stopRepeat(rule)">생성 중단</button>
+      <div class="rule-actions">
+        <button type="button" :disabled="busy || !ready" aria-label="반복 설정 수정" title="반복 설정 수정" @click="editRepeat(rule)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v4h4L20 8l-4-4zM14 6l4 4"/></svg></button>
+        <button type="button" :disabled="busy || !ready" aria-label="반복 설정 삭제" title="반복 설정 삭제" @click="stopRepeat(rule)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7"/></svg></button>
+      </div>
     </div>
   </section>
 </template>
@@ -218,7 +245,10 @@ p { color: #ff9b9b; font-size: 13px; margin: 8px 0 0; }
 .repeat-rule { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid #ffffff12; }
 .rule-info { display: grid; min-width: 0; gap: 4px; overflow-wrap: anywhere; font-size: 14px; }
 .rule-info small { font-size: 12px; color: #b7c9d6; }
-.repeat-rule button { border: 1px solid #ffffff20; border-radius: 6px; background: #ffffff08; color: inherit; min-height: 36px; padding: 0 10px; white-space: nowrap; font-size: 12px; }
+.rule-actions { display:flex; flex-shrink:0; gap:2px; }
+.repeat-rule button { width:32px; min-height:40px; border:1px solid #ffffff20; border-radius:5px; background:#ffffff08; color:inherit; display:grid; place-items:center; padding:0; }
+.rule-actions svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+@media(max-width:420px){.repeat-rule button{width:30px}}
 .repeat-rule button:disabled { opacity: .5; }
 .next-schedule { max-width:600px; margin:0 auto; padding:12px 12px 0; }
 .next-schedule h2 { color:#c4d4df; font-size:14px; margin:0 0 5px; }

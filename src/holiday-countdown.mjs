@@ -112,6 +112,24 @@ export function makeRepeatRule(item){
   return {id:'rule:'+item.id,kind:'repeat-rule',name:item.name,date:item.date,time:item.time,allDay:item.allDay,repeat:item.repeat,repeatUntil:item.repeatUntil||'',anchorDate:item.anchorDate||item.date,nextDate:item.date,...(item.repeat==='days'?{weekdays:[...item.weekdays]}:{}),...(item.skipHolidays===true?{skipHolidays:true}:{})}
 }
 
+// The generated window is independent of its source rule, including deleted occurrences.
+export function mutateRepeatRule(records, mutation, nowMs){
+  const old=records.find(x=>x.id===mutation.id&&x.kind==='repeat-rule')
+  if(!old)throw Error('반복 설정이 이미 종료되었거나 삭제되었습니다.')
+  const settings=x=>JSON.stringify([x.name,x.date,x.time,x.allDay,x.repeat,x.repeatUntil||'',x.anchorDate||x.date,x.weekdays||[],x.skipHolidays===true])
+  if(mutation.expected&&settings(old)!==settings(mutation.expected))throw Error('반복 설정이 이미 변경되었습니다. 다시 선택해 주세요.')
+  const rest=records.filter(x=>x.id!==old.id)
+  if(mutation.type==='stop-repeat')return rest
+  const item=normalizeSchedule(mutation.item)
+  if(item.repeat==='none')throw Error('반복 주기를 선택해 주세요.')
+  const updated={...makeRepeatRule(item),id:old.id}
+  // Never rewind into the already processed 7-day window, even for deleted rows.
+  const earliest=dayDate(dateDay(dateKey(nowMs))+8)
+  const cursor=item.date>=earliest?item.date:nextOccurrence(updated,dayDate(dateDay(earliest)-1))
+  if(!cursor||(updated.repeatUntil&&cursor>updated.repeatUntil))return rest
+  return [...rest,{...updated,nextDate:cursor}]
+}
+
 export function reconcileSchedules(records,nowMs){
   const output=new Map(),rules=[]
   const horizon=dayDate(dateDay(dateKey(nowMs))+7)

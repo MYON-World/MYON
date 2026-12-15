@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { upcomingHolidays, formatRemaining, combinedSchedules, normalizeSchedule, maxScheduleDate, nextOccurrence, reconcileSchedules, nextLifecycleAt, splitSchedules, displaySchedules, nextUpcoming, scheduleChanges } from '../src/holiday-countdown.mjs'
+import { upcomingHolidays, formatRemaining, combinedSchedules, normalizeSchedule, maxScheduleDate, nextOccurrence, reconcileSchedules, nextLifecycleAt, splitSchedules, displaySchedules, nextUpcoming, scheduleChanges, mutateRepeatRule } from '../src/holiday-countdown.mjs'
 const at = date => upcomingHolidays(Date.parse(date))
 
 test('공휴일 날짜순 및 D-day, 남은 시간', () => {
@@ -167,4 +167,42 @@ test('매월 공휴일 제외는 다른 날짜로 이동하지 않음',()=>{
   const rows=splitSchedules(reconcileSchedules([rule],now))
   assert.equal(rows.schedules.length,0)
   assert.equal(rows.rules[0].nextDate,'2027-02-01')
+})
+
+test('반복 수정은 생성된 일정·삭제된 회차를 보존하고 다음 생성 구간부터 변경한다',()=>{
+  const now=local('2026-12-16T08:00:00')
+  const initial=splitSchedules(reconcileSchedules([makeRepeat('2026-12-16')],now))
+  const old=initial.rules[0]
+  const removed=initial.schedules[2]
+  const existing=initial.schedules.filter(x=>x.id!==removed.id).map((x,i)=>i===0?{...x,name:'개별 변경'}:x)
+  const item=normalizeSchedule({...old,name:'새 근무',time:'11:00',repeat:'days',weekdays:[4,5],skipHolidays:true})
+  let rows=reconcileSchedules(mutateRepeatRule([...existing,old],{type:'edit-repeat',id:old.id,item,expected:old},now),now)
+  assert.deepEqual(splitSchedules(rows).schedules,existing)
+  assert.equal(splitSchedules(rows).rules[0].id,old.id)
+  assert.equal(splitSchedules(rows).rules[0].nextDate,'2026-12-24')
+  rows=reconcileSchedules(rows,local('2026-12-18T08:00:00'))
+  const schedules=splitSchedules(rows).schedules
+  assert.ok(!schedules.some(x=>x.id===removed.id))
+  assert.equal(schedules.find(x=>x.date==='2026-12-24').name,'새 근무')
+  assert.equal(schedules.find(x=>x.date==='2026-12-24').time,'11:00')
+  assert.ok(!schedules.some(x=>x.date==='2026-12-25'))
+})
+test('반복 삭제는 설정만 제거하고 개별 회차 보존, 오래된 수정 거부',()=>{
+  const now=local('2026-12-16T08:00:00')
+  const rows=reconcileSchedules([makeRepeat('2026-12-16')],now)
+  const {schedules,rules}=splitSchedules(rows)
+  const old=rules[0]
+  const stopped=mutateRepeatRule(rows,{type:'stop-repeat',id:old.id,expected:old},now)
+  assert.deepEqual(stopped,schedules)
+  assert.throws(()=>mutateRepeatRule(stopped,{type:'edit-repeat',id:old.id,item:old,expected:old},now))
+  assert.throws(()=>mutateRepeatRule(rows,{type:'stop-repeat',id:old.id,expected:{...old,name:'이전 이름'}},now))
+})
+test('반복 수정 시 월말 기준 유지, 종료일이 생성 구간 내이면 이후 생성 종료',()=>{
+  const now=local('2027-02-24T08:00:00')
+  const rows=reconcileSchedules([makeRepeat('2027-01-31','monthly')],now)
+  const old=splitSchedules(rows).rules[0]
+  const revised=mutateRepeatRule(rows,{type:'edit-repeat',id:old.id,item:{...old,name:'변경'},expected:old},now)
+  assert.equal(splitSchedules(revised).rules[0].nextDate,'2027-03-31')
+  const ended=mutateRepeatRule(rows,{type:'edit-repeat',id:old.id,item:{...old,repeatUntil:'2027-03-01'},expected:old},now)
+  assert.deepEqual(ended,splitSchedules(rows).schedules)
 })
