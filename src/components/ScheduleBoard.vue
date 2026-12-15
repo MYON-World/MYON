@@ -198,13 +198,14 @@ p { color: #ff9b9b; font-size: 13px; margin: 8px 0 0; }
 .repeat-rule button { border: 1px solid #ffffff20; border-radius: 6px; background: #ffffff08; color: inherit; min-height: 36px; padding: 0 10px; white-space: nowrap; font-size: 12px; }
 .repeat-rule button:disabled { opacity: .5; }
 .next-schedule { max-width:600px; margin:0 auto; padding:12px 12px 0; }
-.next-schedule h2 { color:#b7c9d6; font-size:12px; margin:0 0 5px; }
+.next-schedule h2 { color:#c4d4df; font-size:14px; margin:0 0 5px; }
 .next-line { display:flex; align-items:center; gap:8px; padding:10px; border:1px solid #83d9d044; border-radius:8px; }
 .next-info { display:grid; gap:3px; min-width:0; flex:1; }
-.next-info strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.next-info small { font-size:11px; color:#b7c9d6; }
+.next-info strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:18px; }
+.next-info small { font-size:13px; color:#c4d4df; }
 .next-clock,.next-dday { color:#83d9d0; white-space:nowrap; font-variant-numeric:tabular-nums; }
-.next-dday { font-size:12px; }
+.next-clock { font-size:19px; font-weight:700; }
+.next-dday { font-size:13px; }
 .next-enter-active,.next-leave-active { transition:opacity .25s,transform .25s; }
 .next-enter-from,.next-leave-to { opacity:0; transform:translateY(4px); }
 .replay { margin-top:6px; padding:4px 8px; border-left:2px solid #83d9d0; }

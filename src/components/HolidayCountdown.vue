@@ -25,21 +25,21 @@ const items=computed(()=>displaySchedules(props.nowMs,props.schedules))
 </template>
 <style scoped>
 .holiday-countdown { max-width:600px; margin:0 auto; padding:0 12px 24px; }
-h2 { margin:0 0 8px; font-size:15px; font-weight:650; }
-h2 small,time,p { color:#b7c9d6; font-size:11px; font-weight:400; }
+h2 { margin:0 0 10px; font-size:16px; font-weight:650; }
+h2 small,time,p { color:#c4d4df; font-size:12px; font-weight:400; }
 ul { list-style:none; margin:0; padding:0; }
-li { display:flex; align-items:center; gap:5px; min-height:44px; border-bottom:1px solid #ffffff12; }
-.name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+li { display:flex; align-items:center; gap:6px; min-height:49px; border-bottom:1px solid #ffffff12; }
+.name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:15px; }
 time,.dday,.remaining { white-space:nowrap; font-variant-numeric:tabular-nums; }
-.dday { color:#83d9d0; font-size:10px; }
-.remaining { color:#83d9d0; font-size:12px; }
+.dday { color:#83d9d0; font-size:12px; font-weight:600; }
+.remaining { color:#83d9d0; font-size:15px; font-weight:700; }
 .deletion .remaining { color:#ff9b9b; }
 .actions { display:flex; flex-shrink:0; gap:2px; }
-.actions button { width:30px; min-height:36px; border:1px solid #ffffff20; border-radius:5px; background:#ffffff08; color:inherit; display:grid; place-items:center; padding:0; }
+.actions button { width:32px; min-height:40px; border:1px solid #ffffff20; border-radius:5px; background:#ffffff08; color:inherit; display:grid; place-items:center; padding:0; }
 .actions button:disabled { opacity:.5; }
-svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 .schedule-enter-active,.schedule-leave-active,.schedule-move { transition:opacity .35s,transform .35s; }
 .schedule-enter-from,.schedule-leave-to { opacity:0; transform:translateY(5px); }
-@media(max-width:360px){li{gap:3px}.name,.remaining{font-size:11px}time,.dday{font-size:10px}.actions button{width:26px}}
+@media(max-width:420px){li{gap:4px}.actions button{width:30px}}
 @media(prefers-reduced-motion:reduce){.schedule-enter-active,.schedule-leave-active,.schedule-move{transition:none}}
 </style>

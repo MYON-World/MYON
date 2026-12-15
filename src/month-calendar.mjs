@@ -16,7 +16,7 @@ export function monthCalendar(nowMs=Date.now(),offset=0){
   const today=monthOffset===0?actualDay:null
   const start=Date.UTC(year,month-1,anchor.getUTCDate()-anchor.getUTCDay())
   const todayKey=new Date(Date.UTC(currentYear,currentMonth-1,actualDay)).toISOString().slice(0,10)
-  const length=monthOffset===0?21:Math.ceil((anchor.getUTCDay()+new Date(Date.UTC(year,month,0)).getUTCDate())/7)*7
+  const length=monthOffset===0?14:Math.ceil((anchor.getUTCDay()+new Date(Date.UTC(year,month,0)).getUTCDate())/7)*7
   const cells=Array.from({length},(_,i)=>{
     const date=new Date(start+i*86400000)
     const key=date.toISOString().slice(0,10)
