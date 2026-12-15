@@ -91,14 +91,14 @@ async function loadGoogleEvents() {
   calendarEvents.value = []
   const now = Date.now()
   displayedMonth.value = calendarMonthLabel(now)
-  calendarStatus.value = '구글 기본 캘린더 일정을 불러오는 중…'
+  calendarStatus.value = '구글 캘린더 일정을 불러오는 중…'
   try {
     const items = await fetchMonthEvents(googleAccessToken, now)
     if (!isActive) return
     calendarEvents.value = items
     calendarStatus.value = items.length
       ? displayedMonth.value + ' 일정 ' + items.length + '건을 불러왔어.'
-      : displayedMonth.value + '에는 기본 캘린더 일정이 없어.'
+      : displayedMonth.value + '에는 캘린더 일정이 없어.'
   } catch (error) {
     if (!isActive) return
     if (error?.status === 401) {
@@ -106,7 +106,7 @@ async function loadGoogleEvents() {
       connected.value = false
       calendarStatus.value = '인증이 만료됐어. 구글 연결 버튼을 다시 눌러 줘.'
     } else if (error?.status === 403) {
-      calendarStatus.value = '접근이 거부됐어. Calendar API 활성화와 읽기 권한을 확인해 줘. (403)'
+      calendarStatus.value = '접근이 거부됐어. 구글 다시 연결로 캘린더 목록 및 일정 읽기 권한을 승인해 줘. (403)'
     } else {
       calendarStatus.value = '일정을 불러오지 못했어. 네트워크나 API 설정을 확인해 줘.'
     }
@@ -201,17 +201,17 @@ onUnmounted(() => {
       <section class="rion-content" aria-label="콘텐츠 영역">
         <div class="calendar-test" aria-label="구글 캘린더 연동 테스트">
           <h2>구글 캘린더 연결 테스트</h2>
-          <p class="calendar-test-note">기본 캘린더의 이번 달 일정 최대 5개만 확인해. 일정은 저장하거나 변경하지 않아.</p>
+          <p class="calendar-test-note">읽을 수 있는 모든 구글 캘린더의 이번 달 일정을 확인해. 일정은 저장하거나 변경하지 않아.</p>
           <div class="calendar-test-actions">
-            <button type="button" class="story-action" :disabled="!authReady || connecting" @click="connectGoogle">{{ connecting ? '연결 중…' : connected ? '구글 다시 연결' : '구글 연결' }}</button>
-            <button type="button" class="story-action" :disabled="!connected || fetchingEvents" @click="loadGoogleEvents">{{ fetchingEvents ? '불러오는 중…' : '일정 불러오기' }}</button>
+            <button type="button" class="story-action" :disabled="!authReady || connecting || fetchingEvents" @click="connectGoogle">{{ connecting ? '연결 중…' : connected ? '구글 다시 연결' : '구글 연결' }}</button>
+            <button type="button" class="story-action" :disabled="!connected || fetchingEvents || connecting" @click="loadGoogleEvents">{{ fetchingEvents ? '불러오는 중…' : '일정 불러오기' }}</button>
           </div>
           <p class="calendar-test-status" role="status" aria-live="polite">{{ calendarStatus }}</p>
           <button v-if="authFailed" type="button" class="story-action calendar-retry" @click="prepareGoogle">인증 준비 재시도</button>
           <ul v-if="calendarEvents.length" class="calendar-test-list" :aria-label="displayedMonth + ' 일정'">
-            <li v-for="event in calendarEvents" :key="event.id">
+            <li v-for="event in calendarEvents" :key="JSON.stringify([event.calendarId, event.id])">
               <strong>{{ event.title }}</strong>
-              <time>{{ event.startLabel }}</time>
+              <time>{{ event.startLabel }} · {{ event.calendarName }}</time>
             </li>
           </ul>
         </div>
