@@ -103,17 +103,3 @@ button:focus-visible { outline: 2px solid #adf7ed; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .rion-check .rion-symbol { animation: none; }
 }
-
-
-/* Minimal, temporary Google Calendar read-only connection test. */
-.calendar-test { max-width: 600px; margin: 0 auto; padding: 20px; display: grid; gap: 14px; }
-.calendar-test h2 { font-size: 17px; font-weight: 650; margin: 0; }
-.calendar-test-note, .calendar-test-status { font-size: 13px; line-height: 1.6; color: #b7c9d6; margin: 0; }
-.calendar-test-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.calendar-test-actions button { min-width: 0; font-size: 13px; }
-.calendar-test-actions button:disabled { opacity: .55; cursor: default; }
-.calendar-retry { justify-self: start; }
-.calendar-test-list { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
-.calendar-test-list li { border: 1px solid #ffffff20; border-radius: 8px; padding: 12px; display: grid; gap: 5px; }
-.calendar-test-list strong { font-size: 14px; overflow-wrap: anywhere; }
-.calendar-test-list time { color: #b7c9d6; font-size: 12px; font-variant-numeric: tabular-nums; }
