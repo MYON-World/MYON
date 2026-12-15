@@ -5,11 +5,15 @@ import { readFile } from 'node:fs/promises'
 const app = await readFile(new URL('../src/App.vue', import.meta.url), 'utf8')
 const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8')
 
-test('리온 헤더 아래 본문은 빈 화면이고 기존 게임 콘텐츠는 없다', () => {
+test('리온 헤더 아래 읽기 전용 구글 일정 테스트만 표시하고 기존 게임은 없다', () => {
   assert.match(app, /v-if="!appOpened" class="rion-check"/)
   assert.match(app, /v-else class="rion-screen"/)
   assert.match(app, /<header class="rion-header">/)
-  assert.match(app, /<section class="rion-content" aria-label="콘텐츠 영역"><\/section>/)
+  assert.match(app, /<section class="rion-content" aria-label="콘텐츠 영역">/)
+  assert.match(app, /구글 캘린더 연결 테스트/)
+  assert.match(app, /@click="connectGoogle"/)
+  assert.match(app, /@click="loadGoogleEvents"/)
+  assert.match(app, /calendarEvents/)
   for (const removed of ['Management', 'createManagementPlayer', 'advanceManagement',
     'buyLotteryTicket', 'loadPlayerSave', 'persistPlayerSave', 'snapshotPlayerForSave',
     'rion-notice', 'myon-world-player', 'indexedDB', '게임 방향을 전면 재설계']) {
@@ -23,6 +27,7 @@ test('리온 헤더 아래 본문은 빈 화면이고 기존 게임 콘텐츠는
   assert.match(css, /\.rion-content::-webkit-scrollbar \{ display: none; \}/)
   assert.match(css, /height: 100dvh/)
   assert.match(css, /background: #111e2b/)
+  assert.match(css, /\.calendar-test-actions/)
 })
 
 test('기존 로딩 및 업데이트 확인 절차를 유지한다', () => {
