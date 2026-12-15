@@ -98,19 +98,8 @@ onUnmounted(() => {
       </header>
       <section class="rion-content" aria-label="콘텐츠 영역">
         <ScheduleBoard :now-ms="clock.nowMs" />
-        <section class="development-roadmap" aria-label="개발 로드맵">
-          <h2>개발 로드맵</h2>
-          <ul>
-            <li>추가된 일정의 게임화 적용 예정</li>
-          </ul>
-        </section>
       </section>
     </section>
   </main>
 </template>
 
-<style scoped>
-.development-roadmap { max-width: 600px; margin: 0 auto; padding: 0 12px 24px; }
-.development-roadmap h2 { font-size: 15px; font-weight: 650; margin: 0 0 8px; }
-.development-roadmap ul { margin: 0; padding: 0 0 0 18px; font-size: 13px; line-height: 1.7; color: #b7c9d6; }
-</style>
