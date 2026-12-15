@@ -7,6 +7,7 @@ import {
 } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
 import MonthCalendar from './components/MonthCalendar.vue'
+import HolidayCountdown from './components/HolidayCountdown.vue'
 
 const appOpened = ref(false)
 const checking = ref(false)
@@ -98,6 +99,7 @@ onUnmounted(() => {
       </header>
       <section class="rion-content" aria-label="콘텐츠 영역">
         <MonthCalendar :now-ms="clock.nowMs" />
+        <HolidayCountdown :now-ms="clock.nowMs" />
         <section class="development-roadmap" aria-label="개발 로드맵">
           <h2>개발 로드맵</h2>
           <ul>
