@@ -7,23 +7,22 @@ export const MAX_MONTH_OFFSET = 12
 export function clampMonthOffset(offset) {
   return Math.max(0, Math.min(MAX_MONTH_OFFSET, Number.isFinite(offset) ? Math.trunc(offset) : 0))
 }
-const pad = n => String(n).padStart(2, '0')
-
-export function monthCalendar(nowMs = Date.now(), offset = 0) {
-  const parts = Object.fromEntries(formatter.formatToParts(nowMs).map(({ type, value }) => [type, value]))
-  const currentYear = Number(parts.year), currentMonth = Number(parts.month)
-  const actualDay = Number(parts.day)
-  const date = new Date(Date.UTC(currentYear, currentMonth - 1 + clampMonthOffset(offset), 1))
-  const year = date.getUTCFullYear(), month = date.getUTCMonth() + 1
-  const today = year === currentYear && month === currentMonth ? actualDay : null
-  const key = year + '-' + pad(month)
-  const first = date.getUTCDay()
-  const last = new Date(Date.UTC(year, month, 0)).getUTCDate()
-  const size = Math.ceil((first + last) / 7) * 7
-  const cells = Array.from({ length: size }, (_, i) => {
-    const day = i - first + 1
-    if (day < 1 || day > last) return null
-    return { day, today: day === today, holiday: holidays[key + '-' + pad(day)] || null }
+export function monthCalendar(nowMs=Date.now(),offset=0){
+  const parts=Object.fromEntries(formatter.formatToParts(nowMs).map(({type,value})=>[type,value]))
+  const currentYear=Number(parts.year),currentMonth=Number(parts.month),actualDay=Number(parts.day)
+  const monthOffset=clampMonthOffset(offset)
+  const anchor=new Date(Date.UTC(currentYear,currentMonth-1+monthOffset,monthOffset===0?actualDay:1))
+  const year=anchor.getUTCFullYear(),month=anchor.getUTCMonth()+1
+  const today=monthOffset===0?actualDay:null
+  const start=Date.UTC(year,month-1,anchor.getUTCDate()-anchor.getUTCDay())
+  const todayKey=new Date(Date.UTC(currentYear,currentMonth-1,actualDay)).toISOString().slice(0,10)
+  const cells=Array.from({length:42},(_,i)=>{
+    const date=new Date(start+i*86400000)
+    const key=date.toISOString().slice(0,10)
+    const cellYear=date.getUTCFullYear(),cellMonth=date.getUTCMonth()+1,day=date.getUTCDate()
+    const yearBoundary=(day===1&&cellMonth===1)||(i===0&&cellYear!==year)
+    const monthBoundary=day===1||(i===0&&(cellYear!==year||cellMonth!==month))
+    return {date:key,year:cellYear,month:cellMonth,day,today:key===todayKey,holiday:holidays[key]||null,label:monthBoundary?cellMonth+'/'+day:String(day),yearLabel:yearBoundary?cellYear+'년':''}
   })
-  return { year, month, today, cells, holidayDataAvailable: key >= '2026-12' && key <= holidayDataThrough }
+  return {year,month,today,cells,firstDate:cells[0].date,lastDate:cells.at(-1).date,holidayDataAvailable:cells.every(c=>c.date.slice(0,7)>='2026-12'&&c.date.slice(0,7)<=holidayDataThrough)}
 }

@@ -10,12 +10,10 @@ const monthChoices = computed(() => Array.from({ length: MAX_MONTH_OFFSET + 1 },
 }))
 function move(delta) { offset.value = clampMonthOffset(offset.value + delta) }
 const scheduleByDay = computed(() => {
-  const prefix = calendar.value.year + '-' + String(calendar.value.month).padStart(2, '0') + '-'
   const grouped = {}
   for (const item of props.schedules) {
-    if (!item.date.startsWith(prefix)) continue
-    const day = Number(item.date.slice(-2))
-    ;(grouped[day] ||= []).push(item)
+    if (item.date < calendar.value.firstDate || item.date > calendar.value.lastDate) continue
+    ;(grouped[item.date] ||= []).push(item)
   }
   return grouped
 })
@@ -24,7 +22,7 @@ const weeks = computed(() => Array.from({length: calendar.value.cells.length / 7
 </script>
 
 <template>
-  <section class="month-calendar" aria-label="월간 달력">
+  <section class="month-calendar" aria-label="6주 달력">
     <div class="month-navigation">
       <button type="button" aria-label="이전 달" :disabled="offset === 0" @click="move(-1)">‹</button>
       <h2><select v-model.number="offset" aria-label="조회할 달">
@@ -33,15 +31,16 @@ const weeks = computed(() => Array.from({length: calendar.value.cells.length / 7
       <button type="button" aria-label="다음 달" :disabled="offset === MAX_MONTH_OFFSET" @click="move(1)">›</button>
       <button class="today-button" type="button" @click="offset = 0">오늘</button>
     </div>
-    <p v-if="!calendar.holidayDataAvailable" class="holiday-note">이 달의 공식 공휴일 자료는 아직 반영되지 않았습니다.</p>
-    <table :aria-label="calendar.year + '년 ' + calendar.month + '월 달력'">
+    <p v-if="!calendar.holidayDataAvailable" class="holiday-note">일부 날짜의 공식 공휴일 자료는 아직 반영되지 않았습니다.</p>
+    <table :aria-label="calendar.firstDate + ' ~ ' + calendar.lastDate + ' 달력'">
       <thead><tr><th v-for="weekday in weekdays" :key="weekday" scope="col">{{ weekday }}</th></tr></thead>
       <tbody>
         <tr v-for="(week, i) in weeks" :key="i">
-          <td v-for="(cell, j) in week" :key="j" :class="{ 'is-today': cell?.today, 'is-holiday': cell?.holiday }">
-            <span v-if="cell" :aria-current="cell.today ? 'date' : undefined">{{ cell.day }}</span>
+          <td v-for="cell in week" :key="cell.date" :class="{ 'is-today': cell?.today, 'is-holiday': cell?.holiday }">
+            <small v-if="cell.yearLabel" class="year-boundary">{{ cell.yearLabel }}</small>
+            <span :aria-current="cell.today ? 'date' : undefined">{{ cell.label }}</span>
             <small v-if="cell?.holiday" class="holiday-name">{{ cell.holiday }}</small>
-            <template v-if="cell"><small v-for="item in scheduleByDay[cell.day] || []" :key="item.id" class="personal-name">{{ item.name }}</small></template>
+            <template v-if="cell"><small v-for="item in scheduleByDay[cell.date] || []" :key="item.id" class="personal-name">{{ item.name }}</small></template>
           </td>
         </tr>
       </tbody>
@@ -57,6 +56,7 @@ h2 { margin: 0; text-align: center; font-size: 18px; font-weight: 650; min-width
 .month-navigation button:disabled { opacity: .35; cursor: default; }
 select { max-width: 100%; background: #111e2b; border: 1px solid #ffffff20; border-radius: 8px; color: inherit; font: inherit; padding: 8px; }
 .month-navigation .today-button { font-size: 13px; }
+.year-boundary { display: block; font-size: 10px; color: #83d9d0; line-height: 1.2; margin-bottom: 2px; white-space: nowrap; }
 .personal-name { display: block; font-size: 10px; line-height: 1.25; color: #83d9d0; overflow-wrap: anywhere; padding: 2px; }
 .holiday-note { color: #b7c9d6; font-size: 12px; margin: 0 0 12px; }
 td.is-holiday, td.is-holiday:last-child { color: #ff9b9b; }
