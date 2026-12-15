@@ -1,3 +1,5 @@
+import { reconcileSchedules } from './holiday-countdown.mjs'
+
 const DB_NAME = 'myon-personal-schedules'
 const STORE = 'schedules'
 
@@ -36,3 +38,37 @@ async function access(mode, action) {
 export const loadSchedules = () => access('readonly', store => store.getAll())
 export const saveSchedule = item => access('readwrite', store => store.put(item))
 export const deleteSchedule = id => access('readwrite', store => store.delete(id))
+
+ // Read, advance recurring occurrences and delete expired rows atomically.
+export async function maintainSchedules(nowMs, mutation = null) {
+  const db = await openDatabase()
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite')
+      const store = tx.objectStore(STORE)
+      let rows
+      let failure
+      tx.onabort = () => reject(failure || tx.error || new Error('일정 저장에 실패했습니다.'))
+      tx.onerror = () => reject(failure || tx.error || new Error('일정 저장에 실패했습니다.'))
+      tx.oncomplete = () => resolve(rows)
+      const request = store.getAll()
+      request.onsuccess = () => {
+        try {
+          const original = request.result
+          let current = reconcileSchedules(original, nowMs)
+          if (mutation) {
+            const old = current.find(x => x.id === mutation.id)
+            if (mutation.expected && (!old || old.date !== mutation.expected.date || old.time !== mutation.expected.time || Boolean(old.archived) !== Boolean(mutation.expected.archived))) throw Error('일정이 이미 변경되었습니다. 다시 선택해 주세요.')
+            if (mutation.type === 'save') current = [...current.filter(x => x.id !== mutation.id), mutation.item]
+            if (mutation.type === 'delete') current = current.filter(x => x.id !== mutation.id)
+          }
+          rows = reconcileSchedules(current, nowMs)
+          const desired = new Map(rows.map(x => [x.id, x]))
+          const previous = new Map(original.map(x => [x.id, x]))
+          for (const row of original) if (!desired.has(row.id)) store.delete(row.id)
+          for (const row of rows) if (JSON.stringify(previous.get(row.id)) !== JSON.stringify(row)) store.put(row)
+        } catch (e) { failure = e; tx.abort() }
+      }
+    })
+  } finally { db.close() }
+}

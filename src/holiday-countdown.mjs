@@ -23,7 +23,7 @@ export function normalizeSchedule(input) {
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) throw Error('날짜와 시간을 확인해 주세요.')
   const start=Date.parse(date+'T'+time+':00+09:00')
   if(!Number.isFinite(start) || dateKey(start)!==date) throw Error('날짜를 확인해 주세요.')
-  return {id:String(input.id??''),name,date,time,allDay}
+  return {id:String(input.id??''),name,date,time,allDay,...repeatSettings(input,date)}
 }
 
 export function upcomingHolidays(nowMs, entries = holidays) {
@@ -39,12 +39,100 @@ export function upcomingHolidays(nowMs, entries = holidays) {
 export function combinedSchedules(nowMs, personal = [], entries = holidays) {
   const today=Math.floor((nowMs+KST)/DAY)
   const publicRows=upcomingHolidays(nowMs,entries).map(item=>({...item,key:'holiday:'+item.date,time:'00:00',allDay:true,personal:false,state:item.dday===0?'active':'future'}))
-  const privateRows=personal.map(item=>{
+  const privateRows=personal.filter(item=>nowMs<expiresAt(item)+DAY).map(item=>{
     const start=Date.parse(item.date+'T'+item.time+':00+09:00')
     const dday=Math.floor((start+KST)/DAY)-today
     const seconds=Math.max(0,Math.ceil((start-nowMs)/1000))
     const state=start>nowMs?'future':item.allDay && nowMs<start+DAY?'active':'past'
-    return {...item,key:'personal:'+item.id,personal:true,dday,seconds,remaining:formatRemaining(seconds),state}
+    const deletionSeconds=Math.max(0,Math.ceil((expiresAt(item)+DAY-nowMs)/1000))
+    return {...item,key:'personal:'+item.id,personal:true,dday,seconds,remaining:formatRemaining(seconds),state,deletionSeconds,deletionRemaining:formatRemaining(deletionSeconds)}
   })
   return [...publicRows,...privateRows].sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.key.localeCompare(b.key))
+}
+
+export const REPEAT_LABELS = {"none":"반복 안 함","daily":"매일","weekdays":"평일","weekly":"매주","monthly":"매월","yearly":"매년"}
+
+export function dateDay(date){return Date.parse(date+'T00:00:00Z')/DAY}
+
+export function dayDate(day){return new Date(day*DAY).toISOString().slice(0,10)}
+
+export function expiresAt(item){return Date.parse(item.date+'T'+item.time+':00+09:00')+(item.allDay?DAY:0)}
+
+export function validDate(date){return /^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(dateDay(date))&&dayDate(dateDay(date))===date}
+
+export function repeatSettings(input,date){
+  const repeat=input.repeat??'none',repeatUntil=repeat==='none'?'':String(input.repeatUntil??'');
+  if(!Object.hasOwn(REPEAT_LABELS,repeat))throw Error('반복 주기를 확인해 주세요.')
+  if(repeatUntil&&(!validDate(repeatUntil)||repeatUntil<date))throw Error('반복 종료일은 일정 날짜 이후로 선택해 주세요.')
+  if(repeat==='weekdays'&&[0,6].includes(new Date(date+'T00:00:00Z').getUTCDay()))throw Error('평일 반복은 월요일부터 금요일 사이의 날짜를 선택해 주세요.')
+  return {repeat,repeatUntil,anchorDate:repeat!=='none'&&validDate(input.anchorDate??'')?input.anchorDate:date}
+}
+
+export function nextOccurrence(item,afterDate=item.date){
+  const repeat=item.repeat??'none'
+  if(repeat==='none'||item.archived)return null
+  const current=dateDay(item.date),after=Math.max(current,dateDay(afterDate))
+  let next
+  if(repeat==='daily'||repeat==='weekdays'){
+    let n=after+1
+    if(repeat==='weekdays')while([0,6].includes(new Date(n*DAY).getUTCDay()))n++
+    next=dayDate(n)
+  }else if(repeat==='weekly'){
+    next=dayDate(current+(Math.floor((after-current)/7)+1)*7)
+  }else{
+    const anchor=new Date((validDate(item.anchorDate??'')?item.anchorDate:item.date)+'T00:00:00Z')
+    const a=new Date(after*DAY)
+    let year=a.getUTCFullYear(),month=a.getUTCMonth()
+    if(repeat==='yearly')month=anchor.getUTCMonth()
+    const candidate=()=>new Date(Date.UTC(year,month,Math.min(anchor.getUTCDate(),new Date(Date.UTC(year,month+1,0)).getUTCDate()))).toISOString().slice(0,10)
+    next=candidate()
+    if(dateDay(next)<=after){
+      if(repeat==='yearly')year++
+      else if(++month===12){year++;month=0}
+      next=candidate()
+    }
+  }
+  return item.repeatUntil&&next>item.repeatUntil?null:next
+}
+
+export function reconcileSchedules(records,nowMs){
+  const output=new Map()
+  for(const item of records){
+    const expiry=expiresAt(item)
+    if(!Number.isFinite(expiry)){output.set(item.id,item);continue}
+    if(item.archived||!item.repeat||item.repeat==='none'){
+      if(nowMs<expiry+DAY)output.set(item.id,item)
+      continue
+    }
+    let current=item
+    // Only recent expired occurrences can still be in the 24-hour deletion window.
+    const cutoff=dateKey(nowMs-2*DAY)
+    if(current.date<cutoff&&expiresAt(current)<=nowMs){
+      const date=nextOccurrence(current,cutoff)
+      if(!date)continue
+      current={...current,date}
+    }
+    while(expiresAt(current)<=nowMs){
+      const end=expiresAt(current)
+      if(nowMs<end+DAY){
+        const archived={...current,id:current.id+':expired:'+current.date+':'+current.time,archived:true}
+        output.set(archived.id,archived)
+      }
+      const next=nextOccurrence(current)
+      if(!next){current=null;break}
+      current={...current,date:next}
+    }
+    if(current)output.set(current.id,current)
+  }
+  return [...output.values()]
+}
+
+export function nextLifecycleAt(records){
+  let next=Infinity
+  for(const item of records){
+    const expiry=expiresAt(item)
+    const transition=item.archived||!item.repeat||item.repeat==='none'?expiry+DAY:expiry
+    if(Number.isFinite(transition))next=Math.min(next,transition)
+  }
+  return next
 }
