@@ -95,44 +95,55 @@ export function nextOccurrence(item,afterDate=item.date){
   return item.repeatUntil&&next>item.repeatUntil?null:next
 }
 
+export function standalone(item,id=item.id,date=item.date){
+  return {id,name:item.name,date,time:item.time,allDay:item.allDay}
+}
+
+export function makeRepeatRule(item){
+  return {id:'rule:'+item.id,kind:'repeat-rule',name:item.name,date:item.date,time:item.time,allDay:item.allDay,repeat:item.repeat,repeatUntil:item.repeatUntil||'',anchorDate:item.anchorDate||item.date,nextDate:item.date}
+}
+
 export function reconcileSchedules(records,nowMs){
-  const output=new Map()
+  const output=new Map(),rules=[]
+  const horizon=dayDate(dateDay(dateKey(nowMs))+7)
+  // The oldest potentially retained all-day occurrence is two dates before today.
+  const cutoff=dateKey(nowMs-2*DAY)
   for(const item of records){
-    const expiry=expiresAt(item)
-    if(!Number.isFinite(expiry)){output.set(item.id,item);continue}
-    if(item.archived||!item.repeat||item.repeat==='none'){
-      if(nowMs<expiry+DAY)output.set(item.id,item)
-      continue
+    if(item.kind==='repeat-rule'){rules.push(item);continue}
+    if(!item.archived&&item.repeat&&item.repeat!=='none'){
+      // Upgrade the old single-next-occurrence format without changing its anchor.
+      rules.push(makeRepeatRule(item));continue
     }
-    let current=item
-    // Only recent expired occurrences can still be in the 24-hour deletion window.
-    const cutoff=dateKey(nowMs-2*DAY)
-    if(current.date<cutoff&&expiresAt(current)<=nowMs){
-      const date=nextOccurrence(current,cutoff)
-      if(!date)continue
-      current={...current,date}
+    if(!Number.isFinite(expiresAt(item))||nowMs<expiresAt(item)+DAY)output.set(item.id,standalone(item))
+  }
+  for(const rule of rules){
+    let cursor=rule.nextDate
+    if(!validDate(cursor)){output.set(rule.id,rule);continue}
+    if(cursor<cutoff)cursor=nextOccurrence({...rule,date:cursor},dayDate(dateDay(cutoff)-1))
+    while(cursor&&cursor<=horizon&&(!rule.repeatUntil||cursor<=rule.repeatUntil)){
+      const id=rule.id+':occurrence:'+cursor
+      const item=standalone(rule,id,cursor)
+      if(nowMs<expiresAt(item)+DAY&&!output.has(id))output.set(id,item)
+      cursor=nextOccurrence({...rule,date:cursor})
     }
-    while(expiresAt(current)<=nowMs){
-      const end=expiresAt(current)
-      if(nowMs<end+DAY){
-        const archived={...current,id:current.id+':expired:'+current.date+':'+current.time,archived:true}
-        output.set(archived.id,archived)
-      }
-      const next=nextOccurrence(current)
-      if(!next){current=null;break}
-      current={...current,date:next}
-    }
-    if(current)output.set(current.id,current)
+    if(cursor&&(!rule.repeatUntil||cursor<=rule.repeatUntil))output.set(rule.id,{...rule,nextDate:cursor})
   }
   return [...output.values()]
 }
 
-export function nextLifecycleAt(records){
+export function splitSchedules(records){
+  return {schedules:records.filter(x=>x.kind!=='repeat-rule'),rules:records.filter(x=>x.kind==='repeat-rule')}
+}
+
+export function nextLifecycleAt(records,rules=[]){
   let next=Infinity
   for(const item of records){
-    const expiry=expiresAt(item)
-    const transition=item.archived||!item.repeat||item.repeat==='none'?expiry+DAY:expiry
-    if(Number.isFinite(transition))next=Math.min(next,transition)
+    const expiry=expiresAt(item)+DAY
+    if(Number.isFinite(expiry))next=Math.min(next,expiry)
+  }
+  for(const rule of rules){
+    const day=dateDay(rule.nextDate)
+    if(Number.isFinite(day))next=Math.min(next,(day-7)*DAY-KST)
   }
   return next
 }

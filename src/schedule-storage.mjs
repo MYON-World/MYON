@@ -1,4 +1,4 @@
-import { reconcileSchedules } from './holiday-countdown.mjs'
+import { reconcileSchedules, splitSchedules, makeRepeatRule, standalone } from './holiday-countdown.mjs'
 
 const DB_NAME = 'myon-personal-schedules'
 const STORE = 'schedules'
@@ -50,7 +50,7 @@ export async function maintainSchedules(nowMs, mutation = null) {
       let failure
       tx.onabort = () => reject(failure || tx.error || new Error('일정 저장에 실패했습니다.'))
       tx.onerror = () => reject(failure || tx.error || new Error('일정 저장에 실패했습니다.'))
-      tx.oncomplete = () => resolve(rows)
+      tx.oncomplete = () => resolve(splitSchedules(rows))
       const request = store.getAll()
       request.onsuccess = () => {
         try {
@@ -59,8 +59,13 @@ export async function maintainSchedules(nowMs, mutation = null) {
           if (mutation) {
             const old = current.find(x => x.id === mutation.id)
             if (mutation.expected && (!old || old.date !== mutation.expected.date || old.time !== mutation.expected.time || Boolean(old.archived) !== Boolean(mutation.expected.archived))) throw Error('일정이 이미 변경되었습니다. 다시 선택해 주세요.')
-            if (mutation.type === 'save') current = [...current.filter(x => x.id !== mutation.id), mutation.item]
+            if (mutation.type === 'save') {
+              const item = mutation.item
+              const value = !mutation.expected && item.repeat && item.repeat !== 'none' ? makeRepeatRule(item) : standalone(item)
+              current = [...current.filter(x => x.id !== mutation.id && x.id !== value.id), value]
+            }
             if (mutation.type === 'delete') current = current.filter(x => x.id !== mutation.id)
+            if (mutation.type === 'stop-repeat') current = current.filter(x => !(x.kind === 'repeat-rule' && x.id === mutation.id))
           }
           rows = reconcileSchedules(current, nowMs)
           const desired = new Map(rows.map(x => [x.id, x]))

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { upcomingHolidays, formatRemaining, combinedSchedules, normalizeSchedule, maxScheduleDate, nextOccurrence, reconcileSchedules, nextLifecycleAt } from '../src/holiday-countdown.mjs'
+import { upcomingHolidays, formatRemaining, combinedSchedules, normalizeSchedule, maxScheduleDate, nextOccurrence, reconcileSchedules, nextLifecycleAt, splitSchedules } from '../src/holiday-countdown.mjs'
 const at = date => upcomingHolidays(Date.parse(date))
 
 test('공휴일 날짜순 및 D-day, 남은 시간', () => {
@@ -54,28 +54,52 @@ test('개인 일정 입력 검증 및 달력 범위', () => {
   assert.equal(maxScheduleDate(Date.parse('2026-12-16T04:36:00+09:00')),'2027-12-31')
 })
 
+
 const local = x => Date.parse(x+'+09:00')
 const makeRepeat = (date, repeat='daily', repeatUntil='', allDay=false) => normalizeSchedule({id:'r',name:'회의',date,time:'09:00',allDay,repeat,repeatUntil})
-test('반복 회차 독립 만료, 24시간 경계, 중복 방지', () => {
-  let rows = reconcileSchedules([makeRepeat('2026-12-16')],local('2026-12-16T09:00:00'))
-  assert.equal(rows.length,2)
-  assert.ok(rows.some(x=>x.archived && x.date==='2026-12-16'))
-  assert.ok(rows.some(x=>!x.archived && x.date==='2026-12-17'))
-  assert.deepEqual(reconcileSchedules(rows,local('2026-12-16T09:00:00')),rows)
-  const pending = combinedSchedules(local('2026-12-16T09:00:00'),rows,{}).find(x=>x.state==='past')
-  assert.equal(pending.deletionSeconds,86400)
-  rows = reconcileSchedules(rows,local('2026-12-17T09:00:00'))
-  assert.equal(rows.length,2)
-  assert.ok(!rows.some(x=>x.date==='2026-12-16'))
+test('오늘부터 7일 후까지 개별 일정 생성, 수정 및 삭제 후 재생성 금지', () => {
+  const now=local('2026-12-16T08:00:00')
+  let rows=reconcileSchedules([makeRepeat('2026-12-16')],now)
+  let {schedules,rules}=splitSchedules(rows)
+  assert.equal(schedules.length,8)
+  assert.equal(schedules.at(-1).date,'2026-12-23')
+  assert.equal(rules[0].nextDate,'2026-12-24')
+  assert.ok(schedules.every(x=>!x.repeat&&!x.kind))
+  const removed=schedules[2],edited=schedules[3]
+  rows=rows.filter(x=>x.id!==removed.id).map(x=>x.id===edited.id?{...x,name:'변경',date:'2026-12-20',time:'10:00'}:x)
+  assert.deepEqual(reconcileSchedules(rows,now),rows)
+  rows=reconcileSchedules(rows,local('2026-12-17T00:00:00'))
+  ;({schedules,rules}=splitSchedules(rows))
+  assert.ok(!schedules.some(x=>x.id===removed.id))
+  assert.equal(schedules.find(x=>x.id===edited.id).name,'변경')
+  assert.equal(schedules.find(x=>x.id===edited.id).time,'10:00')
+  assert.ok(schedules.some(x=>x.date==='2026-12-24'))
+  assert.equal(rules[0].nextDate,'2026-12-25')
+  assert.equal(nextLifecycleAt(schedules,rules),local('2026-12-17T09:00:00'))
+  assert.ok(!splitSchedules(reconcileSchedules(rows,local('2026-12-17T09:00:00'))).schedules.some(x=>x.date==='2026-12-16'))
 })
-test('종료일 포함 및 장기 미접속 처리', () => {
-  let rows = reconcileSchedules([makeRepeat('2026-12-16','daily','2026-12-17')],local('2026-12-17T10:00:00'))
-  assert.equal(rows.length,1)
-  assert.equal(rows[0].date,'2026-12-17')
-  assert.equal(rows[0].archived,true)
-  assert.deepEqual(reconcileSchedules(rows,local('2026-12-18T09:00:00')),[])
-  rows = reconcileSchedules([makeRepeat('2026-12-16')],local('2027-05-01T10:00:00'))
-  assert.deepEqual(rows.map(x=>x.date),['2027-05-01','2027-05-02'])
+test('종료일 포함 및 반복 중단 시 생성된 일정 유지', () => {
+  const now=local('2026-12-16T08:00:00')
+  const ended=splitSchedules(reconcileSchedules([makeRepeat('2026-12-16','daily','2026-12-18')],now))
+  assert.equal(ended.schedules.length,3)
+  assert.equal(ended.rules.length,0)
+  const active=splitSchedules(reconcileSchedules([makeRepeat('2026-12-16')],now))
+  const stopped=splitSchedules(reconcileSchedules(active.schedules,local('2026-12-17T00:00:00')))
+  assert.deepEqual(stopped.schedules,active.schedules)
+  assert.equal(stopped.rules.length,0)
+})
+test('미접속 및 7일 밖의 일정, 기존 저장 형식 이전', () => {
+  const offline=splitSchedules(reconcileSchedules([makeRepeat('2026-12-16')],local('2027-05-01T10:00:00')))
+  assert.equal(offline.schedules.length,8)
+  assert.equal(offline.schedules[0].date,'2027-05-01')
+  assert.equal(offline.schedules.at(-1).date,'2027-05-08')
+  const distant=splitSchedules(reconcileSchedules([makeRepeat('2027-01-10','monthly')],local('2026-12-16T08:00:00')))
+  assert.equal(distant.schedules.length,0)
+  assert.equal(nextLifecycleAt([],distant.rules),local('2027-01-03T00:00:00'))
+  const migrated=splitSchedules(reconcileSchedules([{...makeRepeat('2026-12-17'),id:'old'},{...makeRepeat('2026-12-16'),id:'old:expired:2026-12-16:09:00',archived:true}],local('2026-12-16T10:00:00')))
+  assert.equal(migrated.schedules.length,8)
+  assert.equal(migrated.schedules.filter(x=>x.date==='2026-12-16').length,1)
+  assert.equal(migrated.rules.length,1)
 })
 test('반복 주기와 월말 및 윤년 원래 날짜 복원', () => {
   let item=makeRepeat('2027-01-31','monthly')
@@ -88,12 +112,13 @@ test('반복 주기와 월말 및 윤년 원래 날짜 복원', () => {
   assert.equal(nextOccurrence(makeRepeat('2026-12-16','weekly')),'2026-12-23')
   assert.throws(()=>makeRepeat('2026-12-16','daily','2026-12-15'))
 })
-test('종일 일정 다음 자정 만료 및 일반 일정 실제 제거', () => {
-  const item=makeRepeat('2026-12-16','daily','',true)
-  assert.equal(reconcileSchedules([item],local('2026-12-16T23:59:59')).length,1)
-  assert.equal(reconcileSchedules([item],local('2026-12-17T00:00:00')).length,2)
-  const once=makeRepeat('2026-12-16','none')
-  assert.equal(nextLifecycleAt([once]),local('2026-12-17T09:00:00'))
-  assert.equal(reconcileSchedules([once],local('2026-12-17T08:59:59')).length,1)
-  assert.deepEqual(reconcileSchedules([once],local('2026-12-17T09:00:00')),[])
+test('개별 회차 및 종일 일정 삭제 경계 유지', () => {
+  const item=makeRepeat('2026-12-16','none')
+  const before=local('2026-12-17T08:59:59')
+  assert.equal(reconcileSchedules([item],before).length,1)
+  assert.equal(combinedSchedules(before,[item],{})[0].deletionSeconds,1)
+  assert.deepEqual(reconcileSchedules([item],local('2026-12-17T09:00:00')),[])
+  const all=splitSchedules(reconcileSchedules([makeRepeat('2026-12-14','daily','',true)],local('2026-12-16T00:00:00')))
+  assert.ok(!all.schedules.some(x=>x.date==='2026-12-14'))
+  assert.ok(all.schedules.some(x=>x.date==='2026-12-15'))
 })

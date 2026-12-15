@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { combinedSchedules, REPEAT_LABELS } from '../holiday-countdown.mjs'
+import { combinedSchedules } from '../holiday-countdown.mjs'
 const props = defineProps({ nowMs: { type: Number, required: true }, schedules: { type: Array, default: () => [] }, busy: Boolean })
 defineEmits(['edit', 'remove'])
 const allItems = computed(() => combinedSchedules(props.nowMs, props.schedules))
@@ -16,7 +16,6 @@ const pending = computed(() => allItems.value.filter(x => x.personal && x.state 
         <div class="holiday-info">
           <strong>{{ item.name }}</strong>
           <time :datetime="item.date">{{ item.date.replaceAll('-', '.') }}{{ item.personal ? (item.allDay ? ' · 종일' : ' · ' + item.time) : '' }}</time>
-          <small v-if="item.personal && item.repeat && item.repeat !== 'none'" class="repeat-label">{{ REPEAT_LABELS[item.repeat] }} · {{ item.repeatUntil ? item.repeatUntil.replaceAll('-', '.') + '까지' : '무기한' }}</small>
         </div>
         <div class="holiday-remaining">
           <strong>{{ item.dday === 0 ? 'D-DAY' : item.dday > 0 ? 'D-' + item.dday : 'D+' + Math.abs(item.dday) }}</strong>
@@ -60,5 +59,4 @@ time, .holiday-remaining span, p { font-size: 12px; color: #b7c9d6; }
 .personal-actions button:disabled { opacity: .5; }
 .pending-list { margin-top: 24px; }
 .deletion strong, .deletion span { color: #ff9b9b; }
-.repeat-label { font-size: 11px; color: #b7c9d6; }
 </style>

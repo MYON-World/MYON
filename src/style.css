@@ -7,6 +7,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 0; }
+html, body, .rion-content { touch-action: pan-x pan-y; }
 
 .rion-screen {
   min-width: 0;

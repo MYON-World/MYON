@@ -6,6 +6,8 @@ import { dateKey, maxScheduleDate, normalizeSchedule, REPEAT_LABELS, expiresAt, 
 import { maintainSchedules } from '../schedule-storage.mjs'
 const props = defineProps({ nowMs: { type: Number, required: true } })
 const schedules = ref([])
+const rules = ref([])
+function applyResult(result) { schedules.value = result.schedules; rules.value = result.rules }
 const ready = ref(false)
 const busy = ref(false)
 const error = ref('')
@@ -21,13 +23,13 @@ const endMode = ref('date')
 const original = ref(null)
 const retryAfter = ref(0)
 const calendarSchedules = computed(() => schedules.value.filter(x => !x.archived && expiresAt(x) > props.nowMs))
-const lifecycleAt = computed(() => nextLifecycleAt(schedules.value))
+const lifecycleAt = computed(() => nextLifecycleAt(schedules.value, rules.value))
 const maxDate = computed(() => maxScheduleDate(props.nowMs))
 
 async function load() {
   busy.value = true
   error.value = ''
-  try { schedules.value = await maintainSchedules(props.nowMs); ready.value = true }
+  try { applyResult(await maintainSchedules(props.nowMs)); ready.value = true }
   catch { error.value = '일정 저장소를 불러오지 못했습니다.' }
   finally { busy.value = false }
 }
@@ -35,7 +37,7 @@ onMounted(load)
 watch(() => props.nowMs, async now => {
   if (!ready.value || busy.value || now < retryAfter.value || now < lifecycleAt.value) return
   busy.value = true
-  try { schedules.value = await maintainSchedules(now); retryAfter.value = 0 }
+  try { applyResult(await maintainSchedules(now)); retryAfter.value = 0 }
   catch { error.value = '일정 자동 정리를 완료하지 못했습니다.'; retryAfter.value = now + 30000 }
   finally { busy.value = false }
 })
@@ -59,8 +61,8 @@ function edit(item) {
   date.value = item.date
   time.value = item.time
   allDay.value = item.allDay
-  repeat.value = item.repeat || 'none'
-  repeatUntil.value = item.repeatUntil || ''
+  repeat.value = 'none'
+  repeatUntil.value = ''
   endMode.value = repeatUntil.value ? 'date' : 'forever'
   original.value = { ...item }
   error.value = ''
@@ -78,19 +80,27 @@ async function submit() {
   } catch (e) { error.value = e.message; return }
   busy.value = true
   try {
-    schedules.value = await maintainSchedules(props.nowMs, { type: 'save', id: item.id, item, expected: original.value })
+    applyResult(await maintainSchedules(props.nowMs, { type: 'save', id: item.id, item, expected: original.value }))
     cancel()
   } catch (e) { error.value = e.message || '일정을 저장하지 못했습니다. 다시 시도해 주세요.' }
   finally { busy.value = false }
 }
 async function remove(item) {
-  if (!ready.value || busy.value || !window.confirm(!item.archived && item.repeat && item.repeat !== 'none' ? '이 반복 일정을 삭제하고 이후 반복도 중단할까요?' : '이 일정을 삭제할까요?')) return
+  if (!ready.value || busy.value || !window.confirm('이 일정을 삭제할까요?')) return
   busy.value = true
   error.value = ''
   try {
-    schedules.value = await maintainSchedules(props.nowMs, { type: 'delete', id: item.id, expected: item })
+    applyResult(await maintainSchedules(props.nowMs, { type: 'delete', id: item.id, expected: item }))
     if (editing.value === item.id) cancel()
   } catch { error.value = '일정을 삭제하지 못했습니다.' }
+  finally { busy.value = false }
+}
+async function stopRepeat(rule) {
+  if (!ready.value || busy.value || !window.confirm('이후 반복 생성을 중단할까요? 이미 등록된 일정은 유지됩니다.')) return
+  busy.value = true
+  error.value = ''
+  try { applyResult(await maintainSchedules(props.nowMs, { type: 'stop-repeat', id: rule.id })) }
+  catch { error.value = '반복 생성을 중단하지 못했습니다.' }
   finally { busy.value = false }
 }
 </script>
@@ -106,8 +116,8 @@ async function remove(item) {
       <label>일정 날짜<input v-model="date" type="date" required :max="maxDate" :disabled="busy" /></label>
       <label class="all-day"><input v-model="allDay" type="checkbox" :disabled="busy" /> 종일 일정</label>
       <label v-if="!allDay">일정 시간<input v-model="time" type="time" required :disabled="busy" /></label>
-      <label>반복 설정<select v-model="repeat" :disabled="busy"><option v-for="(label, value) in REPEAT_LABELS" :key="value" :value="value">{{ label }}</option></select></label>
-      <template v-if="repeat !== 'none'">
+      <label v-if="!editing">반복 설정<select v-model="repeat" :disabled="busy"><option v-for="(label, value) in REPEAT_LABELS" :key="value" :value="value">{{ label }}</option></select></label>
+      <template v-if="!editing && repeat !== 'none'">
         <label>반복 종료<select v-model="endMode" :disabled="busy"><option value="date">종료일 지정</option><option value="forever">무기한 반복</option></select></label>
         <label v-if="endMode === 'date'">반복 종료일<input v-model="repeatUntil" type="date" required :min="date" :disabled="busy" /></label>
       </template>
@@ -119,6 +129,16 @@ async function remove(item) {
     <p v-if="error" role="alert">{{ error }}</p>
   </section>
   <HolidayCountdown :now-ms="nowMs" :schedules="schedules" :busy="busy || !ready" @edit="edit" @remove="remove" />
+  <section v-if="rules.length" class="schedule-form repeat-rules" aria-label="반복 설정">
+    <h2>반복 설정</h2>
+    <div v-for="rule in rules" :key="rule.id" class="repeat-rule">
+      <div class="rule-info">
+        <strong>{{ rule.name }}</strong>
+        <small>{{ REPEAT_LABELS[rule.repeat] }} · {{ rule.allDay ? '종일' : rule.time }} · {{ rule.repeatUntil ? rule.repeatUntil.replaceAll('-', '.') + '까지' : '무기한' }}</small>
+      </div>
+      <button type="button" :disabled="busy || !ready" @click="stopRepeat(rule)">생성 중단</button>
+    </div>
+  </section>
 </template>
 
 <style scoped>
@@ -133,4 +153,9 @@ label input:not([type=checkbox]), label select { min-width: 0; width: 100%; min-
 .primary { background: #245b60; }
 .form-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 p { color: #ff9b9b; font-size: 13px; margin: 8px 0 0; }
+.repeat-rule { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid #ffffff12; }
+.rule-info { display: grid; min-width: 0; gap: 4px; overflow-wrap: anywhere; font-size: 14px; }
+.rule-info small { font-size: 12px; color: #b7c9d6; }
+.repeat-rule button { border: 1px solid #ffffff20; border-radius: 6px; background: #ffffff08; color: inherit; min-height: 36px; padding: 0 10px; white-space: nowrap; font-size: 12px; }
+.repeat-rule button:disabled { opacity: .5; }
 </style>
