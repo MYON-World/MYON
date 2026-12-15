@@ -5,52 +5,41 @@ import { readFile } from 'node:fs/promises'
 const app = await readFile(new URL('../src/App.vue', import.meta.url), 'utf8')
 const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8')
 
-test('경영 원페이지로 바로 진입하고 택시 운전과 진출 버튼은 없다',()=>{
-  assert.match(app,/v-if="!appOpened" class="rion-check"/)
-  assert.match(app,/v-else class="rion-screen"/)
-  assert.match(app,/<header class="rion-header">/)
-  assert.match(app,/class="rion-content"/)
-  assert.match(app,/<Management :player="player"/)
-  assert.match(app,/ref\(createManagementPlayer\(\)\)/)
-  assert.match(app,/advanceManagement\(player.value, clock.value.nowMs\)/)
-  assert.match(app,/buyLotteryTicket\(latest,now\)/)
-  assert.match(app,/loadPlayerSave\(\)/)
-  assert.match(app,/persistPlayerSave\(/)
-  assert.match(app,/snapshotPlayerForSave\(player.value\)/)
-  assert.match(app,/watch\(player,/)
-  for(const removed of ['TaxiManagement','createPlayer','advanceTaxi','nextDrive',
-    'switchToContent','택시 경영 진출','taxiFunds','class="taxi-page"',
-    'contentChoices','rion-navigation','player.experience'])
-    assert.equal(app.includes(removed),false,removed)
-  assert.doesNotMatch(css,/\.taxi-page\s*\{/)
-  assert.doesNotMatch(css,/\.level-choice\s*\{/)
-  assert.match(css,/overflow-y: auto/)
-  assert.match(css,/scrollbar-width: none/)
-  assert.match(css,/\.rion-content::-webkit-scrollbar \{ display: none; \}/)
-  assert.match(css,/height: 100dvh/)
-  assert.match(css,/background: #111e2b/)
+test('리온 헤더 아래 본문은 빈 화면이고 기존 게임 콘텐츠는 없다', () => {
+  assert.match(app, /v-if="!appOpened" class="rion-check"/)
+  assert.match(app, /v-else class="rion-screen"/)
+  assert.match(app, /<header class="rion-header">/)
+  assert.match(app, /<section class="rion-content" aria-label="콘텐츠 영역"><\/section>/)
+  for (const removed of ['Management', 'createManagementPlayer', 'advanceManagement',
+    'buyLotteryTicket', 'loadPlayerSave', 'persistPlayerSave', 'snapshotPlayerForSave',
+    'rion-notice', 'myon-world-player', 'indexedDB', '게임 방향을 전면 재설계']) {
+    assert.equal(app.includes(removed), false, removed)
+  }
+  assert.match(css, /grid-template-rows: auto minmax\(0, 1fr\)/)
+  assert.doesNotMatch(css, /\.management-page\s*\{/)
+  assert.doesNotMatch(css, /\.rion-notice\s*\{/)
+  assert.match(css, /overflow-y: auto/)
+  assert.match(css, /scrollbar-width: none/)
+  assert.match(css, /\.rion-content::-webkit-scrollbar \{ display: none; \}/)
+  assert.match(css, /height: 100dvh/)
+  assert.match(css, /background: #111e2b/)
 })
 
-test('리온 로딩 및 업데이트 확인 절차를 유지한다', () => {
-  assert.match(app, /runEntryChecks\(/)
-  assert.match(app, /entryDecision\(/)
-  assert.match(app, /revisionRequestUrl\(/)
-  assert.match(app, /window.location.replace\(target\)/)
-  assert.match(app, /onMounted\(\(\) => \{/)
-  assert.match(app, /await openRion\(\)/)
-  assert.match(app, /void initialize\(\)/)
-  assert.match(app, /v-if="updateBlocked"/)
+test('기존 로딩 및 업데이트 확인 절차를 유지한다', () => {
+  for (const required of ['runEntryChecks(', 'entryDecision(', 'revisionRequestUrl(',
+    'window.location.replace(target)', 'void openRion()', 'v-if="updateBlocked"',
+    'setInterval(refreshClock, 1000)', 'clearInterval(clockTimer)']) {
+    assert.ok(app.includes(required), required)
+  }
   assert.match(css, /\.rion-check/)
   assert.match(css, /rion-check-pulse/)
   assert.match(css, /prefers-reduced-motion/)
 })
 
-test('리온 심볼, 표준시 및 아이콘 연결을 유지한다', async () => {
+test('리온 심볼, 표준시, 아이콘 연결을 유지한다', async () => {
   assert.match(app, /<RionSymbol \/>/)
   assert.match(app, /clockLabel.time/)
   assert.match(app, /clockLabel.date/)
-  assert.match(app, /setInterval\(refreshClock, 1000\)/)
-  assert.match(app, /clearInterval\(clockTimer\)/)
   assert.match(css, /\.standard-clock-time/)
   assert.match(css, /tabular-nums/)
   const symbol = await readFile(new URL('../src/components/RionSymbol.vue', import.meta.url), 'utf8')
@@ -69,28 +58,4 @@ test('리온 심볼, 표준시 및 아이콘 연결을 유지한다', async () =
     assert.equal(png.readUInt32BE(20), size)
     if(size >= 192) assert.ok(manifest.icons.some(icon => icon.src === 'icons/' + file && icon.sizes === size+'x'+size))
   }
-})
-
-test('management sub-tabs keep the original top-level shell and save flow', async () => {
-  const component=await readFile(new URL('../src/components/Management.vue',import.meta.url),'utf8')
-  for(const name of ['차량','임무','업글','신차 구입','외주 수락','업그레이드 시작']) {
-    assert.ok(component.includes(name),name)
-  }
-  assert.match(component, /management-tabs/)
-  assert.match(component, /aria-label="경영 메뉴"/)
-  assert.doesNotMatch(component, /<h1[^>]*>택시 경영<\/h1>/)
-  assert.doesNotMatch(component, /<h1 class="taxi-title">택시 경영<\/h1>/)
-  assert.match(component, /연금복권 이벤트/)
-  assert.match(component, /selectAction\('lotteryBuy'\)/)
-  assert.match(component, /lotterySchedule/)
-  assert.match(component, /currentTicket/)
-  assert.match(component, /latestResult/)
-  assert.match(component, /activePensions/)
-  assert.doesNotMatch(component, /content-switch/)
-  assert.doesNotMatch(component, /@click="enterManagement"/)
-  assert.match(component, /vehicleSellQuote/)
-  assert.match(component, /managementUpgradeQuote/)
-  assert.match(app, /createManagementPlayer/)
-  assert.match(css, /management-tab.is-active/)
-  assert.match(css, /scrollbar-width: none/)
 })
