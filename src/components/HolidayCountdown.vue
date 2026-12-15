@@ -1,26 +1,31 @@
 <script setup>
 import { computed } from 'vue'
-import { upcomingHolidays } from '../holiday-countdown.mjs'
-const props = defineProps({ nowMs: { type: Number, required: true } })
-const items = computed(() => upcomingHolidays(props.nowMs))
+import { combinedSchedules } from '../holiday-countdown.mjs'
+const props = defineProps({ nowMs: { type: Number, required: true }, schedules: { type: Array, default: () => [] }, busy: Boolean })
+defineEmits(['edit', 'remove'])
+const items = computed(() => combinedSchedules(props.nowMs, props.schedules))
 </script>
 
 <template>
-  <section class="holiday-countdown" aria-label="다가오는 공휴일">
-    <h2>다가오는 공휴일</h2>
+  <section class="holiday-countdown" aria-label="일정">
+    <h2>일정</h2>
     <ul v-if="items.length">
-      <li v-for="item in items" :key="item.date">
+      <li v-for="item in items" :key="item.key">
         <div class="holiday-info">
           <strong>{{ item.name }}</strong>
-          <time :datetime="item.date">{{ item.date.replaceAll('-', '.') }}</time>
+          <time :datetime="item.date">{{ item.date.replaceAll('-', '.') }}{{ item.personal ? (item.allDay ? ' · 종일' : ' · ' + item.time) : '' }}</time>
         </div>
         <div class="holiday-remaining">
-          <strong>{{ item.dday === 0 ? 'D-DAY' : 'D-' + item.dday }}</strong>
-          <span>{{ item.dday === 0 ? '진행 중' : item.remaining }}</span>
+          <strong>{{ item.dday === 0 ? 'D-DAY' : item.dday > 0 ? 'D-' + item.dday : 'D+' + Math.abs(item.dday) }}</strong>
+          <span>{{ item.state === 'active' ? '진행 중' : item.state === 'past' ? '시간 지남' : item.remaining }}</span>
+        </div>
+        <div v-if="item.personal" class="personal-actions">
+          <button type="button" :disabled="busy" @click="$emit('edit', item)">수정</button>
+          <button type="button" :disabled="busy" @click="$emit('remove', item)">삭제</button>
         </div>
       </li>
     </ul>
-    <p v-else>등록된 다가오는 공휴일이 없습니다.</p>
+    <p v-else>등록된 일정이 없습니다.</p>
   </section>
 </template>
 
@@ -34,4 +39,7 @@ li { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-i
 .holiday-remaining { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .holiday-remaining strong { font-size: 14px; color: #83d9d0; }
 time, .holiday-remaining span, p { font-size: 12px; color: #b7c9d6; }
+.personal-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 6px; }
+.personal-actions button { border: 1px solid #ffffff20; border-radius: 6px; background: #ffffff08; color: inherit; font-size: 12px; min-height: 36px; padding: 0 12px; cursor: pointer; }
+.personal-actions button:disabled { opacity: .5; }
 </style>
