@@ -1,14 +1,29 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import MonthCalendar from './MonthCalendar.vue'
 import HolidayCountdown from './HolidayCountdown.vue'
-import { dateKey, maxScheduleDate, normalizeSchedule, REPEAT_LABELS, expiresAt, nextLifecycleAt } from '../holiday-countdown.mjs'
+import { dateKey, maxScheduleDate, normalizeSchedule, REPEAT_LABELS, expiresAt, nextLifecycleAt, nextUpcoming, scheduleChanges } from '../holiday-countdown.mjs'
 import { maintainSchedules } from '../schedule-storage.mjs'
 const props = defineProps({ nowMs: { type: Number, required: true } })
 const schedules = ref([])
 const rules = ref([])
 function applyResult(result) { schedules.value = result.schedules; rules.value = result.rules }
 const ready = ref(false)
+const next = computed(()=>nextUpcoming(props.nowMs,schedules.value))
+const replay = ref([])
+let replayTimer
+const lastSeenKey='myon-schedule-last-seen'
+let lastRemembered=0
+function remember(now){lastRemembered=now;try{localStorage.setItem(lastSeenKey,String(now))}catch{}}
+function playChanges(previous, current, before, now){
+  const changes=scheduleChanges(previous,current,before,now)
+  if(!changes.length)return
+  clearTimeout(replayTimer)
+  replay.value=changes.slice(0,5)
+  if(changes.length>5)replay.value.push({key:'more',name:'그 외',label:(changes.length-5)+'건 갱신',kind:'changed'})
+  replayTimer=setTimeout(()=>{replay.value=[]},Math.min(7000,1800+replay.value.length*450))
+}
+onUnmounted(()=>clearTimeout(replayTimer))
 const busy = ref(false)
 const error = ref('')
 const editing = ref('')
@@ -29,15 +44,24 @@ const maxDate = computed(() => maxScheduleDate(props.nowMs))
 async function load() {
   busy.value = true
   error.value = ''
-  try { applyResult(await maintainSchedules(props.nowMs)); ready.value = true }
+  try {
+    let before=0
+    try{before=Number(localStorage.getItem(lastSeenKey))}catch{}
+    const now=props.nowMs
+    const result=await maintainSchedules(now)
+    applyResult(result); ready.value=true
+    playChanges(result.previousSchedules,result.schedules,before,now)
+    remember(now)
+  }
   catch { error.value = '일정 저장소를 불러오지 못했습니다.' }
   finally { busy.value = false }
 }
 onMounted(load)
 watch(() => props.nowMs, async now => {
-  if (!ready.value || busy.value || now < retryAfter.value || now < lifecycleAt.value) return
+  if (!ready.value || busy.value) return
+  if(now<retryAfter.value || now<lifecycleAt.value){ if(Math.floor(now/60000)!==Math.floor(lastRemembered/60000))remember(now); return }
   busy.value = true
-  try { applyResult(await maintainSchedules(now)); retryAfter.value = 0 }
+  try { applyResult(await maintainSchedules(now)); retryAfter.value = 0; remember(now) }
   catch { error.value = '일정 자동 정리를 완료하지 못했습니다.'; retryAfter.value = now + 30000 }
   finally { busy.value = false }
 })
@@ -106,6 +130,21 @@ async function stopRepeat(rule) {
 </script>
 
 <template>
+  <section class="next-schedule" aria-label="다음 일정">
+    <h2>다음 일정</h2>
+    <Transition name="next" mode="out-in">
+      <div v-if="next" :key="next.key" class="next-line">
+        <div class="next-info"><strong>{{ next.name }}</strong><small>{{ next.date.replaceAll('-', '.') }} · {{ next.allDay ? '종일' : next.time }}</small></div>
+        <span v-if="next.ddayLabel" class="next-dday">{{ next.ddayLabel }}</span><strong class="next-clock">{{ next.remaining }}</strong>
+      </div>
+      <p v-else key="empty">{{ ready ? '다가오는 일정이 없습니다.' : '일정 확인 중…' }}</p>
+    </Transition>
+    <Transition name="next">
+      <div v-if="replay.length" class="replay" aria-label="접속 후 일정 갱신">
+        <div v-for="(change,index) in replay" :key="change.key" :class="['replay-line',change.kind]" :style="{animationDelay:index*100+'ms'}"><span>{{ change.name }}</span><small>{{ change.label }}</small></div>
+      </div>
+    </Transition>
+  </section>
   <MonthCalendar :now-ms="nowMs" :schedules="calendarSchedules" />
   <section class="schedule-form" aria-label="개인 일정 추가">
     <button v-if="!ready" type="button" class="schedule-button" :disabled="busy" @click="load">{{ busy ? '일정 불러오는 중…' : '일정 다시 불러오기' }}</button>
@@ -158,4 +197,21 @@ p { color: #ff9b9b; font-size: 13px; margin: 8px 0 0; }
 .rule-info small { font-size: 12px; color: #b7c9d6; }
 .repeat-rule button { border: 1px solid #ffffff20; border-radius: 6px; background: #ffffff08; color: inherit; min-height: 36px; padding: 0 10px; white-space: nowrap; font-size: 12px; }
 .repeat-rule button:disabled { opacity: .5; }
+.next-schedule { max-width:600px; margin:0 auto; padding:12px 12px 0; }
+.next-schedule h2 { color:#b7c9d6; font-size:12px; margin:0 0 5px; }
+.next-line { display:flex; align-items:center; gap:8px; padding:10px; border:1px solid #83d9d044; border-radius:8px; }
+.next-info { display:grid; gap:3px; min-width:0; flex:1; }
+.next-info strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.next-info small { font-size:11px; color:#b7c9d6; }
+.next-clock,.next-dday { color:#83d9d0; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.next-dday { font-size:12px; }
+.next-enter-active,.next-leave-active { transition:opacity .25s,transform .25s; }
+.next-enter-from,.next-leave-to { opacity:0; transform:translateY(4px); }
+.replay { margin-top:6px; padding:4px 8px; border-left:2px solid #83d9d0; }
+.replay-line { display:flex; justify-content:space-between; gap:8px; font-size:12px; padding:3px 0; animation:replay-in .4s both; }
+.replay-line span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.replay-line small { color:#83d9d0; white-space:nowrap; }
+.replay-line.removed small,.replay-line.changed small { color:#ff9b9b; }
+@keyframes replay-in { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
+@media(prefers-reduced-motion:reduce){.replay-line{animation:none}.next-enter-active,.next-leave-active{transition:none}}
 </style>

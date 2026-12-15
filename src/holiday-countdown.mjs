@@ -1,4 +1,5 @@
 import { holidays } from './holidays.mjs'
+import { MAX_MONTH_OFFSET } from './month-calendar.mjs'
 
 const DAY = 86400000, KST = 9 * 3600000
 
@@ -14,7 +15,7 @@ export function dateKey(nowMs) { return new Date(nowMs+KST).toISOString().slice(
 
 export function maxScheduleDate(nowMs) {
   const local=new Date(nowMs+KST)
-  return new Date(Date.UTC(local.getUTCFullYear(),local.getUTCMonth()+13,0)).toISOString().slice(0,10)
+  return new Date(Date.UTC(local.getUTCFullYear(),local.getUTCMonth()+MAX_MONTH_OFFSET+1,0)).toISOString().slice(0,10)
 }
 
 export function normalizeSchedule(input) {
@@ -146,4 +147,33 @@ export function nextLifecycleAt(records,rules=[]){
     if(Number.isFinite(day))next=Math.min(next,(day-7)*DAY-KST)
   }
   return next
+}
+
+// Display-only projection; storage and occurrence generation remain independent.
+export function displaySchedules(nowMs, personal=[], entries=holidays) {
+  const rows=combinedSchedules(nowMs,personal,entries)
+  const actionAt=row=>row.state==='past'?expiresAt(row)+DAY:row.state==='active'?expiresAt(row):Date.parse(row.date+'T'+row.time+':00+09:00')
+  return rows.filter(row=>row.state==='past'||row.dday<=30)
+    .map(row=>({...row,actionAt:actionAt(row),ddayLabel:row.state==='future'&&row.dday>0?'D-'+row.dday:''}))
+    .sort((a,b)=>a.actionAt-b.actionAt||a.key.localeCompare(b.key))
+}
+export function nextUpcoming(nowMs, personal=[], entries=holidays) {
+  const row=combinedSchedules(nowMs,personal,entries).find(x=>x.state==='future')
+  return row?{...row,ddayLabel:row.dday>0?'D-'+row.dday:''}:null
+}
+export function scheduleChanges(previous, current, beforeMs, nowMs) {
+  if(!Number.isFinite(beforeMs)||beforeMs<=0||beforeMs>=nowMs)return []
+  const before=new Map(displaySchedules(beforeMs,previous).map(x=>[x.key,x]))
+  const after=new Map(displaySchedules(nowMs,current).map(x=>[x.key,x]))
+  const changes=[]
+  for(const [key,item] of before){
+    const next=after.get(key)
+    if(!next)changes.push({key,name:item.name,label:item.personal?'삭제 완료':'일정 종료',kind:'removed'})
+    else if(item.state!==next.state)changes.push({key,name:item.name,label:next.state==='past'?'삭제 예정':'진행 중',kind:'changed'})
+  }
+  for(const [key,item] of after)if(!before.has(key))changes.push({key,name:item.name,label:item.state==='past'?'삭제 예정':'일정 추가',kind:'added'})
+  const weekStart=ms=>{const d=dateDay(dateKey(ms));return d-new Date(d*DAY).getUTCDay()}
+  const weeks=(weekStart(nowMs)-weekStart(beforeMs))/7
+  if(weeks>0)changes.unshift({key:'week',name:'달력',label:weeks+'주 갱신',kind:'changed'})
+  return changes
 }

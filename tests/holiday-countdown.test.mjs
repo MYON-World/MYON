@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { upcomingHolidays, formatRemaining, combinedSchedules, normalizeSchedule, maxScheduleDate, nextOccurrence, reconcileSchedules, nextLifecycleAt, splitSchedules } from '../src/holiday-countdown.mjs'
+import { upcomingHolidays, formatRemaining, combinedSchedules, normalizeSchedule, maxScheduleDate, nextOccurrence, reconcileSchedules, nextLifecycleAt, splitSchedules, displaySchedules, nextUpcoming, scheduleChanges } from '../src/holiday-countdown.mjs'
 const at = date => upcomingHolidays(Date.parse(date))
 
 test('공휴일 날짜순 및 D-day, 남은 시간', () => {
@@ -23,9 +23,9 @@ test('공휴일 당일 유지, 다음 자정 제외', () => {
   assert.equal(at('2026-12-25T23:59:59+09:00')[0].date, '2026-12-25')
   assert.equal(at('2026-12-26T00:00:00+09:00')[0].date, '2027-01-01')
 })
-test('현재 월에서 12개월 후까지, 자료 미등록 시 빈 목록', () => {
+test('현재 월에서 240개월 후까지, 자료 미등록 시 빈 목록', () => {
   const now = Date.parse('2026-12-16T04:36:00+09:00')
-  assert.deepEqual(upcomingHolidays(now, {'2028-01-01':'범위 밖','2027-12-31':'범위 안'}).map(x=>x.name), ['범위 안'])
+  assert.deepEqual(upcomingHolidays(now, {'2047-01-01':'범위 밖','2027-12-31':'범위 안'}).map(x=>x.name), ['범위 안'])
   assert.deepEqual(at('2028-01-01T00:00:00+09:00'), [])
 })
 
@@ -51,7 +51,7 @@ test('개인 일정 입력 검증 및 달력 범위', () => {
   assert.throws(()=>normalizeSchedule({name:'x',date:'2027-02-30',time:'09:00'}))
   assert.throws(()=>normalizeSchedule({name:' ',date:'2027-02-28',time:'09:00'}))
   assert.equal(normalizeSchedule({name:' x ',date:'2027-02-28',allDay:true}).time,'00:00')
-  assert.equal(maxScheduleDate(Date.parse('2026-12-16T04:36:00+09:00')),'2027-12-31')
+  assert.equal(maxScheduleDate(Date.parse('2026-12-16T04:36:00+09:00')),'2046-12-31')
 })
 
 
@@ -122,3 +122,6 @@ test('개별 회차 및 종일 일정 삭제 경계 유지', () => {
   assert.ok(!all.schedules.some(x=>x.date==='2026-12-14'))
   assert.ok(all.schedules.some(x=>x.date==='2026-12-15'))
 })
+
+test('30일 표시와 삭제 시간 통합 정렬, 당일 D-day 생략',()=>{const now=local('2026-12-16T09:00:00');const make=(id,date,time)=>normalizeSchedule({id,name:id,date,time});const items=[make('past','2026-12-15','10:00'),make('soon','2026-12-16','09:30'),make('far','2027-01-16','09:00')];const rows=displaySchedules(now,items,{'2027-01-15':'경계','2027-01-16':'제외'});assert.deepEqual(rows.map(x=>x.name),['soon','past','경계']);assert.equal(rows[0].ddayLabel,'');assert.equal(rows[1].state,'past');assert.equal(rows[2].ddayLabel,'D-30');assert.equal(nextUpcoming(now,items,{}).id,'soon')})
+test('재접속 변경 연출은 삭제·생성·주간 갱신을 분리',()=>{const old=local('2026-12-19T08:00:00'),now=local('2026-12-20T10:00:00');const a=normalizeSchedule({id:'a',name:'a',date:'2026-12-19',time:'09:00'}),b=normalizeSchedule({id:'b',name:'b',date:'2026-12-21',time:'09:00'});const changes=scheduleChanges([a],[b],old,now);assert.ok(changes.some(x=>x.key==='week'));assert.ok(changes.some(x=>x.key==='personal:a'&&x.kind==='removed'));assert.ok(changes.some(x=>x.key==='personal:b'&&x.kind==='added'))})

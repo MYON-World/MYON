@@ -1,62 +1,45 @@
 <script setup>
 import { computed } from 'vue'
-import { combinedSchedules } from '../holiday-countdown.mjs'
-const props = defineProps({ nowMs: { type: Number, required: true }, schedules: { type: Array, default: () => [] }, busy: Boolean })
-defineEmits(['edit', 'remove'])
-const allItems = computed(() => combinedSchedules(props.nowMs, props.schedules))
-const items = computed(() => allItems.value.filter(x => x.state !== 'past'))
-const pending = computed(() => allItems.value.filter(x => x.personal && x.state === 'past').sort((a,b)=>a.deletionSeconds-b.deletionSeconds))
+import { displaySchedules } from '../holiday-countdown.mjs'
+const props=defineProps({nowMs:{type:Number,required:true},schedules:{type:Array,default:()=>[]},busy:Boolean})
+defineEmits(['edit','remove'])
+const items=computed(()=>displaySchedules(props.nowMs,props.schedules))
 </script>
-
 <template>
   <section class="holiday-countdown" aria-label="일정">
-    <h2>일정</h2>
-    <ul v-if="items.length">
-      <li v-for="item in items" :key="item.key">
-        <div class="holiday-info">
-          <strong>{{ item.name }}</strong>
-          <time :datetime="item.date">{{ item.date.replaceAll('-', '.') }}{{ item.personal ? (item.allDay ? ' · 종일' : ' · ' + item.time) : '' }}</time>
-        </div>
-        <div class="holiday-remaining">
-          <strong>{{ item.dday === 0 ? 'D-DAY' : item.dday > 0 ? 'D-' + item.dday : 'D+' + Math.abs(item.dday) }}</strong>
-          <span>{{ item.state === 'active' ? '진행 중' : item.state === 'past' ? '시간 지남' : item.remaining }}</span>
-        </div>
-        <div v-if="item.personal" class="personal-actions">
-          <button type="button" :disabled="busy" @click="$emit('edit', item)">수정</button>
-          <button type="button" :disabled="busy" @click="$emit('remove', item)">삭제</button>
+    <h2>일정 <small>30일 이내</small></h2>
+    <TransitionGroup v-if="items.length" name="schedule" tag="ul" appear>
+      <li v-for="item in items" :key="item.key" :class="{deletion:item.state==='past'}">
+        <strong class="name" :title="item.name">{{ item.name }}</strong>
+        <time :datetime="item.date">{{ item.date.slice(5).replace('-','/') }}{{ item.personal&&!item.allDay?' '+item.time:'' }}</time>
+        <span v-if="item.ddayLabel" class="dday">{{ item.ddayLabel }}</span>
+        <strong class="remaining" :title="item.state==='past'?'삭제까지 남은 시간':'일정까지 남은 시간'">{{ item.state==='past'?'삭제 '+item.deletionRemaining:item.state==='active'?'진행 중':item.remaining }}</strong>
+        <div v-if="item.personal" class="actions">
+          <button v-if="item.state!=='past'" type="button" :disabled="busy" aria-label="일정 수정" title="수정" @click="$emit('edit',item)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v4h4L20 8l-4-4zM14 6l4 4"/></svg></button>
+          <button type="button" :disabled="busy" aria-label="일정 삭제" title="삭제" @click="$emit('remove',item)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7"/></svg></button>
         </div>
       </li>
-    </ul>
-    <p v-else>등록된 일정이 없습니다.</p>
-    <section v-if="pending.length" class="pending-list" aria-label="삭제 예정">
-      <h2>삭제 예정</h2>
-      <ul>
-        <li v-for="item in pending" :key="item.key">
-          <div class="holiday-info">
-            <strong>{{ item.name }}</strong>
-            <time :datetime="item.date">{{ item.date.replaceAll('-', '.') }} · {{ item.allDay ? '종일' : item.time }}</time>
-          </div>
-          <div class="holiday-remaining deletion"><strong>삭제까지</strong><span>{{ item.deletionRemaining }}</span></div>
-          <div class="personal-actions"><button type="button" :disabled="busy" @click="$emit('remove', item)">삭제</button></div>
-        </li>
-      </ul>
-    </section>
+    </TransitionGroup>
+    <p v-else>30일 이내 일정이 없습니다.</p>
   </section>
 </template>
-
 <style scoped>
-.holiday-countdown { max-width: 600px; margin: 0 auto; padding: 0 12px 24px; }
-h2 { margin: 0 0 8px; font-size: 15px; font-weight: 650; }
-ul { list-style: none; margin: 0; padding: 0; }
-li { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid #ffffff12; }
-.holiday-info, .holiday-remaining { display: grid; gap: 4px; min-width: 0; }
-.holiday-info strong { font-size: 14px; overflow-wrap: anywhere; }
-.holiday-remaining { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.holiday-remaining strong { font-size: 14px; color: #83d9d0; }
-time, .holiday-remaining span, p { font-size: 12px; color: #b7c9d6; }
-.personal-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 6px; }
-.personal-actions button { border: 1px solid #ffffff20; border-radius: 6px; background: #ffffff08; color: inherit; font-size: 12px; min-height: 36px; padding: 0 12px; cursor: pointer; }
-.personal-actions button:disabled { opacity: .5; }
-.pending-list { margin-top: 24px; }
-.deletion strong, .deletion span { color: #ff9b9b; }
+.holiday-countdown { max-width:600px; margin:0 auto; padding:0 12px 24px; }
+h2 { margin:0 0 8px; font-size:15px; font-weight:650; }
+h2 small,time,p { color:#b7c9d6; font-size:11px; font-weight:400; }
+ul { list-style:none; margin:0; padding:0; }
+li { display:flex; align-items:center; gap:5px; min-height:44px; border-bottom:1px solid #ffffff12; }
+.name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+time,.dday,.remaining { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.dday { color:#83d9d0; font-size:10px; }
+.remaining { color:#83d9d0; font-size:12px; }
+.deletion .remaining { color:#ff9b9b; }
+.actions { display:flex; flex-shrink:0; gap:2px; }
+.actions button { width:30px; min-height:36px; border:1px solid #ffffff20; border-radius:5px; background:#ffffff08; color:inherit; display:grid; place-items:center; padding:0; }
+.actions button:disabled { opacity:.5; }
+svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.schedule-enter-active,.schedule-leave-active,.schedule-move { transition:opacity .35s,transform .35s; }
+.schedule-enter-from,.schedule-leave-to { opacity:0; transform:translateY(5px); }
+@media(max-width:360px){li{gap:3px}.name,.remaining{font-size:11px}time,.dday{font-size:10px}.actions button{width:26px}}
+@media(prefers-reduced-motion:reduce){.schedule-enter-active,.schedule-leave-active,.schedule-move{transition:none}}
 </style>

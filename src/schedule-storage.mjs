@@ -47,14 +47,16 @@ export async function maintainSchedules(nowMs, mutation = null) {
       const tx = db.transaction(STORE, 'readwrite')
       const store = tx.objectStore(STORE)
       let rows
+      let originalRows
       let failure
       tx.onabort = () => reject(failure || tx.error || new Error('일정 저장에 실패했습니다.'))
       tx.onerror = () => reject(failure || tx.error || new Error('일정 저장에 실패했습니다.'))
-      tx.oncomplete = () => resolve(splitSchedules(rows))
+      tx.oncomplete = () => resolve({...splitSchedules(rows),previousSchedules:splitSchedules(originalRows).schedules})
       const request = store.getAll()
       request.onsuccess = () => {
         try {
           const original = request.result
+          originalRows = original
           let current = reconcileSchedules(original, nowMs)
           if (mutation) {
             const old = current.find(x => x.id === mutation.id)
