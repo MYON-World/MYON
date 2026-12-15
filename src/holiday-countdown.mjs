@@ -51,7 +51,7 @@ export function combinedSchedules(nowMs, personal = [], entries = holidays) {
   return [...publicRows,...privateRows].sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.key.localeCompare(b.key))
 }
 
-export const REPEAT_LABELS = {"none":"반복 안 함","daily":"매일","weekdays":"평일","weekly":"매주","monthly":"매월","yearly":"매년"}
+export const REPEAT_LABELS = {"none":"반복 안 함","daily":"매일","weekdays":"평일","days":"요일 선택","weekly":"매주","monthly":"매월","yearly":"매년"}
 
 export function dateDay(date){return Date.parse(date+'T00:00:00Z')/DAY}
 
@@ -66,7 +66,9 @@ export function repeatSettings(input,date){
   if(!Object.hasOwn(REPEAT_LABELS,repeat))throw Error('반복 주기를 확인해 주세요.')
   if(repeatUntil&&(!validDate(repeatUntil)||repeatUntil<date))throw Error('반복 종료일은 일정 날짜 이후로 선택해 주세요.')
   if(repeat==='weekdays'&&[0,6].includes(new Date(date+'T00:00:00Z').getUTCDay()))throw Error('평일 반복은 월요일부터 금요일 사이의 날짜를 선택해 주세요.')
-  return {repeat,repeatUntil,anchorDate:repeat!=='none'&&validDate(input.anchorDate??'')?input.anchorDate:date}
+  const weekdays=repeat==='days'&&Array.isArray(input.weekdays)?[...new Set(input.weekdays.filter(x=>Number.isInteger(x)&&x>=0&&x<=6))].sort((a,b)=>a-b):[]
+  if(repeat==='days'&&!weekdays.length)throw Error('반복할 요일을 하나 이상 선택해 주세요.')
+  return {repeat,repeatUntil,anchorDate:repeat!=='none'&&validDate(input.anchorDate??'')?input.anchorDate:date,...(repeat==='days'?{weekdays}:{}),...(repeat!=='none'&&input.skipHolidays===true?{skipHolidays:true}:{})}
 }
 
 export function nextOccurrence(item,afterDate=item.date){
@@ -74,7 +76,13 @@ export function nextOccurrence(item,afterDate=item.date){
   if(repeat==='none'||item.archived)return null
   const current=dateDay(item.date),after=Math.max(current,dateDay(afterDate))
   let next
-  if(repeat==='daily'||repeat==='weekdays'){
+  if(repeat==='days'){
+    const days=Array.isArray(item.weekdays)?item.weekdays.filter(x=>Number.isInteger(x)&&x>=0&&x<=6):[]
+    if(!days.length)return null
+    let n=after+1
+    while(!days.includes(new Date(n*DAY).getUTCDay()))n++
+    next=dayDate(n)
+  }else if(repeat==='daily'||repeat==='weekdays'){
     let n=after+1
     if(repeat==='weekdays')while([0,6].includes(new Date(n*DAY).getUTCDay()))n++
     next=dayDate(n)
@@ -101,7 +109,7 @@ export function standalone(item,id=item.id,date=item.date){
 }
 
 export function makeRepeatRule(item){
-  return {id:'rule:'+item.id,kind:'repeat-rule',name:item.name,date:item.date,time:item.time,allDay:item.allDay,repeat:item.repeat,repeatUntil:item.repeatUntil||'',anchorDate:item.anchorDate||item.date,nextDate:item.date}
+  return {id:'rule:'+item.id,kind:'repeat-rule',name:item.name,date:item.date,time:item.time,allDay:item.allDay,repeat:item.repeat,repeatUntil:item.repeatUntil||'',anchorDate:item.anchorDate||item.date,nextDate:item.date,...(item.repeat==='days'?{weekdays:[...item.weekdays]}:{}),...(item.skipHolidays===true?{skipHolidays:true}:{})}
 }
 
 export function reconcileSchedules(records,nowMs){
@@ -124,7 +132,9 @@ export function reconcileSchedules(records,nowMs){
     while(cursor&&cursor<=horizon&&(!rule.repeatUntil||cursor<=rule.repeatUntil)){
       const id=rule.id+':occurrence:'+cursor
       const item=standalone(rule,id,cursor)
-      if(nowMs<expiresAt(item)+DAY&&!output.has(id))output.set(id,item)
+      const selected=rule.repeat!=='days'||(Array.isArray(rule.weekdays)&&rule.weekdays.includes(new Date(cursor+'T00:00:00Z').getUTCDay()))
+      const excluded=rule.skipHolidays===true&&Object.hasOwn(holidays,cursor)
+      if(selected&&!excluded&&nowMs<expiresAt(item)+DAY&&!output.has(id))output.set(id,item)
       cursor=nextOccurrence({...rule,date:cursor})
     }
     if(cursor&&(!rule.repeatUntil||cursor<=rule.repeatUntil))output.set(rule.id,{...rule,nextDate:cursor})

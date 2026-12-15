@@ -33,6 +33,9 @@ const date = ref('')
 const time = ref('09:00')
 const allDay = ref(false)
 const repeat = ref('none')
+const weekdays = ref([])
+const skipHolidays = ref(false)
+const dayChoices = [{value:1,label:'월'},{value:2,label:'화'},{value:3,label:'수'},{value:4,label:'목'},{value:5,label:'금'},{value:6,label:'토'},{value:0,label:'일'}]
 const repeatUntil = ref('')
 const endMode = ref('date')
 const original = ref(null)
@@ -73,6 +76,8 @@ function startNew() {
   time.value = '09:00'
   allDay.value = false
   repeat.value = 'none'
+  weekdays.value = []
+  skipHolidays.value = false
   repeatUntil.value = ''
   endMode.value = 'date'
   original.value = null
@@ -86,6 +91,8 @@ function edit(item) {
   time.value = item.time
   allDay.value = item.allDay
   repeat.value = 'none'
+  weekdays.value = []
+  skipHolidays.value = false
   repeatUntil.value = ''
   endMode.value = repeatUntil.value ? 'date' : 'forever'
   original.value = { ...item }
@@ -99,7 +106,7 @@ async function submit() {
   let item
   try {
     if (repeat.value !== 'none' && endMode.value === 'date' && !repeatUntil.value) throw Error('반복 종료일을 선택해 주세요.')
-    item = normalizeSchedule({ id: editing.value || crypto.randomUUID(), name: name.value, date: date.value, time: time.value, allDay: allDay.value, repeat: repeat.value, repeatUntil: endMode.value === 'date' ? repeatUntil.value : '', anchorDate: original.value?.date === date.value && original.value?.repeat === repeat.value ? original.value.anchorDate : date.value })
+    item = normalizeSchedule({ id: editing.value || crypto.randomUUID(), name: name.value, date: date.value, time: time.value, allDay: allDay.value, repeat: repeat.value, weekdays: weekdays.value, skipHolidays: skipHolidays.value, repeatUntil: endMode.value === 'date' ? repeatUntil.value : '', anchorDate: original.value?.date === date.value && original.value?.repeat === repeat.value ? original.value.anchorDate : date.value })
     if (item.date > maxDate.value) throw Error('달력 조회 범위 안의 날짜를 선택해 주세요.')
   } catch (e) { error.value = e.message; return }
   busy.value = true
@@ -157,6 +164,12 @@ async function stopRepeat(rule) {
       <label v-if="!allDay">일정 시간<input v-model="time" type="time" required :disabled="busy" /></label>
       <label v-if="!editing">반복 설정<select v-model="repeat" :disabled="busy"><option v-for="(label, value) in REPEAT_LABELS" :key="value" :value="value">{{ label }}</option></select></label>
       <template v-if="!editing && repeat !== 'none'">
+        <fieldset v-if="repeat === 'days'" class="weekday-picker">
+          <legend>반복 요일</legend>
+          <div class="weekday-options"><label v-for="day in dayChoices" :key="day.value"><input v-model="weekdays" type="checkbox" :value="day.value" :disabled="busy" /><span>{{ day.label }}</span></label></div>
+        </fieldset>
+        <label class="all-day"><input v-model="skipHolidays" type="checkbox" :disabled="busy" /> 공휴일 제외</label>
+        <small v-if="skipHolidays" class="holiday-hint">등록된 공휴일·대체공휴일 기준으로 제외합니다.</small>
         <label>반복 종료<select v-model="endMode" :disabled="busy"><option value="date">종료일 지정</option><option value="forever">무기한 반복</option></select></label>
         <label v-if="endMode === 'date'">반복 종료일<input v-model="repeatUntil" type="date" required :min="date" :disabled="busy" /></label>
       </template>
@@ -173,7 +186,7 @@ async function stopRepeat(rule) {
     <div v-for="rule in rules" :key="rule.id" class="repeat-rule">
       <div class="rule-info">
         <strong>{{ rule.name }}</strong>
-        <small>{{ REPEAT_LABELS[rule.repeat] }} · {{ rule.allDay ? '종일' : rule.time }} · {{ rule.repeatUntil ? rule.repeatUntil.replaceAll('-', '.') + '까지' : '무기한' }}</small>
+        <small>{{ rule.repeat === 'days' ? dayChoices.filter(day => rule.weekdays?.includes(day.value)).map(day => day.label).join('·') : REPEAT_LABELS[rule.repeat] }}{{ rule.skipHolidays ? ' · 공휴일 제외' : '' }} · {{ rule.allDay ? '종일' : rule.time }} · {{ rule.repeatUntil ? rule.repeatUntil.replaceAll('-', '.') + '까지' : '무기한' }}</small>
       </div>
       <button type="button" :disabled="busy || !ready" @click="stopRepeat(rule)">생성 중단</button>
     </div>
@@ -187,6 +200,16 @@ h2 { font-size: 15px; margin: 0; }
 label { display: grid; gap: 5px; font-size: 13px; color: #b7c9d6; min-width: 0; }
 label input:not([type=checkbox]), label select { min-width: 0; width: 100%; min-height: 40px; padding: 8px; border: 1px solid #ffffff20; border-radius: 6px; background: #111e2b; color: #f3f6ff; font: inherit; }
 .all-day { display: flex; align-items: center; }
+.weekday-picker { min-width:0; margin:0; padding:0; border:0; }
+.weekday-picker legend { font-size:13px; color:#b7c9d6; margin-bottom:6px; }
+.weekday-options { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
+.weekday-options label { position:relative; display:grid; min-width:0; }
+.weekday-options input { position:absolute; opacity:0; width:100%; height:100%; margin:0; cursor:pointer; }
+.weekday-options span { display:grid; place-items:center; min-height:40px; border:1px solid #ffffff20; border-radius:6px; background:#ffffff08; }
+.weekday-options input:checked + span { background:#245b60; border-color:#83d9d0; color:#f3f6ff; }
+.weekday-options input:focus-visible + span { outline:2px solid #adf7ed; outline-offset:2px; }
+.weekday-options input:disabled + span { opacity:.5; }
+.holiday-hint { color:#b7c9d6; font-size:12px; }
 .schedule-button { width: 100%; min-height: 44px; border: 1px solid #ffffff20; border-radius: 8px; background: #ffffff08; color: inherit; cursor: pointer; }
 .schedule-button:disabled { opacity: .5; cursor: default; }
 .primary { background: #245b60; }
