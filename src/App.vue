@@ -88,9 +88,9 @@ onUnmounted(() => {
         <button v-if="updateBlocked" class="story-action update-retry" type="button" @click="retryUpdate">다시 시도</button>
       </div>
     </section>
-    <section v-else class="rion-screen" aria-label="마이온">
+    <section v-else class="rion-screen" aria-label="일정관리">
       <header class="rion-header">
-        <div class="rion-header-brand"><RionSymbol /><span>리온</span></div>
+        <div class="rion-header-brand"><RionSymbol /><span>일정관리</span></div>
         <time class="standard-clock" :datetime="new Date(clock.nowMs).toISOString()" aria-label="한국 표준시">
           <span class="standard-clock-time">{{ clockLabel.time }}</span>
           <span class="standard-clock-date">{{ clockLabel.date }}</span>

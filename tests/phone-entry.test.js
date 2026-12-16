@@ -52,6 +52,11 @@ test('리온 심볼, 표준시, 아이콘 연결을 유지한다', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8')
   const manifest = JSON.parse(await readFile(new URL('../public/manifest.webmanifest', import.meta.url), 'utf8'))
   for (const name of ['icons/rion.svg','icons/rion-32.png','icons/rion-180.png','manifest.webmanifest']) assert.ok(html.includes(name))
+  assert.match(html, /<title>일정관리<\/title>/)
+  assert.match(app, /<RionSymbol \/><span>일정관리<\/span>/)
+  assert.equal(manifest.name, '일정관리')
+  assert.equal(manifest.short_name, '일정관리')
+  assert.equal(manifest.id, './')
   assert.equal(manifest.start_url, './')
   assert.equal(manifest.scope, './')
   for (const [size, file] of [[32,'rion-32.png'],[180,'rion-180.png'],[192,'rion-192.png'],[512,'rion-512.png']]) {
