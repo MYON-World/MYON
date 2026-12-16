@@ -67,3 +67,12 @@ test('리온 심볼, 표준시, 아이콘 연결을 유지한다', async () => {
     if(size >= 192) assert.ok(manifest.icons.some(icon => icon.src === 'icons/' + file && icon.sizes === size+'x'+size))
   }
 })
+
+test('넓은 화면은 달력·일정·반복 설정 3열, 좁은 화면은 기존 순서', async () => {
+  const board = await readFile(new URL('../src/components/ScheduleBoard.vue', import.meta.url), 'utf8')
+  const positions = ['class="next-schedule"', 'class="schedule-columns"', 'class="calendar-column"', 'class="schedule-column"', 'ref="formSection"', '<HolidayCountdown ', 'class="repeat-column"', 'class="schedule-form repeat-rules"'].map(text => board.indexOf(text))
+  assert.ok(positions.every((value,index) => value >= 0 && (index === 0 || value > positions[index-1])))
+  assert.match(board, /\.repeat-empty \{ display:none; \}/)
+  assert.match(board, /@media \(min-width: 1100px\) \{[\s\S]*?\.schedule-columns \{ display:grid; grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/)
+  assert.match(board, /\.repeat-empty \{ display:block; \}/)
+})

@@ -239,7 +239,11 @@ async function stopRepeat(rule) {
       </div>
     </Transition>
   </section>
-  <MonthCalendar :now-ms="nowMs" :schedules="calendarSchedules" />
+  <div class="schedule-columns">
+    <div class="calendar-column">
+      <MonthCalendar :now-ms="nowMs" :schedules="calendarSchedules" />
+    </div>
+    <div class="schedule-column">
   <section ref="formSection" class="schedule-form" aria-label="개인 일정 추가">
     <button v-if="!ready" type="button" class="schedule-button" :disabled="busy" @click="load">{{ busy ? '일정 불러오는 중…' : '일정 다시 불러오기' }}</button>
     <div v-else-if="!formOpen" class="schedule-tools">
@@ -286,8 +290,11 @@ async function stopRepeat(rule) {
     <p v-else-if="backupMessage && !formOpen" class="backup-message" role="status">{{ backupMessage }}</p>
   </section>
   <HolidayCountdown :now-ms="nowMs" :schedules="schedules" :busy="busy || !ready" @edit="edit" @remove="remove" />
-  <section v-if="rules.length" class="schedule-form repeat-rules" aria-label="반복 설정">
+    </div>
+    <div class="repeat-column">
+  <section class="schedule-form repeat-rules" :class="{ 'repeat-empty': !rules.length }" aria-label="반복 설정">
     <h2>반복 설정</h2>
+    <p v-if="!rules.length" class="repeat-empty-note">등록된 반복 일정이 없습니다.</p>
     <div v-for="rule in rules" :key="rule.id" class="repeat-rule">
       <div class="rule-info">
         <strong>{{ rule.name }}</strong>
@@ -299,9 +306,22 @@ async function stopRepeat(rule) {
       </div>
     </div>
   </section>
+    </div>
+  </div>
 </template>
 
 <style scoped>
+.repeat-empty { display:none; }
+@media (min-width: 1100px) {
+  .next-schedule { max-width:none; }
+  .schedule-columns { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:start; padding:20px 12px 0; gap:12px; }
+  .calendar-column,.schedule-column,.repeat-column { min-width:0; }
+  .calendar-column :deep(.month-calendar) { max-width:none; padding:0; }
+  .schedule-column .schedule-form,.repeat-column .schedule-form { max-width:none; padding:0 0 20px; }
+  .schedule-column :deep(.holiday-countdown) { max-width:none; padding:0 0 24px; }
+  .repeat-empty { display:block; }
+  .repeat-empty-note { color:#b7c9d6; }
+}
 .schedule-form { max-width: 600px; margin: 0 auto; padding: 0 12px 20px; }
 form { display: grid; gap: 12px; border: 1px solid #ffffff20; border-radius: 8px; padding: 12px; }
 h2 { font-size: 15px; margin: 0; }
