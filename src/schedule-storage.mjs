@@ -1,5 +1,7 @@
 import { reconcileSchedules, splitSchedules, makeRepeatRule, standalone, mutateRepeatRule } from './holiday-countdown.mjs'
 
+import { mergeScheduleBackup } from './schedule-backup.mjs'
+
 const DB_NAME = 'myon-personal-schedules'
 const STORE = 'schedules'
 
@@ -58,7 +60,9 @@ export async function maintainSchedules(nowMs, mutation = null) {
           const original = request.result
           originalRows = original
           let current = reconcileSchedules(original, nowMs)
-          if (mutation?.type === 'edit-repeat' || mutation?.type === 'stop-repeat') {
+          if (mutation?.type === 'import-backup') {
+            current = mergeScheduleBackup(current, mutation.records)
+          } else if (mutation?.type === 'edit-repeat' || mutation?.type === 'stop-repeat') {
             current = mutateRepeatRule(current, mutation, nowMs)
           } else if (mutation) {
             const old = current.find(x => x.id === mutation.id)

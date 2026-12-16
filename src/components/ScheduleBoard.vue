@@ -5,6 +5,7 @@ import MonthCalendar from './MonthCalendar.vue'
 import HolidayCountdown from './HolidayCountdown.vue'
 import { dateKey, maxScheduleDate, normalizeSchedule, REPEAT_LABELS, expiresAt, nextLifecycleAt, nextUpcoming, scheduleChanges } from '../holiday-countdown.mjs'
 import { maintainSchedules } from '../schedule-storage.mjs'
+import { BACKUP_MAX_BYTES, makeScheduleBackup, parseScheduleBackup } from '../schedule-backup.mjs'
 const props = defineProps({ nowMs: { type: Number, required: true } })
 const schedules = ref([])
 const rules = ref([])
@@ -30,6 +31,8 @@ const error = ref('')
 const editing = ref('')
 const formOpen = ref(false)
 const formSection = ref(null)
+const backupInput = ref(null)
+const backupMessage = ref('')
 const editingRule = computed(() => original.value?.kind === 'repeat-rule')
 const repeatChoices = computed(() => Object.fromEntries(Object.entries(REPEAT_LABELS).filter(([value]) => (!editingRule.value || value !== 'none') && (calendarMode.value !== 'lunar' || value === 'none' || value === 'yearly'))))
 const name = ref('')
@@ -89,6 +92,44 @@ watch(() => props.nowMs, async now => {
   finally { busy.value = false }
 })
 
+async function exportBackup() {
+  if(!ready.value || busy.value)return
+  busy.value=true
+  error.value=''
+  backupMessage.value=''
+  try {
+    const now=props.nowMs
+    const result=await maintainSchedules(now)
+    applyResult(result)
+    const blob=new Blob([makeScheduleBackup([...result.schedules,...result.rules],now)],{type:'application/json'})
+    const url=URL.createObjectURL(blob)
+    const link=document.createElement('a')
+    link.href=url
+    link.download='일정관리_'+dateKey(now).replaceAll('-','')+'.json'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    setTimeout(()=>URL.revokeObjectURL(url),30000)
+    backupMessage.value='백업 파일 다운로드를 요청했습니다.'
+  }catch{error.value='일정을 내보내지 못했습니다.'}
+  finally{busy.value=false}
+}
+async function importBackup(event) {
+  const file=event.target.files?.[0]
+  event.target.value=''
+  if(!file||!ready.value||busy.value)return
+  busy.value=true
+  error.value=''
+  backupMessage.value=''
+  try{
+    if(file.size>BACKUP_MAX_BYTES)throw Error('백업 파일은 10MB 이하여야 합니다.')
+    const records=parseScheduleBackup(await file.text())
+    const result=await maintainSchedules(props.nowMs,{type:'import-backup',records})
+    applyResult(result)
+    backupMessage.value='일정을 불러왔습니다. 기존 일정은 유지됩니다.'
+  }catch(e){error.value=e.message||'일정을 불러오지 못했습니다.'}
+  finally{busy.value=false}
+}
 function startNew() {
   editing.value = ''
   name.value = ''
@@ -201,7 +242,11 @@ async function stopRepeat(rule) {
   <MonthCalendar :now-ms="nowMs" :schedules="calendarSchedules" />
   <section ref="formSection" class="schedule-form" aria-label="개인 일정 추가">
     <button v-if="!ready" type="button" class="schedule-button" :disabled="busy" @click="load">{{ busy ? '일정 불러오는 중…' : '일정 다시 불러오기' }}</button>
-    <button v-else-if="!formOpen" type="button" class="schedule-button" :disabled="busy" @click="startNew">+ 일정 추가</button>
+    <div v-else-if="!formOpen" class="schedule-tools">
+      <button type="button" class="schedule-button" :disabled="busy" @click="startNew">+ 일정 추가</button>
+      <button type="button" class="schedule-button" :disabled="busy" @click="exportBackup">내보내기</button>
+      <button type="button" class="schedule-button" :disabled="busy" @click="backupInput?.click()">불러오기</button>
+    </div>
     <form v-else @submit.prevent="submit">
       <h2>{{ editingRule ? '반복 설정 수정' : editing ? '일정 수정' : '일정 추가' }}</h2>
       <label>일정 이름<input v-model="name" required maxlength="100" placeholder="일정 이름" :disabled="busy" /></label>
@@ -236,7 +281,9 @@ async function stopRepeat(rule) {
         <button type="submit" class="schedule-button primary" :disabled="busy">{{ editing ? '수정' : '일정 추가' }}</button>
       </div>
     </form>
+    <input ref="backupInput" type="file" accept=".json,application/json" hidden @change="importBackup" />
     <p v-if="error" role="alert">{{ error }}</p>
+    <p v-else-if="backupMessage && !formOpen" class="backup-message" role="status">{{ backupMessage }}</p>
   </section>
   <HolidayCountdown :now-ms="nowMs" :schedules="schedules" :busy="busy || !ready" @edit="edit" @remove="remove" />
   <section v-if="rules.length" class="schedule-form repeat-rules" aria-label="반복 설정">
@@ -272,6 +319,9 @@ label input:not([type=checkbox]), label select { min-width: 0; width: 100%; min-
 .weekday-options input:focus-visible + span { outline:2px solid #adf7ed; outline-offset:2px; }
 .weekday-options input:disabled + span { opacity:.5; }
 .holiday-hint { color:#b7c9d6; font-size:12px; }
+.schedule-tools { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.schedule-tools button { min-width:0; font-size:13px; white-space:nowrap; }
+.backup-message { color:#83d9d0; }
 .schedule-button { width: 100%; min-height: 44px; border: 1px solid #ffffff20; border-radius: 8px; background: #ffffff08; color: inherit; cursor: pointer; }
 .schedule-button:disabled { opacity: .5; cursor: default; }
 .primary { background: #245b60; }
