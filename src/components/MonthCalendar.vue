@@ -43,6 +43,7 @@ const weeks = computed(() => Array.from({length: calendar.value.cells.length / 7
           <td v-for="cell in week" :key="cell.date" :class="{ 'is-today': cell?.today, 'is-holiday': cell?.holiday }">
             <template v-if="!cell.outside"><small v-if="cell.yearLabel" class="year-boundary">{{ cell.yearLabel }}</small>
             <span :aria-current="cell.today ? 'date' : undefined">{{ cell.label }}</span>
+            <small v-if="cell.lunarText" class="lunar-date">{{ cell.lunarText }}</small>
             <small v-if="cell?.holiday" class="holiday-name">{{ cell.holiday }}</small>
             <template v-if="cell"><small v-for="item in scheduleByDay[cell.date] || []" :key="item.id" class="personal-name">{{ item.name }}</small></template></template>
           </td>
@@ -60,6 +61,7 @@ h2 { margin: 0; text-align: center; font-size: 18px; font-weight: 650; min-width
 .month-navigation button:disabled { opacity: .35; cursor: default; }
 select { max-width: 100%; background: #111e2b; border: 1px solid #ffffff20; border-radius: 8px; color: inherit; font: inherit; padding: 8px; }
 .month-navigation .today-button { font-size: 13px; }
+.lunar-date { display:block; font-size:10px; line-height:1.2; color:#b7c9d6; white-space:nowrap; margin:2px 0; }
 .year-boundary { display: block; font-size: 10px; color: #83d9d0; line-height: 1.2; margin-bottom: 2px; white-space: nowrap; }
 .personal-name { display: block; font-size: 10px; line-height: 1.25; color: #83d9d0; overflow-wrap: anywhere; padding: 2px; }
 .holiday-note { color: #b7c9d6; font-size: 12px; margin: 0 0 12px; }

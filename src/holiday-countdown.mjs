@@ -1,3 +1,4 @@
+import { lunarToSolar, solarToLunar, nextLunarDate } from './lunar-calendar.mjs'
 import { holidays } from './holidays.mjs'
 import { MAX_MONTH_OFFSET } from './month-calendar.mjs'
 
@@ -19,12 +20,16 @@ export function maxScheduleDate(nowMs) {
 }
 
 export function normalizeSchedule(input) {
-  const name=String(input.name??'').trim(),date=String(input.date??''),allDay=input.allDay===true,time=allDay?'00:00':String(input.time??'')
+  const lunar=input.lunar?{year:Number(input.lunar.year),month:Number(input.lunar.month),day:Number(input.lunar.day),leap:input.lunar.leap===true}:null
+  const converted=lunar?lunarToSolar(lunar):null
+  if(lunar&&!converted)throw Error('음력 날짜 또는 윤달을 확인해 주세요. 지원 범위는 양력 2050년까지입니다.')
+  if(lunar&&!['none','yearly'].includes(input.repeat??'none'))throw Error('음력 일정은 단독 또는 매년 반복만 지원합니다.')
+  const name=String(input.name??'').trim(),date=converted||String(input.date??''),allDay=input.allDay===true,time=allDay?'00:00':String(input.time??'')
   if(!name || name.length>100) throw Error('일정 이름을 1~100자로 입력해 주세요.')
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) throw Error('날짜와 시간을 확인해 주세요.')
   const start=Date.parse(date+'T'+time+':00+09:00')
   if(!Number.isFinite(start) || dateKey(start)!==date) throw Error('날짜를 확인해 주세요.')
-  return {id:String(input.id??''),name,date,time,allDay,...repeatSettings(input,date)}
+  return {id:String(input.id??''),name,date,time,allDay,...repeatSettings(input,date),...(lunar?{lunar}:{})}
 }
 
 export function upcomingHolidays(nowMs, entries = holidays) {
@@ -76,7 +81,10 @@ export function nextOccurrence(item,afterDate=item.date){
   if(repeat==='none'||item.archived)return null
   const current=dateDay(item.date),after=Math.max(current,dateDay(afterDate))
   let next
-  if(repeat==='days'){
+  if(repeat==='yearly'&&item.lunar){
+    next=nextLunarDate(item.lunar,dayDate(after))
+    if(!next)return null
+  }else if(repeat==='days'){
     const days=Array.isArray(item.weekdays)?item.weekdays.filter(x=>Number.isInteger(x)&&x>=0&&x<=6):[]
     if(!days.length)return null
     let n=after+1
@@ -105,18 +113,19 @@ export function nextOccurrence(item,afterDate=item.date){
 }
 
 export function standalone(item,id=item.id,date=item.date){
-  return {id,name:item.name,date,time:item.time,allDay:item.allDay}
+  const lunar=item.lunar?solarToLunar(date):null
+  return {id,name:item.name,date,time:item.time,allDay:item.allDay,...(lunar?{lunar}:{})}
 }
 
 export function makeRepeatRule(item){
-  return {id:'rule:'+item.id,kind:'repeat-rule',name:item.name,date:item.date,time:item.time,allDay:item.allDay,repeat:item.repeat,repeatUntil:item.repeatUntil||'',anchorDate:item.anchorDate||item.date,nextDate:item.date,...(item.repeat==='days'?{weekdays:[...item.weekdays]}:{}),...(item.skipHolidays===true?{skipHolidays:true}:{})}
+  return {id:'rule:'+item.id,kind:'repeat-rule',name:item.name,date:item.date,time:item.time,allDay:item.allDay,repeat:item.repeat,repeatUntil:item.repeatUntil||'',anchorDate:item.anchorDate||item.date,nextDate:item.date,...(item.lunar?{lunar:{...item.lunar}}:{}),...(item.repeat==='days'?{weekdays:[...item.weekdays]}:{}),...(item.skipHolidays===true?{skipHolidays:true}:{})}
 }
 
 // The generated window is independent of its source rule, including deleted occurrences.
 export function mutateRepeatRule(records, mutation, nowMs){
   const old=records.find(x=>x.id===mutation.id&&x.kind==='repeat-rule')
   if(!old)throw Error('반복 설정이 이미 종료되었거나 삭제되었습니다.')
-  const settings=x=>JSON.stringify([x.name,x.date,x.time,x.allDay,x.repeat,x.repeatUntil||'',x.anchorDate||x.date,x.weekdays||[],x.skipHolidays===true])
+  const settings=x=>JSON.stringify([x.name,x.date,x.time,x.allDay,x.repeat,x.repeatUntil||'',x.anchorDate||x.date,x.weekdays||[],x.skipHolidays===true,x.lunar||null])
   if(mutation.expected&&settings(old)!==settings(mutation.expected))throw Error('반복 설정이 이미 변경되었습니다. 다시 선택해 주세요.')
   const rest=records.filter(x=>x.id!==old.id)
   if(mutation.type==='stop-repeat')return rest

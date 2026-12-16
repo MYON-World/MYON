@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { solarToLunar, lunarToSolar, lunarLabel, LUNAR_MIN_YEAR, LUNAR_MAX_YEAR } from '../lunar-calendar.mjs'
 import MonthCalendar from './MonthCalendar.vue'
 import HolidayCountdown from './HolidayCountdown.vue'
 import { dateKey, maxScheduleDate, normalizeSchedule, REPEAT_LABELS, expiresAt, nextLifecycleAt, nextUpcoming, scheduleChanges } from '../holiday-countdown.mjs'
@@ -30,9 +31,25 @@ const editing = ref('')
 const formOpen = ref(false)
 const formSection = ref(null)
 const editingRule = computed(() => original.value?.kind === 'repeat-rule')
-const repeatChoices = computed(() => editingRule.value ? Object.fromEntries(Object.entries(REPEAT_LABELS).filter(([value]) => value !== 'none')) : REPEAT_LABELS)
+const repeatChoices = computed(() => Object.fromEntries(Object.entries(REPEAT_LABELS).filter(([value]) => (!editingRule.value || value !== 'none') && (calendarMode.value !== 'lunar' || value === 'none' || value === 'yearly'))))
 const name = ref('')
 const date = ref('')
+const calendarMode = ref('solar')
+const lunarYear = ref(2026), lunarMonth = ref(1), lunarDay = ref(1), lunarLeap = ref(false)
+const lunarInput = computed(()=>({year:Number(lunarYear.value),month:Number(lunarMonth.value),day:Number(lunarDay.value),leap:lunarLeap.value}))
+const convertedDate = computed(()=>calendarMode.value==='lunar'?lunarToSolar(lunarInput.value):date.value)
+function setLunar(value){
+  if(!value)return
+  lunarYear.value=value.year; lunarMonth.value=value.month; lunarDay.value=value.day; lunarLeap.value=value.leap
+}
+function changeCalendar(){
+  if(calendarMode.value==='lunar'){
+    setLunar(solarToLunar(date.value)||solarToLunar(dateKey(props.nowMs)))
+    if(!['none','yearly'].includes(repeat.value))repeat.value=editingRule.value?'yearly':'none'
+  }else{
+    date.value=lunarToSolar(lunarInput.value)||date.value
+  }
+}
 const time = ref('09:00')
 const allDay = ref(false)
 const repeat = ref('none')
@@ -76,6 +93,8 @@ function startNew() {
   editing.value = ''
   name.value = ''
   date.value = dateKey(props.nowMs)
+  calendarMode.value = 'solar'
+  setLunar(solarToLunar(date.value))
   time.value = '09:00'
   allDay.value = false
   repeat.value = 'none'
@@ -91,6 +110,8 @@ function edit(item) {
   editing.value = item.id
   name.value = item.name
   date.value = item.date
+  calendarMode.value = item.lunar ? 'lunar' : 'solar'
+  setLunar(item.lunar || solarToLunar(item.date))
   time.value = item.time
   allDay.value = item.allDay
   repeat.value = 'none'
@@ -107,6 +128,8 @@ async function editRepeat(rule) {
   original.value = { ...rule, weekdays: rule.weekdays ? [...rule.weekdays] : undefined }
   name.value = rule.name
   date.value = rule.date
+  calendarMode.value = rule.lunar ? 'lunar' : 'solar'
+  setLunar(rule.lunar || solarToLunar(rule.date))
   time.value = rule.time
   allDay.value = rule.allDay
   repeat.value = rule.repeat
@@ -126,7 +149,7 @@ async function submit() {
   let item
   try {
     if (repeat.value !== 'none' && endMode.value === 'date' && !repeatUntil.value) throw Error('반복 종료일을 선택해 주세요.')
-    item = normalizeSchedule({ id: editing.value || crypto.randomUUID(), name: name.value, date: date.value, time: time.value, allDay: allDay.value, repeat: repeat.value, weekdays: weekdays.value, skipHolidays: skipHolidays.value, repeatUntil: endMode.value === 'date' ? repeatUntil.value : '', anchorDate: original.value?.date === date.value && original.value?.repeat === repeat.value ? original.value.anchorDate : date.value })
+    item = normalizeSchedule({ id: editing.value || crypto.randomUUID(), name: name.value, date: convertedDate.value || date.value, lunar: calendarMode.value === 'lunar' ? lunarInput.value : null, time: time.value, allDay: allDay.value, repeat: repeat.value, weekdays: weekdays.value, skipHolidays: skipHolidays.value, repeatUntil: endMode.value === 'date' ? repeatUntil.value : '', anchorDate: original.value?.date === date.value && original.value?.repeat === repeat.value ? original.value.anchorDate : date.value })
     if (item.date > maxDate.value) throw Error('달력 조회 범위 안의 날짜를 선택해 주세요.')
   } catch (e) { error.value = e.message; return }
   busy.value = true
@@ -182,7 +205,17 @@ async function stopRepeat(rule) {
     <form v-else @submit.prevent="submit">
       <h2>{{ editingRule ? '반복 설정 수정' : editing ? '일정 수정' : '일정 추가' }}</h2>
       <label>일정 이름<input v-model="name" required maxlength="100" placeholder="일정 이름" :disabled="busy" /></label>
-      <label>{{ editingRule ? '반복 시작일' : '일정 날짜' }}<input v-model="date" type="date" required :max="maxDate" :disabled="busy" /></label>
+      <label>달력 기준<select v-model="calendarMode" @change="changeCalendar" :disabled="busy"><option value="solar">양력</option><option value="lunar">음력</option></select></label>
+      <label v-if="calendarMode === 'solar'">{{ editingRule ? '반복 시작일' : '일정 날짜' }}<input v-model="date" type="date" required :max="maxDate" :disabled="busy" /></label>
+      <template v-else>
+        <div class="lunar-input">
+          <label>음력 연도<input v-model.number="lunarYear" type="number" :min="LUNAR_MIN_YEAR" :max="LUNAR_MAX_YEAR" required :disabled="busy" /></label>
+          <label>월<select v-model.number="lunarMonth" :disabled="busy"><option v-for="m in 12" :key="m" :value="m">{{ m }}</option></select></label>
+          <label>일<select v-model.number="lunarDay" :disabled="busy"><option v-for="d in 30" :key="d" :value="d">{{ d }}</option></select></label>
+        </div>
+        <label class="all-day"><input v-model="lunarLeap" type="checkbox" :disabled="busy" /> 윤달</label>
+        <small class="holiday-hint">{{ convertedDate ? '양력 ' + convertedDate.replaceAll('-', '.') : '존재하지 않거나 지원하지 않는 음력 날짜입니다.' }}</small>
+      </template>
       <label class="all-day"><input v-model="allDay" type="checkbox" :disabled="busy" /> 종일 일정</label>
       <label v-if="!allDay">일정 시간<input v-model="time" type="time" required :disabled="busy" /></label>
       <label v-if="!editing || editingRule">반복 설정<select v-model="repeat" :disabled="busy"><option v-for="(label, value) in repeatChoices" :key="value" :value="value">{{ label }}</option></select></label>
@@ -194,8 +227,9 @@ async function stopRepeat(rule) {
         <label class="all-day"><input v-model="skipHolidays" type="checkbox" :disabled="busy" /> 공휴일 제외</label>
         <small v-if="skipHolidays" class="holiday-hint">등록된 공휴일·대체공휴일 기준으로 제외합니다.</small>
         <label>반복 종료<select v-model="endMode" :disabled="busy"><option value="date">종료일 지정</option><option value="forever">무기한 반복</option></select></label>
-        <label v-if="endMode === 'date'">반복 종료일<input v-model="repeatUntil" type="date" required :min="date" :disabled="busy" /></label>
+        <label v-if="endMode === 'date'">반복 종료일(양력)<input v-model="repeatUntil" type="date" required :min="convertedDate || undefined" :disabled="busy" /></label>
       </template>
+      <small v-if="calendarMode === 'lunar' && repeat === 'yearly'" class="holiday-hint">윤달이 없는 해는 평달, 음력 30일이 없는 해는 29일로 적용합니다. 양력 2050년까지 지원합니다.</small>
       <small v-if="editingRule" class="holiday-hint">이미 생성된 개별 일정은 유지하며, 현재 날짜부터 7일 후까지의 생성 구간 이후에 변경 사항을 적용합니다.</small>
       <div class="form-actions">
         <button type="button" class="schedule-button" :disabled="busy" @click="cancel">취소</button>
@@ -210,7 +244,7 @@ async function stopRepeat(rule) {
     <div v-for="rule in rules" :key="rule.id" class="repeat-rule">
       <div class="rule-info">
         <strong>{{ rule.name }}</strong>
-        <small>{{ rule.repeat === 'days' ? dayChoices.filter(day => rule.weekdays?.includes(day.value)).map(day => day.label).join('·') : REPEAT_LABELS[rule.repeat] }}{{ rule.skipHolidays ? ' · 공휴일 제외' : '' }} · {{ rule.allDay ? '종일' : rule.time }} · {{ rule.repeatUntil ? rule.repeatUntil.replaceAll('-', '.') + '까지' : '무기한' }}</small>
+        <small>{{ rule.repeat === 'days' ? dayChoices.filter(day => rule.weekdays?.includes(day.value)).map(day => day.label).join('·') : REPEAT_LABELS[rule.repeat] }}{{ rule.lunar ? ' · ' + lunarLabel(rule.lunar) : '' }}{{ rule.skipHolidays ? ' · 공휴일 제외' : '' }} · {{ rule.allDay ? '종일' : rule.time }} · {{ rule.repeatUntil ? rule.repeatUntil.replaceAll('-', '.') + '까지' : '무기한' }}</small>
       </div>
       <div class="rule-actions">
         <button type="button" :disabled="busy || !ready" aria-label="반복 설정 수정" title="반복 설정 수정" @click="editRepeat(rule)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v4h4L20 8l-4-4zM14 6l4 4"/></svg></button>
@@ -227,6 +261,7 @@ h2 { font-size: 15px; margin: 0; }
 label { display: grid; gap: 5px; font-size: 13px; color: #b7c9d6; min-width: 0; }
 label input:not([type=checkbox]), label select { min-width: 0; width: 100%; min-height: 40px; padding: 8px; border: 1px solid #ffffff20; border-radius: 6px; background: #111e2b; color: #f3f6ff; font: inherit; }
 .all-day { display: flex; align-items: center; }
+.lunar-input { display:grid; grid-template-columns: 1.5fr 1fr 1fr; gap:8px; }
 .weekday-picker { min-width:0; margin:0; padding:0; border:0; }
 .weekday-picker legend { font-size:13px; color:#b7c9d6; margin-bottom:6px; }
 .weekday-options { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }

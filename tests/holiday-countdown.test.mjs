@@ -206,3 +206,17 @@ test('반복 수정 시 월말 기준 유지, 종료일이 생성 구간 내이�
   const ended=mutateRepeatRule(rows,{type:'edit-repeat',id:old.id,item:{...old,repeatUntil:'2027-03-01'},expected:old},now)
   assert.deepEqual(ended,splitSchedules(rows).schedules)
 })
+
+test('음력 단독 등록 및 매년 반복은 양력으로 변환하고 독립 회차를 유지한다',()=>{
+  const lunar={year:2027,month:1,day:1,leap:false}
+  const item=normalizeSchedule({id:'birthday',name:'생일',lunar,time:'09:00',repeat:'yearly'})
+  assert.equal(item.date,'2027-02-07')
+  assert.throws(()=>normalizeSchedule({...item,repeat:'daily'}))
+  const rows=splitSchedules(reconcileSchedules([item],local('2027-02-01T08:00:00')))
+  assert.equal(rows.schedules[0].date,'2027-02-07')
+  assert.deepEqual(rows.schedules[0].lunar,lunar)
+  assert.equal(rows.rules[0].nextDate,'2028-01-27')
+  const edited=mutateRepeatRule([...rows.schedules,...rows.rules],{type:'edit-repeat',id:rows.rules[0].id,item:{...rows.rules[0],name:'새 생일'},expected:rows.rules[0]},local('2027-02-01T08:00:00'))
+  assert.deepEqual(splitSchedules(edited).schedules,rows.schedules)
+  assert.equal(splitSchedules(edited).rules[0].nextDate,'2028-01-27')
+})

@@ -1,3 +1,4 @@
+import { solarToLunar, lunarLabel } from './lunar-calendar.mjs'
 import { holidays, holidayDataThrough } from './holidays.mjs'
 
 const formatter = new Intl.DateTimeFormat('en-GB', {
@@ -23,7 +24,9 @@ export function monthCalendar(nowMs=Date.now(),offset=0){
     const cellYear=date.getUTCFullYear(),cellMonth=date.getUTCMonth()+1,day=date.getUTCDate()
     const yearBoundary=(day===1&&cellMonth===1)||(i===0&&cellYear!==year)
     const monthBoundary=day===1||(i===0&&(cellYear!==year||cellMonth!==month))
-    return {outside:monthOffset!==0&&(cellYear!==year||cellMonth!==month),date:key,year:cellYear,month:cellMonth,day,today:key===todayKey,holiday:holidays[key]||null,label:monthBoundary?cellMonth+'/'+day:String(day),yearLabel:yearBoundary?cellYear+'년':''}
+    const lunar=solarToLunar(key)
+    const lunarText=lunar&&(i===0||day===1||lunar.day===1)?lunarLabel(lunar):''
+    return {lunarText,outside:monthOffset!==0&&(cellYear!==year||cellMonth!==month),date:key,year:cellYear,month:cellMonth,day,today:key===todayKey,holiday:holidays[key]||null,label:monthBoundary?cellMonth+'/'+day:String(day),yearLabel:yearBoundary?cellYear+'년':''}
   })
   return {year,month,today,cells,firstDate:cells[0].date,lastDate:cells.at(-1).date,holidayDataAvailable:cells.filter(c=>!c.outside).every(c=>c.date.slice(0,7)>='2026-12'&&c.date.slice(0,7)<=holidayDataThrough)}
 }

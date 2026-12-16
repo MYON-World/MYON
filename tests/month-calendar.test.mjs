@@ -69,3 +69,11 @@ test('공휴일 자료는 전체 날짜로 조회하며 미반영 범위 안내'
 test('다른 달은 해당 월 전체만 표시하고 20년 조회 가능',()=>{const now=Date.parse('2026-12-16T12:00:00+09:00');const c=monthCalendar(now,2);assert.equal(c.cells.filter(x=>!x.outside).length,28);assert.equal(c.cells.length%7,0);assert.equal(monthCalendar(now,240).year,2046)})
 
 test('현재 달력은 정확히 이번 주와 다음 주만 표시',()=>{for(const value of ['2026-12-16T12:00:00+09:00','2026-12-31T23:59:59+09:00','2027-01-03T00:00:00+09:00']){const c=at(value);assert.equal(c.cells.length,14);assert.equal(new Date(c.firstDate+'T00:00:00Z').getUTCDay(),0);assert.equal(new Date(c.lastDate+'T00:00:00Z').getUTCDay(),6);assert.equal(c.cells.filter(x=>x.today).length,1)}})
+
+test('음력 표시는 첫 칸·양력 월 시작·음력 초하루에만',()=>{
+  const c=at('2027-02-03T12:00:00+09:00')
+  assert.ok(c.cells[0].lunarText)
+  assert.ok(c.cells.find(x=>x.date==='2027-02-01').lunarText)
+  assert.equal(c.cells.find(x=>x.date==='2027-02-07').lunarText,'음 1/1')
+  assert.equal(c.cells.find(x=>x.date==='2027-02-08').lunarText,'')
+})
