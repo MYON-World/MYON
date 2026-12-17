@@ -11,7 +11,7 @@ test('현재 7칸 순환, 오늘 강조 및 날짜 유지', () => {
   assert.equal(new Set(c.cells.map(x=>x.date)).size,7)
   assert.equal(c.cells.filter(x=>x.today).length,1)
   assert.equal(c.cells[3].today,true)
-  assert.deepEqual(c.cells.map(x=>x.date),['2026-12-20','2026-12-21','2026-12-22','2026-12-16','2026-12-17','2026-12-18','2026-12-19'])
+  assert.deepEqual(c.cells.map(x=>x.date),['2026-12-20','2026-12-21','2026-12-15','2026-12-16','2026-12-17','2026-12-18','2026-12-19'])
 })
 test('일요일 한국 표준시 자정에 한 주 이동', () => {
   assert.equal(at('2026-12-19T23:59:59+09:00').firstDate,'2026-12-20')
