@@ -11,9 +11,9 @@ const items=computed(()=>displaySchedules(props.nowMs,props.schedules))
     <TransitionGroup v-if="items.length" name="schedule" tag="ul" appear>
       <li v-for="item in items" :key="item.key" :class="{deletion:item.state==='past'}">
         <strong class="name" :title="item.name">{{ item.name }}</strong>
-        <time :datetime="item.date">{{ item.date.slice(5).replace('-','/') }}{{ item.personal&&!item.allDay?' '+item.time+(item.endTime?'~'+item.endTime:''):'' }}</time>
+        <time :datetime="item.date">{{ item.date.slice(5).replace('-','/') }}{{ item.personal&&!item.allDay?' '+item.time+(item.endTime?'~'+(item.endDate&&item.endDate!==item.date?item.endDate.slice(5).replace('-','/')+' ':'')+item.endTime:''):'' }}</time>
         <span v-if="item.ddayLabel" class="dday">{{ item.ddayLabel }}</span>
-        <strong class="remaining" :title="item.state==='past'?'삭제까지 남은 시간':'일정까지 남은 시간'">{{ item.state==='past'?'삭제 '+item.deletionRemaining:item.state==='active'?(item.endTime?'종료 '+item.endRemaining:'진행 중'):item.remaining }}</strong>
+        <strong class="remaining" :title="item.state==='past'?'삭제까지 남은 시간':'일정까지 남은 시간'">{{ item.state==='past'?'삭제 '+item.deletionRemaining:item.state==='active'?((item.endTime||item.endDate)?'종료 '+item.endRemaining:'진행 중'):item.remaining }}</strong>
         <div v-if="item.personal" class="actions">
           <button v-if="item.state!=='past'" type="button" :disabled="busy" aria-label="일정 수정" title="수정" @click="$emit('edit',item)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v4h4L20 8l-4-4zM14 6l4 4"/></svg></button>
           <button type="button" :disabled="busy" aria-label="일정 삭제" title="삭제" @click="$emit('remove',item)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7"/></svg></button>
