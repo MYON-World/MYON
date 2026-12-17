@@ -7,6 +7,19 @@ import { dateKey, maxScheduleDate, normalizeSchedule, REPEAT_LABELS, expiresAt, 
 import { maintainSchedules } from '../schedule-storage.mjs'
 import { BACKUP_MAX_BYTES, makeScheduleBackup, parseScheduleBackup } from '../schedule-backup.mjs'
 const props = defineProps({ nowMs: { type: Number, required: true } })
+const mobileQuery = window.matchMedia('(max-width: 767px)')
+const mobile = ref(mobileQuery.matches)
+const calendarSheet = ref(null)
+const calendarOpen = ref(false)
+function syncLayout() {
+  mobile.value = mobileQuery.matches
+  if (!mobile.value) {
+    calendarSheet.value?.close()
+    calendarOpen.value = false
+  }
+}
+onMounted(() => mobileQuery.addEventListener('change', syncLayout))
+onUnmounted(() => mobileQuery.removeEventListener('change', syncLayout))
 const schedules = ref([])
 const rules = ref([])
 function applyResult(result) { schedules.value = result.schedules; rules.value = result.rules }
@@ -132,6 +145,11 @@ async function importBackup(event) {
   }catch(e){error.value=e.message||'일정을 불러오지 못했습니다.'}
   finally{busy.value=false}
 }
+watch([formOpen, editing, backupMessage, error], () => {
+  if (mobile.value && (formOpen.value || backupMessage.value || error.value)) {
+    formSection.value?.scrollIntoView({ block: 'start' })
+  }
+}, { flush: 'post' })
 function startNew() {
   editing.value = ''
   name.value = ''
@@ -232,7 +250,7 @@ async function stopRepeat(rule) {
 </script>
 
 <template>
-  <section class="next-schedule" aria-label="다음 일정">
+  <section v-if="!mobile" class="next-schedule" aria-label="다음 일정">
     <h2>{{ next?.state === 'active' ? '진행 중인 일정' : '다음 일정' }}</h2>
     <Transition name="next" mode="out-in">
       <div v-if="next" :key="next.key" class="next-line">
@@ -248,13 +266,13 @@ async function stopRepeat(rule) {
     </Transition>
   </section>
   <div class="schedule-columns">
-    <div class="calendar-column">
+    <div v-if="!mobile" class="calendar-column">
       <MonthCalendar :now-ms="nowMs" :schedules="calendarSchedules" />
     </div>
     <div class="schedule-column">
   <section ref="formSection" class="schedule-form" aria-label="개인 일정 추가">
     <button v-if="!ready" type="button" class="schedule-button" :disabled="busy" @click="load">{{ busy ? '일정 불러오는 중…' : '일정 다시 불러오기' }}</button>
-    <div v-else-if="!formOpen" class="schedule-tools">
+    <div v-else-if="!formOpen" v-show="!mobile" class="schedule-tools">
       <button type="button" class="schedule-button" :disabled="busy" @click="startNew">+ 일정 추가</button>
       <button type="button" class="schedule-button" :disabled="busy" @click="exportBackup">내보내기</button>
       <button type="button" class="schedule-button" :disabled="busy" @click="backupInput?.click()">불러오기</button>
@@ -300,7 +318,7 @@ async function stopRepeat(rule) {
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-else-if="backupMessage && !formOpen" class="backup-message" role="status">{{ backupMessage }}</p>
   </section>
-  <HolidayCountdown :now-ms="nowMs" :schedules="schedules" :busy="busy || !ready" @edit="edit" @remove="remove" />
+  <HolidayCountdown :cards="mobile" :now-ms="nowMs" :schedules="schedules" :busy="busy || !ready" @edit="edit" @remove="remove" />
     </div>
     <div class="repeat-column">
   <section class="schedule-form repeat-rules" :class="{ 'repeat-empty': !rules.length }" aria-label="반복 설정">
@@ -319,6 +337,32 @@ async function stopRepeat(rule) {
   </section>
     </div>
   </div>
+  <template v-if="mobile">
+    <nav class="mobile-menu" aria-label="일정 메뉴">
+      <button type="button" aria-haspopup="dialog" @click="calendarSheet.showModal(); calendarOpen = true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>
+        달력보기
+      </button>
+      <button type="button" :disabled="!ready || busy || formOpen" @click="startNew">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg>
+        일정추가
+      </button>
+      <button type="button" :disabled="!ready || busy || formOpen" @click="exportBackup">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
+        내보내기
+      </button>
+      <button type="button" :disabled="!ready || busy || formOpen" @click="backupInput?.click()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+        불러오기
+      </button>
+    </nav>
+    <dialog ref="calendarSheet" class="calendar-sheet" aria-label="월간 일정" @click.self="calendarSheet.close()" @close="calendarOpen = false">
+      <div class="sheet-content">
+        <header><h2>월간 일정</h2><button type="button" autofocus aria-label="달력 닫기" @click="calendarSheet.close()">×</button></header>
+        <MonthCalendar v-if="calendarOpen" full-month :now-ms="nowMs" :schedules="calendarSchedules" />
+      </div>
+    </dialog>
+  </template>
 </template>
 
 <style scoped>
@@ -384,4 +428,33 @@ p { color: #ff9b9b; font-size: 13px; margin: 8px 0 0; }
 .replay-line.removed small,.replay-line.changed small { color:#ff9b9b; }
 @keyframes replay-in { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
 @media(prefers-reduced-motion:reduce){.replay-line{animation:none}.next-enter-active,.next-leave-active{transition:none}}
+@media (max-width: 767px) {
+  .schedule-columns { padding:16px 0 calc(76px + env(safe-area-inset-bottom)); }
+  .schedule-column .schedule-form { padding-bottom:0; scroll-margin-top:12px; }
+  .schedule-column form { margin-bottom:20px; }
+}
+.mobile-menu {
+  position:fixed; inset:auto 0 0; z-index:5; display:grid; grid-template-columns:repeat(4,1fr);
+  padding:4px 0 calc(4px + env(safe-area-inset-bottom)); background:#0c1824;
+  border-top:1px solid #83d9d033; box-shadow:0 -6px 20px #080f1844;
+}
+.mobile-menu button,.sheet-content button { background:transparent; border:0; color:#d9e6ef; }
+.mobile-menu button { display:grid; justify-items:center; align-content:center; gap:5px; min-height:58px; font-size:12px; }
+.mobile-menu button:disabled { opacity:.4; }
+.mobile-menu button:active { background:#83d9d01a; }
+.mobile-menu svg { width:22px; height:22px; fill:none; stroke:#83d9d0; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.calendar-sheet {
+  position:fixed; inset:auto 0 0; width:100%; max-width:none; max-height:90vh; max-height:90dvh;
+  margin:0; padding:0; border:0; border-radius:20px 20px 0 0;
+  background:#142434; color:inherit; overflow:auto; overscroll-behavior:contain;
+}
+.calendar-sheet::backdrop { background:#030b14ad; }
+.sheet-content { padding-bottom:env(safe-area-inset-bottom); }
+.sheet-content header { position:sticky; top:0; z-index:1; background:#142434; display:flex; align-items:center; justify-content:space-between; padding:6px 8px 0 16px; }
+.sheet-content button { width:44px; height:44px; font-size:26px; }
+.sheet-content :deep(.month-calendar) { padding-top:6px; }
+@media (prefers-reduced-motion:no-preference) {
+  .calendar-sheet[open] { animation:rise .32s ease-out; }
+}
+@keyframes rise { from { transform:translateY(100%); } }
 </style>

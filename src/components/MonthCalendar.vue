@@ -1,12 +1,12 @@
 <script setup>
 import { computed, ref, watch, onUnmounted } from 'vue'
 import { monthCalendar, clampMonthOffset, MAX_MONTH_OFFSET } from '../month-calendar.mjs'
-const props = defineProps({ nowMs: { type: Number, required: true }, schedules: { type: Array, default: () => [] } })
+const props = defineProps({ fullMonth: Boolean, nowMs: { type: Number, required: true }, schedules: { type: Array, default: () => [] } })
 const offset = ref(0)
 const changing = ref([])
 let transitionTimer
 watch(() => props.nowMs, (now, previous) => {
-  if(offset.value !== 0 || !previous) return
+  if(props.fullMonth || offset.value !== 0 || !previous) return
   const before=monthCalendar(previous,0), after=monthCalendar(now,0)
   const dayChanged=after.cells.some((cell,i)=>cell.today!==before.cells[i]?.today)
   const isSunday=after.cells[0]?.today===true
@@ -17,7 +17,7 @@ watch(() => props.nowMs, (now, previous) => {
   transitionTimer=setTimeout(()=>{changing.value=[]},15000)
 })
 onUnmounted(()=>clearTimeout(transitionTimer))
-const calendar = computed(() => monthCalendar(props.nowMs, offset.value))
+const calendar = computed(() => monthCalendar(props.nowMs, offset.value, props.fullMonth))
 const baseMonth = computed(() => new Date(props.nowMs + 9*3600000).toISOString().slice(0,7))
 const monthChoices = computed(() => {
   const [y,m] = baseMonth.value.split('-').map(Number)
