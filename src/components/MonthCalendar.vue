@@ -55,7 +55,7 @@ const weeks = computed(() => Array.from({length: calendar.value.cells.length / 7
       <thead><tr><th v-for="weekday in weekdays" :key="weekday" scope="col">{{ weekday }}</th></tr></thead>
       <TransitionGroup name="week" tag="tbody">
         <tr v-for="week in weeks" :key="offset + '-' + week[0].date">
-          <td v-for="(cell,index) in week" :key="index" :class="{ 'is-today': cell?.today, 'is-holiday': cell?.holiday, 'day-changing': offset === 0 && changing.includes(index) }">
+          <td v-for="(cell,index) in week" :key="index" :class="{ 'is-today': cell?.today, 'is-holiday': cell?.holiday, 'is-next-week': offset === 0 && cell.nextWeek, 'day-changing': offset === 0 && changing.includes(index) }">
             <template v-if="!cell.outside"><small v-if="cell.yearLabel" class="year-boundary">{{ cell.yearLabel }}</small>
             <span :aria-current="cell.today ? 'date' : undefined">{{ cell.label }}</span>
             <small v-if="cell.lunarText" class="lunar-date">{{ cell.lunarText }}</small>
@@ -87,6 +87,10 @@ th { font-size: 13px; font-weight: 500; color: #b7c9d6; padding: 10px 0; }
 td { height: clamp(44px, 11vw, 72px); vertical-align: top; text-align: center; border: 1px solid #ffffff12; padding: 7px 0; font-size: 14px; }
 th:first-child, td:first-child { color: #ff9b9b; }
 th:last-child, td:last-child { color: #93bcff; }
+td.is-next-week { background: rgba(145,155,166,.13); color: #a8b2bd; }
+td.is-next-week .personal-name { color: #a8b2bd; }
+td.is-next-week .lunar-date { color: #9ba7b2; }
+td.is-next-week.is-holiday, td.is-next-week .holiday-name { color: #bd9d9d; }
 td.is-today span { display: inline-grid; place-items: center; min-width: 28px; min-height: 28px; border-radius: 50%; background: #83d9d0; color: #111e2b; font-weight: 700; }
 td.is-today.is-holiday span { color: #8b1515; }
 .week-enter-active, .week-leave-active { transition: opacity .35s ease, transform .35s ease; }
@@ -96,5 +100,6 @@ td.is-today.is-holiday span { color: #8b1515; }
 
 @keyframes day-roll { 0% {box-shadow:inset 0 0 0 #83d9d000;filter:brightness(1)} 20% {box-shadow:inset 0 0 24px #83d9d088;filter:brightness(1.35)} 55% {box-shadow:inset 0 0 32px #83d9d055;filter:brightness(1.15)} 100% {box-shadow:inset 0 0 0 #83d9d000;filter:brightness(1)} }
 td.day-changing { animation:day-roll 15s ease-in-out both; }
+td.day-changing:not(.is-next-week) { transition: background-color 15s ease, color 15s ease; }
 @media(prefers-reduced-motion:reduce){td.day-changing{animation:none}}
 </style>
