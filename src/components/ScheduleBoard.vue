@@ -65,7 +65,7 @@ const repeatUntil = ref('')
 const endMode = ref('date')
 const original = ref(null)
 const retryAfter = ref(0)
-const calendarSchedules = computed(() => schedules.value.filter(x => !x.archived && expiresAt(x) > props.nowMs))
+const calendarSchedules = computed(() => schedules.value.filter(x => !x.archived && (expiresAt(x) > props.nowMs || !!x.endDate)))
 const lifecycleAt = computed(() => nextLifecycleAt(schedules.value, rules.value))
 const maxDate = computed(() => maxScheduleDate(props.nowMs))
 
