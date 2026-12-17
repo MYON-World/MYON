@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-const props = defineProps({ item: { type: Object, required: true }, interactive: Boolean, expanded: Boolean })
+const props = defineProps({ item: { type: Object, required: true } })
 const label = computed(() => {
   const item = props.item
   if (item.state === 'past') return '삭제까지'
@@ -16,13 +16,11 @@ const clock = computed(() => {
 </script>
 
 <template>
-  <component :is="interactive ? 'button' : 'div'" class="next-line"
-    :type="interactive ? 'button' : undefined"
-    :aria-expanded="interactive ? expanded : undefined">
-    <span class="next-info"><strong>{{ item.name }}</strong><small>{{ item.date.replaceAll('-', '.') }} · {{ item.allDay ? '종일' + (item.endDate ? ' ~ ' + item.endDate : '') : item.time + (item.endTime ? ' ~ ' + (item.endDate && item.endDate !== item.date ? item.endDate.replaceAll('-', '.') + ' ' : '') + item.endTime : '') }}</small></span>
+  <div class="next-line">
+    <span class="next-info"><strong :title="item.name">{{ item.name }}</strong><small>{{ item.date.replaceAll('-', '.') }} · {{ item.allDay ? '종일' + (item.endDate ? ' ~ ' + item.endDate : '') : item.time + (item.endTime ? ' ~ ' + (item.endDate && item.endDate !== item.date ? item.endDate.replaceAll('-', '.') + ' ' : '') + item.endTime : '') }}</small></span>
     <span v-if="label" class="next-dday">{{ label }}</span>
     <strong class="next-clock">{{ clock }}</strong>
-  </component>
+  </div>
 </template>
 
 <style scoped>
@@ -33,6 +31,4 @@ const clock = computed(() => {
 .next-clock,.next-dday { color:#83d9d0; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .next-clock { font-size:19px; font-weight:700; }
 .next-dday { font-size:13px; }
-button.next-line { width:100%; background:none; font:inherit; text-align:left; color:inherit; }
-[aria-expanded="true"] .next-info strong { white-space:normal; overflow-wrap:anywhere; }
 </style>
