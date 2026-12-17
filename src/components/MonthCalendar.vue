@@ -8,7 +8,9 @@ let transitionTimer
 watch(() => props.nowMs, (now, previous) => {
   if(offset.value !== 0 || !previous) return
   const before=monthCalendar(previous,0), after=monthCalendar(now,0)
-  const changed=after.cells.flatMap((cell,i)=>cell.date!==before.cells[i]?.date?[i]:[])
+  const dayChanged=after.cells.some((cell,i)=>cell.today!==before.cells[i]?.today)
+  const isSunday=after.cells[0]?.today===true
+  const changed=dayChanged&&isSunday?[0,1,2,3,4,5,6]:after.cells.flatMap((cell,i)=>cell.date!==before.cells[i]?.date?[i]:[])
   if(!changed.length)return
   clearTimeout(transitionTimer)
   changing.value=changed
