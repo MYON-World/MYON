@@ -65,7 +65,7 @@ export function dateDay(date){return Date.parse(date+'T00:00:00Z')/DAY}
 
 export function dayDate(day){return new Date(day*DAY).toISOString().slice(0,10)}
 
-export function expiresAt(item){return Date.parse(item.date+'T'+item.time+':00+09:00')+(item.allDay?DAY:0)}
+export function expiresAt(item){return Date.parse(item.date+'T'+(item.endTime||item.time)+':00+09:00')+(item.allDay?DAY:0)}
 
 export function validDate(date){return /^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(dateDay(date))&&dayDate(dateDay(date))===date}
 
@@ -198,7 +198,10 @@ export function displaySchedules(nowMs, personal=[], entries=holidays) {
     .sort((a,b)=>a.actionAt-b.actionAt||a.key.localeCompare(b.key))
 }
 export function nextUpcoming(nowMs, personal=[], entries=holidays) {
-  const row=combinedSchedules(nowMs,personal,entries).find(x=>x.state==='future')
+  const rows=combinedSchedules(nowMs,personal,entries)
+  const active=rows.find(x=>x.personal&&x.state==='active'&&x.endTime)
+  if(active)return {...active,remaining:active.endRemaining,ddayLabel:'종료까지'}
+  const row=rows.find(x=>x.state==='future')
   return row?{...row,ddayLabel:row.dday>0?'D-'+row.dday:''}:null
 }
 export function scheduleChanges(previous, current, beforeMs, nowMs) {
