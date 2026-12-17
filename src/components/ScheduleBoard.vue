@@ -45,6 +45,8 @@ const error = ref('')
 const editing = ref('')
 const formOpen = ref(false)
 const formSection = ref(null)
+const addDialog = ref(null)
+const addingInSheet = computed(() => mobile.value && formOpen.value && !editing.value)
 const backupInput = ref(null)
 const backupMessage = ref('')
 const editingRule = computed(() => original.value?.kind === 'repeat-rule')
@@ -146,12 +148,21 @@ async function importBackup(event) {
   }catch(e){error.value=e.message||'일정을 불러오지 못했습니다.'}
   finally{busy.value=false}
 }
+watch(addingInSheet, open => {
+  if (open) addDialog.value.showModal()
+  else addDialog.value.close()
+}, { flush: 'post' })
 watch([formOpen, editing, backupMessage, error], () => {
+  if (addingInSheet.value) {
+    if (error.value) addDialog.value.querySelector('[role="alert"]')?.scrollIntoView({ block: 'nearest' })
+    return
+  }
   if (mobile.value && (formOpen.value || backupMessage.value || error.value)) {
     formSection.value?.scrollIntoView({ block: 'start' })
   }
 }, { flush: 'post' })
 function startNew() {
+  backupMessage.value = ''
   editing.value = ''
   name.value = ''
   date.value = dateKey(props.nowMs)
@@ -268,6 +279,13 @@ async function stopRepeat(rule) {
       <MonthCalendar :now-ms="nowMs" :schedules="calendarSchedules" />
     </div>
     <div class="schedule-column">
+  <dialog id="schedule-add-sheet" ref="addDialog" class="calendar-sheet add-sheet" aria-label="일정 추가"
+    @cancel.prevent="!busy && cancel()" @click.self="!busy && cancel()">
+    <header>
+      <h2>일정 추가</h2>
+      <button type="button" autofocus aria-label="일정 추가 닫기" :disabled="busy" @click="cancel">×</button>
+    </header>
+  </dialog>
   <section ref="formSection" class="schedule-form" aria-label="개인 일정 추가">
     <button v-if="!ready" type="button" class="schedule-button" :disabled="busy" @click="load">{{ busy ? '일정 불러오는 중…' : '일정 다시 불러오기' }}</button>
     <div v-else-if="!formOpen" v-show="!mobile" class="schedule-tools">
@@ -275,8 +293,9 @@ async function stopRepeat(rule) {
       <button type="button" class="schedule-button" :disabled="busy" @click="exportBackup">내보내기</button>
       <button type="button" class="schedule-button" :disabled="busy" @click="backupInput?.click()">불러오기</button>
     </div>
-    <form v-else @submit.prevent="submit">
-      <h2>{{ editingRule ? '반복 설정 수정' : editing ? '일정 수정' : '일정 추가' }}</h2>
+    <Teleport v-else to="#schedule-add-sheet" :disabled="!addingInSheet">
+    <form @submit.prevent="submit">
+      <h2 v-if="!addingInSheet">{{ editingRule ? '반복 설정 수정' : editing ? '일정 수정' : '일정 추가' }}</h2>
       <label>일정 이름<input v-model="name" required maxlength="100" placeholder="일정 이름" :disabled="busy" /></label>
       <label>달력 기준<select v-model="calendarMode" @change="changeCalendar" :disabled="busy"><option value="solar">양력</option><option value="lunar">음력</option></select></label>
       <label v-if="calendarMode === 'solar'">{{ editingRule ? '반복 시작일' : '일정 날짜' }}<input v-model="date" type="date" required :max="maxDate" :disabled="busy" /></label>
@@ -307,13 +326,15 @@ async function stopRepeat(rule) {
       </template>
       <small v-if="calendarMode === 'lunar' && repeat === 'yearly'" class="holiday-hint">윤달이 없는 해는 평달, 음력 30일이 없는 해는 29일로 적용합니다. 양력 2050년까지 지원합니다.</small>
       <small v-if="editingRule" class="holiday-hint">이미 생성된 개별 일정은 유지하며, 현재 날짜부터 7일 후까지의 생성 구간 이후에 변경 사항을 적용합니다.</small>
+      <p v-if="addingInSheet && error" role="alert">{{ error }}</p>
       <div class="form-actions">
         <button type="button" class="schedule-button" :disabled="busy" @click="cancel">취소</button>
         <button type="submit" class="schedule-button primary" :disabled="busy">{{ editing ? '수정' : '일정 추가' }}</button>
       </div>
     </form>
+    </Teleport>
     <input ref="backupInput" type="file" accept=".json,application/json" hidden @change="importBackup" />
-    <p v-if="error" role="alert">{{ error }}</p>
+    <p v-if="error && !addingInSheet" role="alert">{{ error }}</p>
     <p v-else-if="backupMessage && !formOpen" class="backup-message" role="status">{{ backupMessage }}</p>
   </section>
   <HolidayCountdown :cards="mobile" :now-ms="nowMs" :schedules="schedules" :busy="busy || !ready" @edit="edit" @remove="remove" />
@@ -341,7 +362,7 @@ async function stopRepeat(rule) {
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>
         달력보기
       </button>
-      <button type="button" :disabled="!ready || busy || formOpen" @click="startNew">
+      <button type="button" aria-haspopup="dialog" :disabled="!ready || busy || formOpen" @click="startNew">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg>
         일정추가
       </button>
@@ -429,7 +450,7 @@ p { color: #ff9b9b; font-size: 13px; margin: 8px 0 0; }
   padding:4px 0 calc(4px + env(safe-area-inset-bottom)); background:#0c1824;
   border-top:1px solid #83d9d033; box-shadow:0 -6px 20px #080f1844;
 }
-.mobile-menu button,.sheet-content button { background:transparent; border:0; color:#d9e6ef; }
+.mobile-menu button,.add-sheet header button,.sheet-content button { background:transparent; border:0; color:#d9e6ef; }
 .mobile-menu button { display:grid; justify-items:center; align-content:center; gap:5px; min-height:58px; font-size:12px; }
 .mobile-menu button:disabled { opacity:.4; }
 .mobile-menu button:active { background:#83d9d01a; }
@@ -441,8 +462,15 @@ p { color: #ff9b9b; font-size: 13px; margin: 8px 0 0; }
 }
 .calendar-sheet::backdrop { background:#030b14ad; }
 .sheet-content { min-height:100%; padding-bottom:env(safe-area-inset-bottom); }
-.sheet-content header { position:sticky; top:0; z-index:1; background:#142434; display:flex; align-items:center; justify-content:space-between; padding:6px 8px 0 16px; }
-.sheet-content button { width:44px; height:44px; font-size:26px; }
+.add-sheet header,.sheet-content header { position:sticky; top:0; z-index:1; background:#142434; display:flex; align-items:center; justify-content:space-between; padding:6px 8px 0 16px; }
+.add-sheet header button,.sheet-content button { width:44px; height:44px; font-size:26px; }
+.add-sheet form { border:0; margin:0; padding:8px 16px 0; }
+.add-sheet .form-actions {
+  position:sticky; bottom:0; background:#142434; border-top:1px solid #ffffff12;
+  padding:10px 0 calc(12px + env(safe-area-inset-bottom));
+}
+.add-sheet { scroll-padding:58px 0 calc(70px + env(safe-area-inset-bottom)); }
+.add-sheet label input:not([type=checkbox]),.add-sheet label select { font-size:16px; }
 .sheet-content :deep(.month-calendar) { padding-top:6px; }
 @media (prefers-reduced-motion:no-preference) {
   .calendar-sheet[open] { animation:rise .32s ease-out; }

@@ -13,7 +13,7 @@ const items = computed(() => {
   <section class="holiday-countdown" :class="{ cards }" aria-label="일정">
     <h2 v-if="!cards">일정 <small>30일 이내</small></h2>
     <TransitionGroup v-if="items.length" name="schedule" tag="ul" appear>
-      <li v-for="item in items" :key="item.key" :class="{deletion:item.state==='past'}">
+      <li v-for="item in items" :key="item.key" :class="{deletion:item.state==='past', ongoing:item.state==='active'}">
         <ScheduleCard v-if="cards" :item="item" class="card-content" />
         <template v-else>
         <strong class="name" :title="item.name">{{ item.name }}</strong>
@@ -50,9 +50,36 @@ svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.7;
 @media(max-width:420px){li{gap:4px}.actions button{width:30px}}
 @media(prefers-reduced-motion:reduce){.schedule-enter-active,.schedule-leave-active,.schedule-move{transition:none}}
 .cards ul { display:grid; gap:6px; }
-.cards li { gap:6px; padding:10px; border:1px solid #83d9d044; border-radius:8px; }
+.cards li {
+  --accent:#91dfd6;
+  --tint:137 222 210;
+  gap:6px; padding:10px; border:1px solid #afcee024; border-radius:11px;
+  background:linear-gradient(110deg,#1b3042,#162737);
+  box-shadow:inset 0 1px #ffffff05,0 2px 5px #07101b24;
+}
+.cards li.ongoing { --accent:#a9caff; --tint:145 184 255; }
+.cards li:first-child:not(.deletion) {
+  border-color:rgb(var(--tint) / .5);
+  background:linear-gradient(105deg,rgb(var(--tint) / .14),transparent 85%),#162737;
+  box-shadow:inset 3px 0 var(--accent),0 3px 10px #06142744;
+}
+.cards li.deletion {
+  --accent:#ffb4b4;
+  --tint:255 164 164;
+  background:#182533; color:#b7c6d2;
+}
+.cards :deep(.next-info small) { color:#b2c7d6; font-variant-numeric:tabular-nums; }
+.cards :deep(.next-clock) { color:var(--accent); letter-spacing:-.025em; }
+.cards :deep(.next-dday) {
+  color:var(--accent); font-weight:600;
+  border-radius:5px; background:rgb(var(--tint) / .09);
+  box-shadow:0 0 0 3px rgb(var(--tint) / .09);
+}
 .cards .card-content { flex:1; min-width:0; border:0; padding:0; }
-.cards .actions button:active { background:#ffffff15; }
+.cards .actions button { border-color:transparent; border-radius:8px; color:#c4d8e8; background:#ffffff06; }
+.cards .actions button:last-child { color:#efb1b6; }
+.cards .actions button:active { background:#ffffff1c; }
+.cards .actions button:last-child:active { background:#ff909024; }
 @media(max-width:380px) {
   .cards li { padding:8px 6px; gap:4px; }
   .cards .card-content { gap:4px; }
