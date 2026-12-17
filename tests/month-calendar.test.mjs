@@ -83,3 +83,15 @@ test('음력 표시는 표시 날짜 중 첫 칸과 초하루에만',()=>{
   assert.ok(c.cells[0].lunarText)
   for(const cell of c.cells)if(cell.day===1)assert.ok(cell.lunarText)
 })
+
+test('다음 주 날짜만 대기 상태, 일요일에는 전체 활성화',()=>{
+  const thursday=at('2026-12-17T12:00:00+09:00')
+  assert.deepEqual(thursday.cells.map(c=>c.nextWeek),[true,true,true,false,false,false,false])
+  const sunday=at('2026-12-20T00:00:00+09:00')
+  assert.equal(sunday.cells.every(c=>!c.nextWeek),true)
+  const monday=at('2026-12-21T12:00:00+09:00')
+  assert.deepEqual(monday.cells.map(c=>c.nextWeek),[false,false,false,false,false,false,false])
+  const tuesday=at('2026-12-22T12:00:00+09:00')
+  assert.deepEqual(tuesday.cells.map(c=>c.nextWeek),[true,false,false,false,false,false,false])
+  assert.equal(monthCalendar(Date.parse('2026-12-17T12:00:00+09:00'),1).cells.some(c=>c.nextWeek),false)
+})
