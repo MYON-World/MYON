@@ -17,13 +17,13 @@ export function monthCalendar(nowMs=Date.now(),offset=0){
   const today=monthOffset===0?actualDay:null
   const start=Date.UTC(year,month-1,anchor.getUTCDate()-anchor.getUTCDay())
   const todayKey=new Date(Date.UTC(currentYear,currentMonth-1,actualDay)).toISOString().slice(0,10)
-  const length=monthOffset===0?14:Math.ceil((anchor.getUTCDay()+new Date(Date.UTC(year,month,0)).getUTCDate())/7)*7
+  const length=monthOffset===0?7:Math.ceil((anchor.getUTCDay()+new Date(Date.UTC(year,month,0)).getUTCDate())/7)*7
   const cells=Array.from({length},(_,i)=>{
-    const date=new Date(start+i*86400000)
+    const date=new Date(start+(i+(monthOffset===0&&i<anchor.getUTCDay()-1?7:0))*86400000)
     const key=date.toISOString().slice(0,10)
     const cellYear=date.getUTCFullYear(),cellMonth=date.getUTCMonth()+1,day=date.getUTCDate()
     const yearBoundary=(day===1&&cellMonth===1)||(i===0&&cellYear!==year)
-    const monthBoundary=day===1||(i===0&&(cellYear!==year||cellMonth!==month))
+    const monthBoundary=day===1||(monthOffset===0&&(cellYear!==year||cellMonth!==month))||(i===0&&(cellYear!==year||cellMonth!==month))
     const lunar=solarToLunar(key)
     const lunarText=lunar&&(i===0||day===1||lunar.day===1)?lunarLabel(lunar):''
     return {lunarText,outside:monthOffset!==0&&(cellYear!==year||cellMonth!==month),date:key,year:cellYear,month:cellMonth,day,today:key===todayKey,holiday:holidays[key]||null,label:monthBoundary?cellMonth+'/'+day:String(day),yearLabel:yearBoundary?cellYear+'년':''}
