@@ -229,10 +229,10 @@ async function stopRepeat(rule) {
 
 <template>
   <section class="next-schedule" aria-label="다음 일정">
-    <h2>다음 일정</h2>
+    <h2>{{ next?.state === 'active' ? '진행 중인 일정' : '다음 일정' }}</h2>
     <Transition name="next" mode="out-in">
       <div v-if="next" :key="next.key" class="next-line">
-        <div class="next-info"><strong>{{ next.name }}</strong><small>{{ next.date.replaceAll('-', '.') }} · {{ next.allDay ? '종일' : next.time }}</small></div>
+        <div class="next-info"><strong>{{ next.name }}</strong><small>{{ next.date.replaceAll('-', '.') }} · {{ next.allDay ? '종일' : next.time + (next.endTime ? ' ~ ' + next.endTime : '') }}</small></div>
         <span v-if="next.ddayLabel" class="next-dday">{{ next.ddayLabel }}</span><strong class="next-clock">{{ next.remaining }}</strong>
       </div>
       <p v-else key="empty">{{ ready ? '다가오는 일정이 없습니다.' : '일정 확인 중…' }}</p>
@@ -271,7 +271,8 @@ async function stopRepeat(rule) {
       </template>
       <label class="all-day"><input v-model="allDay" type="checkbox" :disabled="busy" /> 종일 일정</label>
       <label v-if="!allDay">시작 시간<input v-model="time" type="time" required :disabled="busy" /></label>
-      <label v-if="!allDay">종료 시간 (선택)<input v-model="endTime" type="time" :min="time" :disabled="busy" /></label>
+      <label v-if="!allDay">종료 시간 (선택)<input v-model="endTime" type="time" :disabled="busy" /></label>
+      <small v-if="!allDay" class="holiday-hint">일정 시작 전에 종료 시간을 미리 설정할 수 있습니다. 종료 시간은 시작 시간보다 늦어야 합니다.</small>
       <label v-if="!editing || editingRule">반복 설정<select v-model="repeat" :disabled="busy"><option v-for="(label, value) in repeatChoices" :key="value" :value="value">{{ label }}</option></select></label>
       <template v-if="(!editing || editingRule) && repeat !== 'none'">
         <fieldset v-if="repeat === 'days'" class="weekday-picker">
