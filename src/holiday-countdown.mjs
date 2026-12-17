@@ -200,6 +200,12 @@ export function displaySchedules(nowMs, personal=[], entries=holidays) {
     .map(row=>({...row,actionAt:actionAt(row),ddayLabel:row.state==='future'&&row.dday>0?'D-'+row.dday:''}))
     .sort((a,b)=>a.actionAt-b.actionAt||a.key.localeCompare(b.key))
 }
+// displaySchedules already orders each group by its next timestamp.
+export function mobileScheduleCards(nowMs, personal=[], entries=holidays) {
+  const rows = displaySchedules(nowMs, personal, entries)
+  const priority = row => row.state === 'past' ? 2 : row.state === 'active' && !row.endRemaining ? 1 : 0
+  return rows.sort((a,b) => priority(a) - priority(b))
+}
 export function nextUpcoming(nowMs, personal=[], entries=holidays) {
   const candidates=combinedSchedules(nowMs,personal,entries).flatMap(row=>{
     if(row.state==='future')return [{...row,actionAt:Date.parse(row.date+'T'+row.time+':00+09:00'),ddayLabel:row.dday>0?'D-'+row.dday:''}]

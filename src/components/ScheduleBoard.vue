@@ -444,12 +444,12 @@ p { color: #ff9b9b; font-size: 13px; margin: 8px 0 0; }
 .mobile-menu button:active { background:#83d9d01a; }
 .mobile-menu svg { width:22px; height:22px; fill:none; stroke:#83d9d0; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 .calendar-sheet {
-  position:fixed; inset:auto 0 0; width:100%; max-width:none; max-height:90vh; max-height:90dvh;
+  position:fixed; inset:auto 0 0; width:100%; max-width:none; height:min(82vh,640px); height:min(82svh,640px); max-height:none;
   margin:0; padding:0; border:0; border-radius:20px 20px 0 0;
   background:#142434; color:inherit; overflow:auto; overscroll-behavior:contain;
 }
 .calendar-sheet::backdrop { background:#030b14ad; }
-.sheet-content { padding-bottom:env(safe-area-inset-bottom); }
+.sheet-content { min-height:100%; padding-bottom:env(safe-area-inset-bottom); }
 .sheet-content header { position:sticky; top:0; z-index:1; background:#142434; display:flex; align-items:center; justify-content:space-between; padding:6px 8px 0 16px; }
 .sheet-content button { width:44px; height:44px; font-size:26px; }
 .sheet-content :deep(.month-calendar) { padding-top:6px; }
