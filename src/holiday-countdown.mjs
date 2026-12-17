@@ -29,7 +29,9 @@ export function normalizeSchedule(input) {
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) throw Error('날짜와 시간을 확인해 주세요.')
   const start=Date.parse(date+'T'+time+':00+09:00')
   if(!Number.isFinite(start) || dateKey(start)!==date) throw Error('날짜를 확인해 주세요.')
-  return {id:String(input.id??''),name,date,time,allDay,...repeatSettings(input,date),...(lunar?{lunar}:{})}
+  const endTime=allDay?'':String(input.endTime??'')
+  if(endTime && (!/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(endTime) || endTime<=time))throw Error('종료 시간은 시작 시간 이후로 선택해 주세요.')
+  return {id:String(input.id??''),name,date,time,allDay,...(endTime?{endTime}:{}),...repeatSettings(input,date),...(lunar?{lunar}:{})}
 }
 
 export function upcomingHolidays(nowMs, entries = holidays) {
@@ -49,9 +51,10 @@ export function combinedSchedules(nowMs, personal = [], entries = holidays) {
     const start=Date.parse(item.date+'T'+item.time+':00+09:00')
     const dday=Math.floor((start+KST)/DAY)-today
     const seconds=Math.max(0,Math.ceil((start-nowMs)/1000))
-    const state=start>nowMs?'future':item.allDay && nowMs<start+DAY?'active':'past'
+    const end=item.endTime?Date.parse(item.date+'T'+item.endTime+':00+09:00'):null
+    const state=start>nowMs?'future':end!==null&&nowMs<end?'active':item.allDay&&nowMs<start+DAY?'active':'past'
     const deletionSeconds=Math.max(0,Math.ceil((expiresAt(item)+DAY-nowMs)/1000))
-    return {...item,key:'personal:'+item.id,personal:true,dday,seconds,remaining:formatRemaining(seconds),state,deletionSeconds,deletionRemaining:formatRemaining(deletionSeconds)}
+    return {...item,key:'personal:'+item.id,personal:true,dday,seconds,remaining:formatRemaining(seconds),state,deletionSeconds,deletionRemaining:formatRemaining(deletionSeconds),...(end!==null?{endRemaining:formatRemaining(Math.max(0,Math.ceil((end-nowMs)/1000)))}:{})}
   })
   return [...publicRows,...privateRows].sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time)||a.key.localeCompare(b.key))
 }
@@ -114,18 +117,18 @@ export function nextOccurrence(item,afterDate=item.date){
 
 export function standalone(item,id=item.id,date=item.date){
   const lunar=item.lunar?solarToLunar(date):null
-  return {id,name:item.name,date,time:item.time,allDay:item.allDay,...(lunar?{lunar}:{})}
+  return {id,name:item.name,date,time:item.time,allDay:item.allDay,...(item.endTime?{endTime:item.endTime}:{}),...(lunar?{lunar}:{})}
 }
 
 export function makeRepeatRule(item){
-  return {id:'rule:'+item.id,kind:'repeat-rule',name:item.name,date:item.date,time:item.time,allDay:item.allDay,repeat:item.repeat,repeatUntil:item.repeatUntil||'',anchorDate:item.anchorDate||item.date,nextDate:item.date,...(item.lunar?{lunar:{...item.lunar}}:{}),...(item.repeat==='days'?{weekdays:[...item.weekdays]}:{}),...(item.skipHolidays===true?{skipHolidays:true}:{})}
+  return {id:'rule:'+item.id,kind:'repeat-rule',name:item.name,date:item.date,time:item.time,allDay:item.allDay,...(item.endTime?{endTime:item.endTime}:{}),repeat:item.repeat,repeatUntil:item.repeatUntil||'',anchorDate:item.anchorDate||item.date,nextDate:item.date,...(item.lunar?{lunar:{...item.lunar}}:{}),...(item.repeat==='days'?{weekdays:[...item.weekdays]}:{}),...(item.skipHolidays===true?{skipHolidays:true}:{})}
 }
 
 // The generated window is independent of its source rule, including deleted occurrences.
 export function mutateRepeatRule(records, mutation, nowMs){
   const old=records.find(x=>x.id===mutation.id&&x.kind==='repeat-rule')
   if(!old)throw Error('반복 설정이 이미 종료되었거나 삭제되었습니다.')
-  const settings=x=>JSON.stringify([x.name,x.date,x.time,x.allDay,x.repeat,x.repeatUntil||'',x.anchorDate||x.date,x.weekdays||[],x.skipHolidays===true,x.lunar||null])
+  const settings=x=>JSON.stringify([x.name,x.date,x.time,x.endTime||'',x.allDay,x.repeat,x.repeatUntil||'',x.anchorDate||x.date,x.weekdays||[],x.skipHolidays===true,x.lunar||null])
   if(mutation.expected&&settings(old)!==settings(mutation.expected))throw Error('반복 설정이 이미 변경되었습니다. 다시 선택해 주세요.')
   const rest=records.filter(x=>x.id!==old.id)
   if(mutation.type==='stop-repeat')return rest
@@ -189,7 +192,7 @@ export function nextLifecycleAt(records,rules=[]){
 // Display-only projection; storage and occurrence generation remain independent.
 export function displaySchedules(nowMs, personal=[], entries=holidays) {
   const rows=combinedSchedules(nowMs,personal,entries)
-  const actionAt=row=>row.state==='past'?expiresAt(row)+DAY:row.state==='active'?expiresAt(row):Date.parse(row.date+'T'+row.time+':00+09:00')
+  const actionAt=row=>row.state==='past'?expiresAt(row)+DAY:row.state==='active'?(row.endTime?Date.parse(row.date+'T'+row.endTime+':00+09:00'):expiresAt(row)):Date.parse(row.date+'T'+row.time+':00+09:00')
   return rows.filter(row=>row.state==='past'||row.dday<=30)
     .map(row=>({...row,actionAt:actionAt(row),ddayLabel:row.state==='future'&&row.dday>0?'D-'+row.dday:''}))
     .sort((a,b)=>a.actionAt-b.actionAt||a.key.localeCompare(b.key))
