@@ -1,4 +1,5 @@
 <script setup>
+import ScheduleCard from './ScheduleCard.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { solarToLunar, lunarToSolar, lunarLabel, LUNAR_MIN_YEAR, LUNAR_MAX_YEAR } from '../lunar-calendar.mjs'
 import MonthCalendar from './MonthCalendar.vue'
@@ -253,10 +254,7 @@ async function stopRepeat(rule) {
   <section v-if="!mobile" class="next-schedule" aria-label="다음 일정">
     <h2>{{ next?.state === 'active' ? '진행 중인 일정' : '다음 일정' }}</h2>
     <Transition name="next" mode="out-in">
-      <div v-if="next" :key="next.key" class="next-line">
-        <div class="next-info"><strong>{{ next.name }}</strong><small>{{ next.date.replaceAll('-', '.') }} · {{ next.allDay ? '종일' + (next.endDate ? ' ~ ' + next.endDate : '') : next.time + (next.endTime ? ' ~ ' + (next.endDate && next.endDate !== next.date ? next.endDate.replaceAll('-', '.') + ' ' : '') + next.endTime : '') }}</small></div>
-        <span v-if="next.ddayLabel" class="next-dday">{{ next.ddayLabel }}</span><strong class="next-clock">{{ next.remaining }}</strong>
-      </div>
+      <ScheduleCard v-if="next" :key="next.key" :item="next" />
       <p v-else key="empty">{{ ready ? '다가오는 일정이 없습니다.' : '일정 확인 중…' }}</p>
     </Transition>
     <Transition name="next">
@@ -412,13 +410,6 @@ p { color: #ff9b9b; font-size: 13px; margin: 8px 0 0; }
 .repeat-rule button:disabled { opacity: .5; }
 .next-schedule { max-width:600px; margin:0 auto; padding:12px 12px 0; }
 .next-schedule h2 { color:#c4d4df; font-size:14px; margin:0 0 5px; }
-.next-line { display:flex; align-items:center; gap:8px; padding:10px; border:1px solid #83d9d044; border-radius:8px; }
-.next-info { display:grid; gap:3px; min-width:0; flex:1; }
-.next-info strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:18px; }
-.next-info small { font-size:13px; color:#c4d4df; }
-.next-clock,.next-dday { color:#83d9d0; white-space:nowrap; font-variant-numeric:tabular-nums; }
-.next-clock { font-size:19px; font-weight:700; }
-.next-dday { font-size:13px; }
 .next-enter-active,.next-leave-active { transition:opacity .25s,transform .25s; }
 .next-enter-from,.next-leave-to { opacity:0; transform:translateY(4px); }
 .replay { margin-top:6px; padding:4px 8px; border-left:2px solid #83d9d0; }

@@ -1,4 +1,5 @@
 <script setup>
+import ScheduleCard from './ScheduleCard.vue'
 import { computed, ref } from 'vue'
 import { displaySchedules, mobileScheduleCards } from '../holiday-countdown.mjs'
 const props=defineProps({cards:Boolean,nowMs:{type:Number,required:true},schedules:{type:Array,default:()=>[]},busy:Boolean})
@@ -8,39 +9,15 @@ const items = computed(() => {
   const list = props.cards ? mobileScheduleCards : displaySchedules
   return list(props.nowMs, props.schedules)
 })
-function dateRange(item) {
-  const start = item.date.replaceAll('-', '.') + (item.allDay ? ' · 종일' : ' · ' + item.time)
-  const day = item.endDate && item.endDate !== item.date ? item.endDate.replaceAll('-', '.') : ''
-  const end = [day, item.endTime].filter(Boolean).join(' ')
-  return end ? start + ' ~ ' + end : start
-}
-function counterLabel(item) {
-  if (item.state === 'past') return '삭제까지'
-  if (item.state === 'active') return item.endRemaining ? '종료까지' : '오늘'
-  return item.ddayLabel || '시작까지'
-}
 </script>
 <template>
   <section class="holiday-countdown" :class="{ cards }" aria-label="일정">
     <h2 v-if="!cards">일정 <small>30일 이내</small></h2>
     <TransitionGroup v-if="items.length" name="schedule" tag="ul" appear>
       <li v-for="item in items" :key="item.key" :class="{deletion:item.state==='past'}">
-        <template v-if="cards">
-          <component :is="item.personal ? 'button' : 'div'" class="card-line"
-            :type="item.personal ? 'button' : undefined"
-            :aria-expanded="item.personal ? expanded === item.key : undefined"
-            @click="item.personal && (expanded = expanded === item.key ? null : item.key)">
-            <span class="card-info">
-              <strong>{{ item.name }}</strong>
-              <time :datetime="item.date">{{ dateRange(item) }}</time>
-            </span>
-            <span class="counter">
-              <span class="dday">{{ counterLabel(item) }}</span>
-              <strong class="remaining">{{ item.state === 'past' ? item.deletionRemaining : item.state === 'active' ? item.endRemaining || '진행 중' : item.remaining }}</strong>
-            </span>
-            <span v-if="item.personal" aria-hidden="true" class="chevron">⌄</span>
-          </component>
-        </template>
+        <ScheduleCard v-if="cards" :item="item" :interactive="item.personal"
+          :expanded="expanded === item.key"
+          @click="item.personal && (expanded = expanded === item.key ? null : item.key)" />
         <template v-else>
         <strong class="name" :title="item.name">{{ item.name }}</strong>
         <time :datetime="item.date">{{ item.date.slice(5).replace('-','/') }}{{ item.personal&&!item.allDay?' '+item.time+(item.endTime?'~'+(item.endDate&&item.endDate!==item.date?item.endDate.slice(5).replace('-','/')+' ':'')+item.endTime:''):'' }}</time>
@@ -76,19 +53,8 @@ svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.7;
 @media(max-width:420px){li{gap:4px}.actions button{width:30px}}
 @media(prefers-reduced-motion:reduce){.schedule-enter-active,.schedule-leave-active,.schedule-move{transition:none}}
 .cards ul { display:grid; gap:6px; }
-.cards li { display:block; border:1px solid #83d9d044; border-radius:8px; }
-.cards li.deletion { border-color:#ff9b9b44; }
-.card-line { display:flex; align-items:center; width:100%; gap:8px; padding:8px 10px; color:inherit; text-align:left; border:0; background:none; font:inherit; }
-.card-info,.counter { display:grid; gap:2px; }
-.card-info { flex:1; min-width:0; font-size:17px; overflow-wrap:anywhere; }
-.card-info strong { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-[aria-expanded="true"] .card-info strong,.card-info time { white-space:normal; }
-.counter { justify-items:end; }
-.cards .remaining { font-size:clamp(16px,4.7vw,19px); }
-.cards .deletion .dday { color:#ff9b9b; }
-.chevron { color:#b7c9d6; line-height:1; }
-[aria-expanded="true"] .chevron { transform:rotate(180deg); }
-.cards .actions { justify-content:flex-end; gap:6px; border-top:1px solid #ffffff12; }
+.cards li { display:block; border:0; }
+.cards .actions { justify-content:flex-end; gap:6px; }
 .cards .actions button { width:44px; min-height:44px; border:0; background:transparent; color:#b7c9d6; }
 .cards .actions button:active { background:#ffffff15; }
 </style>
