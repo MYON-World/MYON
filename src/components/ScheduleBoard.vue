@@ -55,6 +55,7 @@ function changeCalendar(){
 }
 const time = ref('09:00')
 const endTime = ref('')
+const endDate = ref('')
 const allDay = ref(false)
 const repeat = ref('none')
 const weekdays = ref([])
@@ -139,6 +140,7 @@ function startNew() {
   setLunar(solarToLunar(date.value))
   time.value = '09:00'
   endTime.value = ''
+  endDate.value = ''
   allDay.value = false
   repeat.value = 'none'
   weekdays.value = []
@@ -157,6 +159,7 @@ function edit(item) {
   setLunar(item.lunar || solarToLunar(item.date))
   time.value = item.time
   endTime.value = item.endTime || ''
+  endDate.value = item.endDate || ''
   allDay.value = item.allDay
   repeat.value = 'none'
   weekdays.value = []
@@ -176,6 +179,7 @@ async function editRepeat(rule) {
   setLunar(rule.lunar || solarToLunar(rule.date))
   time.value = rule.time
   endTime.value = rule.endTime || ''
+  endDate.value = rule.endDate || ''
   allDay.value = rule.allDay
   repeat.value = rule.repeat
   weekdays.value = [...(rule.weekdays || [])]
@@ -194,8 +198,8 @@ async function submit() {
   let item
   try {
     if (repeat.value !== 'none' && endMode.value === 'date' && !repeatUntil.value) throw Error('반복 종료일을 선택해 주세요.')
-    item = normalizeSchedule({ id: editing.value || crypto.randomUUID(), name: name.value, date: convertedDate.value || date.value, lunar: calendarMode.value === 'lunar' ? lunarInput.value : null, time: time.value, endTime: allDay.value ? '' : endTime.value, allDay: allDay.value, repeat: repeat.value, weekdays: weekdays.value, skipHolidays: skipHolidays.value, repeatUntil: endMode.value === 'date' ? repeatUntil.value : '', anchorDate: original.value?.date === date.value && original.value?.repeat === repeat.value ? original.value.anchorDate : date.value })
-    if (item.date > maxDate.value) throw Error('달력 조회 범위 안의 날짜를 선택해 주세요.')
+    item = normalizeSchedule({ id: editing.value || crypto.randomUUID(), name: name.value, date: convertedDate.value || date.value, lunar: calendarMode.value === 'lunar' ? lunarInput.value : null, time: time.value, endTime: allDay.value ? '' : endTime.value, endDate: endDate.value || undefined, allDay: allDay.value, repeat: repeat.value, weekdays: weekdays.value, skipHolidays: skipHolidays.value, repeatUntil: endMode.value === 'date' ? repeatUntil.value : '', anchorDate: original.value?.date === date.value && original.value?.repeat === repeat.value ? original.value.anchorDate : date.value })
+    if ((item.endDate || item.date) > maxDate.value) throw Error('달력 조회 범위 안의 날짜를 선택해 주세요.')
   } catch (e) { error.value = e.message; return }
   busy.value = true
   try {
@@ -232,7 +236,7 @@ async function stopRepeat(rule) {
     <h2>{{ next?.state === 'active' ? '진행 중인 일정' : '다음 일정' }}</h2>
     <Transition name="next" mode="out-in">
       <div v-if="next" :key="next.key" class="next-line">
-        <div class="next-info"><strong>{{ next.name }}</strong><small>{{ next.date.replaceAll('-', '.') }} · {{ next.allDay ? '종일' : next.time + (next.endTime ? ' ~ ' + next.endTime : '') }}</small></div>
+        <div class="next-info"><strong>{{ next.name }}</strong><small>{{ next.date.replaceAll('-', '.') }} · {{ next.allDay ? '종일' + (next.endDate ? ' ~ ' + next.endDate : '') : next.time + (next.endTime ? ' ~ ' + (next.endDate && next.endDate !== next.date ? next.endDate.replaceAll('-', '.') + ' ' : '') + next.endTime : '') }}</small></div>
         <span v-if="next.ddayLabel" class="next-dday">{{ next.ddayLabel }}</span><strong class="next-clock">{{ next.remaining }}</strong>
       </div>
       <p v-else key="empty">{{ ready ? '다가오는 일정이 없습니다.' : '일정 확인 중…' }}</p>
@@ -271,8 +275,9 @@ async function stopRepeat(rule) {
       </template>
       <label class="all-day"><input v-model="allDay" type="checkbox" :disabled="busy" /> 종일 일정</label>
       <label v-if="!allDay">시작 시간<input v-model="time" type="time" required :disabled="busy" /></label>
-      <label v-if="!allDay">종료 시간 (선택)<input v-model="endTime" type="time" :disabled="busy" /></label>
-      <small v-if="!allDay" class="holiday-hint">일정 시작 전에 종료 시간을 미리 설정할 수 있습니다. 종료 시간은 시작 시간보다 늦어야 합니다.</small>
+      <label>종료 날짜 (선택, 기본 시작일)<input v-model="endDate" type="date" :min="convertedDate" :max="maxDate" :disabled="busy" /></label>
+      <label v-if="!allDay">종료 시간 (선택)<input v-model="endTime" type="time" :required="!!endDate" :disabled="busy" /></label>
+      <small v-if="!allDay" class="holiday-hint">일정 시작 전에 종료 시간을 미리 설정할 수 있습니다. 종료 날짜와 시간은 시작 시점보다 늦어야 합니다.</small>
       <label v-if="!editing || editingRule">반복 설정<select v-model="repeat" :disabled="busy"><option v-for="(label, value) in repeatChoices" :key="value" :value="value">{{ label }}</option></select></label>
       <template v-if="(!editing || editingRule) && repeat !== 'none'">
         <fieldset v-if="repeat === 'days'" class="weekday-picker">
