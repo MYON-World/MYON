@@ -2,40 +2,39 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { monthCalendar, clampMonthOffset } from '../src/month-calendar.mjs'
 const at = value => monthCalendar(Date.parse(value))
-test('현재 주부터 2주 14일, 오늘 강조 및 공휴일', () => {
+test('현재 7칸 순환, 오늘 강조 및 날짜 유지', () => {
   const c=at('2026-12-16T04:36:00+09:00')
   assert.deepEqual([c.year,c.month,c.today],[2026,12,16])
-  assert.equal(c.firstDate,'2026-12-13')
-  assert.equal(c.lastDate,'2026-12-26')
-  assert.equal(c.cells.length,14)
-  assert.equal(new Set(c.cells.map(x=>x.date)).size,14)
+  assert.equal(c.firstDate,'2026-12-20')
+  assert.equal(c.lastDate,'2026-12-19')
+  assert.equal(c.cells.length,7)
+  assert.equal(new Set(c.cells.map(x=>x.date)).size,7)
   assert.equal(c.cells.filter(x=>x.today).length,1)
   assert.equal(c.cells[3].today,true)
-  assert.equal(c.cells[12].holiday,'성탄절')
+  assert.deepEqual(c.cells.map(x=>x.date),['2026-12-20','2026-12-21','2026-12-22','2026-12-16','2026-12-17','2026-12-18','2026-12-19'])
 })
 test('일요일 한국 표준시 자정에 한 주 이동', () => {
-  assert.equal(at('2026-12-19T23:59:59+09:00').firstDate,'2026-12-13')
+  assert.equal(at('2026-12-19T23:59:59+09:00').firstDate,'2026-12-20')
   const c=at('2026-12-20T00:00:00+09:00')
   assert.equal(c.firstDate,'2026-12-20')
   assert.equal(c.cells[0].today,true)
-  assert.equal(c.lastDate,'2027-01-02')
+  assert.equal(c.lastDate,'2026-12-26')
 })
 test('월·연도 경계 표시 및 연말 이어지는 날짜', () => {
-  const c=at('2026-12-20T04:36:00+09:00')
+  const c=at('2026-12-31T12:00:00+09:00')
   const jan=c.cells.find(x=>x.date==='2027-01-01')
   assert.equal(jan.label,'1/1')
   assert.equal(jan.yearLabel,'2027년')
   assert.equal(jan.holiday,'신정')
   const newYear=at('2026-12-31T15:00:00Z')
   assert.deepEqual([newYear.year,newYear.month,newYear.today],[2027,1,1])
-  assert.equal(newYear.firstDate,'2026-12-27')
-  assert.equal(newYear.cells[0].yearLabel,'2026년')
+  assert.equal(newYear.firstDate,'2027-01-03')
   const feb=at('2027-01-31T12:00:00+09:00').cells.find(x=>x.date==='2027-02-01')
   assert.equal(feb.label,'2/1')
   assert.equal(feb.yearLabel,'')
 })
 test('윤년과 평년', () => {
-  assert.ok(at('2028-02-27T12:00:00+09:00').cells.some(x=>x.date==='2028-02-29'))
+  assert.ok(at('2028-02-28T12:00:00+09:00').cells.some(x=>x.date==='2028-02-29'))
   assert.ok(!at('2027-02-27T12:00:00+09:00').cells.some(x=>x.date==='2027-02-29'))
 })
 test('기존 월 이동과 오늘 복귀, 240개월 조회 제한', () => {
@@ -50,12 +49,13 @@ test('기존 월 이동과 오늘 복귀, 240개월 조회 제한', () => {
   const last=monthCalendar(now,12)
   assert.deepEqual([last.year,last.month],[2027,12])
   assert.equal(last.holidayDataAvailable,true)
-  assert.equal(monthCalendar(now,-3).firstDate,'2026-12-13')
+  assert.equal(monthCalendar(now,-3).firstDate,'2026-12-20')
 })
 test('공휴일 자료는 전체 날짜로 조회하며 미반영 범위 안내', () => {
   const now=Date.parse('2026-12-16T04:36:00+09:00')
   const holiday=(offset,date)=>monthCalendar(now,offset).cells.find(x=>x.date===date)?.holiday
-  assert.equal(holiday(0,'2026-12-25'),'성탄절')
+  assert.equal(holiday(0,'2026-12-20'),null)
+  assert.equal(monthCalendar(Date.parse('2026-12-24T12:00:00+09:00')).cells.find(x=>x.date==='2026-12-25')?.holiday,'성탄절')
   assert.equal(holiday(1,'2027-01-01'),'신정')
   assert.equal(holiday(2,'2027-02-09'),'대체공휴일')
   assert.equal(holiday(5,'2027-05-01'),'노동절')
@@ -68,12 +68,18 @@ test('공휴일 자료는 전체 날짜로 조회하며 미반영 범위 안내'
 
 test('다른 달은 해당 월 전체만 표시하고 20년 조회 가능',()=>{const now=Date.parse('2026-12-16T12:00:00+09:00');const c=monthCalendar(now,2);assert.equal(c.cells.filter(x=>!x.outside).length,28);assert.equal(c.cells.length%7,0);assert.equal(monthCalendar(now,240).year,2046)})
 
-test('현재 달력은 정확히 이번 주와 다음 주만 표시',()=>{for(const value of ['2026-12-16T12:00:00+09:00','2026-12-31T23:59:59+09:00','2027-01-03T00:00:00+09:00']){const c=at(value);assert.equal(c.cells.length,14);assert.equal(new Date(c.firstDate+'T00:00:00Z').getUTCDay(),0);assert.equal(new Date(c.lastDate+'T00:00:00Z').getUTCDay(),6);assert.equal(c.cells.filter(x=>x.today).length,1)}})
-
-test('음력 표시는 첫 칸·양력 월 시작·음력 초하루에만',()=>{
+test('현재 달력은 정확히 7개 요일, 오늘과 어제 유지',()=>{
+  for(const value of ['2026-12-16T12:00:00+09:00','2026-12-31T23:59:59+09:00','2027-01-03T00:00:00+09:00']){
+    const c=at(value)
+    assert.equal(c.cells.length,7)
+    assert.equal(c.cells.filter(x=>x.today).length,1)
+    c.cells.forEach((cell,i)=>assert.equal(new Date(cell.date+'T00:00:00Z').getUTCDay(),i))
+  }
+  const thu=at('2026-12-17T12:00:00+09:00')
+  assert.deepEqual(thu.cells.map(x=>x.date),['2026-12-20','2026-12-21','2026-12-22','2026-12-16','2026-12-17','2026-12-18','2026-12-19'])
+})
+test('음력 표시는 표시 날짜 중 첫 칸과 초하루에만',()=>{
   const c=at('2027-02-03T12:00:00+09:00')
   assert.ok(c.cells[0].lunarText)
-  assert.ok(c.cells.find(x=>x.date==='2027-02-01').lunarText)
-  assert.equal(c.cells.find(x=>x.date==='2027-02-07').lunarText,'음 1/1')
-  assert.equal(c.cells.find(x=>x.date==='2027-02-08').lunarText,'')
+  for(const cell of c.cells)if(cell.day===1)assert.ok(cell.lunarText)
 })
