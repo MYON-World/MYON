@@ -1,8 +1,20 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch, onUnmounted } from 'vue'
 import { monthCalendar, clampMonthOffset, MAX_MONTH_OFFSET } from '../month-calendar.mjs'
 const props = defineProps({ nowMs: { type: Number, required: true }, schedules: { type: Array, default: () => [] } })
 const offset = ref(0)
+const changing = ref([])
+let transitionTimer
+watch(() => props.nowMs, (now, previous) => {
+  if(offset.value !== 0 || !previous) return
+  const before=monthCalendar(previous,0), after=monthCalendar(now,0)
+  const changed=after.cells.flatMap((cell,i)=>cell.date!==before.cells[i]?.date?[i]:[])
+  if(!changed.length)return
+  clearTimeout(transitionTimer)
+  changing.value=changed
+  transitionTimer=setTimeout(()=>{changing.value=[]},15000)
+})
+onUnmounted(()=>clearTimeout(transitionTimer))
 const calendar = computed(() => monthCalendar(props.nowMs, offset.value))
 const baseMonth = computed(() => new Date(props.nowMs + 9*3600000).toISOString().slice(0,7))
 const monthChoices = computed(() => {
@@ -15,8 +27,9 @@ const monthChoices = computed(() => {
 function move(delta) { offset.value = clampMonthOffset(offset.value + delta) }
 const scheduleByDay = computed(() => {
   const grouped = {}
+  const visible = new Set(calendar.value.cells.filter(c=>!c.outside).map(c=>c.date))
   for (const item of props.schedules) {
-    if (item.date < calendar.value.firstDate || item.date > calendar.value.lastDate) continue
+    if (!visible.has(item.date)) continue
     ;(grouped[item.date] ||= []).push(item)
   }
   return grouped
@@ -36,11 +49,11 @@ const weeks = computed(() => Array.from({length: calendar.value.cells.length / 7
       <button class="today-button" type="button" @click="offset = 0">오늘</button>
     </div>
     <p v-if="!calendar.holidayDataAvailable" class="holiday-note">일부 날짜의 공식 공휴일 자료는 아직 반영되지 않았습니다.</p>
-    <table :aria-label="calendar.firstDate + ' ~ ' + calendar.lastDate + ' 달력'">
+    <table :aria-label="calendar.year + '년 ' + calendar.month + '월 달력'">
       <thead><tr><th v-for="weekday in weekdays" :key="weekday" scope="col">{{ weekday }}</th></tr></thead>
       <TransitionGroup name="week" tag="tbody">
-        <tr v-for="week in weeks" :key="week[0].date">
-          <td v-for="cell in week" :key="cell.date" :class="{ 'is-today': cell?.today, 'is-holiday': cell?.holiday }">
+        <tr v-for="week in weeks" :key="offset + '-' + week[0].date">
+          <td v-for="(cell,index) in week" :key="index" :class="{ 'is-today': cell?.today, 'is-holiday': cell?.holiday, 'day-changing': offset === 0 && changing.includes(index) }">
             <template v-if="!cell.outside"><small v-if="cell.yearLabel" class="year-boundary">{{ cell.yearLabel }}</small>
             <span :aria-current="cell.today ? 'date' : undefined">{{ cell.label }}</span>
             <small v-if="cell.lunarText" class="lunar-date">{{ cell.lunarText }}</small>
@@ -78,4 +91,8 @@ td.is-today.is-holiday span { color: #8b1515; }
 .week-enter-from { opacity: 0; transform: translateY(10px); }
 .week-leave-to { opacity: 0; transform: translateY(-10px); }
 @media (prefers-reduced-motion: reduce) { .week-enter-active,.week-leave-active { transition: none; } }
+
+@keyframes day-roll { 0% {box-shadow:inset 0 0 0 #83d9d000;filter:brightness(1)} 20% {box-shadow:inset 0 0 24px #83d9d088;filter:brightness(1.35)} 55% {box-shadow:inset 0 0 32px #83d9d055;filter:brightness(1.15)} 100% {box-shadow:inset 0 0 0 #83d9d000;filter:brightness(1)} }
+td.day-changing { animation:day-roll 15s ease-in-out both; }
+@media(prefers-reduced-motion:reduce){td.day-changing{animation:none}}
 </style>
