@@ -30,7 +30,7 @@ export function normalizeSchedule(input) {
   const start=Date.parse(date+'T'+time+':00+09:00')
   if(!Number.isFinite(start) || dateKey(start)!==date) throw Error('날짜를 확인해 주세요.')
   const endTime=allDay?'':String(input.endTime??'')
-  if(endTime && (!/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(endTime) || endTime<=time))throw Error('종료 시간은 시작 시간 이후로 선택해 주세요.')
+  if(endTime && (!/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(endTime) || endTime<=time))throw Error('종료 시간은 시작 시간 이후로 선택해 주세요.')
   return {id:String(input.id??''),name,date,time,allDay,...(endTime?{endTime}:{}),...repeatSettings(input,date),...(lunar?{lunar}:{})}
 }
 
