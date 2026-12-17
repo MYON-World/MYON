@@ -201,11 +201,12 @@ export function displaySchedules(nowMs, personal=[], entries=holidays) {
     .sort((a,b)=>a.actionAt-b.actionAt||a.key.localeCompare(b.key))
 }
 export function nextUpcoming(nowMs, personal=[], entries=holidays) {
-  const rows=combinedSchedules(nowMs,personal,entries)
-  const active=rows.find(x=>x.personal&&x.state==='active'&&(x.endTime||x.endDate))
-  if(active)return {...active,remaining:active.endRemaining,ddayLabel:'종료까지'}
-  const row=rows.find(x=>x.state==='future')
-  return row?{...row,ddayLabel:row.dday>0?'D-'+row.dday:''}:null
+  const candidates=combinedSchedules(nowMs,personal,entries).flatMap(row=>{
+    if(row.state==='future')return [{...row,actionAt:Date.parse(row.date+'T'+row.time+':00+09:00'),ddayLabel:row.dday>0?'D-'+row.dday:''}]
+    if(row.personal&&row.state==='active'&&(row.endTime||row.endDate))return [{...row,actionAt:expiresAt(row),remaining:row.endRemaining,ddayLabel:'종료까지'}]
+    return []
+  })
+  return candidates.sort((a,b)=>a.actionAt-b.actionAt||a.key.localeCompare(b.key))[0]||null
 }
 export function scheduleChanges(previous, current, beforeMs, nowMs) {
   if(!Number.isFinite(beforeMs)||beforeMs<=0||beforeMs>=nowMs)return []
