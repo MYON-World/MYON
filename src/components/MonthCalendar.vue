@@ -31,8 +31,9 @@ const scheduleByDay = computed(() => {
   const grouped = {}
   const visible = new Set(calendar.value.cells.filter(c=>!c.outside).map(c=>c.date))
   for (const item of props.schedules) {
-    if (!visible.has(item.date)) continue
-    ;(grouped[item.date] ||= []).push(item)
+    for (const day of visible) {
+      if (day >= item.date && day <= (item.endDate || item.date)) (grouped[day] ||= []).push(item)
+    }
   }
   return grouped
 })
