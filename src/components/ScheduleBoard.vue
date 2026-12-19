@@ -235,11 +235,7 @@ async function submit() {
   try {
     applyResult(await maintainSchedules(props.nowMs, { type: editingRule.value ? 'edit-repeat' : 'save', id: item.id, item, expected: original.value }))
     cancel()
-  } catch (e) {
-    const reason = e?.name === 'QuotaExceededError' ? '기기 저장 공간이 부족합니다.' : e?.name === 'SecurityError' ? '브라우저에서 일정 저장소 접근이 차단되었습니다.' : e?.name === 'InvalidStateError' ? '일정 저장소 연결이 종료되었습니다. 화면을 새로고침한 뒤 다시 시도해 주세요.' : e?.message || '원인을 확인할 수 없습니다.'
-    error.value = `일정을 저장하지 못했습니다. ${reason}`
-    console.error('[ScheduleBoard] save failed', { name: e?.name, message: e?.message, cause: e?.cause })
-  }
+  } catch (e) { error.value = e.message || '일정을 저장하지 못했습니다. 다시 시도해 주세요.' }
   finally { busy.value = false }
 }
 async function remove(item) {
