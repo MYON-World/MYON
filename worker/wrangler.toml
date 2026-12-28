@@ -1,0 +1,10 @@
+name = "myon-api"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+keep_vars = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "myon-db"
+database_id = "46186cd5-f6c6-4d2a-8c6a-7786c15922c3"
+migrations_dir = "migrations"
