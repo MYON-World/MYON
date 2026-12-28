@@ -1,0 +1,17 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { developmentRoadmap } from '../src/development-roadmap.js'
+
+test('테스트 서버에만 게임 시작 아래 열 가지 개발 로드맵을 표시한다', async () => {
+  assert.equal(developmentRoadmap.length, 10)
+  assert.equal(new Set(developmentRoadmap.map(item => item.id)).size, 10)
+  assert.ok(developmentRoadmap.every(item => item.title && item.detail && item.status))
+  const app = await readFile(new URL('../src/App.vue', import.meta.url), 'utf8')
+  const start = app.indexOf('v-else-if="page === \'test-game\'"')
+  const end = app.indexOf('v-else-if="page === \'game\'')
+  const testPage = app.slice(start,end)
+  assert.ok(testPage.indexOf('>게임 시작</button>') < testPage.indexOf('class="test-roadmap"'))
+  assert.ok(testPage.includes('v-for="item in developmentRoadmap"'))
+  assert.ok(!app.slice(end).includes('aria-labelledby="test-roadmap-title"'))
+})

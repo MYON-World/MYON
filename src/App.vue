@@ -7,6 +7,7 @@ import {
 } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
 import ScheduleBoard from './components/ScheduleBoard.vue'
+import { developmentRoadmap } from './development-roadmap.js'
 
 const appOpened = ref(false)
 let resumePage = 'home'
@@ -223,6 +224,15 @@ onUnmounted(() => {
           <label>이름<input v-model="testName" required maxlength="30" placeholder="캐릭터 이름" /></label>
           <fieldset><legend>성별</legend><div class="test-gender"><button v-for="gender in ['남성','여성']" :key="gender" type="button" :aria-pressed="testGender === gender" @click="testGender = gender">{{ gender }}</button></div></fieldset>
           <button class="test-create" type="submit" :disabled="!testName.trim() || !testGender">게임 시작</button>
+          <section class="test-roadmap" aria-labelledby="test-roadmap-title">
+            <h2 id="test-roadmap-title">개발 로드맵</h2>
+            <ol>
+              <li v-for="item in developmentRoadmap" :key="item.id">
+                <div class="test-roadmap-row"><strong>{{ item.title }}</strong><span :class="{'test-roadmap-current': item.status !== '개발 예정'}">{{ item.status }}</span></div>
+                <small>{{ item.detail }}</small>
+              </li>
+            </ol>
+          </section>
         </form>
         <div v-else class="test-character-form">
           <h1>{{ testCharacters[0].name }}</h1>
@@ -340,6 +350,16 @@ onUnmounted(() => {
 .test-gender button[aria-pressed="true"] { border-color:#83d9d0; background:#31595e; }
 .test-create { background:#83d9d0; color:#10232b; font-weight:700; cursor:pointer; }
 .test-create:disabled { opacity:.45; cursor:not-allowed; }
+.test-roadmap { border-top:1px solid #8daebc55; padding-top:20px; }
+.test-roadmap h2 { font-size:18px; margin:0 0 12px; }
+.test-roadmap ol { margin:0; padding-left:24px; }
+.test-roadmap li { padding:10px 0; border-bottom:1px solid #8daebc33; }
+.test-roadmap li:last-child { border-bottom:0; }
+.test-roadmap-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.test-roadmap-row strong { font-size:14px; font-weight:600; }
+.test-roadmap-row span { font-size:11px; color:#adbac8; white-space:nowrap; }
+.test-roadmap-row .test-roadmap-current { color:#83d9d0; }
+.test-roadmap small { display:block; margin-top:4px; font-size:12px; color:#b9c9d4; line-height:1.5; }
 .test-character-screen { flex-direction:column; align-items:center; justify-content:flex-start; }
 .test-roster { margin-top:0; gap:10px; }
 .test-roster h2 { font-size:17px; margin:0; }
