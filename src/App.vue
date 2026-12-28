@@ -10,9 +10,10 @@ import ScheduleBoard from './components/ScheduleBoard.vue'
 
 const appOpened = ref(false)
 let resumePage = 'home'
-try { resumePage = sessionStorage.getItem('myon-update-page') || 'home' } catch {}
+try { resumePage = sessionStorage.getItem('myon-update-page') || sessionStorage.getItem('myon-active-page') || 'home' } catch {}
 if (!['home','schedule','game','test-game'].includes(resumePage)) resumePage='home'
 const page = ref(resumePage)
+watch(page, value => { try { sessionStorage.setItem('myon-active-page', value) } catch {} }, {flush:'sync'})
 const testName = ref('')
 const testGender = ref('')
 const testBirth = ref('')
@@ -188,7 +189,7 @@ onUnmounted(() => {
 
 <template>
   <main class="entry-screen">
-    <section v-if="!appOpened || page === 'home'" class="rion-screen myon-home-screen" aria-label="마이온 시작 페이지">
+    <section v-if="page === 'home'" class="rion-screen myon-home-screen" aria-label="마이온 시작 페이지">
       <header class="rion-header">
         <div class="rion-header-brand"><RionSymbol /><span>MYON</span></div>
         <div class="myon-account">
@@ -208,7 +209,7 @@ onUnmounted(() => {
       </section>
     </section>
     <section v-else-if="page === 'test-game'" class="rion-screen" aria-label="테스트 서버">
-      <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" aria-label="시작 페이지로 돌아가기" @click="page = 'home'">←</button><RionSymbol /><span>MYON · 테스트 서버</span></div><Transition name="revision-notice"><div v-if="liveUpdating" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
+      <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" aria-label="시작 페이지로 돌아가기" @click="page = 'home'">←</button><RionSymbol /><span>MYON · 테스트 서버</span></div><Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
       <section class="rion-content test-character-screen">
         <form class="test-character-form" @submit.prevent="createTestCharacter">
           <h1>캐릭터 생성</h1>
@@ -220,8 +221,8 @@ onUnmounted(() => {
         <div class="test-character-form test-roster"><h2>생성된 캐릭터 ({{ testCharacters.length }})</h2><p v-if="!testCharacters.length">생성된 캐릭터가 없습니다.</p><div v-for="(character,index) in testCharacters" :key="index" class="test-roster-item"><div><strong>{{ character.name }}</strong><small>{{ character.gender }} · {{ character.birth }}</small></div><button type="button" @click="testCharacters.splice(index,1)">삭제</button></div></div>
       </section>
     </section>
-    <section v-else-if="page === 'game' && user" class="rion-screen" aria-label="게임">
-      <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" @click="page = 'home'">←</button><RionSymbol /><span>MYON</span></div><Transition name="revision-notice"><div v-if="liveUpdating" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
+    <section v-else-if="page === 'game' && (user || !authReady)" class="rion-screen" aria-label="게임">
+      <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" @click="page = 'home'">←</button><RionSymbol /><span>MYON</span></div><Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
       <section class="rion-content myon-home">게임 준비 중입니다.</section>
     </section>
     <section v-else-if="page === 'schedule'" class="rion-screen" aria-label="MYON">
@@ -231,7 +232,7 @@ onUnmounted(() => {
           <span class="standard-clock-time">{{ clockLabel.time }}</span>
           <span class="standard-clock-date">{{ clockLabel.date }}</span>
         </time>
-      <Transition name="revision-notice"><div v-if="liveUpdating" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
+      <Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
       <section class="rion-content" aria-label="콘텐츠 영역">
         <ScheduleBoard :now-ms="clock.nowMs" :sync-api="api" :account="user?.email || ''" />
       </section>
