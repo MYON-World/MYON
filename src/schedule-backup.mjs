@@ -2,7 +2,7 @@ import { normalizeSchedule, validDate, standalone, makeRepeatRule } from './holi
 
 export const BACKUP_MAX_BYTES = 10 * 1024 * 1024
 const FORMAT = 'myon-personal-schedules'
-const invalid = () => new Error('올바른 일정관리 백업 파일이 아닙니다.')
+const invalid = () => new Error('올바른 MYON 백업 파일이 아닙니다.')
 
 export function makeScheduleBackup(records, nowMs) {
   return JSON.stringify({format:FORMAT,version:1,exportedAt:new Date(nowMs).toISOString(),records},null,2)
