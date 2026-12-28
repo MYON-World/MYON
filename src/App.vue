@@ -212,7 +212,7 @@ onUnmounted(() => {
         </time>
       </header>
       <section class="rion-content" aria-label="콘텐츠 영역">
-        <ScheduleBoard :now-ms="clock.nowMs" />
+        <ScheduleBoard :now-ms="clock.nowMs" :sync-api="api" :account="user.email" />
       </section>
     </section>
     </template>
