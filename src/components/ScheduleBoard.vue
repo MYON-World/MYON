@@ -53,9 +53,9 @@ try { device=localStorage.getItem('myon-sync-device'); if(!device){device=crypto
 const syncPath='/api/schedule-sync?device='+encodeURIComponent(device)
 let syncTimer
 let syncChecking=false
-const syncLabel=computed(()=>({unknown:'동기화 확인 중',idle:'동기화',sent:'수신 대기 중',receive:'동기화 받기'}[syncState.value]))
+const syncLabel=computed(()=>!props.account?'로그인 필요':({unknown:'동기화 확인 중',idle:'동기화',sent:'수신 대기 중',receive:'동기화 받기'}[syncState.value]))
 async function refreshSync(){
-  if(syncChecking || busy.value || document.hidden)return
+  if(!props.account || syncChecking || busy.value || document.hidden)return
   syncChecking=true
   try{syncState.value=(await props.syncApi(syncPath)).state}catch{syncState.value='unknown'}
   finally{syncChecking=false}
@@ -125,7 +125,7 @@ watch(() => props.nowMs, async now => {
 })
 
 async function syncSchedules(){
-  if(!ready.value || busy.value || formOpen.value || syncChecking || !['idle','receive'].includes(syncState.value))return
+  if(!props.account || !ready.value || busy.value || formOpen.value || syncChecking || !['idle','receive'].includes(syncState.value))return
   if(syncState.value==='receive'&&!window.confirm('이 기기의 기존 일정을 모두 덮어쓸까요?'))return
   busy.value=true;error.value='';backupMessage.value=''
   const post=body=>props.syncApi(syncPath,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -287,7 +287,7 @@ async function stopRepeat(rule) {
     <button v-if="!ready" type="button" class="schedule-button" :disabled="busy" @click="load">{{ busy ? '일정 불러오는 중…' : '일정 다시 불러오기' }}</button>
     <div v-else-if="!formOpen" v-show="!mobile" class="schedule-tools">
       <button type="button" class="schedule-button" :disabled="busy" @click="startNew">+ 일정 추가</button>
-      <button type="button" class="schedule-button" :disabled="busy || !['idle','receive'].includes(syncState)" @click="syncSchedules">{{ syncLabel }}</button>
+      <button type="button" class="schedule-button" :disabled="!account || busy || !['idle','receive'].includes(syncState)" @click="syncSchedules">{{ syncLabel }}</button>
     </div>
     <Teleport v-else to="#schedule-add-sheet" :disabled="!addingInSheet">
     <form @submit.prevent="submit">
@@ -361,7 +361,7 @@ async function stopRepeat(rule) {
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg>
         일정추가
       </button>
-      <button type="button" :disabled="!ready || busy || formOpen || !['idle','receive'].includes(syncState)" @click="syncSchedules">
+      <button type="button" :disabled="!account || !ready || busy || formOpen || !['idle','receive'].includes(syncState)" @click="syncSchedules">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7H4m4-4L4 7l4 4M4 17h16m-4-4 4 4-4 4"/></svg>
         {{ syncLabel }}
       </button>
