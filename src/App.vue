@@ -270,4 +270,12 @@ onUnmounted(() => {
 .myon-home-screen .myon-menu-button:focus-visible { outline:2px solid #83d9d0; outline-offset:3px; }
 .myon-launch-brand { position:relative; min-height:168px; justify-content:center; }
 .myon-launch-update { position:absolute; bottom:0; font-size:12px; opacity:.85; white-space:nowrap; }
+.myon-home-screen {
+  color:#243d55;
+  background-color:#dce8f4;
+  background-image:radial-gradient(ellipse at 50% 34%,#ffffff 0%,#f1f6fcaa 24%,transparent 55%),radial-gradient(ellipse at 12% 80%,#c5d8ef 0%,transparent 58%),radial-gradient(ellipse at 90% 12%,#c9e8e7 0%,transparent 52%),linear-gradient(145deg,#dce7f6,#eef4fa 55%,#cbd9ed);
+}
+.myon-home-screen .rion-header { background:#edf4fa99; color:#243d55; border-color:#a7bfd355; }
+.myon-home-screen .myon-menu-button { color:#f3f8ff; }
+.myon-home-screen .myon-launch-brand :deep(.rion-symbol) { filter:drop-shadow(0 8px 22px #648bb566); }
 </style>
