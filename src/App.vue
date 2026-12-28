@@ -171,7 +171,7 @@ onUnmounted(() => {
 
 <template>
   <main class="entry-screen">
-    <Transition name="revision-notice"><div v-if="liveUpdating" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition>
+    <Transition name="revision-notice"><div v-if="liveUpdating && page !== 'home'" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition>
     <section v-if="!appOpened" class="rion-check" aria-label="리온 연결 확인">
       <div class="rion-check-content">
         <RionSymbol />
@@ -190,7 +190,7 @@ onUnmounted(() => {
         </div>
       </header>
       <section class="rion-content myon-home">
-        <div class="myon-launch"><div class="myon-launch-brand"><RionSymbol /><h1>MYON</h1></div>
+        <div class="myon-launch"><div class="myon-launch-brand"><RionSymbol /><span v-if="liveUpdating" class="myon-launch-update" role="status">새 버전 적용 중…</span></div>
         <p v-if="authError" role="alert">{{ authError }}</p>
         <button class="myon-menu-button" type="button" @click="page = 'schedule'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3m3 0h3"/></svg></span><span class="myon-service-copy"><strong>개인 일정 관리</strong><small>동기화 시 로그인 필요</small></span><span aria-hidden="true">›</span></button>
         <button class="myon-menu-button" type="button" :disabled="!user" @click="user && (page = 'game')"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h10c3 0 4 3 5 8s-2 6-5 3l-2-2H9l-2 2c-3 3-6 2-5-3s2-8 5-8Z"/><path d="M7 10v5m-2.5-2.5h5m6.5-1h2m0 3h2"/></svg></span><span class="myon-service-copy"><strong>게임 시작</strong><small>로그인 후 이용 가능</small></span><span aria-hidden="true">›</span></button>
@@ -256,7 +256,7 @@ onUnmounted(() => {
 .myon-home-screen .myon-home { display:flex; flex-direction:column; padding:clamp(20px,5vw,48px); }
 .myon-launch { width:min(100%,460px); margin:auto; display:flex; flex-direction:column; gap:14px; padding:24px 0; }
 .myon-launch-brand { display:flex; flex-direction:column; align-items:center; gap:12px; margin-bottom:24px; }
-.myon-launch-brand :deep(.rion-symbol) { width:72px; height:72px; }
+.myon-launch-brand :deep(.rion-symbol) { width:96px; height:96px; }
 .myon-launch-brand h1 { margin:0; font-size:32px; font-weight:650; letter-spacing:.18em; }
 .myon-home-screen .myon-menu-button { min-height:100px; padding:20px; border:1px solid #8daebc55; border-radius:16px; background:#203847aa; box-shadow:0 8px 24px #0002; gap:16px; }
 .myon-home-screen .myon-menu-button strong { font-size:18px; font-weight:650; }
@@ -265,7 +265,7 @@ onUnmounted(() => {
 .myon-home-screen .myon-home { padding:clamp(20px,5vw,48px); }
 .myon-launch { width:min(100%,460px); margin:auto; display:flex; flex-direction:column; gap:14px; padding:24px 0; }
 .myon-launch-brand { display:flex; flex-direction:column; align-items:center; gap:12px; margin-bottom:24px; }
-.myon-launch-brand :deep(.rion-symbol) { width:72px; height:72px; }
+.myon-launch-brand :deep(.rion-symbol) { width:96px; height:96px; }
 .myon-launch-brand h1 { margin:0; font-size:32px; font-weight:650; letter-spacing:.18em; }
 .myon-home-screen .myon-menu-button { min-height:104px; padding:18px; border:1px solid #8daebc40; border-radius:26px; background:linear-gradient(125deg,#294955,#1b2e40); box-shadow:0 8px 24px #0002; gap:14px; }
 .myon-service-icon { display:grid; place-items:center; flex:0 0 48px; height:48px; border-radius:17px; background:#83d9d022; color:#a7e7df; }
@@ -274,4 +274,6 @@ onUnmounted(() => {
 .myon-home-screen .myon-menu-button strong { font-size:17px; font-weight:650; }
 .myon-home-screen .myon-menu-button:hover:not(:disabled) { background:#294858; border-color:#83d9d0; }
 .myon-home-screen .myon-menu-button:focus-visible { outline:2px solid #83d9d0; outline-offset:3px; }
+.myon-launch-brand { position:relative; min-height:120px; justify-content:center; }
+.myon-launch-update { position:absolute; bottom:0; font-size:12px; opacity:.85; white-space:nowrap; }
 </style>
