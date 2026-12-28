@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "일정관리",
-  "short_name": "일정관리",
+  "name": "MYON",
+  "short_name": "MYON",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
