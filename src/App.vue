@@ -8,6 +8,10 @@ import {
 import RionSymbol from './components/RionSymbol.vue'
 import ScheduleBoard from './components/ScheduleBoard.vue'
 
+const entryBackgrounds = {
+  '--myon-bg-pc': `url("${import.meta.env.BASE_URL}myon-bg-pc.webp")`,
+  '--myon-bg-mobile': `url("${import.meta.env.BASE_URL}myon-bg-mobile.webp")`
+}
 const appOpened = ref(false)
 const page = ref('home')
 const user = ref(null)
@@ -170,7 +174,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="entry-screen">
+  <main class="entry-screen" :style="entryBackgrounds">
     <Transition name="revision-notice"><div v-if="liveUpdating" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition>
     <section v-if="!appOpened" class="rion-check" aria-label="리온 연결 확인">
       <div class="rion-check-content">
@@ -193,7 +197,7 @@ onUnmounted(() => {
         </div>
       </section>
     </section>
-    <section v-else-if="page === 'home'" class="rion-screen" aria-label="마이온 시작 페이지">
+    <section v-else-if="page === 'home'" class="rion-screen myon-home-screen" aria-label="마이온 시작 페이지">
       <header class="rion-header">
         <div class="rion-header-brand"><RionSymbol /><span>MYON</span></div>
         <button class="myon-back" type="button" @click="logout">로그아웃</button>
@@ -225,7 +229,7 @@ onUnmounted(() => {
 .myon-menu-button { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 16px; border: 1px solid currentColor; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .myon-back { background: transparent; border: 0; color: inherit; font: inherit; padding: 8px; cursor: pointer; }
 .myon-login-screen { grid-template-rows: minmax(0, 1fr); }
-.myon-login { display: grid; place-items: center; padding: 32px 24px; background: radial-gradient(ellipse at 50% 40%, #1b3440 0%, #111e2b 58%); }
+.myon-login { display: grid; place-items: center; padding: 32px 24px; background: transparent; }
 .myon-login-inner { display: flex; flex-direction: column; align-items: center; width: min(100%, 320px); text-align: center; }
 .myon-login-symbol { width: 76px; height: 76px; display: grid; place-items: center; }
 .myon-login-symbol :deep(.rion-symbol) { width: 100%; height: 100%; }
@@ -239,4 +243,19 @@ onUnmounted(() => {
 .myon-revision-notice { position: fixed; z-index: 9999; top: 12px; left: 50%; transform: translateX(-50%); padding: 9px 18px; border-radius: 999px; background: #24272c; color: #fff; font-size: 13px; box-shadow: 0 3px 12px #0002; white-space: nowrap; }
 .revision-notice-enter-active, .revision-notice-leave-active { transition: opacity .2s ease; }
 .revision-notice-enter-from, .revision-notice-leave-to { opacity: 0; }
+.entry-screen { --myon-bg: var(--myon-bg-pc); }
+.rion-check, .myon-login-screen, .myon-home-screen {
+  background-color: #111e2b;
+  background-image: linear-gradient(#090e1840, #090e1866), var(--myon-bg);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.myon-home-screen .rion-header { background: #111e2b99; }
+.myon-home-screen .myon-menu-button { background: #111e2bb3; }
+.myon-login-inner, .rion-check-content { text-shadow: 0 2px 12px #000; }
+.rion-check-content p { color: #f3f6ff; }
+@media (orientation: portrait) {
+  .entry-screen { --myon-bg: var(--myon-bg-mobile); }
+}
 </style>
