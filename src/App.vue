@@ -189,8 +189,13 @@ onUnmounted(() => {
         <p v-if="authError" role="alert">{{ authError }}</p>
         <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'schedule'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3m3 0h3"/></svg></span><span class="myon-service-copy"><strong>개인 일정 관리</strong><small>동기화 시 로그인 필요</small></span><span aria-hidden="true">›</span></button>
         <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating || !user" @click="user && (page = 'game')"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h10c3 0 4 3 5 8s-2 6-5 3l-2-2H9l-2 2c-3 3-6 2-5-3s2-8 5-8Z"/><path d="M7 10v5m-2.5-2.5h5m6.5-1h2m0 3h2"/></svg></span><span class="myon-service-copy"><strong>게임 시작</strong><small>로그인 후 이용 가능</small></span><span aria-hidden="true">›</span></button>
+        <button class="myon-test-link" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'test-game'">테스트 서버 접속</button>
         </div>
       </section>
+    </section>
+    <section v-else-if="page === 'test-game'" class="rion-screen" aria-label="테스트 서버">
+      <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" aria-label="시작 페이지로 돌아가기" @click="page = 'home'">←</button><RionSymbol /><span>MYON · 테스트 서버</span></div></header>
+      <section class="rion-content myon-home">게임 준비 중입니다. (저장되지 않음)</section>
     </section>
     <section v-else-if="page === 'game' && user" class="rion-screen" aria-label="게임">
       <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" @click="page = 'home'">←</button><RionSymbol /><span>MYON</span></div></header>
@@ -213,6 +218,8 @@ onUnmounted(() => {
 
 
 <style scoped>
+.myon-test-link { align-self:center; background:transparent; border:0; color:inherit; font:inherit; font-size:12px; text-decoration:underline; opacity:.75; padding:8px; cursor:pointer; }
+.myon-test-link:disabled { opacity:.4; cursor:not-allowed; }
 .myon-account { display:flex; align-items:center; gap:8px; min-width:0; }
 .myon-account-name { max-width: min(24vw, 220px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
 .myon-account .myon-google-button { width:auto; min-height:36px; padding:6px 12px; white-space:nowrap; }
