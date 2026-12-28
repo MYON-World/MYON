@@ -7,10 +7,10 @@ const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8')
 
 test('리온 헤더 아래 일정 화면을 표시하고 기존 게임과 구글 테스트는 없다', () => {
   assert.match(app, /v-if="!appOpened" class="rion-check"/)
-  assert.match(app, /v-else class="rion-screen"/)
+  assert.match(app, /v-else-if="page === 'schedule'" class="rion-screen"/)
   assert.match(app, /<header class="rion-header">/)
   assert.match(app, /<section class="rion-content" aria-label="콘텐츠 영역">/)
-  assert.match(app, /<ScheduleBoard :now-ms="clock.nowMs" :sync-api="api" :account="user.email" \/>/)
+  assert.ok(app.includes('<ScheduleBoard :now-ms="clock.nowMs" :sync-api="api" :account="user?.email || \'\'" />'))
   assert.doesNotMatch(app, /google-calendar|connectGoogle|loadGoogleEvents|calendar-test/)
   for (const removed of ['Management', 'createManagementPlayer', 'advanceManagement',
     'buyLotteryTicket', 'loadPlayerSave', 'persistPlayerSave', 'snapshotPlayerForSave',
