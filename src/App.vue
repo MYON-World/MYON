@@ -200,12 +200,12 @@ onUnmounted(() => {
       </header>
       <section class="rion-content myon-home">
         <p v-if="authError" role="alert">{{ authError }}</p>
-        <button class="myon-menu-button" type="button" @click="page = 'schedule'">일정관리 <span aria-hidden="true">›</span></button>
+        <button class="myon-menu-button" type="button" @click="page = 'schedule'">MYON <span aria-hidden="true">›</span></button>
       </section>
     </section>
-    <section v-else class="rion-screen" aria-label="일정관리">
+    <section v-else class="rion-screen" aria-label="MYON">
       <header class="rion-header">
-        <div class="rion-header-brand"><button class="myon-back" type="button" aria-label="시작 페이지로 돌아가기" @click="page = 'home'">←</button><RionSymbol /><span>일정관리</span></div>
+        <div class="rion-header-brand"><button class="myon-back" type="button" aria-label="시작 페이지로 돌아가기" @click="page = 'home'">←</button><RionSymbol /><span>MYON</span></div>
         <time class="standard-clock" :datetime="new Date(clock.nowMs).toISOString()" aria-label="한국 표준시">
           <span class="standard-clock-time">{{ clockLabel.time }}</span>
           <span class="standard-clock-date">{{ clockLabel.date }}</span>
