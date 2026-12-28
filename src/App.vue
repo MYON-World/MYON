@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { sampleClock, formatClock } from './game-clock.js'
 import {
   checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts,
@@ -10,6 +10,55 @@ import ScheduleBoard from './components/ScheduleBoard.vue'
 
 const appOpened = ref(false)
 const page = ref('home')
+const user = ref(null)
+const authReady = ref(false)
+const authError = ref('')
+const googleButton = ref(null)
+const API = 'https://myon-api.evepoi.workers.dev'
+const CLIENT = '180344237319-187jaj1muse3u94u1soqjhljb1pcihaf.apps.googleusercontent.com'
+let token = ''
+try { token = sessionStorage.getItem('myon-session') || '' } catch {}
+async function api(path, options = {}) {
+  const response = await fetch(API + path, {...options, headers: {...options.headers, ...(token ? {Authorization: 'Bearer '+token} : {})}})
+  if (!response.ok) throw Object.assign(new Error('인증 요청 실패'), {status: response.status})
+  return response.json()
+}
+async function googleLogin(result) {
+  authError.value = ''
+  try {
+    const data = await api('/api/auth/google', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({credential:result.credential})})
+    token = data.token
+    try { sessionStorage.setItem('myon-session',token) } catch {}
+    user.value = data.user
+  } catch { authError.value = '로그인에 실패했습니다. 다시 시도해 주세요.' }
+}
+async function initAuth() {
+  if(token) {
+    try { user.value = (await api('/api/auth/me')).user }
+    catch(e) { if(e.status===401){token='';try{sessionStorage.removeItem('myon-session')}catch{}}else authError.value='서버 연결을 확인해 주세요.' }
+  }
+  authReady.value = true
+}
+function mountGoogle() {
+  if(!googleButton.value || user.value) return
+  const render = () => {
+    if(!googleButton.value || !window.google?.accounts?.id) return
+    window.google.accounts.id.initialize({client_id:CLIENT,callback:googleLogin})
+    googleButton.value.replaceChildren()
+    window.google.accounts.id.renderButton(googleButton.value,{theme:'outline',size:'large',text:'signin_with'})
+  }
+  if(window.google?.accounts?.id) {render();return}
+  let script=document.getElementById('myon-google-gis')
+  if(!script){script=document.createElement('script');script.id='myon-google-gis';script.src='https://accounts.google.com/gsi/client';script.async=true;document.head.append(script)}
+  script.addEventListener('load',render,{once:true})
+  script.addEventListener('error',()=>{authError.value='Google 로그인 로딩 실패. 새로고침해 주세요.'},{once:true})
+}
+async function logout() {
+  try { await api('/api/auth/logout',{method:'POST'}) } catch {authError.value='로그아웃 실패. 다시 시도해 주세요.';return}
+  token='';try{sessionStorage.removeItem('myon-session')}catch{}
+  user.value=null;page.value='home';window.google?.accounts?.id?.disableAutoSelect()
+}
+watch(googleButton, mountGoogle, {flush:'post'})
 const checking = ref(false)
 const updateBlocked = ref(false)
 const status = ref('업데이트 확인 중…')
@@ -54,6 +103,7 @@ async function openRion() {
       try { window.history.replaceState(window.history.state, '', cleanUpdateUrl(href)) } catch { /* optional */ }
     }
     appOpened.value = true
+    await initAuth()
   } catch {
     updateBlocked.value = true
     status.value = '업데이트 확인 실패 · 다시 시도해 주세요'
@@ -90,11 +140,21 @@ onUnmounted(() => {
       </div>
     </section>
     <template v-else>
-    <section v-if="page === 'home'" class="rion-screen" aria-label="마이온 시작 페이지">
+    <section v-if="!authReady || !user" class="rion-screen" aria-label="마이온 로그인">
+      <header class="rion-header"><div class="rion-header-brand"><RionSymbol /><span>MYON</span></div></header>
+      <section class="rion-content myon-home">
+        <p v-if="!authReady">로그인 확인 중…</p>
+        <div v-else ref="googleButton"></div>
+        <p v-if="authError" role="alert">{{ authError }}</p>
+      </section>
+    </section>
+    <section v-else-if="page === 'home'" class="rion-screen" aria-label="마이온 시작 페이지">
       <header class="rion-header">
         <div class="rion-header-brand"><RionSymbol /><span>MYON</span></div>
+        <button class="myon-back" type="button" @click="logout">로그아웃</button>
       </header>
       <section class="rion-content myon-home">
+        <p v-if="authError" role="alert">{{ authError }}</p>
         <button class="myon-menu-button" type="button" @click="page = 'schedule'">일정관리 <span aria-hidden="true">›</span></button>
       </section>
     </section>
