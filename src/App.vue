@@ -9,8 +9,8 @@ import RionSymbol from './components/RionSymbol.vue'
 import ScheduleBoard from './components/ScheduleBoard.vue'
 
 const entryBackgrounds = {
-  '--myon-bg-pc': `url("${new URL(import.meta.env.BASE_URL + 'myon-bg-pc.webp', document.baseURI).href}")`,
-  '--myon-bg-mobile': `url("${new URL(import.meta.env.BASE_URL + 'myon-bg-mobile.webp', document.baseURI).href}")`
+  '--myon-bg-pc': `url("${new URL(import.meta.env.BASE_URL + 'myon-bg-pc.png', document.baseURI).href}")`,
+  '--myon-bg-mobile': `url("${new URL(import.meta.env.BASE_URL + 'myon-bg-mobile.png', document.baseURI).href}")`
 }
 const appOpened = ref(false)
 const page = ref('home')
