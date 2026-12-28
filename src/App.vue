@@ -66,6 +66,29 @@ const clock = ref(sampleClock())
 const clockLabel = computed(() => formatClock(clock.value.nowMs))
 
 let clockTimer
+let revisionTimer
+let revisionChecking = false
+let revisionReloading = false
+const liveUpdating = ref(false)
+
+async function checkLiveRevision() {
+  if (!appOpened.value || !authReady.value || revisionChecking || revisionReloading || document.hidden) return
+  revisionChecking = true
+  try {
+    const version = await checkRevision({fetcher: fetch, url: revisionRequestUrl(new URL(import.meta.env.BASE_URL + 'revision.txt', document.baseURI)), revision: import.meta.env.VITE_BUILD_REVISION})
+    if (version !== 'update' || document.hidden) return
+    const target = nextUpdateUrl(window.location.href)
+    if (!target) return
+    revisionReloading = true
+    liveUpdating.value = true
+    await new Promise(resolve => setTimeout(resolve, 800))
+    window.location.replace(target)
+  } finally { revisionChecking = false }
+}
+function onVisible() {
+  refreshClock()
+  if (!document.hidden) void checkLiveRevision()
+}
 
 function refreshClock() {
   clock.value = sampleClock(clock.value)
@@ -120,18 +143,23 @@ function retryUpdate() {
 onMounted(() => {
   refreshClock()
   clockTimer = setInterval(refreshClock, 1000)
-  document.addEventListener('visibilitychange', refreshClock)
+  document.addEventListener('visibilitychange', onVisible)
+  window.addEventListener('focus', checkLiveRevision)
+  revisionTimer = setInterval(checkLiveRevision, 30000)
   void openRion()
 })
 
 onUnmounted(() => {
   clearInterval(clockTimer)
-  document.removeEventListener('visibilitychange', refreshClock)
+  document.removeEventListener('visibilitychange', onVisible)
+  window.removeEventListener('focus', checkLiveRevision)
+  clearInterval(revisionTimer)
 })
 </script>
 
 <template>
   <main class="entry-screen">
+    <Transition name="revision-notice"><div v-if="liveUpdating" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition>
     <section v-if="!appOpened" class="rion-check" aria-label="리온 연결 확인">
       <div class="rion-check-content">
         <RionSymbol />
@@ -193,4 +221,7 @@ onUnmounted(() => {
 .myon-login-action { width: 100%; min-height: 40px; }
 .myon-google-button { width: 100%; display: flex; justify-content: center; }
 .myon-login-error { margin: 16px 0 0; font-size: 13px; line-height: 1.5; }
+.myon-revision-notice { position: fixed; z-index: 9999; top: 12px; left: 50%; transform: translateX(-50%); padding: 9px 18px; border-radius: 999px; background: #24272c; color: #fff; font-size: 13px; box-shadow: 0 3px 12px #0002; white-space: nowrap; }
+.revision-notice-enter-active, .revision-notice-leave-active { transition: opacity .2s ease; }
+.revision-notice-enter-from, .revision-notice-leave-to { opacity: 0; }
 </style>
