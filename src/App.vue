@@ -13,11 +13,11 @@ const page = ref('home')
 const testName = ref('')
 const testGender = ref('')
 const testBirth = ref('')
-const testCharacter = ref(null)
-watch(page, () => { testName.value=''; testGender.value=''; testBirth.value=''; testCharacter.value=null })
+const testCharacters = ref([])
+watch(page, () => { testName.value=''; testGender.value=''; testBirth.value=''; testCharacters.value=[] })
 function createTestCharacter() {
   if (!testName.value.trim() || !testGender.value || !testBirth.value) return
-  testCharacter.value = { name:testName.value.trim(), gender:testGender.value, birth:testBirth.value }
+  testCharacters.value.push({ name:testName.value.trim(), gender:testGender.value, birth:testBirth.value }); testName.value=''; testGender.value=''; testBirth.value=''
 }
 const user = ref(null)
 const authReady = ref(false)
@@ -204,14 +204,14 @@ onUnmounted(() => {
     <section v-else-if="page === 'test-game'" class="rion-screen" aria-label="테스트 서버">
       <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" aria-label="시작 페이지로 돌아가기" @click="page = 'home'">←</button><RionSymbol /><span>MYON · 테스트 서버</span></div><Transition name="revision-notice"><div v-if="liveUpdating" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
       <section class="rion-content test-character-screen">
-        <form v-if="!testCharacter" class="test-character-form" @submit.prevent="createTestCharacter">
+        <form class="test-character-form" @submit.prevent="createTestCharacter">
           <h1>캐릭터 생성</h1>
           <label>이름<input v-model="testName" required maxlength="30" placeholder="캐릭터 이름" /></label>
           <fieldset><legend>성별</legend><div class="test-gender"><button v-for="gender in ['남성','여성']" :key="gender" type="button" :aria-pressed="testGender === gender" @click="testGender = gender">{{ gender }}</button></div></fieldset>
           <label>생년월일<input v-model="testBirth" type="date" required /></label>
           <button class="test-create" type="submit" :disabled="!testName.trim() || !testGender || !testBirth">캐릭터 생성</button>
         </form>
-        <div v-else class="test-character-form"><h1>{{ testCharacter.name }}</h1><p>{{ testCharacter.gender }} · {{ testCharacter.birth }}</p><button class="test-create" @click="testCharacter = null">다시 생성</button></div>
+        <div class="test-character-form test-roster"><h2>생성된 캐릭터 ({{ testCharacters.length }})</h2><p v-if="!testCharacters.length">생성된 캐릭터가 없습니다.</p><div v-for="(character,index) in testCharacters" :key="index" class="test-roster-item"><div><strong>{{ character.name }}</strong><small>{{ character.gender }} · {{ character.birth }}</small></div><button type="button" @click="testCharacters.splice(index,1)">삭제</button></div></div>
       </section>
     </section>
     <section v-else-if="page === 'game' && user" class="rion-screen" aria-label="게임">
@@ -308,4 +308,11 @@ onUnmounted(() => {
 .test-gender button[aria-pressed="true"] { border-color:#83d9d0; background:#31595e; }
 .test-create { background:#83d9d0; color:#10232b; font-weight:700; cursor:pointer; }
 .test-create:disabled { opacity:.45; cursor:not-allowed; }
+.test-character-screen { flex-direction:column; align-items:center; justify-content:flex-start; }
+.test-roster { margin-top:0; gap:10px; }
+.test-roster h2 { font-size:17px; margin:0; }
+.test-roster p { opacity:.7; font-size:13px; }
+.test-roster-item { display:flex; justify-content:space-between; align-items:center; padding:12px; border-bottom:1px solid #8daebc33; }
+.test-roster-item small { display:block; opacity:.7; margin-top:4px; }
+.test-roster-item button { background:transparent; color:inherit; border:1px solid #8daebc55; border-radius:8px; padding:8px; cursor:pointer; }
 </style>
