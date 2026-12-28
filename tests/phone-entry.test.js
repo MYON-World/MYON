@@ -101,3 +101,16 @@ test('테스트 게임은 이름과 성별만으로 캐릭터를 한 명 생성�
   assert.doesNotMatch(app, /testBirth|생년월일|testCharacters\[0\]\.birth/)
   assert.match(app, /:disabled="!testName\.trim\(\) \|\| !testGender">게임 시작/)
 })
+
+
+test('정식 게임은 로그인 후에만 캐릭터 설정을 열고 시작하지 않는다', () => {
+  assert.ok(app.includes(`:disabled="!appOpened || liveUpdating || !authReady || !user" @click="authReady && user && (page = 'game')"`))
+  assert.ok(app.includes("if (page.value === 'game' && !user.value) page.value = 'home'"))
+  const game = app.slice(app.indexOf(`v-else-if="page === 'game'`), app.indexOf(`v-else-if="page === 'schedule'`))
+  assert.ok(game.includes('v-if="authReady && user"'))
+  assert.ok(game.includes('v-model="gameName"'))
+  assert.ok(game.includes('gameGender === gender'))
+  assert.ok(game.includes('type="button" disabled>게임 시작</button>'))
+  assert.ok(game.includes('@submit.prevent'))
+  assert.doesNotMatch(game, /createTestCharacter|testCharacters|api\(|생년월일/)
+})
