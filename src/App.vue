@@ -45,7 +45,7 @@ function mountGoogle() {
     if(!googleButton.value || !window.google?.accounts?.id) return
     window.google.accounts.id.initialize({client_id:CLIENT,callback:googleLogin})
     googleButton.value.replaceChildren()
-    window.google.accounts.id.renderButton(googleButton.value,{theme:'outline',size:'large',text:'signin_with',shape:'pill',logo_alignment:'left',width:Math.min(320,Math.floor(googleButton.value.clientWidth || 280)),locale:'ko'})
+    window.google.accounts.id.renderButton(googleButton.value,{theme:'filled_black',size:'large',text:'signin_with',shape:'pill',logo_alignment:'left',width:Math.min(320,Math.floor(googleButton.value.clientWidth || 280)),locale:'ko'})
   }
   if(window.google?.accounts?.id) {render();return}
   let script=document.getElementById('myon-google-gis')
