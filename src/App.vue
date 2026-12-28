@@ -8,9 +8,6 @@ import {
 import RionSymbol from './components/RionSymbol.vue'
 import ScheduleBoard from './components/ScheduleBoard.vue'
 
-const entryBackgrounds = {
-  '--myon-bg-pc': `url("${new URL(import.meta.env.BASE_URL + 'myon-bg-pc.png', document.baseURI).href}")`,
-}
 const appOpened = ref(false)
 const page = ref('home')
 const user = ref(null)
@@ -173,7 +170,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="entry-screen" :style="entryBackgrounds">
+  <main class="entry-screen">
     <Transition name="revision-notice"><div v-if="liveUpdating" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition>
     <section v-if="!appOpened" class="rion-check" aria-label="리온 연결 확인">
       <div class="rion-check-content">
@@ -242,10 +239,9 @@ onUnmounted(() => {
 .myon-revision-notice { position: fixed; z-index: 9999; top: 12px; left: 50%; transform: translateX(-50%); padding: 9px 18px; border-radius: 999px; background: #24272c; color: #fff; font-size: 13px; box-shadow: 0 3px 12px #0002; white-space: nowrap; }
 .revision-notice-enter-active, .revision-notice-leave-active { transition: opacity .2s ease; }
 .revision-notice-enter-from, .revision-notice-leave-to { opacity: 0; }
-.entry-screen { --myon-bg: var(--myon-bg-pc); }
 .rion-check, .myon-login-screen, .myon-home-screen {
   background-color: #111e2b;
-  background-image: linear-gradient(#090e1840, #090e1866), var(--myon-bg);
+  background-image: radial-gradient(ellipse at 25% 15%, #24464b66 0%, transparent 55%), radial-gradient(ellipse at 85% 90%, #23344f66 0%, transparent 60%), linear-gradient(145deg, #101c29, #0b121d);
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -254,7 +250,4 @@ onUnmounted(() => {
 .myon-home-screen .myon-menu-button { background: #111e2bb3; }
 .myon-login-inner, .rion-check-content { text-shadow: 0 2px 12px #000; }
 .rion-check-content p { color: #f3f6ff; }
-@media (orientation: portrait) {
-  .rion-check, .myon-login-screen, .myon-home-screen { background-position: left center; }
-}
 </style>
