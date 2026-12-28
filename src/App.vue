@@ -18,9 +18,14 @@ const testName = ref('')
 const testGender = ref('')
 const testBirth = ref('')
 const testCharacters = ref([])
-watch(page, () => { testName.value=''; testGender.value=''; testBirth.value=''; testCharacters.value=[] })
+const testAdmin = ref(false)
+const renameValue = ref('')
+const renamedAt = ref(0)
+const renameRemaining = computed(() => Math.max(0, renamedAt.value + 86400000 - clock.value.nowMs))
+function renameTestCharacter() { if (!testCharacters.value.length || !renameValue.value.trim() || renameRemaining.value > 0) return; testCharacters.value[0].name = renameValue.value.trim(); renamedAt.value = Date.now(); renameValue.value = ''; testAdmin.value = false }
+watch(page, () => { testName.value=''; testGender.value=''; testBirth.value=''; testCharacters.value=[]; testAdmin.value=false; renamedAt.value=0; renameValue.value='' })
 function createTestCharacter() {
-  if (!testName.value.trim() || !testGender.value || !testBirth.value) return
+  if (testCharacters.value.length || !testName.value.trim() || !testGender.value || !testBirth.value) return
   testCharacters.value.push({ name:testName.value.trim(), gender:testGender.value, birth:testBirth.value }); testName.value=''; testGender.value=''; testBirth.value=''
 }
 const user = ref(null)
@@ -211,14 +216,25 @@ onUnmounted(() => {
     <section v-else-if="page === 'test-game'" class="rion-screen" aria-label="테스트 서버">
       <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" aria-label="시작 페이지로 돌아가기" @click="page = 'home'">←</button><RionSymbol /><span>MYON · 테스트 서버</span></div><Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
       <section class="rion-content test-character-screen">
-        <form class="test-character-form" @submit.prevent="createTestCharacter">
+        <form v-if="!testCharacters.length" class="test-character-form" @submit.prevent="createTestCharacter">
           <h1>캐릭터 생성</h1>
           <label>이름<input v-model="testName" required maxlength="30" placeholder="캐릭터 이름" /></label>
           <fieldset><legend>성별</legend><div class="test-gender"><button v-for="gender in ['남성','여성']" :key="gender" type="button" :aria-pressed="testGender === gender" @click="testGender = gender">{{ gender }}</button></div></fieldset>
           <label>생년월일<input v-model="testBirth" type="date" required /></label>
           <button class="test-create" type="submit" :disabled="!testName.trim() || !testGender || !testBirth">캐릭터 생성</button>
         </form>
-        <div class="test-character-form test-roster"><h2>생성된 캐릭터 ({{ testCharacters.length }})</h2><p v-if="!testCharacters.length">생성된 캐릭터가 없습니다.</p><div v-for="(character,index) in testCharacters" :key="index" class="test-roster-item"><div><strong>{{ character.name }}</strong><small>{{ character.gender }} · {{ character.birth }}</small></div><button type="button" @click="testCharacters.splice(index,1)">삭제</button></div></div>
+        <div v-else class="test-character-form">
+          <h1>{{ testCharacters[0].name }}</h1>
+          <p>{{ testCharacters[0].gender }} · {{ testCharacters[0].birth }}</p>
+          <button v-if="!testAdmin" class="test-create" @click="testAdmin = true">행정센터</button>
+          <form v-else class="test-character-form" @submit.prevent="renameTestCharacter">
+            <h2>행정센터 · 개명</h2>
+            <label>새 이름<input v-model="renameValue" maxlength="30" required /></label>
+            <p v-if="renameRemaining > 0">다음 개명까지 {{ Math.ceil(renameRemaining / 60000) }}분</p>
+            <button class="test-create" :disabled="!renameValue.trim() || renameRemaining > 0 || renameValue.trim() === testCharacters[0].name">이름 변경</button>
+            <button class="myon-back" type="button" @click="testAdmin = false">돌아가기</button>
+          </form>
+        </div>
       </section>
     </section>
     <section v-else-if="page === 'game' && (user || !authReady)" class="rion-screen" aria-label="게임">
