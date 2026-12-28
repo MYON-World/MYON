@@ -45,7 +45,7 @@ function mountGoogle() {
     if(!googleButton.value || !window.google?.accounts?.id) return
     window.google.accounts.id.initialize({client_id:CLIENT,callback:googleLogin})
     googleButton.value.replaceChildren()
-    window.google.accounts.id.renderButton(googleButton.value,{theme:'outline',size:'large',text:'signin_with'})
+    window.google.accounts.id.renderButton(googleButton.value,{theme:'outline',size:'large',text:'signin_with',shape:'pill',logo_alignment:'left',width:Math.min(320,Math.floor(googleButton.value.clientWidth || 280)),locale:'ko'})
   }
   if(window.google?.accounts?.id) {render();return}
   let script=document.getElementById('myon-google-gis')
@@ -142,10 +142,16 @@ onUnmounted(() => {
     <template v-else>
     <section v-if="!authReady || !user" class="rion-screen" aria-label="마이온 로그인">
       <header class="rion-header"><div class="rion-header-brand"><RionSymbol /><span>MYON</span></div></header>
-      <section class="rion-content myon-home">
-        <p v-if="!authReady">로그인 확인 중…</p>
-        <div v-else ref="googleButton"></div>
-        <p v-if="authError" role="alert">{{ authError }}</p>
+      <section class="rion-content myon-login">
+        <div class="myon-login-inner">
+          <div class="myon-login-symbol"><RionSymbol /></div>
+          <h1>MYON</h1>
+          <div class="myon-login-action">
+            <p v-if="!authReady" role="status">로그인 확인 중…</p>
+            <div v-else ref="googleButton" class="myon-google-button"></div>
+          </div>
+          <p v-if="authError" class="myon-login-error" role="alert">{{ authError }}</p>
+        </div>
       </section>
     </section>
     <section v-else-if="page === 'home'" class="rion-screen" aria-label="마이온 시작 페이지">
@@ -179,4 +185,12 @@ onUnmounted(() => {
 .myon-home { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
 .myon-menu-button { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 16px; border: 1px solid currentColor; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .myon-back { background: transparent; border: 0; color: inherit; font: inherit; padding: 8px; cursor: pointer; }
+.myon-login { display: grid; place-items: center; flex: 1; min-height: min(65dvh, 520px); padding: 32px 20px; }
+.myon-login-inner { display: flex; flex-direction: column; align-items: center; width: min(100%, 320px); text-align: center; }
+.myon-login-symbol { width: 76px; height: 76px; display: grid; place-items: center; }
+.myon-login-symbol :deep(svg) { width: 100%; height: 100%; }
+.myon-login-inner h1 { margin: 16px 0 36px; font-size: 30px; font-weight: 650; letter-spacing: .18em; line-height: 1.2; }
+.myon-login-action { width: 100%; min-height: 40px; }
+.myon-google-button { width: 100%; display: flex; justify-content: center; }
+.myon-login-error { margin: 16px 0 0; font-size: 13px; line-height: 1.5; }
 </style>
