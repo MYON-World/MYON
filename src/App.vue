@@ -10,7 +10,6 @@ import ScheduleBoard from './components/ScheduleBoard.vue'
 
 const entryBackgrounds = {
   '--myon-bg-pc': `url("${new URL(import.meta.env.BASE_URL + 'myon-bg-pc.png', document.baseURI).href}")`,
-  '--myon-bg-mobile': `url("${new URL(import.meta.env.BASE_URL + 'myon-bg-mobile.webp', document.baseURI).href}")`
 }
 const appOpened = ref(false)
 const page = ref('home')
@@ -256,6 +255,6 @@ onUnmounted(() => {
 .myon-login-inner, .rion-check-content { text-shadow: 0 2px 12px #000; }
 .rion-check-content p { color: #f3f6ff; }
 @media (orientation: portrait) {
-  .entry-screen { --myon-bg: var(--myon-bg-mobile); }
+  .rion-check, .myon-login-screen, .myon-home-screen { background-position: left center; }
 }
 </style>
