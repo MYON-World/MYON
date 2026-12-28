@@ -9,6 +9,7 @@ import RionSymbol from './components/RionSymbol.vue'
 import ScheduleBoard from './components/ScheduleBoard.vue'
 
 const appOpened = ref(false)
+const page = ref('home')
 const checking = ref(false)
 const updateBlocked = ref(false)
 const status = ref('업데이트 확인 중…')
@@ -88,9 +89,18 @@ onUnmounted(() => {
         <button v-if="updateBlocked" class="story-action update-retry" type="button" @click="retryUpdate">다시 시도</button>
       </div>
     </section>
+    <template v-else>
+    <section v-if="page === 'home'" class="rion-screen" aria-label="마이온 시작 페이지">
+      <header class="rion-header">
+        <div class="rion-header-brand"><RionSymbol /><span>MYON</span></div>
+      </header>
+      <section class="rion-content myon-home">
+        <button class="myon-menu-button" type="button" @click="page = 'schedule'">일정관리 <span aria-hidden="true">›</span></button>
+      </section>
+    </section>
     <section v-else class="rion-screen" aria-label="일정관리">
       <header class="rion-header">
-        <div class="rion-header-brand"><RionSymbol /><span>일정관리</span></div>
+        <div class="rion-header-brand"><button class="myon-back" type="button" aria-label="시작 페이지로 돌아가기" @click="page = 'home'">←</button><RionSymbol /><span>일정관리</span></div>
         <time class="standard-clock" :datetime="new Date(clock.nowMs).toISOString()" aria-label="한국 표준시">
           <span class="standard-clock-time">{{ clockLabel.time }}</span>
           <span class="standard-clock-date">{{ clockLabel.date }}</span>
@@ -100,6 +110,13 @@ onUnmounted(() => {
         <ScheduleBoard :now-ms="clock.nowMs" />
       </section>
     </section>
+    </template>
   </main>
 </template>
 
+
+<style scoped>
+.myon-home { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.myon-menu-button { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 16px; border: 1px solid currentColor; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.myon-back { background: transparent; border: 0; color: inherit; font: inherit; padding: 8px; cursor: pointer; }
+</style>
