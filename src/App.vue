@@ -189,7 +189,7 @@ onUnmounted(() => {
         <p v-if="authError" role="alert">{{ authError }}</p>
         <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'schedule'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3m3 0h3"/></svg></span><span class="myon-service-copy"><strong>개인 일정 관리</strong><small>동기화 시 로그인 필요</small></span><span aria-hidden="true">›</span></button>
         <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating || !user" @click="user && (page = 'game')"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h10c3 0 4 3 5 8s-2 6-5 3l-2-2H9l-2 2c-3 3-6 2-5-3s2-8 5-8Z"/><path d="M7 10v5m-2.5-2.5h5m6.5-1h2m0 3h2"/></svg></span><span class="myon-service-copy"><strong>게임 시작</strong><small>로그인 후 이용 가능</small></span><span aria-hidden="true">›</span></button>
-        <button class="myon-test-link" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'test-game'">테스트 서버 접속</button>
+        <button class="myon-menu-button myon-test-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'test-game'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 3h6M10 3v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8"/></svg></span><span class="myon-service-copy"><strong>테스트 서버 접속</strong><small>로그인 불필요 · 저장 안 됨</small></span><span aria-hidden="true">›</span></button>
         </div>
       </section>
     </section>
@@ -218,8 +218,6 @@ onUnmounted(() => {
 
 
 <style scoped>
-.myon-test-link { align-self:center; background:transparent; border:0; color:inherit; font:inherit; font-size:12px; text-decoration:underline; opacity:.75; padding:8px; cursor:pointer; }
-.myon-test-link:disabled { opacity:.4; cursor:not-allowed; }
 .myon-account { display:flex; align-items:center; gap:8px; min-width:0; }
 .myon-account-name { max-width: min(24vw, 220px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
 .myon-account .myon-google-button { width:auto; min-height:36px; padding:6px 12px; white-space:nowrap; }
@@ -277,4 +275,7 @@ onUnmounted(() => {
 .myon-home-screen .myon-menu-button:focus-visible { outline:2px solid #83d9d0; outline-offset:3px; }
 .myon-launch-brand { position:relative; min-height:168px; justify-content:center; }
 .myon-launch-update { position:absolute; bottom:0; font-size:12px; opacity:.85; white-space:nowrap; }
+.myon-home-screen .myon-menu-button.myon-test-button { background:linear-gradient(125deg,#263746,#182634); border-color:#8daebc33; }
+.myon-home-screen .myon-menu-button.myon-test-button:hover:not(:disabled) { background:#304657; border-color:#83d9d0; }
+.myon-test-button .myon-service-icon { background:#8daebc22; color:#b4c9d5; }
 </style>
