@@ -18,6 +18,18 @@ async function verify(token, clientId) {
   if(!['accounts.google.com','https://accounts.google.com'].includes(claims.iss)||claims.aud!==clientId||!Number.isFinite(claims.exp)||claims.exp<=now||!Number.isFinite(claims.iat)||claims.iat>now+60||!claims.sub||claims.email_verified!==true||typeof claims.email!=='string') throw Error('claims');
   return claims;
 }
+async function verifyAccessToken(token, clientId) {
+  if (!clientId || typeof token !== 'string' || token.length > 4096) throw Error('invalid');
+  const infoResponse = await fetch('https://oauth2.googleapis.com/tokeninfo?access_token='+encodeURIComponent(token));
+  if (!infoResponse.ok) throw Error('token');
+  const info = await infoResponse.json();
+  if ((info.aud || info.audience || info.issued_to) !== clientId || Number(info.expires_in) <= 0 || !Number.isFinite(Number(info.expires_in))) throw Error('audience');
+  const response = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {headers:{Authorization:'Bearer '+token}});
+  if (!response.ok) throw Error('userinfo');
+  const claims = await response.json();
+  if (!claims.sub || claims.email_verified !== true || typeof claims.email !== 'string' || (info.sub && info.sub !== claims.sub)) throw Error('claims');
+  return claims;
+}
 export default {
  async fetch(request,env) {
   const path=new URL(request.url).pathname;
@@ -31,7 +43,7 @@ export default {
   if(request.headers.get('Origin')!==ORIGIN) return json({error:'Forbidden'},403);
   try{
    if(path==='/api/auth/google'&&request.method==='POST'){
-    let claims;try{claims=await verify((await request.json()).credential,env.GOOGLE_CLIENT_ID)}catch{return json({error:'Google 인증 실패'},401)}
+    let claims;try{const body=await request.json();claims=body.access_token ? await verifyAccessToken(body.access_token,env.GOOGLE_CLIENT_ID) : await verify(body.credential,env.GOOGLE_CLIENT_ID)}catch{return json({error:'Google 인증 실패'},401)}
     const now=Date.now(), token=crypto.randomUUID()+crypto.randomUUID();
     await env.DB.batch([
      env.DB.prepare('INSERT INTO myon_users (google_sub,email,name,created_at) VALUES (?,?,?,?) ON CONFLICT(google_sub) DO UPDATE SET email=excluded.email,name=excluded.name').bind(claims.sub,claims.email,String(claims.name||''),now),
