@@ -173,7 +173,6 @@ onUnmounted(() => {
 
 <template>
   <main class="entry-screen">
-    <Transition name="revision-notice"><div v-if="liveUpdating && page !== 'home'" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition>
     <section v-if="!appOpened || page === 'home'" class="rion-screen myon-home-screen" aria-label="마이온 시작 페이지">
       <header class="rion-header">
         <div class="rion-header-brand"><RionSymbol /><span>MYON</span></div>
@@ -194,11 +193,11 @@ onUnmounted(() => {
       </section>
     </section>
     <section v-else-if="page === 'test-game'" class="rion-screen" aria-label="테스트 서버">
-      <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" aria-label="시작 페이지로 돌아가기" @click="page = 'home'">←</button><RionSymbol /><span>MYON · 테스트 서버</span></div></header>
+      <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" aria-label="시작 페이지로 돌아가기" @click="page = 'home'">←</button><RionSymbol /><span>MYON · 테스트 서버</span></div><Transition name="revision-notice"><div v-if="liveUpdating" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
       <section class="rion-content myon-home">게임 준비 중입니다. (저장되지 않음)</section>
     </section>
     <section v-else-if="page === 'game' && user" class="rion-screen" aria-label="게임">
-      <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" @click="page = 'home'">←</button><RionSymbol /><span>MYON</span></div></header>
+      <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" @click="page = 'home'">←</button><RionSymbol /><span>MYON</span></div><Transition name="revision-notice"><div v-if="liveUpdating" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
       <section class="rion-content myon-home">게임 준비 중입니다.</section>
     </section>
     <section v-else-if="page === 'schedule'" class="rion-screen" aria-label="MYON">
@@ -208,7 +207,7 @@ onUnmounted(() => {
           <span class="standard-clock-time">{{ clockLabel.time }}</span>
           <span class="standard-clock-date">{{ clockLabel.date }}</span>
         </time>
-      </header>
+      <Transition name="revision-notice"><div v-if="liveUpdating" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
       <section class="rion-content" aria-label="콘텐츠 영역">
         <ScheduleBoard :now-ms="clock.nowMs" :sync-api="api" :account="user?.email || ''" />
       </section>
@@ -238,7 +237,7 @@ onUnmounted(() => {
 .myon-google-button:disabled { opacity: .6; cursor: wait; }
 .myon-google-mark { font-size: 20px; color: #83d9d0; font-weight: 750; }
 .myon-login-error { margin: 16px 0 0; font-size: 13px; line-height: 1.5; }
-.myon-revision-notice { position: fixed; z-index: 9999; top: 12px; left: 50%; transform: translateX(-50%); padding: 9px 18px; border-radius: 999px; background: #24272c; color: #fff; font-size: 13px; box-shadow: 0 3px 12px #0002; white-space: nowrap; }
+.myon-revision-notice { position:absolute; z-index:10; top:100%; left:50%; transform:translateX(-50%); padding:4px 12px; background:#111e2b; color:#e2f5f4; font-size:12px; white-space:nowrap; pointer-events:none; }
 .revision-notice-enter-active, .revision-notice-leave-active { transition: opacity .2s ease; }
 .revision-notice-enter-from, .revision-notice-leave-to { opacity: 0; }
 .rion-check, .myon-login-screen, .myon-home-screen {
@@ -278,4 +277,5 @@ onUnmounted(() => {
 .myon-home-screen .myon-menu-button.myon-test-button { background:linear-gradient(125deg,#263746,#182634); border-color:#8daebc33; }
 .myon-home-screen .myon-menu-button.myon-test-button:hover:not(:disabled) { background:#304657; border-color:#83d9d0; }
 .myon-test-button .myon-service-icon { background:#8daebc22; color:#b4c9d5; }
+.rion-header { position:relative; }
 </style>
