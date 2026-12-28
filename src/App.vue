@@ -16,17 +16,16 @@ const page = ref(resumePage)
 watch(page, value => { try { sessionStorage.setItem('myon-active-page', value) } catch {} }, {flush:'sync'})
 const testName = ref('')
 const testGender = ref('')
-const testBirth = ref('')
 const testCharacters = ref([])
 const testAdmin = ref(false)
 const renameValue = ref('')
 const renamedAt = ref(0)
 const renameRemaining = computed(() => Math.max(0, renamedAt.value + 86400000 - clock.value.nowMs))
 function renameTestCharacter() { if (!testCharacters.value.length || !renameValue.value.trim() || renameRemaining.value > 0) return; testCharacters.value[0].name = renameValue.value.trim(); renamedAt.value = Date.now(); renameValue.value = ''; testAdmin.value = false }
-watch(page, () => { testName.value=''; testGender.value=''; testBirth.value=''; testCharacters.value=[]; testAdmin.value=false; renamedAt.value=0; renameValue.value='' })
+watch(page, () => { testName.value=''; testGender.value=''; testCharacters.value=[]; testAdmin.value=false; renamedAt.value=0; renameValue.value='' })
 function createTestCharacter() {
-  if (testCharacters.value.length || !testName.value.trim() || !testGender.value || !testBirth.value) return
-  testCharacters.value.push({ name:testName.value.trim(), gender:testGender.value, birth:testBirth.value }); testName.value=''; testGender.value=''; testBirth.value=''
+  if (testCharacters.value.length || !testName.value.trim() || !testGender.value) return
+  testCharacters.value.push({ name:testName.value.trim(), gender:testGender.value }); testName.value=''; testGender.value=''
 }
 const user = ref(null)
 const authReady = ref(false)
@@ -220,12 +219,11 @@ onUnmounted(() => {
           <h1>캐릭터 생성</h1>
           <label>이름<input v-model="testName" required maxlength="30" placeholder="캐릭터 이름" /></label>
           <fieldset><legend>성별</legend><div class="test-gender"><button v-for="gender in ['남성','여성']" :key="gender" type="button" :aria-pressed="testGender === gender" @click="testGender = gender">{{ gender }}</button></div></fieldset>
-          <label>생년월일<input v-model="testBirth" type="date" required /></label>
-          <button class="test-create" type="submit" :disabled="!testName.trim() || !testGender || !testBirth">캐릭터 생성</button>
+          <button class="test-create" type="submit" :disabled="!testName.trim() || !testGender">게임 시작</button>
         </form>
         <div v-else class="test-character-form">
           <h1>{{ testCharacters[0].name }}</h1>
-          <p>{{ testCharacters[0].gender }} · {{ testCharacters[0].birth }}</p>
+          <p>{{ testCharacters[0].gender }}</p>
           <button v-if="!testAdmin" class="test-create" @click="testAdmin = true">행정센터</button>
           <form v-else class="test-character-form" @submit.prevent="renameTestCharacter">
             <h2>행정센터 · 개명</h2>

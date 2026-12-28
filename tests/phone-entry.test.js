@@ -84,3 +84,20 @@ test('업데이트 중 현재 화면을 유지한다', () => {
   assert.ok(app.includes("sessionStorage.getItem('myon-active-page')"))
   assert.equal((app.match(/class="myon-revision-notice"/g)||[]).length, 3)
 })
+
+
+test('테스트 게임은 이름과 성별만으로 캐릭터를 한 명 생성한다', () => {
+  const create = app.match(/function createTestCharacter\(\) \{[\s\S]*?\n\}/)?.[0]
+  assert.ok(create)
+  const run = (name, gender, existing = []) => {
+    const characters = { value: existing }
+    new Function('testName', 'testGender', 'testCharacters', create + '\\ncreateTestCharacter()')({ value: name }, { value: gender }, characters)
+    return characters.value
+  }
+  assert.deepEqual(run(' 루아 ', '여성'), [{ name: '루아', gender: '여성' }])
+  assert.deepEqual(run(' ', '남성'), [])
+  assert.deepEqual(run('루아', ''), [])
+  assert.equal(run('다른 이름', '남성', [{ name: '루아', gender: '여성' }]).length, 1)
+  assert.doesNotMatch(app, /testBirth|생년월일|testCharacters\[0\]\.birth/)
+  assert.match(app, /:disabled="!testName\.trim\(\) \|\| !testGender">게임 시작/)
+})
