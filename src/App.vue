@@ -9,7 +9,10 @@ import RionSymbol from './components/RionSymbol.vue'
 import ScheduleBoard from './components/ScheduleBoard.vue'
 
 const appOpened = ref(false)
-const page = ref('home')
+let resumePage = 'home'
+try { resumePage = sessionStorage.getItem('myon-update-page') || 'home' } catch {}
+if (!['home','schedule','game','test-game'].includes(resumePage)) resumePage='home'
+const page = ref(resumePage)
 const testName = ref('')
 const testGender = ref('')
 const testBirth = ref('')
@@ -101,6 +104,7 @@ async function checkLiveRevision() {
     const target = nextUpdateUrl(window.location.href)
     if (!target) return
     revisionReloading = true
+    try { sessionStorage.setItem('myon-update-page', page.value) } catch {}
     liveUpdating.value = true
     await new Promise(resolve => setTimeout(resolve, 800))
     window.location.replace(target)
@@ -148,8 +152,10 @@ async function openRion() {
     if (updateAttempts(href) > 0) {
       try { window.history.replaceState(window.history.state, '', cleanUpdateUrl(href)) } catch { /* optional */ }
     }
-    appOpened.value = true
     await initAuth()
+    if (page.value === 'game' && !user.value) page.value = 'home'
+    appOpened.value = true
+    try { sessionStorage.removeItem('myon-update-page') } catch {}
   } catch {
     updateBlocked.value = true
     status.value = '업데이트 확인 실패 · 다시 시도해 주세요'
