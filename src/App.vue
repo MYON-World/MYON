@@ -190,9 +190,11 @@ onUnmounted(() => {
         </div>
       </header>
       <section class="rion-content myon-home">
+        <div class="myon-launch"><div class="myon-launch-brand"><RionSymbol /><h1>MYON</h1></div>
         <p v-if="authError" role="alert">{{ authError }}</p>
         <button class="myon-menu-button" type="button" @click="page = 'schedule'"><span><strong>개인 일정 관리</strong><small>로그인 없이 일정을 관리할 수 있습니다. 기기 간 동기화는 Google 로그인 후 이용하세요.</small></span><span aria-hidden="true">›</span></button>
         <button class="myon-menu-button" type="button" :disabled="!user" @click="user && (page = 'game')"><span><strong>게임 시작</strong><small>Google 계정으로 로그인한 후 게임에 접속하세요.</small></span><span aria-hidden="true">›</span></button>
+        </div>
       </section>
     </section>
     <section v-else-if="page === 'game' && user" class="rion-screen" aria-label="게임">
@@ -251,4 +253,13 @@ onUnmounted(() => {
 .myon-home-screen .myon-menu-button { background: #111e2bb3; }
 .myon-login-inner, .rion-check-content { text-shadow: 0 2px 12px #000; }
 .rion-check-content p { color: #f3f6ff; }
+.myon-home-screen .myon-home { display:flex; flex-direction:column; padding:clamp(20px,5vw,48px); }
+.myon-launch { width:min(100%,460px); margin:auto; display:flex; flex-direction:column; gap:14px; padding:24px 0; }
+.myon-launch-brand { display:flex; flex-direction:column; align-items:center; gap:12px; margin-bottom:24px; }
+.myon-launch-brand :deep(.rion-symbol) { width:72px; height:72px; }
+.myon-launch-brand h1 { margin:0; font-size:32px; font-weight:650; letter-spacing:.18em; }
+.myon-home-screen .myon-menu-button { min-height:100px; padding:20px; border:1px solid #8daebc55; border-radius:16px; background:#203847aa; box-shadow:0 8px 24px #0002; gap:16px; }
+.myon-home-screen .myon-menu-button strong { font-size:18px; font-weight:650; }
+.myon-home-screen .myon-menu-button:hover:not(:disabled) { background:#294858; border-color:#83d9d0; }
+.myon-home-screen .myon-menu-button:focus-visible { outline:2px solid #83d9d0; outline-offset:3px; }
 </style>
