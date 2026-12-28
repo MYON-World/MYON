@@ -6,7 +6,7 @@ const app = await readFile(new URL('../src/App.vue', import.meta.url), 'utf8')
 const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8')
 
 test('리온 헤더 아래 일정 화면을 표시하고 기존 게임과 구글 테스트는 없다', () => {
-  assert.match(app, /v-if="!appOpened \|\| page === 'home'" class="rion-screen myon-home-screen"/)
+  assert.match(app, /v-if="page === 'home'" class="rion-screen myon-home-screen"/)
   assert.doesNotMatch(app, /<section[^>]*class="rion-check"/)
   assert.match(app, /v-if="liveUpdating \|\| !appOpened" class="myon-launch-update"/)
   assert.match(app, /v-else-if="page === 'schedule'" class="rion-screen"/)
@@ -77,4 +77,10 @@ test('넓은 화면은 달력·일정·반복 설정 3열, 좁은 화면은 기�
   assert.match(board, /\.repeat-empty \{ display:none; \}/)
   assert.match(board, /@media \(min-width: 1100px\) \{[\s\S]*?\.schedule-columns \{ display:grid; grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/)
   assert.match(board, /\.repeat-empty \{ display:block; \}/)
+})
+
+test('업데이트 중 현재 화면을 유지한다', () => {
+  assert.ok(app.includes("sessionStorage.setItem('myon-update-page', page.value)"))
+  assert.ok(app.includes("sessionStorage.getItem('myon-active-page')"))
+  assert.equal((app.match(/class="myon-revision-notice"/g)||[]).length, 3)
 })
