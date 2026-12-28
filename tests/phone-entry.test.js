@@ -91,7 +91,7 @@ test('테스트 게임은 이름과 성별만으로 캐릭터를 한 명 생성�
   assert.ok(create)
   const run = (name, gender, existing = []) => {
     const characters = { value: existing }
-    new Function('testName', 'testGender', 'testCharacters', create + '\\ncreateTestCharacter()')({ value: name }, { value: gender }, characters)
+    new Function('testName', 'testGender', 'testCharacters', create + String.fromCharCode(10) + 'createTestCharacter()')({ value: name }, { value: gender }, characters)
     return characters.value
   }
   assert.deepEqual(run(' 루아 ', '여성'), [{ name: '루아', gender: '여성' }])
