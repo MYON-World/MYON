@@ -45,7 +45,7 @@ function mountGoogle() {
     if(!googleButton.value || !window.google?.accounts?.id) return
     window.google.accounts.id.initialize({client_id:CLIENT,callback:googleLogin})
     googleButton.value.replaceChildren()
-    window.google.accounts.id.renderButton(googleButton.value,{theme:'filled_black',size:'large',text:'signin_with',shape:'pill',logo_alignment:'left',width:Math.min(320,Math.floor(googleButton.value.clientWidth || 280)),locale:'ko'})
+    window.google.accounts.id.renderButton(googleButton.value,{theme:'filled_black',size:'large',text:'signin_with',shape:'rectangular',logo_alignment:'center',width:Math.min(302,Math.floor(googleButton.value.clientWidth || 260)),locale:'ko'})
   }
   if(window.google?.accounts?.id) {render();return}
   let script=document.getElementById('myon-google-gis')
@@ -168,8 +168,7 @@ onUnmounted(() => {
       </div>
     </section>
     <template v-else>
-    <section v-if="!authReady || !user" class="rion-screen" aria-label="마이온 로그인">
-      <header class="rion-header"><div class="rion-header-brand"><RionSymbol /><span>MYON</span></div></header>
+    <section v-if="!authReady || !user" class="rion-screen myon-login-screen" aria-label="마이온 로그인">
       <section class="rion-content myon-login">
         <div class="myon-login-inner">
           <div class="myon-login-symbol"><RionSymbol /></div>
@@ -213,12 +212,13 @@ onUnmounted(() => {
 .myon-home { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
 .myon-menu-button { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 16px; border: 1px solid currentColor; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .myon-back { background: transparent; border: 0; color: inherit; font: inherit; padding: 8px; cursor: pointer; }
-.myon-login { display: grid; place-items: center; flex: 1; min-height: min(65dvh, 520px); padding: 32px 20px; }
+.myon-login-screen { grid-template-rows: minmax(0, 1fr); }
+.myon-login { display: grid; place-items: center; padding: 32px 24px; background: radial-gradient(ellipse at 50% 40%, #1b3440 0%, #111e2b 58%); }
 .myon-login-inner { display: flex; flex-direction: column; align-items: center; width: min(100%, 320px); text-align: center; }
 .myon-login-symbol { width: 76px; height: 76px; display: grid; place-items: center; }
-.myon-login-symbol :deep(svg) { width: 100%; height: 100%; }
+.myon-login-symbol :deep(.rion-symbol) { width: 100%; height: 100%; }
 .myon-login-inner h1 { margin: 16px 0 36px; font-size: 30px; font-weight: 650; letter-spacing: .18em; line-height: 1.2; }
-.myon-login-action { width: 100%; min-height: 40px; }
+.myon-login-action { width: 100%; min-height: 58px; padding: 8px; border: 1px solid #83d9d044; border-radius: 14px; background: #090e1840; display: grid; place-items: center; }
 .myon-google-button { width: 100%; display: flex; justify-content: center; }
 .myon-login-error { margin: 16px 0 0; font-size: 13px; line-height: 1.5; }
 .myon-revision-notice { position: fixed; z-index: 9999; top: 12px; left: 50%; transform: translateX(-50%); padding: 9px 18px; border-radius: 999px; background: #24272c; color: #fff; font-size: 13px; box-shadow: 0 3px 12px #0002; white-space: nowrap; }
