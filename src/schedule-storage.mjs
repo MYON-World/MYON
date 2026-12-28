@@ -60,7 +60,9 @@ export async function maintainSchedules(nowMs, mutation = null) {
           const original = request.result
           originalRows = original
           let current = reconcileSchedules(original, nowMs)
-          if (mutation?.type === 'import-backup') {
+          if (mutation?.type === 'replace-sync') {
+            current = mutation.records
+          } else if (mutation?.type === 'import-backup') {
             current = mergeScheduleBackup(current, mutation.records)
           } else if (mutation?.type === 'edit-repeat' || mutation?.type === 'stop-repeat') {
             current = mutateRepeatRule(current, mutation, nowMs)
