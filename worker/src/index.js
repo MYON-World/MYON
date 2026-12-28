@@ -31,6 +31,7 @@ async function verifyAccessToken(token, clientId) {
   return claims;
 }
 export default {
+ async scheduled(event,env,ctx) { ctx.waitUntil(env.DB.prepare('DELETE FROM schedule_sync WHERE expires_at <= ?').bind(Date.now()).run()); },
  async fetch(request,env) {
   const path=new URL(request.url).pathname;
   const headers={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Cache-Control':'no-store','Vary':'Origin'};
@@ -59,6 +60,38 @@ export default {
    if(path==='/api/auth/me'&&request.method==='GET'){
     const user=await env.DB.prepare('SELECT u.name,u.email FROM myon_sessions s JOIN myon_users u ON u.google_sub=s.google_sub WHERE s.token_hash=? AND s.expires_at>?').bind(digest,Date.now()).first();
     return user?json({user}):json({error:'Unauthorized'},401);
+   }
+   if(path==='/api/schedule-sync'){
+    const now=Date.now();
+    const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,now).first();
+    if(!session)return json({error:'Unauthorized'},401);
+    const sub=session.google_sub;
+    const device=new URL(request.url).searchParams.get('device');
+    if(!device || !/^[a-f0-9-]{36}$/.test(device))return json({error:'Invalid device'},400);
+    await env.DB.prepare('DELETE FROM schedule_sync WHERE google_sub=? AND expires_at<=?').bind(sub,now).run();
+    if(request.method==='GET'){
+     const row=await env.DB.prepare('SELECT transfer_id,sender,expires_at FROM schedule_sync WHERE google_sub=? AND expires_at>?').bind(sub,now).first();
+     return json({state:!row?'idle':row.sender===device?'sent':'receive',expiresAt:row?.expires_at||0});
+    }
+    if(request.method==='POST'){
+     const body=await request.json();
+     if(body.action==='send'){
+      if(typeof body.payload!=='string'||new TextEncoder().encode(body.payload).length>1000000)return json({error:'일정 데이터는 1MB 이하여야 합니다.'},413);
+      const data=JSON.parse(body.payload);
+      if(data.format!=='myon-personal-schedules'||data.version!==1||!Array.isArray(data.records))return json({error:'Invalid payload'},400);
+      const id=crypto.randomUUID();
+      const result=await env.DB.prepare('INSERT INTO schedule_sync VALUES (?,?,?,?,?) ON CONFLICT(google_sub) DO NOTHING').bind(sub,id,device,body.payload,now+3600000).run();
+      return result.meta.changes?json({state:'sent',expiresAt:now+3600000}):json({error:'이미 전송 대기 중인 일정이 있습니다.'},409);
+     }
+     if(body.action==='receive'){
+      const row=await env.DB.prepare('SELECT transfer_id,payload FROM schedule_sync WHERE google_sub=? AND sender<>? AND expires_at>?').bind(sub,device,now).first();
+      return row?json({id:row.transfer_id,payload:row.payload}):json({error:'받을 일정이 없습니다.'},404);
+     }
+     if(body.action==='ack'){
+      await env.DB.prepare('DELETE FROM schedule_sync WHERE google_sub=? AND transfer_id=? AND sender<>?').bind(sub,body.id,device).run();
+      return json({ok:true});
+     }
+    }
    }
    return json({error:'Not found'},404);
   }catch{return json({error:'Server error'},500)}
