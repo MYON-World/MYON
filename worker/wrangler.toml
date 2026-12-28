@@ -13,3 +13,6 @@ binding = "DB"
 database_name = "myon-db"
 database_id = "46186cd5-f6c6-4d2a-8c6a-7786c15922c3"
 migrations_dir = "migrations"
+
+[triggers]
+crons = ["* * * * *"]
