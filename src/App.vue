@@ -10,6 +10,15 @@ import ScheduleBoard from './components/ScheduleBoard.vue'
 
 const appOpened = ref(false)
 const page = ref('home')
+const testName = ref('')
+const testGender = ref('')
+const testBirth = ref('')
+const testCharacter = ref(null)
+watch(page, () => { testName.value=''; testGender.value=''; testBirth.value=''; testCharacter.value=null })
+function createTestCharacter() {
+  if (!testName.value.trim() || !testGender.value || !testBirth.value) return
+  testCharacter.value = { name:testName.value.trim(), gender:testGender.value, birth:testBirth.value }
+}
 const user = ref(null)
 const authReady = ref(false)
 const authError = ref('')
@@ -194,7 +203,16 @@ onUnmounted(() => {
     </section>
     <section v-else-if="page === 'test-game'" class="rion-screen" aria-label="테스트 서버">
       <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" aria-label="시작 페이지로 돌아가기" @click="page = 'home'">←</button><RionSymbol /><span>MYON · 테스트 서버</span></div><Transition name="revision-notice"><div v-if="liveUpdating" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
-      <section class="rion-content myon-home">게임 준비 중입니다. (저장되지 않음)</section>
+      <section class="rion-content test-character-screen">
+        <form v-if="!testCharacter" class="test-character-form" @submit.prevent="createTestCharacter">
+          <h1>캐릭터 생성</h1>
+          <label>이름<input v-model="testName" required maxlength="30" placeholder="캐릭터 이름" /></label>
+          <fieldset><legend>성별</legend><div class="test-gender"><button v-for="gender in ['남성','여성']" :key="gender" type="button" :aria-pressed="testGender === gender" @click="testGender = gender">{{ gender }}</button></div></fieldset>
+          <label>생년월일<input v-model="testBirth" type="date" required /></label>
+          <button class="test-create" type="submit" :disabled="!testName.trim() || !testGender || !testBirth">캐릭터 생성</button>
+        </form>
+        <div v-else class="test-character-form"><h1>{{ testCharacter.name }}</h1><p>{{ testCharacter.gender }} · {{ testCharacter.birth }}</p><button class="test-create" @click="testCharacter = null">다시 생성</button></div>
+      </section>
     </section>
     <section v-else-if="page === 'game' && user" class="rion-screen" aria-label="게임">
       <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" @click="page = 'home'">←</button><RionSymbol /><span>MYON</span></div><Transition name="revision-notice"><div v-if="liveUpdating" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
@@ -278,4 +296,16 @@ onUnmounted(() => {
 .myon-home-screen .myon-menu-button.myon-test-button:hover:not(:disabled) { background:#304657; border-color:#83d9d0; }
 .myon-test-button .myon-service-icon { background:#8daebc22; color:#b4c9d5; }
 .rion-header { position:relative; }
+.test-character-screen { display:flex; align-items:flex-start; justify-content:center; padding:clamp(20px,5vw,48px); overflow:auto; background:linear-gradient(145deg,#101c29,#0b121d); color:#e2f5f4; }
+.test-character-form { width:min(100%,420px); display:flex; flex-direction:column; gap:20px; margin:24px auto; }
+.test-character-form h1 { font-size:24px; margin:0 0 8px; }
+.test-character-form label,.test-character-form fieldset { display:flex; flex-direction:column; gap:8px; font-size:14px; margin:0; padding:0; border:0; min-width:0; }
+.test-character-form legend { padding:0; margin-bottom:8px; }
+.test-character-form input,.test-gender button,.test-create { box-sizing:border-box; min-height:48px; border:1px solid #8daebc55; border-radius:12px; background:#203847; color:inherit; font:inherit; padding:12px; color-scheme:dark; }
+.test-character-form input { width:100%; }
+.test-gender { display:flex; gap:10px; }
+.test-gender button { flex:1; cursor:pointer; }
+.test-gender button[aria-pressed="true"] { border-color:#83d9d0; background:#31595e; }
+.test-create { background:#83d9d0; color:#10232b; font-weight:700; cursor:pointer; }
+.test-create:disabled { opacity:.45; cursor:not-allowed; }
 </style>
