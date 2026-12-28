@@ -1,10 +1,6 @@
+// 완료된 항목은 목록에서 제거하고 다음 항목을 앞으로 이동한다.
+// 새로운 개발 항목을 끝에 추가하여 항상 진행 예정 10개만 유지한다.
 export const developmentRoadmap = [
-  {
-    "id": "entry",
-    "title": "캐릭터 생성·진입",
-    "status": "테스트 완료",
-    "detail": "이름·성별 입력, 테스트 시작 및 개명"
-  },
   {
     "id": "account",
     "title": "계정별 캐릭터 저장",
@@ -58,5 +54,11 @@ export const developmentRoadmap = [
     "title": "선박 운항 콘텐츠",
     "status": "개발 예정",
     "detail": "항만 입출항·화물선·크루즈 및 장거리 운항"
+  },
+  {
+    "id": "intermodal",
+    "title": "여객·화물 연계 운송",
+    "status": "개발 예정",
+    "detail": "철도·항공·선박 환승·환적과 연계 운송"
   }
 ]
