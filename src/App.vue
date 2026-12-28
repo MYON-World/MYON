@@ -180,30 +180,26 @@ onUnmounted(() => {
       </div>
     </section>
     <template v-else>
-    <section v-if="!authReady || !user" class="rion-screen myon-login-screen" aria-label="마이온 로그인">
-      <section class="rion-content myon-login">
-        <div class="myon-login-inner">
-          <div class="myon-login-symbol"><RionSymbol /></div>
-          <h1>MYON</h1>
-          <div class="myon-login-action">
-            <p v-if="!authReady" role="status">로그인 확인 중…</p>
-            <button v-else ref="googleButton" class="myon-google-button" type="button" :disabled="!googleReady || loginBusy" @click="startGoogleLogin"><span class="myon-google-mark" aria-hidden="true">G</span><span>{{ loginBusy ? '로그인 중…' : 'Google 계정으로 로그인' }}</span></button>
-          </div>
-          <p v-if="authError" class="myon-login-error" role="alert">{{ authError }}</p>
-        </div>
-      </section>
-    </section>
-    <section v-else-if="page === 'home'" class="rion-screen myon-home-screen" aria-label="마이온 시작 페이지">
+    <section v-if="page === 'home'" class="rion-screen myon-home-screen" aria-label="마이온 시작 페이지">
       <header class="rion-header">
         <div class="rion-header-brand"><RionSymbol /><span>MYON</span></div>
-        <button class="myon-back" type="button" @click="logout">로그아웃</button>
+        <div class="myon-account">
+          <span v-if="!authReady">확인 중…</span>
+          <template v-else-if="user"><span class="myon-account-name">{{ user.email }}</span><button class="myon-back" type="button" @click="logout">로그아웃</button></template>
+          <button v-else ref="googleButton" class="myon-google-button" type="button" :disabled="!googleReady || loginBusy" @click="startGoogleLogin">{{ loginBusy ? '로그인 중…' : 'Google 로그인' }}</button>
+        </div>
       </header>
       <section class="rion-content myon-home">
         <p v-if="authError" role="alert">{{ authError }}</p>
-        <button class="myon-menu-button" type="button" @click="page = 'schedule'">MYON <span aria-hidden="true">›</span></button>
+        <button class="myon-menu-button" type="button" @click="page = 'schedule'"><span><strong>개인 일정 관리</strong><small>로그인 없이 일정을 관리할 수 있습니다. 기기 간 동기화는 Google 로그인 후 이용하세요.</small></span><span aria-hidden="true">›</span></button>
+        <button class="myon-menu-button" type="button" :disabled="!user" @click="user && (page = 'game')"><span><strong>게임 시작</strong><small>Google 계정으로 로그인한 후 게임에 접속하세요.</small></span><span aria-hidden="true">›</span></button>
       </section>
     </section>
-    <section v-else class="rion-screen" aria-label="MYON">
+    <section v-else-if="page === 'game' && user" class="rion-screen" aria-label="게임">
+      <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" @click="page = 'home'">←</button><RionSymbol /><span>MYON</span></div></header>
+      <section class="rion-content myon-home">게임 준비 중입니다.</section>
+    </section>
+    <section v-else-if="page === 'schedule'" class="rion-screen" aria-label="MYON">
       <header class="rion-header">
         <div class="rion-header-brand"><button class="myon-back" type="button" aria-label="시작 페이지로 돌아가기" @click="page = 'home'">←</button><RionSymbol /><span>MYON</span></div>
         <time class="standard-clock" :datetime="new Date(clock.nowMs).toISOString()" aria-label="한국 표준시">
@@ -212,7 +208,7 @@ onUnmounted(() => {
         </time>
       </header>
       <section class="rion-content" aria-label="콘텐츠 영역">
-        <ScheduleBoard :now-ms="clock.nowMs" :sync-api="api" :account="user.email" />
+        <ScheduleBoard :now-ms="clock.nowMs" :sync-api="api" :account="user?.email || ''" />
       </section>
     </section>
     </template>
@@ -221,6 +217,11 @@ onUnmounted(() => {
 
 
 <style scoped>
+.myon-account { display:flex; align-items:center; gap:8px; min-width:0; }
+.myon-account-name { max-width: min(24vw, 220px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
+.myon-account .myon-google-button { width:auto; min-height:36px; padding:6px 12px; white-space:nowrap; }
+.myon-menu-button small { display:block; margin-top:6px; font-size:13px; line-height:1.5; opacity:.8; }
+.myon-menu-button:disabled { opacity:.6; cursor:not-allowed; }
 .myon-home { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
 .myon-menu-button { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 16px; border: 1px solid currentColor; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .myon-back { background: transparent; border: 0; color: inherit; font: inherit; padding: 8px; cursor: pointer; }
