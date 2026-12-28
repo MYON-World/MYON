@@ -28,4 +28,10 @@ jobs:
           node-version: '22'
       - run: npx --yes wrangler@4 d1 migrations apply myon-db --remote
       - run: npx --yes wrangler@4 deploy
-      - run: curl --fail --retry 5 --retry-all-errors --retry-delay 5 https://myon-api.evepoi.workers.dev/api/health | jq -e '.ok == true and .service == "myon-api"'
+      - name: Verify deployed API
+        run: |
+          for attempt in {1..12}; do
+            if curl -fsS --max-time 15 -H 'Cache-Control: no-cache' "https://myon-api.evepoi.workers.dev/api/health?check=$(date +%s)" | jq -e '.ok == true and .service == "myon-api"'; then exit 0; fi
+            sleep 5
+          done
+          exit 1
