@@ -125,6 +125,8 @@ async function openRion() {
     if (decision === 'reload') {
       const target = nextUpdateUrl(href)
       if (target) {
+        liveUpdating.value = true
+        await new Promise(resolve => setTimeout(resolve, 800))
         window.location.replace(target)
         return
       }
@@ -172,15 +174,7 @@ onUnmounted(() => {
 <template>
   <main class="entry-screen">
     <Transition name="revision-notice"><div v-if="liveUpdating && page !== 'home'" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition>
-    <section v-if="!appOpened" class="rion-check" aria-label="리온 연결 확인">
-      <div class="rion-check-content">
-        <RionSymbol />
-        <p role="status" aria-live="polite">{{ status }}</p>
-        <button v-if="updateBlocked" class="story-action update-retry" type="button" @click="retryUpdate">다시 시도</button>
-      </div>
-    </section>
-    <template v-else>
-    <section v-if="page === 'home'" class="rion-screen myon-home-screen" aria-label="마이온 시작 페이지">
+    <section v-if="!appOpened || page === 'home'" class="rion-screen myon-home-screen" aria-label="마이온 시작 페이지">
       <header class="rion-header">
         <div class="rion-header-brand"><RionSymbol /><span>MYON</span></div>
         <div class="myon-account">
@@ -190,10 +184,11 @@ onUnmounted(() => {
         </div>
       </header>
       <section class="rion-content myon-home">
-        <div class="myon-launch"><div class="myon-launch-brand"><RionSymbol /><span v-if="liveUpdating" class="myon-launch-update" role="status">새 버전 적용 중…</span></div>
+        <div class="myon-launch"><div class="myon-launch-brand"><RionSymbol /><span v-if="liveUpdating || !appOpened" class="myon-launch-update" role="status">{{ updateBlocked ? status : liveUpdating || checking ? '새 버전 적용 중…' : status }}</span></div>
+        <button v-if="updateBlocked" class="myon-back" type="button" @click="retryUpdate">다시 시도</button>
         <p v-if="authError" role="alert">{{ authError }}</p>
-        <button class="myon-menu-button" type="button" @click="page = 'schedule'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3m3 0h3"/></svg></span><span class="myon-service-copy"><strong>개인 일정 관리</strong><small>동기화 시 로그인 필요</small></span><span aria-hidden="true">›</span></button>
-        <button class="myon-menu-button" type="button" :disabled="!user" @click="user && (page = 'game')"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h10c3 0 4 3 5 8s-2 6-5 3l-2-2H9l-2 2c-3 3-6 2-5-3s2-8 5-8Z"/><path d="M7 10v5m-2.5-2.5h5m6.5-1h2m0 3h2"/></svg></span><span class="myon-service-copy"><strong>게임 시작</strong><small>로그인 후 이용 가능</small></span><span aria-hidden="true">›</span></button>
+        <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'schedule'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3m3 0h3"/></svg></span><span class="myon-service-copy"><strong>개인 일정 관리</strong><small>동기화 시 로그인 필요</small></span><span aria-hidden="true">›</span></button>
+        <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating || !user" @click="user && (page = 'game')"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h10c3 0 4 3 5 8s-2 6-5 3l-2-2H9l-2 2c-3 3-6 2-5-3s2-8 5-8Z"/><path d="M7 10v5m-2.5-2.5h5m6.5-1h2m0 3h2"/></svg></span><span class="myon-service-copy"><strong>게임 시작</strong><small>로그인 후 이용 가능</small></span><span aria-hidden="true">›</span></button>
         </div>
       </section>
     </section>
@@ -213,7 +208,6 @@ onUnmounted(() => {
         <ScheduleBoard :now-ms="clock.nowMs" :sync-api="api" :account="user?.email || ''" />
       </section>
     </section>
-    </template>
   </main>
 </template>
 
