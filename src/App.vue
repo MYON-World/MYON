@@ -256,7 +256,7 @@ onUnmounted(() => {
 .myon-home-screen .myon-home { display:flex; flex-direction:column; padding:clamp(20px,5vw,48px); }
 .myon-launch { width:min(100%,460px); margin:auto; display:flex; flex-direction:column; gap:14px; padding:24px 0; }
 .myon-launch-brand { display:flex; flex-direction:column; align-items:center; gap:12px; margin-bottom:24px; }
-.myon-launch-brand :deep(.rion-symbol) { width:96px; height:96px; }
+.myon-launch-brand :deep(.rion-symbol) { width:144px; height:144px; }
 .myon-launch-brand h1 { margin:0; font-size:32px; font-weight:650; letter-spacing:.18em; }
 .myon-home-screen .myon-menu-button { min-height:100px; padding:20px; border:1px solid #8daebc55; border-radius:16px; background:#203847aa; box-shadow:0 8px 24px #0002; gap:16px; }
 .myon-home-screen .myon-menu-button strong { font-size:18px; font-weight:650; }
@@ -265,7 +265,7 @@ onUnmounted(() => {
 .myon-home-screen .myon-home { padding:clamp(20px,5vw,48px); }
 .myon-launch { width:min(100%,460px); margin:auto; display:flex; flex-direction:column; gap:14px; padding:24px 0; }
 .myon-launch-brand { display:flex; flex-direction:column; align-items:center; gap:12px; margin-bottom:24px; }
-.myon-launch-brand :deep(.rion-symbol) { width:96px; height:96px; }
+.myon-launch-brand :deep(.rion-symbol) { width:144px; height:144px; }
 .myon-launch-brand h1 { margin:0; font-size:32px; font-weight:650; letter-spacing:.18em; }
 .myon-home-screen .myon-menu-button { min-height:104px; padding:18px; border:1px solid #8daebc40; border-radius:26px; background:linear-gradient(125deg,#294955,#1b2e40); box-shadow:0 8px 24px #0002; gap:14px; }
 .myon-service-icon { display:grid; place-items:center; flex:0 0 48px; height:48px; border-radius:17px; background:#83d9d022; color:#a7e7df; }
@@ -274,6 +274,6 @@ onUnmounted(() => {
 .myon-home-screen .myon-menu-button strong { font-size:17px; font-weight:650; }
 .myon-home-screen .myon-menu-button:hover:not(:disabled) { background:#294858; border-color:#83d9d0; }
 .myon-home-screen .myon-menu-button:focus-visible { outline:2px solid #83d9d0; outline-offset:3px; }
-.myon-launch-brand { position:relative; min-height:120px; justify-content:center; }
+.myon-launch-brand { position:relative; min-height:168px; justify-content:center; }
 .myon-launch-update { position:absolute; bottom:0; font-size:12px; opacity:.85; white-space:nowrap; }
 </style>
