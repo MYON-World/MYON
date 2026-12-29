@@ -34,6 +34,21 @@ async function board(db,now){
  return {missions:availableMissions(now,rows.results.map(r=>r.mission_id)),refreshAtMs:Math.min(next,now+30000)}
 }
 const receipt=row=>({id:row.mission_id,requestId:row.request_id,fieldId:row.field_id,title:row.title,durationMs:row.duration_ms,startedAtMs:row.started_at,endsAtMs:row.started_at+row.duration_ms})
+// One read snapshot derives progress directly from durable server receipts.
+export async function accountGameProgress(db,sub,json,now=Date.now()){
+ const row=await db.prepare(`SELECT
+  (SELECT json_group_object(field_id,n) FROM (
+    SELECT field_id,COUNT(*) AS n FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=? GROUP BY field_id
+  )) AS counts,
+  (SELECT COALESCE(SUM(duration_ms),0) FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=?) AS total_duration,
+  (SELECT json_group_array(json_object('mission_id',mission_id,'request_id',request_id,'field_id',field_id,'title',title,'duration_ms',duration_ms,'started_at',started_at))
+    FROM (SELECT * FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>? ORDER BY started_at,mission_id)) AS active,
+  (SELECT json_object('mission_id',mission_id,'request_id',request_id,'field_id',field_id,'title',title,'duration_ms',duration_ms,'started_at',started_at)
+    FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=? ORDER BY started_at+duration_ms DESC,mission_id DESC LIMIT 1) AS last_completed`
+ ).bind(sub,now,sub,now,sub,now,sub,now).first()
+ const fieldCounts=JSON.parse(row.counts||'{}'),activeMissions=JSON.parse(row.active||'[]').map(receipt)
+ return json({state:{fieldCounts,completedCount:Object.values(fieldCounts).reduce((a,b)=>a+b,0),totalDurationMs:row.total_duration,activeMissions,lastCompleted:row.last_completed?receipt(JSON.parse(row.last_completed)):null},serverTime:now})
+}
 export async function publicGameMissions(db,json,now=Date.now()){return json(await board(db,now))}
 export async function acceptGameMission(db,sub,body,json,now=Date.now()){
  const requestId=body?.requestId,missionId=body?.missionId
@@ -45,8 +60,11 @@ export async function acceptGameMission(db,sub,body,json,now=Date.now()){
  const mission=current.missions.find(m=>m.id===missionId)
  if(!mission)return json({error:'이미 수락되었거나 갱신된 임무입니다.'},409)
  const generation=Number(mission.id.split(':')[2])
- await db.prepare('INSERT INTO game_mission_claims (mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING').bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now).run()
+ await db.prepare('INSERT INTO game_mission_claims (mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at) SELECT ?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>?) ON CONFLICT DO NOTHING').bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now,sub,now).run()
  row=await existing()
- if(!row||row.mission_id!==missionId)return json({error:'이미 수락된 임무입니다.'},409)
+ if(!row||row.mission_id!==missionId){
+  const active=await db.prepare('SELECT 1 FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>? LIMIT 1').bind(sub,now).first()
+  return active?json({error:'이미 다른 기기에서 진행 중인 임무가 있습니다.',code:'ACTIVE_MISSION'},409):json({error:'이미 수락된 임무입니다.'},409)
+ }
  return json({mission:receipt(row)})
 }

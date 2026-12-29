@@ -4,12 +4,15 @@ import { missionProgress,activityRanking,externalPickupCount } from '../game-bas
 import { getGameField } from '../game-fields.js'
 import { transactGame } from '../game-storage.js'
 const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
-const state=ref(null),busy=ref(false),error=ref('')
+const localState=ref(null),accountState=ref(null),loadedAccount=ref(''),busy=ref(false),error=ref('')
+const state=computed(()=>props.account?(loadedAccount.value===props.account?accountState.value:null):localState.value)
+const activeMissions=computed(()=>props.account?(state.value?.activeMissions||[]):state.value?.active?[state.value.active]:[])
+const syncing=ref(false),pendingId=ref('')
 const offers=ref([]),boardBusy=ref(false),boardError=ref(''),acceptBusy=ref(false),acceptError=ref('')
 const refreshAt=ref(0),sortOrder=ref('server'),pickupCount=ref(0)
 const sortedOffers=computed(()=>sortOrder.value==='server'?offers.value:[...offers.value].sort((a,b)=>sortOrder.value==='short'?a.durationMs-b.durationMs:b.durationMs-a.durationMs))
 const ranking=computed(()=>activityRanking(state.value))
-let disposed=false,boardFetchedAt=0,afterLogin=null
+let disposed=false,boardFetchedAt=0,afterLogin=null,progressSequence=0,progressFetchedAt=0,timer
 const number=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:2})
 const km=value=>number.format(value/1000)+' km'
 const weight=value=>value>=1000?number.format(value/1000)+' t':number.format(value)+' kg'
@@ -18,17 +21,28 @@ function duration(ms){
  return [d?d+'일':'',h?h+'시간':'',m?m+'분':'',s||!d&&!h&&!m?s+'초':''].filter(Boolean).join(' ')
 }
 function info(mission){return [mission.weightKg?weight(mission.weightKg):'',mission.distanceM?km(mission.distanceM):'',duration(mission.durationMs)].filter(Boolean).join(' · ')}
-const progress=computed(()=>missionProgress(state.value?.active,props.clockReady?props.nowMs:null))
+const progress=mission=>missionProgress(mission,props.clockReady?props.nowMs:null)
 const now=()=>props.clockReady?props.nowMs:null
-async function save(command={type:'load'}){
- const saved=await transactGame({...command,nowMs:now()})
- if(!disposed)state.value=saved
- return saved
+async function syncProgress(force=false){
+ const account=props.account
+ if(!account||disposed||(!force&&(syncing.value||Date.now()-progressFetchedAt<15000)))return
+ const sequence=++progressSequence
+ syncing.value=true;progressFetchedAt=Date.now()
+ try{
+  const data=await props.api('/api/game-state')
+  if(!data.state||!Array.isArray(data.state.activeMissions)||!data.state.fieldCounts)throw Error('invalid')
+  if(!disposed&&props.account===account&&progressSequence===sequence){
+   accountState.value=data.state;loadedAccount.value=account;error.value=''
+  }
+ }catch{if(!disposed&&props.account===account&&progressSequence===sequence)error.value='계정 진행 상황을 동기화하지 못했습니다. 다시 시도해 주세요.'}
+ finally{if(!disposed&&progressSequence===sequence)syncing.value=false}
 }
 async function update(){
- if(busy.value||acceptBusy.value||disposed)return
+ if(props.account){await syncProgress(true);return}
+ if(busy.value||disposed)return
  busy.value=true;error.value=''
- try{await save()}catch{if(!disposed)error.value='게임 저장소를 확인하지 못했습니다. 다시 시도해 주세요.'}
+ try{const saved=await transactGame({type:'load',nowMs:now()});if(!disposed)localState.value=saved}
+ catch{if(!disposed&&!props.account)error.value='이 기기의 기존 기록을 확인하지 못했습니다.'}
  finally{if(!disposed)busy.value=false}
 }
 async function loadBoard(force=false){
@@ -37,63 +51,53 @@ async function loadBoard(force=false){
  try{
   const data=await props.api('/api/game-missions')
   if(!Array.isArray(data.missions)||!Number.isFinite(data.refreshAtMs))throw Error('invalid')
+  if(props.account)await syncProgress(true)
   if(!disposed){
-    const count=externalPickupCount(offers.value,data.missions,[state.value?.active?.id,state.value?.lastCompleted?.id,state.value?.pendingServerMission?.missionId])
+    const count=externalPickupCount(offers.value,data.missions,[...activeMissions.value.map(m=>m.id),state.value?.lastCompleted?.id,pendingId.value])
     if(count)pickupCount.value=count
     offers.value=data.missions;refreshAt.value=data.refreshAtMs
   }
  }catch{if(!disposed){boardError.value='서버 임무를 불러오지 못했습니다. 다시 확인해 주세요.';offers.value=[];refreshAt.value=0;pickupCount.value=0}}
  finally{if(!disposed)boardBusy.value=false}
 }
-async function submitPending(pending){
- if(!pending)return
- if(!props.account){props.login();return}
- if(pending.account!==props.account){acceptError.value='임무를 요청한 계정으로 로그인해 주세요.';return}
- try{
-  const data=await props.api('/api/game-missions/accept',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({missionId:pending.missionId,requestId:pending.requestId})})
-  if(data.mission?.id!==pending.missionId||data.mission?.requestId!==pending.requestId)throw Error('invalid receipt')
-  const saved=await save({type:'server-confirm',mission:data.mission})
-  if(saved.pendingServerMission)throw Error('save pending')
-  await loadBoard(true)
- }catch(e){
-  if(e.status===409||e.status===400){
-   await save({type:'server-reject',requestId:pending.requestId})
-   acceptError.value=e.status===409?'NPC가 해당 임무를 이미 수령했습니다. 다른 임무를 선택해 주세요.':'임무 요청을 확인하지 못했습니다. 다른 임무를 선택해 주세요.'
-   await loadBoard(true)
-  }else if(e.status===401)acceptError.value='로그인이 만료되었습니다. 다시 로그인해 주세요.'
-  else acceptError.value='서버 수락을 확인하지 못했습니다. 다시 확인해 주세요.'
- }
-}
 function loginOnly(){afterLogin=null;props.login()}
 async function accept(missionId){
- if(disposed||busy.value||acceptBusy.value||!state.value||state.value.active||state.value.pendingServerMission||!props.clockReady)return
+ if(disposed||busy.value||acceptBusy.value||!state.value||!props.clockReady)return
  if(!props.account){afterLogin=missionId;props.login();return}
- acceptBusy.value=true;acceptError.value=''
+ if(activeMissions.value.length||error.value)return
+ const account=props.account
+ acceptBusy.value=true;acceptError.value='';pendingId.value=missionId
  try{
   const requestId=crypto.randomUUID()
-  const saved=await save({type:'server-begin',missionId,requestId,account:props.account})
-  if(saved.pendingServerMission?.requestId===requestId)await submitPending(saved.pendingServerMission)
- }catch{if(!disposed)acceptError.value='임무 요청을 저장하지 못했습니다. 다시 시도해 주세요.'}
- finally{if(!disposed)acceptBusy.value=false}
+  const data=await props.api('/api/game-missions/accept',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({missionId,requestId})})
+  if(data.mission?.id!==missionId||data.mission?.requestId!==requestId)throw Error('invalid receipt')
+  if(props.account!==account||disposed)return
+  await syncProgress(true)
+  await loadBoard(true)
+ }catch(e){
+  if(disposed||props.account!==account)return
+  if(e.status===409){
+   acceptError.value=e.code==='ACTIVE_MISSION'?'다른 기기에서 이미 임무를 진행 중입니다.':'NPC가 해당 임무를 이미 수령했습니다. 다른 임무를 선택해 주세요.'
+   await syncProgress(true);await loadBoard(true)
+  }else if(e.status===400)acceptError.value='임무 요청을 확인하지 못했습니다. 다른 임무를 선택해 주세요.'
+  else if(e.status===401)acceptError.value='로그인이 만료되었습니다. 다시 로그인해 주세요.'
+  else{acceptError.value='수락 결과를 다시 확인하고 있어요.';await syncProgress(true)}
+ }
+ finally{if(!disposed){pendingId.value='';acceptBusy.value=false}}
 }
-async function retryPending(){
- if(acceptBusy.value||!state.value?.pendingServerMission)return
- if(!props.account){props.login();return}
- acceptBusy.value=true;acceptError.value=''
- try{await submitPending(state.value.pendingServerMission)}catch{acceptError.value='임무 수락을 확인하지 못했습니다.'}
- finally{if(!disposed)acceptBusy.value=false}
-}
-function onVisible(){if(!document.hidden){void update();void loadBoard()}}
-onMounted(async()=>{await update();if(disposed)return;void loadBoard(true);if(state.value?.pendingServerMission&&props.account)void retryPending();document.addEventListener('visibilitychange',onVisible)})
-onUnmounted(()=>{disposed=true;document.removeEventListener('visibilitychange',onVisible)})
-watch(()=>props.account,account=>{
- if(!account)return
- if(state.value?.pendingServerMission){void retryPending();return}
+function onVisible(){if(!document.hidden){void update();void loadBoard(true)}}
+onMounted(async()=>{await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);timer=setInterval(()=>{if(!document.hidden&&props.account)void syncProgress()},15000)})
+onUnmounted(()=>{disposed=true;clearInterval(timer);document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible)})
+watch(()=>props.account,async account=>{
+ ++progressSequence;accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value=''
+ if(!account){afterLogin=null;void update();return}
+ await syncProgress(true)
+ if(account!==props.account||disposed)return
  if(afterLogin){const id=afterLogin;afterLogin=null;void accept(id)}
 })
 watch([()=>props.nowMs,()=>props.clockReady],()=>{
  if(!props.clockReady||document.hidden)return
- if(state.value?.active&&props.nowMs>=state.value.active.endsAtMs&&!busy.value&&!acceptBusy.value&&!error.value)void update()
+ if(activeMissions.value.some(m=>props.nowMs>=m.endsAtMs)&&!busy.value&&!syncing.value&&!acceptBusy.value&&!error.value)void update()
  if(refreshAt.value&&props.nowMs>=refreshAt.value)void loadBoard()
 })
 </script>
@@ -124,27 +128,27 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <p v-if="loginError&&!account" class="game-notice" role="alert">{{loginError}}</p>
     <p v-if="boardError" class="game-notice" role="alert">{{boardError}}</p>
     <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
-    <p v-if="state.pendingServerMission" class="game-notice">수락 확인 대기 중 <button type="button" :disabled="acceptBusy||loginBusy" @click="retryPending">다시 확인</button></p>
+    <p v-if="account&&error" class="game-notice">서버 상태 확인 후 임무를 수락할 수 있습니다.</p>
     <p v-if="pickupCount" class="npc-pickup" role="status">NPC가 임무 {{pickupCount}}건을 수령했습니다.</p>
     <div class="mission-sort"><label for="mission-sort">정렬</label><select id="mission-sort" v-model="sortOrder"><option value="server">기본순</option><option value="short">소요 시간 짧은 순</option><option value="long">소요 시간 긴 순</option></select></div>
     <p v-if="boardBusy&&!offers.length" class="game-empty">서버 임무 확인 중…</p>
     <p v-else-if="!offers.length&&!boardError" class="game-empty">현재 제공되는 임무가 없습니다.</p>
     <article v-for="mission in sortedOffers" :key="mission.id" class="mission-card">
       <div><div class="mission-field">{{getGameField(mission.fieldId)?.label||'임무'}}</div><strong>{{mission.title}}</strong><div class="mission-info">{{info(mission)}}</div></div>
-      <button type="button" :disabled="acceptBusy||loginBusy||busy||!!state.active||!!state.pendingServerMission||!clockReady" @click="accept(mission.id)">수락</button>
+      <button type="button" :disabled="acceptBusy||loginBusy||busy||!!(account&&activeMissions.length)||!!(account&&error)||!clockReady" @click="accept(mission.id)">수락</button>
     </article>
    </section>
    <section class="game-section" aria-label="진행 중인 임무">
     <h2>진행 중인 임무</h2>
-    <article v-if="state.active" class="active-mission">
-     <div class="mission-line"><strong>{{ state.active.title }}</strong><span class="mission-running">진행 중</span></div>
-     <div class="mission-info">{{ getGameField(state.active.fieldId)?.label }} · {{ info(state.active) }}</div>
-     <progress :value="progress.percent" max="100" aria-label="임무 진행률"></progress>
-     <div class="mission-line mission-info"><span>{{ clockReady?duration(progress.remainingMs)+' 남음':'서버 시간 확인 중' }}</span><span>{{ progress.percent }}%</span></div>
+    <article v-for="mission in activeMissions" :key="mission.id" class="active-mission">
+     <div class="mission-line"><strong>{{ mission.title }}</strong><span class="mission-running">진행 중</span></div>
+     <div class="mission-info">{{ getGameField(mission.fieldId)?.label }} · {{ info(mission) }}</div>
+     <progress :value="progress(mission).percent" max="100" aria-label="임무 진행률"></progress>
+     <div class="mission-line mission-info"><span>{{ clockReady?duration(progress(mission).remainingMs)+' 남음':'서버 시간 확인 중' }}</span><span>{{ progress(mission).percent }}%</span></div>
     </article>
-    <p v-else class="game-empty">{{ state.lastCompleted?state.lastCompleted.title+' 완료':'진행 중인 임무 없음' }}</p>
+    <p v-if="!activeMissions.length" class="game-empty">{{ state.lastCompleted?state.lastCompleted.title+' 완료':'진행 중인 임무 없음' }}</p>
    </section>
-   <small class="save-note">표준시간 기반 · 이 기기에 자동 저장</small>
+   <small class="save-note">{{account?'표준시간 기반 · 계정 자동 동기화':'표준시간 기반 · 기존 기기 기록 (로그인하면 계정 기록 표시)'}}</small>
   </template>
  </section>
 </template>

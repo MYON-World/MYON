@@ -55,3 +55,35 @@ test('real worker handler: guests browse, only authenticated users reserve, no d
  assert.deepEqual((await (await request('/api/game-missions/accept',tokA,body)).json()).mission,mission)
  sqlite.close()
 })
+
+test('two sessions of the same account share records and cannot reserve two missions concurrently',async(t)=>{
+ let now=123*BOARD_INTERVAL_MS+1000
+ t.mock.method(Date,'now',()=>now)
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration)
+ sqlite.exec(await readFile(new URL('../worker/migrations/0005_game_account_progress.sql',import.meta.url),'utf8'))
+ const env={DB:adapter(sqlite)},tokC='c'.repeat(72)
+ for(const sub of ['a','b'])sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,now)
+ for(const [sub,token] of [['a',tokA],['a',tokC],['b',tokB]])sqlite.prepare('INSERT INTO myon_sessions VALUES (?,?,?)').run(await digest(token),sub,now+30*86400000)
+ const request=(path,token,body)=>worker.fetch(new Request('https://worker.invalid'+path,{method:body?'POST':'GET',headers:{Origin:origin,...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})}),env)
+ assert.equal((await request('/api/game-state',null)).status,401)
+ const offers=(await (await request('/api/game-missions')).json()).missions
+ const a={missionId:offers[0].id,requestId:crypto.randomUUID()},b={missionId:offers[1].id,requestId:crypto.randomUUID()}
+ const results=await Promise.all([request('/api/game-missions/accept',tokA,a),request('/api/game-missions/accept',tokC,b)])
+ assert.deepEqual(results.map(r=>r.status).sort(),[200,409])
+ assert.equal((await results.find(r=>r.status===409).json()).code,'ACTIVE_MISSION')
+ const {mission}=await results.find(r=>r.status===200).json()
+ const read=async token=>(await (await request('/api/game-state',token)).json()).state
+ const p1=await read(tokA),p2=await read(tokC)
+ assert.deepEqual(p1,p2);assert.deepEqual(p1.activeMissions,[mission]);assert.equal(p1.completedCount,0)
+ assert.deepEqual((await read(tokB)).activeMissions,[])
+ now=mission.endsAtMs
+ const end=await read(tokC)
+ assert.equal(end.completedCount,1);assert.equal(end.fieldCounts[mission.fieldId],1);assert.equal(end.totalDurationMs,mission.durationMs)
+ assert.deepEqual(end.activeMissions,[]);assert.deepEqual(end.lastCompleted,mission)
+ assert.deepEqual(await read(tokA),end);assert.deepEqual(await read(tokA),end)
+ const next=(await (await request('/api/game-missions')).json()).missions[0]
+ assert.equal((await request('/api/game-missions/accept',tokC,{missionId:next.id,requestId:crypto.randomUUID()})).status,200)
+ assert.equal((await read(tokA)).activeMissions.length,1);assert.equal((await read(tokA)).completedCount,1)
+ assert.equal((await read(tokB)).completedCount,0)
+ sqlite.close()
+})

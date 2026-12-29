@@ -1,4 +1,4 @@
-import { publicGameMissions, acceptGameMission } from './game-missions.js'
+import { publicGameMissions, acceptGameMission, accountGameProgress } from './game-missions.js'
 const ORIGIN = 'https://myon-world.github.io';
 const decode = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')), c=>c.charCodeAt(0));
 const parse = s => JSON.parse(new TextDecoder().decode(decode(s)));
@@ -32,7 +32,7 @@ async function verifyAccessToken(token, clientId) {
   return claims;
 }
 export default {
- async scheduled(event,env,ctx) { ctx.waitUntil(env.DB.prepare('DELETE FROM schedule_sync WHERE expires_at <= ?').bind(Date.now()).run()); if(new Date(event.scheduledTime).getUTCHours()===0 && new Date(event.scheduledTime).getUTCMinutes()===0) ctx.waitUntil(env.DB.prepare('DELETE FROM game_mission_claims WHERE started_at < ?').bind(Date.now()-7*86400000).run()); },
+ async scheduled(event,env,ctx) { ctx.waitUntil(env.DB.prepare('DELETE FROM schedule_sync WHERE expires_at <= ?').bind(Date.now()).run()); },
  async fetch(request,env) {
   const path=new URL(request.url).pathname;
   const headers={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Cache-Control':'no-store','Vary':'Origin'};
@@ -62,6 +62,11 @@ export default {
    if(path==='/api/auth/me'&&request.method==='GET'){
     const user=await env.DB.prepare('SELECT u.name,u.email FROM myon_sessions s JOIN myon_users u ON u.google_sub=s.google_sub WHERE s.token_hash=? AND s.expires_at>?').bind(digest,Date.now()).first();
     return user?json({user}):json({error:'Unauthorized'},401);
+   }
+   if(path==='/api/game-state'&&request.method==='GET'){
+    const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
+    if(!session)return json({error:'Unauthorized'},401)
+    return await accountGameProgress(env.DB,session.google_sub,json)
    }
    if(path==='/api/game-missions/accept'&&request.method==='POST'){
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first();

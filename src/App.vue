@@ -31,11 +31,12 @@ try { token = sessionStorage.getItem('myon-session') || '' } catch {}
 async function api(path, options = {}) {
   const response = await fetch(API + path, {...options, headers: {...options.headers, ...(token ? {Authorization: 'Bearer '+token} : {})}})
   if (!response.ok) {
-    if (response.status === 401 && (path.startsWith('/api/schedule-sync') || path.startsWith('/api/game-missions/accept'))) {
+    if (response.status === 401 && (path.startsWith('/api/schedule-sync') || path.startsWith('/api/game-missions/accept') || path==='/api/game-state')) {
       token = ''; try { sessionStorage.removeItem('myon-session') } catch {}
       user.value = null
     }
-    throw Object.assign(new Error('인증 요청 실패'), {status: response.status})
+    const details=path.startsWith('/api/game-')?await response.json().catch(()=>({})):{}
+    throw Object.assign(new Error('인증 요청 실패'), {status: response.status,code:details.code})
   }
   return response.json()
 }
