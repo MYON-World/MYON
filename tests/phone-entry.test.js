@@ -86,16 +86,14 @@ test('업데이트 중 현재 화면을 유지한다', () => {
 })
 
 
-test('테스트 게임은 캐릭터 생성 없이 시작 버튼을 제공한다', () => {
-  const testPage = app.slice(app.indexOf(`v-else-if="page === 'test-game'`), app.indexOf(`v-else-if="page === 'game'`))
-  assert.ok(testPage.includes('class="test-roadmap"'))
-  assert.ok(testPage.includes('v-if="!testGameStarted"'))
-  assert.ok(testPage.includes('@click="testGameStarted = true">게임 시작</button>'))
-  assert.ok(testPage.includes('v-else class="test-character-form" aria-label="테스트 게임"'))
-  assert.ok(testPage.includes('<TestFreightGame :now-ms="clock.nowMs" :clock-source="clockSource" :clock-ready="serverClockReady" />'))
-  assert.ok(!app.slice(app.indexOf(`v-else-if="page === 'game'`)).includes('<TestFreightGame'))
-  assert.doesNotMatch(testPage, /캐릭터 생성|이름 변경|행정센터|v-model=|<form/)
-  assert.doesNotMatch(app, /testName|testGender|testCharacters|createTestCharacter|renameTestCharacter/)
+test('개발 로드맵은 게임 진입 없이 독립적으로 표시한다', () => {
+  const roadmap = app.slice(app.indexOf(`v-else-if="page === 'roadmap'`), app.indexOf(`v-else-if="page === 'game'`))
+  assert.ok(app.includes(`@click="page = 'roadmap'"`))
+  assert.ok(app.includes('<strong>개발 로드맵</strong>'))
+  assert.ok(roadmap.includes('class="test-roadmap"'))
+  assert.ok(roadmap.includes('v-for="item in developmentRoadmap"'))
+  assert.doesNotMatch(roadmap, /게임 시작|캐릭터 생성|<form|TestFreightGame/)
+  assert.doesNotMatch(app, /testGameStarted|테스트 서버 접속|TestFreightGame/)
 })
 
 test('정식 게임은 로그인 후에만 캐릭터 설정을 열고 시작하지 않는다', () => {

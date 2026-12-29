@@ -7,17 +7,15 @@ import {
 } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
 import ScheduleBoard from './components/ScheduleBoard.vue'
-import TestFreightGame from './components/TestFreightGame.vue'
 import { developmentRoadmap } from './development-roadmap.js'
 
 const appOpened = ref(false)
 let resumePage = 'home'
 try { resumePage = sessionStorage.getItem('myon-update-page') || sessionStorage.getItem('myon-active-page') || 'home' } catch {}
-if (!['home','schedule','game','test-game'].includes(resumePage)) resumePage='home'
+if (resumePage === 'test-game') resumePage = 'roadmap'
+if (!['home','schedule','game','roadmap'].includes(resumePage)) resumePage='home'
 const page = ref(resumePage)
 watch(page, value => { try { sessionStorage.setItem('myon-active-page', value) } catch {} }, {flush:'sync'})
-const testGameStarted = ref(false)
-watch(page, () => { testGameStarted.value = false })
 const user = ref(null)
 const authReady = ref(false)
 const gameName = ref('')
@@ -233,15 +231,14 @@ onUnmounted(() => {
         <p v-if="authError" role="alert">{{ authError }}</p>
         <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'schedule'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3m3 0h3"/></svg></span><span class="myon-service-copy"><strong>개인 일정 관리</strong><small>동기화 시 로그인 필요</small></span><span aria-hidden="true">›</span></button>
         <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating || !authReady || !user" @click="authReady && user && (page = 'game')"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h10c3 0 4 3 5 8s-2 6-5 3l-2-2H9l-2 2c-3 3-6 2-5-3s2-8 5-8Z"/><path d="M7 10v5m-2.5-2.5h5m6.5-1h2m0 3h2"/></svg></span><span class="myon-service-copy"><strong>게임 시작</strong><small>로그인 후 이용 가능</small></span><span aria-hidden="true">›</span></button>
-        <button class="myon-menu-button myon-test-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'test-game'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 3h6M10 3v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8"/></svg></span><span class="myon-service-copy"><strong>테스트 서버 접속</strong><small>로그인 불필요 · 저장 안 됨</small></span><span aria-hidden="true">›</span></button>
+        <button class="myon-menu-button myon-test-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'roadmap'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 3h6M10 3v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8"/></svg></span><span class="myon-service-copy"><strong>개발 로드맵</strong><small>개발 현황 및 예정 기능</small></span><span aria-hidden="true">›</span></button>
         </div>
       </section>
     </section>
-    <section v-else-if="page === 'test-game'" class="rion-screen" aria-label="테스트 서버">
-      <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" aria-label="뒤로 가기" @click="testGameStarted ? (testGameStarted = false) : (page = 'home')">←</button><RionSymbol /><span>MYON · 테스트 서버</span></div><Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
+    <section v-else-if="page === 'roadmap'" class="rion-screen" aria-label="개발 로드맵">
+      <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" aria-label="뒤로 가기" @click="page = 'home'">←</button><RionSymbol /><span>MYON · 개발 로드맵</span></div><Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
       <section class="rion-content test-character-screen">
-        <div v-if="!testGameStarted" class="test-character-form">
-          <button class="test-create" type="button" @click="testGameStarted = true">게임 시작</button>
+        <div class="test-character-form">
           <section class="test-roadmap" aria-labelledby="test-roadmap-title">
             <h2 id="test-roadmap-title">개발 로드맵</h2>
             <ol>
@@ -251,9 +248,6 @@ onUnmounted(() => {
               </li>
             </ol>
           </section>
-        </div>
-        <div v-else class="test-character-form" aria-label="테스트 게임">
-          <TestFreightGame :now-ms="clock.nowMs" :clock-source="clockSource" :clock-ready="serverClockReady" />
         </div>
       </section>
     </section>
@@ -359,7 +353,7 @@ onUnmounted(() => {
 .test-gender button[aria-pressed="true"] { border-color:#83d9d0; background:#31595e; }
 .test-create { background:#83d9d0; color:#10232b; font-weight:700; cursor:pointer; }
 .test-create:disabled { opacity:.45; cursor:not-allowed; }
-.test-roadmap { border-top:1px solid #8daebc55; padding-top:20px; }
+.test-roadmap { padding:0; }
 .test-roadmap h2 { font-size:18px; margin:0 0 12px; }
 .test-roadmap ol { margin:0; padding-left:24px; }
 .test-roadmap li { padding:10px 0; border-bottom:1px solid #8daebc33; }
