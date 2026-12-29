@@ -96,11 +96,12 @@ test('개발 로드맵은 게임 진입 없이 독립적으로 표시한다', ()
   assert.doesNotMatch(app, /testGameStarted|테스트 서버 접속|TestFreightGame/)
 })
 
-test('정식 게임은 로그인 후에만 캐릭터 설정을 열고 시작하지 않는다', () => {
-  assert.ok(app.includes(`:disabled="!appOpened || liveUpdating || !authReady || !user" @click="authReady && user && (page = 'game')"`))
-  assert.ok(app.includes("if (page.value === 'game' && !user.value) page.value = 'home'"))
+test('정식 게임은 로그인 없이 진입하며 기존 게임 시작 제한을 유지한다', () => {
+  assert.ok(app.includes(`:disabled="!appOpened || liveUpdating" @click="page = 'game'"`))
+  assert.ok(!app.includes("if (page.value === 'game' && !user.value) page.value = 'home'"))
   const game = app.slice(app.indexOf(`v-else-if="page === 'game'`), app.indexOf(`v-else-if="page === 'schedule'`))
-  assert.ok(game.includes('v-if="authReady && user"'))
+  assert.ok(game.includes(`v-else-if="page === 'game'"`))
+  assert.doesNotMatch(game, /authReady|로그인 확인 중/)
   assert.ok(game.includes('v-model="gameName"'))
   assert.ok(game.includes('gameGender === gender'))
   assert.ok(game.includes('type="button" disabled>게임 시작</button>'))

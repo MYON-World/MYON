@@ -177,7 +177,6 @@ async function openRion() {
       try { window.history.replaceState(window.history.state, '', cleanUpdateUrl(href)) } catch { /* optional */ }
     }
     await initAuth()
-    if (page.value === 'game' && !user.value) page.value = 'home'
     appOpened.value = true
     try { sessionStorage.removeItem('myon-update-page') } catch {}
   } catch {
@@ -230,7 +229,7 @@ onUnmounted(() => {
         <button v-if="updateBlocked" class="myon-back" type="button" @click="retryUpdate">다시 시도</button>
         <p v-if="authError" role="alert">{{ authError }}</p>
         <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'schedule'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3m3 0h3"/></svg></span><span class="myon-service-copy"><strong>개인 일정 관리</strong><small>동기화 시 로그인 필요</small></span><span aria-hidden="true">›</span></button>
-        <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating || !authReady || !user" @click="authReady && user && (page = 'game')"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h10c3 0 4 3 5 8s-2 6-5 3l-2-2H9l-2 2c-3 3-6 2-5-3s2-8 5-8Z"/><path d="M7 10v5m-2.5-2.5h5m6.5-1h2m0 3h2"/></svg></span><span class="myon-service-copy"><strong>게임 시작</strong><small>로그인 후 이용 가능</small></span><span aria-hidden="true">›</span></button>
+        <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'game'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h10c3 0 4 3 5 8s-2 6-5 3l-2-2H9l-2 2c-3 3-6 2-5-3s2-8 5-8Z"/><path d="M7 10v5m-2.5-2.5h5m6.5-1h2m0 3h2"/></svg></span><span class="myon-service-copy"><strong>게임 시작</strong><small>로그인 없이 이용 가능</small></span><span aria-hidden="true">›</span></button>
         <button class="myon-menu-button myon-test-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'roadmap'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 3h6M10 3v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8"/></svg></span><span class="myon-service-copy"><strong>개발 로드맵</strong><small>개발 현황 및 예정 기능</small></span><span aria-hidden="true">›</span></button>
         </div>
       </section>
@@ -251,16 +250,15 @@ onUnmounted(() => {
         </div>
       </section>
     </section>
-    <section v-else-if="page === 'game' && (user || !authReady)" class="rion-screen" aria-label="게임">
+    <section v-else-if="page === 'game'" class="rion-screen" aria-label="게임">
       <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" @click="page = 'home'">←</button><RionSymbol /><span>MYON</span></div><Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
       <section class="rion-content test-character-screen">
-        <form v-if="authReady && user" class="test-character-form" @submit.prevent>
+        <form class="test-character-form" @submit.prevent>
           <h1>캐릭터 생성</h1>
           <label>이름<input v-model="gameName" maxlength="30" placeholder="캐릭터 이름" /></label>
           <fieldset><legend>성별</legend><div class="test-gender"><button v-for="gender in ['남성','여성']" :key="gender" type="button" :aria-pressed="gameGender === gender" @click="gameGender = gender">{{ gender }}</button></div></fieldset>
           <button class="test-create" type="button" disabled>게임 시작</button>
         </form>
-        <p v-else role="status">로그인 확인 중…</p>
       </section>
     </section>
     <section v-else-if="page === 'schedule'" class="rion-screen" aria-label="MYON">
