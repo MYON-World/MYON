@@ -152,3 +152,13 @@ test('빈 계정 문자열은 disabled 속성으로 렌더링되지 않는다', 
   assert.strictEqual(check('user@example.com', 'idle'), false)
   assert.strictEqual(check('user@example.com', 'sent'), true)
 })
+
+test('게임 및 개발 로드맵도 같은 클라우드 표준시간을 표시한다', () => {
+  const roadmap = app.slice(app.indexOf(`v-else-if="page === 'roadmap'"`), app.indexOf(`v-else-if="page === 'game'"`))
+  const game = app.slice(app.indexOf(`v-else-if="page === 'game'"`), app.indexOf(`v-else-if="page === 'schedule'"`))
+  for (const page of [roadmap,game]) {
+    assert.ok(page.includes('<time v-if="serverClockReady" class="standard-clock"'))
+    assert.ok(page.includes('{{ clockLabel.time }}'))
+    assert.ok(page.includes('{{ clockLabel.date }}'))
+  }
+})

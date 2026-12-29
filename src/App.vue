@@ -253,7 +253,16 @@ onUnmounted(() => {
       </section>
     </section>
     <section v-else-if="page === 'roadmap'" class="rion-screen" aria-label="개발 로드맵">
-      <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" aria-label="뒤로 가기" @click="page = 'home'">←</button><RionSymbol /><span>MYON · 개발 로드맵</span></div><Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
+      <header class="rion-header myon-clock-header"><div class="rion-header-brand"><button class="myon-back" type="button" aria-label="뒤로 가기" @click="page = 'home'">←</button><RionSymbol /><span>MYON · 개발 로드맵</span></div>
+        <time v-if="serverClockReady" class="standard-clock" :datetime="new Date(clock.nowMs).toISOString()" aria-label="서버 표준시간" :title="clockSource">
+          <span class="standard-clock-time">{{ clockLabel.time }}</span>
+          <span class="standard-clock-date">{{ clockLabel.date }}</span>
+        </time>
+        <div v-else class="standard-clock" role="status" aria-label="서버 표준시간 확인 중">
+          <span class="standard-clock-time">--:--</span>
+          <span class="standard-clock-date">{{ clockSource === '서버 시간 확인 중' ? '시간 확인 중' : '서버 연결 실패' }}</span>
+        </div>
+        <Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
       <section class="rion-content test-character-screen">
         <div class="test-character-form">
           <section class="test-roadmap" aria-labelledby="test-roadmap-title">
@@ -269,7 +278,16 @@ onUnmounted(() => {
       </section>
     </section>
     <section v-else-if="page === 'game'" class="rion-screen" aria-label="게임">
-      <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" @click="page = 'home'">←</button><RionSymbol /><span>MYON</span></div><Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
+      <header class="rion-header myon-clock-header"><div class="rion-header-brand"><button class="myon-back" type="button" @click="page = 'home'">←</button><RionSymbol /><span>MYON</span></div>
+        <time v-if="serverClockReady" class="standard-clock" :datetime="new Date(clock.nowMs).toISOString()" aria-label="서버 표준시간" :title="clockSource">
+          <span class="standard-clock-time">{{ clockLabel.time }}</span>
+          <span class="standard-clock-date">{{ clockLabel.date }}</span>
+        </time>
+        <div v-else class="standard-clock" role="status" aria-label="서버 표준시간 확인 중">
+          <span class="standard-clock-time">--:--</span>
+          <span class="standard-clock-date">{{ clockSource === '서버 시간 확인 중' ? '시간 확인 중' : '서버 연결 실패' }}</span>
+        </div>
+        <Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
       <section class="rion-content test-character-screen">
         <form class="test-character-form" @submit.prevent>
           <h1>캐릭터 생성</h1>
@@ -357,6 +375,10 @@ onUnmounted(() => {
 .myon-home-screen .myon-menu-button.myon-test-button:hover:not(:disabled) { background:#304657; border-color:#83d9d0; }
 .myon-test-button .myon-service-icon { background:#8daebc22; color:#b4c9d5; }
 .rion-header { position:relative; }
+.myon-clock-header { gap:8px; }
+.myon-clock-header .rion-header-brand { min-width:0; }
+.myon-clock-header .rion-header-brand span { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.myon-clock-header .standard-clock { flex-shrink:0; }
 .test-character-screen { display:flex; align-items:flex-start; justify-content:center; padding:clamp(20px,5vw,48px); overflow:auto; background:linear-gradient(145deg,#101c29,#0b121d); color:#e2f5f4; }
 .test-character-form { width:min(100%,420px); display:flex; flex-direction:column; gap:20px; margin:24px auto; }
 .test-character-form h1 { font-size:24px; margin:0 0 8px; }
