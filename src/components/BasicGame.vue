@@ -228,7 +228,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     </article>
     <p v-if="!activeMissions.length" class="game-empty">{{ state.lastCompleted?state.lastCompleted.title+' 완료':'진행 중인 임무 없음' }}</p>
    </section>
-   <small v-show="gameTab==='dashboard'" class="save-note">{{account?'표준시간 기반 · 계정 자동 동기화':'표준시간 기반 · 기존 기기 기록 (로그인 시 계정 동기화)'}}</small>
   </template>
   </div>
   <nav class="game-bottom-nav" aria-label="게임 하단 메뉴">
@@ -278,7 +277,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .active-mission progress { display:block; width:100%; height:8px; margin:10px 0; accent-color:#83d9d0; }
 .mission-card button,.game-notice button { border:1px solid #83d9d077; border-radius:7px; min-height:38px; background:#83d9d0; color:#0e252c; padding:7px 13px; font:inherit; font-weight:650; flex-shrink:0; cursor:pointer; }
 .mission-card button:disabled { opacity:.45; cursor:not-allowed; }
-.save-note { font-size:11px; text-align:center; color:#91aab7; }
 .mission-auth { display:flex; flex-wrap:wrap; align-items:center; gap:9px; margin:2px 0 10px; }
 .mission-auth small { color:#b9c9d4; font-size:12px; }
 .mission-login { min-height:38px; padding:7px 12px; border-radius:7px; border:1px solid #83d9d0; background:#83d9d0; color:#0e252c; font:inherit; font-weight:650; cursor:pointer; }

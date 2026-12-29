@@ -7,6 +7,6 @@ test('account state syncs on login, foreground timer and successful acceptance',
  assert.ok(ui.includes('watch(()=>props.account,async account=>'))
  assert.ok(ui.includes('loadedAccount.value===props.account'))
  assert.ok(ui.includes('void syncProgress()},15000'))
- assert.ok(ui.includes('계정 자동 동기화'))
+ assert.ok(!ui.includes('class="save-note"'))
  assert.ok(ui.includes('transactGame({type:\'load\',nowMs:now()})'))
 })
