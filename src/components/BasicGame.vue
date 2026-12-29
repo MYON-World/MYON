@@ -169,8 +169,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 <template>
  <section class="basic-game" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||busy||loginBusy)">
   <div ref="scrollArea" class="game-scroll">
-  <p v-if="error" class="game-notice" role="alert">{{ error }} <button type="button" @click="update()">다시 시도</button></p>
-  <p v-if="!state&&!error" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
+  <p v-if="!state&&gameTab==='dashboard'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
   <template v-if="state">
    <section class="game-section" aria-label="전체 운영 현황" v-show="gameTab==='dashboard'">
     <div class="status-heading"><h2>운영 현황</h2><span class="dev-tag">개발 중</span></div>
@@ -198,6 +197,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     </article>
     <p v-else class="game-empty">{{upgradeServerReady?'현재 최고 임무 수락 한도에 도달했습니다.':'업그레이드 서버 연결 확인 중…'}}</p>
    </section>
+  </template>
    <section class="game-section" aria-label="서버 임무판" v-show="gameTab==='missions'">
     <div class="status-heading"><h2>서버 임무판 <small>0단계</small></h2><button type="button" class="mission-refresh" :disabled="boardBusy" @click="loadBoard(true)">새로고침</button></div>
     <div class="mission-auth">
@@ -208,16 +208,17 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <p v-if="loginError&&!account" class="game-notice" role="alert">{{loginError}}</p>
     <p v-if="boardError" class="game-notice" role="alert">{{boardError}}</p>
     <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
-    <p v-if="account&&error" class="game-notice">서버 상태 확인 후 임무를 수락할 수 있습니다.</p>
+    <p v-if="error" class="game-notice" role="alert">{{ error }} <button type="button" @click="update()">다시 시도</button></p>
     <div class="mission-sort"><label for="mission-sort">정렬</label><select id="mission-sort" v-model="sortOrder"><option value="server">기본순</option><option value="short">소요 시간 짧은 순</option><option value="long">소요 시간 긴 순</option></select></div>
     <p v-if="boardBusy&&!offers.length" class="game-empty">서버 임무 확인 중…</p>
     <p v-else-if="!offers.length&&!boardError" class="game-empty">현재 제공되는 임무가 없습니다.</p>
     <article v-for="mission in sortedOffers" :key="mission.id" class="mission-card" :class="{'npc-picked-card':mission.npcPicked}">
       <div><div class="mission-field">{{getGameField(mission.fieldId)?.label||'임무'}}</div><strong>{{mission.title}}</strong><div class="mission-info">{{info(mission)}}</div></div>
       <span v-if="mission.npcPicked" class="npc-picked-label" role="status">NPC 수령</span>
-      <button v-else type="button" :disabled="acceptBusy||loginBusy||busy||boardSnapshotPending||!!(account&&activeMissions.length>=missionLimit)||!!(account&&error)||!clockReady" @click="accept(mission.id)">수락</button>
+      <button v-else type="button" :disabled="acceptBusy||loginBusy||busy||!state||boardSnapshotPending||!!(account&&activeMissions.length>=missionLimit)||!!(account&&error)||!clockReady" @click="accept(mission.id)">수락</button>
     </article>
    </section>
+  <template v-if="state">
    <section class="game-section" aria-label="진행 중인 임무" v-show="gameTab==='dashboard'">
     <div class="status-heading"><h2>진행 중인 임무</h2><span class="mission-info">{{activeMissions.length}} / {{missionLimit}}건</span></div>
     <article v-for="mission in activeMissions" :key="mission.id" class="active-mission">
