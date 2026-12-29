@@ -39,6 +39,8 @@ test('real worker handler: guests browse, only authenticated users reserve, no d
  assert.equal(publicRes.status,200);assert.equal(board.missions.length,BOARD_SIZE)
  const m=board.missions[0];const body={missionId:m.id,requestId:crypto.randomUUID()}
  assert.equal((await request('/api/game-missions/accept',null,body)).status,401)
+ const staleOfferId=m.id.split(':').slice(0,4).join(':')
+ assert.equal((await request('/api/game-missions/accept',tokA,{missionId:staleOfferId,requestId:crypto.randomUUID()})).status,409)
  const response=await request('/api/game-missions/accept',tokA,body)
  assert.equal(response.status,200);const {mission}=await response.json()
  assert.equal(mission.id,m.id);assert.equal(mission.endsAtMs-mission.startedAtMs,m.durationMs)

@@ -2,15 +2,9 @@
 // 새로운 개발 항목을 끝에 추가하여 항상 진행 예정 10개만 유지한다.
 export const developmentRoadmap = [
   {
-    "id": "level-zero-catalog",
-    "title": "0단계 분야·임무 확장",
-    "status": "다음 개발",
-    "detail": "대·중·소분류와 현실 소요 시간 기반 임무를 넓게 구성"
-  },
-  {
     "id": "mission-rewards",
     "title": "임무 보상 및 기초 자금",
-    "status": "개발 예정",
+    "status": "다음 개발",
     "detail": "초기 자금 0, 임무 완료 시 계정별 수익·중복 지급 방지"
   },
   {
@@ -60,5 +54,11 @@ export const developmentRoadmap = [
     "title": "심화 분야 순차 개발",
     "status": "개발 예정",
     "detail": "교통 경영 등 한 분야씩 심화 설계·검증 후 다른 분야로 확장"
+  },
+  {
+    "id": "creative-market",
+    "title": "상품·설계 데이터 공유 시장",
+    "status": "개발 예정",
+    "detail": "검증된 상품·설계 자산 공유, 창작자 거래 및 보상 구조"
   }
 ]

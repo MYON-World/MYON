@@ -16,14 +16,17 @@ function slotGeneration(slot,now){
  return now>=npcPickupAt(slot,epoch)?epoch:epoch-1
 }
 export function availableMissions(now,claimed=[]){
- const taken=new Set(claimed)
+ // Old and new offer IDs reserve the same stable slot sequence. A catalog edit must
+ // never change an already claimed slot or silently accept a stale title/duration.
+ const taken=new Set(claimed.map(id=>id.split(':').slice(0,4).join(':')))
  return Array.from({length:BOARD_SIZE},(_,slot)=>{
   const generation=slotGeneration(slot,now)
   const pool=templates.filter((_,i)=>i%BOARD_SIZE===slot).sort((a,b)=>score(slot+':'+generation+':'+a.key)-score(slot+':'+generation+':'+b.key)||a.key.localeCompare(b.key))
   if(!pool.length)return null
-  let i=0,id
-  do{id='npc:'+slot+':'+generation+':'+i;i++}while(taken.has(id))
+  let i=0,sequence
+  do{sequence='npc:'+slot+':'+generation+':'+i;i++}while(taken.has(sequence))
   const m=pool[(i-1)%pool.length]
+  const id=sequence+':'+m.key+':'+score(m.key+':'+m.title+':'+m.durationMs)
   return {id,fieldId:m.fieldId,title:m.title,durationMs:m.durationMs}
  }).filter(Boolean)
 }

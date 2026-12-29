@@ -1,4 +1,5 @@
 // MYON: editable field catalog. IDs are stable save references; durations are game examples, not real-world specifications.
+import { expansionRows } from './game-fields-expansion.js'
 // [category ID, label, [[group ID, label, [[field ID, label, [mission name, minutes], ...]]]]]
 const catalog = [
   [
@@ -754,6 +755,17 @@ const catalog = [
     ]
   ]
 ]
+// Append without renaming or removing any existing category, group, mission or field.
+for(const [categoryId,categoryLabel,groupId,groupLabel,fieldId,label,...missions] of expansionRows){
+ let category=catalog.find(c=>c[0]===categoryId)
+ if(!category){category=[categoryId,categoryLabel,[]];catalog.push(category)}
+ let group=category[2].find(g=>g[0]===groupId)
+ if(!group){group=[groupId,groupLabel,[]];category[2].push(group)}
+ const pairs=[]
+ for(let i=0;i<missions.length;i+=2)pairs.push([missions[i],missions[i+1]])
+ group[2].push([fieldId,label,...pairs])
+}
 export const fieldCategories = catalog.map(([id,label,groups]) => ({id,label,groups:groups.map(([id,label,fields]) => ({id,label,fields:fields.map(([id,label,...missions]) => ({id,label,missions:missions.map(([title,minutes]) => ({title,durationMs:minutes*60000}))}))}))}))
 export const gameFields = fieldCategories.flatMap(category => category.groups.flatMap(group => group.fields.map(field => ({...field,categoryId:category.id,groupId:group.id}))))
-export const getGameField = id => gameFields.find(field => field.id === id)
+const fieldIndex=new Map(gameFields.map(field=>[field.id,field]))
+export const getGameField = id => fieldIndex.get(id)
