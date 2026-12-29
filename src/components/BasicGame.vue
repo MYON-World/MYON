@@ -1,12 +1,12 @@
 <script setup>
 import { computed,onMounted,onUnmounted,ref,watch } from 'vue'
-import { missionProgress,activityRanking } from '../game-basic.js'
+import { missionProgress,activityRanking,externalPickupCount } from '../game-basic.js'
 import { getGameField } from '../game-fields.js'
 import { transactGame } from '../game-storage.js'
 const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
 const state=ref(null),busy=ref(false),error=ref('')
 const offers=ref([]),boardBusy=ref(false),boardError=ref(''),acceptBusy=ref(false),acceptError=ref('')
-const refreshAt=ref(0),sortOrder=ref('server')
+const refreshAt=ref(0),sortOrder=ref('server'),pickupCount=ref(0)
 const sortedOffers=computed(()=>sortOrder.value==='server'?offers.value:[...offers.value].sort((a,b)=>sortOrder.value==='short'?a.durationMs-b.durationMs:b.durationMs-a.durationMs))
 const ranking=computed(()=>activityRanking(state.value))
 let disposed=false,boardFetchedAt=0,afterLogin=null
@@ -37,8 +37,12 @@ async function loadBoard(force=false){
  try{
   const data=await props.api('/api/game-missions')
   if(!Array.isArray(data.missions)||!Number.isFinite(data.refreshAtMs))throw Error('invalid')
-  if(!disposed){offers.value=data.missions;refreshAt.value=data.refreshAtMs}
- }catch{if(!disposed){boardError.value='서버 임무를 불러오지 못했습니다. 다시 확인해 주세요.';offers.value=[];refreshAt.value=0}}
+  if(!disposed){
+    const count=externalPickupCount(offers.value,data.missions,[state.value?.active?.id,state.value?.lastCompleted?.id,state.value?.pendingServerMission?.missionId])
+    if(count)pickupCount.value=count
+    offers.value=data.missions;refreshAt.value=data.refreshAtMs
+  }
+ }catch{if(!disposed){boardError.value='서버 임무를 불러오지 못했습니다. 다시 확인해 주세요.';offers.value=[];refreshAt.value=0;pickupCount.value=0}}
  finally{if(!disposed)boardBusy.value=false}
 }
 async function submitPending(pending){
@@ -54,7 +58,7 @@ async function submitPending(pending){
  }catch(e){
   if(e.status===409||e.status===400){
    await save({type:'server-reject',requestId:pending.requestId})
-   acceptError.value='이미 수락되었거나 갱신된 임무입니다. 다른 임무를 선택해 주세요.'
+   acceptError.value=e.status===409?'NPC가 해당 임무를 이미 수령했습니다. 다른 임무를 선택해 주세요.':'임무 요청을 확인하지 못했습니다. 다른 임무를 선택해 주세요.'
    await loadBoard(true)
   }else if(e.status===401)acceptError.value='로그인이 만료되었습니다. 다시 로그인해 주세요.'
   else acceptError.value='서버 수락을 확인하지 못했습니다. 다시 확인해 주세요.'
@@ -121,6 +125,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <p v-if="boardError" class="game-notice" role="alert">{{boardError}}</p>
     <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
     <p v-if="state.pendingServerMission" class="game-notice">수락 확인 대기 중 <button type="button" :disabled="acceptBusy||loginBusy" @click="retryPending">다시 확인</button></p>
+    <p v-if="pickupCount" class="npc-pickup" role="status">NPC가 임무 {{pickupCount}}건을 수령했습니다.</p>
     <div class="mission-sort"><label for="mission-sort">정렬</label><select id="mission-sort" v-model="sortOrder"><option value="server">기본순</option><option value="short">소요 시간 짧은 순</option><option value="long">소요 시간 긴 순</option></select></div>
     <p v-if="boardBusy&&!offers.length" class="game-empty">서버 임무 확인 중…</p>
     <p v-else-if="!offers.length&&!boardError" class="game-empty">현재 제공되는 임무가 없습니다.</p>
@@ -176,6 +181,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .mission-login-status { font-size:12px; color:#83d9d0; }
 .mission-refresh { color:#83d9d0; background:transparent; border:0; font:inherit; font-size:12px; cursor:pointer; }
 .mission-refresh:disabled { opacity:.5; }
+.npc-pickup { margin:6px 0; color:#9fb8c5; font-size:12px; }
 .mission-sort { display:flex; align-items:center; justify-content:flex-end; gap:8px; font-size:12px; color:#b9c9d4; margin:8px 0; }
 .mission-sort select { font:inherit; color:#e2f5f4; background:#192c39; border:1px solid #8daebc66; border-radius:6px; padding:8px; }
 .mission-field { font-size:11px; color:#83d9d0; margin-bottom:3px; }

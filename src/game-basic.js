@@ -51,3 +51,9 @@ export function activityRanking(state) {
     .sort((a,b)=>b.count-a.count)
     .map(c=>({...c,percent:total?c.count/total*100:0}))
 }
+
+// Other players and virtual NPCs look identical on the public board.
+export function externalPickupCount(previous,next,ownIds=[]){
+ const remaining=new Set(next.map(m=>m.id)),own=new Set(ownIds)
+ return previous.filter(m=>!remaining.has(m.id)&&!own.has(m.id)).length
+}
