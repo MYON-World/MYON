@@ -86,22 +86,12 @@ test('업데이트 중 현재 화면을 유지한다', () => {
 })
 
 
-test('테스트 게임은 이름과 성별만으로 캐릭터를 한 명 생성한다', () => {
-  const create = app.match(/function createTestCharacter\(\) \{[\s\S]*?\n\}/)?.[0]
-  assert.ok(create)
-  const run = (name, gender, existing = []) => {
-    const characters = { value: existing }
-    new Function('testName', 'testGender', 'testCharacters', create + String.fromCharCode(10) + 'createTestCharacter()')({ value: name }, { value: gender }, characters)
-    return characters.value
-  }
-  assert.deepEqual(run(' 루아 ', '여성'), [{ name: '루아', gender: '여성' }])
-  assert.deepEqual(run(' ', '남성'), [])
-  assert.deepEqual(run('루아', ''), [])
-  assert.equal(run('다른 이름', '남성', [{ name: '루아', gender: '여성' }]).length, 1)
-  assert.doesNotMatch(app, /testBirth|생년월일|testCharacters\[0\]\.birth/)
-  assert.match(app, /:disabled="!testName\.trim\(\) \|\| !testGender">게임 시작/)
+test('테스트 게임은 캐릭터 생성 없이 바로 개발 로드맵을 연다', () => {
+  const testPage = app.slice(app.indexOf(`v-else-if="page === 'test-game'`), app.indexOf(`v-else-if="page === 'game'`))
+  assert.ok(testPage.includes('class="test-roadmap"'))
+  assert.doesNotMatch(testPage, /캐릭터 생성|이름 변경|행정센터|v-model=|<form/)
+  assert.doesNotMatch(app, /testName|testGender|testCharacters|createTestCharacter|renameTestCharacter/)
 })
-
 
 test('정식 게임은 로그인 후에만 캐릭터 설정을 열고 시작하지 않는다', () => {
   assert.ok(app.includes(`:disabled="!appOpened || liveUpdating || !authReady || !user" @click="authReady && user && (page = 'game')"`))
