@@ -2,63 +2,63 @@
 // 새로운 개발 항목을 끝에 추가하여 항상 진행 예정 10개만 유지한다.
 export const developmentRoadmap = [
   {
-    "id": "local-save",
-    "title": "개인 게임 데이터 저장",
+    "id": "level-zero-catalog",
+    "title": "0단계 분야·임무 확장",
     "status": "다음 개발",
-    "detail": "IndexedDB에 운영·설정·진행 기록 저장"
+    "detail": "대·중·소분류와 현실 소요 시간 기반 임무를 넓게 구성"
   },
   {
-    "id": "road-freight",
-    "title": "도로 화물 운송",
+    "id": "mission-rewards",
+    "title": "임무 보상 및 기초 자금",
     "status": "개발 예정",
-    "detail": "화물 의뢰·출발지·목적지·운송시간"
+    "detail": "초기 자금 0, 임무 완료 시 계정별 수익·중복 지급 방지"
   },
   {
-    "id": "mission-board",
-    "title": "개인 및 공용 임무",
+    "id": "field-growth",
+    "title": "분야별 경험치와 성장",
     "status": "개발 예정",
-    "detail": "개인 임무는 자유롭게, 공용 임무는 한정 예약"
+    "detail": "누적 완료 시간으로 경험치를 쌓고 분야별 성장 기준 설계"
   },
   {
-    "id": "idle-progress",
-    "title": "시간 기반 운영 및 성장",
+    "id": "mission-capacity",
+    "title": "동시 임무 수락 한도",
     "status": "개발 예정",
-    "detail": "경과 시간으로 진행·완료 계산, 분야별 기능 해금"
+    "detail": "성장 단계와 운영 능력에 따른 임무 수락·진행 건수 확장"
   },
   {
     "id": "finance",
-    "title": "선택형 금융 시스템",
+    "title": "기초 경제 및 금융",
     "status": "개발 예정",
-    "detail": "계좌 개설·수익·지출·거래 한도 관리"
+    "detail": "수입·지출·자산 내역과 자금 관리, 이후 선택형 금융 확장"
   },
   {
-    "id": "rail",
-    "title": "철도 운송",
+    "id": "mobile-navigation",
+    "title": "모바일 메뉴 구조",
     "status": "개발 예정",
-    "detail": "실제 노선·정차역·시각표 기반 운영"
+    "detail": "임무·운영·생활을 구분해 콘텐츠 확장에 맞는 화면 구성"
   },
   {
-    "id": "air",
-    "title": "항공 운항",
+    "id": "daily-life",
+    "title": "생활 기초 콘텐츠",
     "status": "개발 예정",
-    "detail": "공항·항공편 시간표 기반 운영"
+    "detail": "상품 구매·보유, 주거 총면적과 사용·남은 면적 관리"
   },
   {
-    "id": "sea",
-    "title": "선박 운항",
+    "id": "depth-controls",
+    "title": "분야별 단계 해금 및 선택",
     "status": "개발 예정",
-    "detail": "항만·화물선·여객선 장거리 운항"
+    "detail": "0단계 유지, 해금한 심화 단계 선택·복귀 및 차등 보상"
   },
   {
-    "id": "intermodal",
-    "title": "여객·화물 연계 운송",
+    "id": "cross-field",
+    "title": "분야 연계 임무 처리",
     "status": "개발 예정",
-    "detail": "도로·철도·항공·선박을 연결한 운송"
+    "detail": "공통 표준시간 유지, 간편 단계 자동 처리로 진행 막힘 방지"
   },
   {
-    "id": "transport-rules",
-    "title": "운송수단별 운영 특성",
+    "id": "first-deep-field",
+    "title": "심화 분야 순차 개발",
     "status": "개발 예정",
-    "detail": "거리·시간·운송량을 바탕으로 수단별 특성 확장"
+    "detail": "교통 경영 등 한 분야씩 심화 설계·검증 후 다른 분야로 확장"
   }
 ]
