@@ -59,6 +59,7 @@ async function submitPending(pending){
   else acceptError.value='서버 수락을 확인하지 못했습니다. 다시 확인해 주세요.'
  }
 }
+function loginOnly(){afterLogin=null;props.login()}
 async function accept(missionId){
  if(disposed||busy.value||acceptBusy.value||!state.value||state.value.active||state.value.pendingServerMission||!props.clockReady)return
  if(!props.account){afterLogin=missionId;props.login();return}
@@ -110,7 +111,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </section>
    <section class="game-section" aria-label="서버 임무판">
     <div class="status-heading"><h2>서버 임무판 <small>0단계</small></h2><button type="button" class="mission-refresh" :disabled="boardBusy" @click="loadBoard(true)">새로고침</button></div>
-    <p v-if="!account" class="game-notice">임무 수락 시 Google 로그인이 필요합니다.</p>
+    <div class="mission-auth">
+      <button v-if="!account" type="button" class="mission-login" :disabled="loginBusy" @click="loginOnly">{{loginBusy?'로그인 중…':'Google 로그인'}}</button>
+      <span v-if="account" class="mission-login-status" role="status">로그인 완료</span>
+      <small v-else>임무를 수락하려면 로그인해 주세요.</small>
+    </div>
     <p v-if="loginError&&!account" class="game-notice" role="alert">{{loginError}}</p>
     <p v-if="boardError" class="game-notice" role="alert">{{boardError}}</p>
     <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
@@ -162,6 +167,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .mission-card button,.game-notice button { border:1px solid #83d9d077; border-radius:7px; min-height:38px; background:#83d9d0; color:#0e252c; padding:7px 13px; font:inherit; font-weight:650; flex-shrink:0; cursor:pointer; }
 .mission-card button:disabled { opacity:.45; cursor:not-allowed; }
 .save-note { font-size:11px; text-align:center; color:#91aab7; }
+.mission-auth { display:flex; flex-wrap:wrap; align-items:center; gap:9px; margin:2px 0 10px; }
+.mission-auth small { color:#b9c9d4; font-size:12px; }
+.mission-login { min-height:38px; padding:7px 12px; border-radius:7px; border:1px solid #83d9d0; background:#83d9d0; color:#0e252c; font:inherit; font-weight:650; cursor:pointer; }
+.mission-login:disabled { opacity:.5; cursor:not-allowed; }
+.mission-login-status { font-size:12px; color:#83d9d0; }
 .mission-refresh { color:#83d9d0; background:transparent; border:0; font:inherit; font-size:12px; cursor:pointer; }
 .mission-refresh:disabled { opacity:.5; }
 .mission-field { font-size:11px; color:#83d9d0; margin-bottom:3px; }
