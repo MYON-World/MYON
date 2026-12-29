@@ -7,7 +7,7 @@ import {
 } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
 import ScheduleBoard from './components/ScheduleBoard.vue'
-import FreightGame from './components/FreightGame.vue'
+import BasicGame from './components/BasicGame.vue'
 import { developmentRoadmap } from './development-roadmap.js'
 
 const appOpened = ref(false)
@@ -286,7 +286,7 @@ onUnmounted(() => {
           <span class="standard-clock-date">{{ clockSource === '서버 시간 확인 중' ? '시간 확인 중' : '서버 연결 실패' }}</span>
         </div>
         <Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
-      <section class="rion-content" aria-label="게임 콘텐츠"><FreightGame :now-ms="clock.nowMs" :clock-ready="serverClockReady" /></section>
+      <section class="rion-content" aria-label="게임 콘텐츠"><BasicGame :now-ms="clock.nowMs" :clock-ready="serverClockReady" /></section>
     </section>
     <section v-else-if="page === 'schedule'" class="rion-screen" aria-label="MYON">
       <header class="rion-header">

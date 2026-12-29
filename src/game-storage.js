@@ -1,4 +1,4 @@
-import { createGameState, applyGameAction } from './game-freight.js'
+import { createGameState, applyGameAction, migrateGameState } from './game-basic.js'
 
 // Independent from the existing MYON personal schedule database.
 export const GAME_DB_NAME = 'myon-personal-game'
@@ -36,10 +36,10 @@ export async function transactGame(command = {}) {
       read.onsuccess = () => {
         try {
           const previous = read.result
-          if (previous && (previous.version !== 1 || !Array.isArray(previous.offers))) throw new Error('지원하지 않는 게임 저장 형식입니다.')
-          const current = previous || createGameState()
+          if (previous && (![1,2].includes(previous.version) || !Array.isArray(previous.offers))) throw new Error('지원하지 않는 게임 저장 형식입니다.')
+          const current = previous ? migrateGameState(previous) : createGameState()
           result = applyGameAction(current, command)
-          if (!previous || result !== current) store.put(result)
+          if (!previous || result !== previous) store.put(result)
         } catch (error) { failure = error; tx.abort() }
       }
     })
