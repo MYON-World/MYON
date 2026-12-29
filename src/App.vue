@@ -5,17 +5,19 @@ import {
   checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts,
   cleanUpdateUrl, nextUpdateUrl, entryDecision
 } from './entry-check.js'
+import { applyLiveUpdate } from './live-update.js'
 import RionSymbol from './components/RionSymbol.vue'
 import ScheduleBoard from './components/ScheduleBoard.vue'
 import BasicGame from './components/BasicGame.vue'
 import { developmentRoadmap } from './development-roadmap.js'
 
+const props=defineProps({staged:Boolean,initialPage:String})
 const appOpened = ref(false)
 let resumePage = 'home'
 try { resumePage = sessionStorage.getItem('myon-update-page') || sessionStorage.getItem('myon-active-page') || 'home' } catch {}
 if (resumePage === 'test-game') resumePage = 'roadmap'
 if (!['home','schedule','game','roadmap'].includes(resumePage)) resumePage='home'
-const page = ref(resumePage)
+const page = ref(props.initialPage||resumePage)
 watch(page, value => { try { sessionStorage.setItem('myon-active-page', value) } catch {} }, {flush:'sync'})
 const user = ref(null)
 const authReady = ref(false)
@@ -121,13 +123,13 @@ async function checkLiveRevision() {
   try {
     const version = await checkRevision({fetcher: fetch, url: revisionRequestUrl(new URL(import.meta.env.BASE_URL + 'revision.txt', document.baseURI)), revision: import.meta.env.VITE_BUILD_REVISION})
     if (version !== 'update' || document.hidden) return
-    const target = nextUpdateUrl(window.location.href)
-    if (!target) return
+    // Do not interrupt existing personal schedule edits. Apply when leaving that page.
+    if (page.value==='schedule') return
     revisionReloading = true
     try { sessionStorage.setItem('myon-update-page', page.value) } catch {}
     liveUpdating.value = true
-    await new Promise(resolve => setTimeout(resolve, 800))
-    window.location.replace(target)
+    const applied=await applyLiveUpdate({baseUrl:new URL(import.meta.env.BASE_URL,document.baseURI),revision:import.meta.env.VITE_BUILD_REVISION,getPage:()=>page.value})
+    if(!applied){revisionReloading=false;liveUpdating.value=false;try{sessionStorage.removeItem('myon-update-page')}catch{}}
   } finally { revisionChecking = false }
 }
 function onVisible() {
@@ -215,7 +217,8 @@ onMounted(() => {
   document.addEventListener('visibilitychange', onVisible)
   window.addEventListener('focus', checkLiveRevision)
   revisionTimer = setInterval(checkLiveRevision, 30000)
-  void openRion()
+  if(props.staged){void initAuth().then(()=>{appOpened.value=true;try{sessionStorage.removeItem('myon-update-page')}catch{}})}
+  else void openRion()
 })
 
 onUnmounted(() => {
@@ -229,7 +232,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="entry-screen">
+  <main class="entry-screen" :data-myon-ready="String(appOpened&&authReady&&(page!=='game'||serverClockReady))" :data-myon-signed-in="String(!!user)">
     <section v-if="page === 'home'" class="rion-screen myon-home-screen" aria-label="마이온 시작 페이지">
       <header class="rion-header">
         <div class="rion-header-brand"><RionSymbol /><span>MYON</span></div>

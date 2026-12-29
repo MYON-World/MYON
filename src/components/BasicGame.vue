@@ -115,7 +115,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section class="basic-game" aria-label="게임">
+ <section class="basic-game" aria-label="게임" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError)" :data-game-busy="String(acceptBusy||busy||loginBusy)">
   <p v-if="error" class="game-notice" role="alert">{{ error }} <button type="button" @click="update()">다시 시도</button></p>
   <p v-if="!state&&!error" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
   <template v-if="state">
