@@ -7,6 +7,7 @@ import {
 } from './entry-check.js'
 import RionSymbol from './components/RionSymbol.vue'
 import ScheduleBoard from './components/ScheduleBoard.vue'
+import TestFreightGame from './components/TestFreightGame.vue'
 import { developmentRoadmap } from './development-roadmap.js'
 
 const appOpened = ref(false)
@@ -221,7 +222,7 @@ onUnmounted(() => {
           </section>
         </div>
         <div v-else class="test-character-form" aria-label="테스트 게임">
-          <p>게임 준비 중입니다.</p>
+          <TestFreightGame :now-ms="clock.nowMs" />
         </div>
       </section>
     </section>
