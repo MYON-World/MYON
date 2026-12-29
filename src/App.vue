@@ -15,6 +15,8 @@ try { resumePage = sessionStorage.getItem('myon-update-page') || sessionStorage.
 if (!['home','schedule','game','test-game'].includes(resumePage)) resumePage='home'
 const page = ref(resumePage)
 watch(page, value => { try { sessionStorage.setItem('myon-active-page', value) } catch {} }, {flush:'sync'})
+const testGameStarted = ref(false)
+watch(page, () => { testGameStarted.value = false })
 const user = ref(null)
 const authReady = ref(false)
 const gameName = ref('')
@@ -204,9 +206,10 @@ onUnmounted(() => {
       </section>
     </section>
     <section v-else-if="page === 'test-game'" class="rion-screen" aria-label="테스트 서버">
-      <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" aria-label="시작 페이지로 돌아가기" @click="page = 'home'">←</button><RionSymbol /><span>MYON · 테스트 서버</span></div><Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
+      <header class="rion-header"><div class="rion-header-brand"><button class="myon-back" type="button" aria-label="뒤로 가기" @click="testGameStarted ? (testGameStarted = false) : (page = 'home')">←</button><RionSymbol /><span>MYON · 테스트 서버</span></div><Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
       <section class="rion-content test-character-screen">
-        <div class="test-character-form">
+        <div v-if="!testGameStarted" class="test-character-form">
+          <button class="test-create" type="button" @click="testGameStarted = true">게임 시작</button>
           <section class="test-roadmap" aria-labelledby="test-roadmap-title">
             <h2 id="test-roadmap-title">개발 로드맵</h2>
             <ol>
@@ -216,6 +219,9 @@ onUnmounted(() => {
               </li>
             </ol>
           </section>
+        </div>
+        <div v-else class="test-character-form" aria-label="테스트 게임">
+          <p>게임 준비 중입니다.</p>
         </div>
       </section>
     </section>
