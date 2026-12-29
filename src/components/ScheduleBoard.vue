@@ -55,7 +55,7 @@ let syncTimer
 const syncChecking = ref(false)
 const transferAction = ref('')
 const syncLabel = computed(() => transferAction.value || (props.loginBusy ? '로그인 중…' : !props.account ? '동기화' : ({unknown:'동기화 확인', idle:'동기화 보내기', sent:'수신 대기 중', receive:'동기화 자료 받기'}[syncState.value])))
-const syncDisabled = computed(() => !ready.value || busy.value || formOpen.value || props.loginBusy || syncChecking.value || (!props.account && !props.loginReady && !props.loginError) || (props.account && syncState.value==='sent'))
+const syncDisabled = computed(() => !ready.value || busy.value || formOpen.value || props.loginBusy || syncChecking.value || (props.account && syncState.value==='sent'))
 async function refreshSync(){
   if(!props.account || syncChecking.value || busy.value || document.hidden)return
   const account = props.account

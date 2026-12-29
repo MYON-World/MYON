@@ -132,3 +132,12 @@ test('시작 화면 상단에 클라우드 표준시간만 표시한다', () => 
   assert.ok(app.includes("API + '/api/time'"))
   assert.doesNotMatch(home, /Google 로그인/)
 })
+
+test('로그인 준비 전에도 일정 동기화 버튼을 누를 수 있다', async () => {
+  const board = await readFile(new URL('../src/components/ScheduleBoard.vue', import.meta.url), 'utf8')
+  const disabled = board.split('\n').find(line => line.startsWith('const syncDisabled ='))
+  assert.ok(disabled)
+  assert.doesNotMatch(disabled, /loginReady|loginError|!props\.account/)
+  assert.ok(board.includes("if(!props.account){props.login();return}"))
+  assert.ok(app.includes('Google 로그인 준비 중입니다.'))
+})

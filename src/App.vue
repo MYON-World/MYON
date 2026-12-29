@@ -25,6 +25,7 @@ const authError = ref('')
 const googleReady = ref(false)
 const loginBusy = ref(false)
 let googleClient
+let googleLoadTimer
 const API = 'https://myon-api.evepoi.workers.dev'
 const CLIENT = '180344237319-187jaj1muse3u94u1soqjhljb1pcihaf.apps.googleusercontent.com'
 let token = ''
@@ -59,25 +60,32 @@ async function initAuth() {
 function mountGoogle() {
   if(googleReady.value || user.value) return
   const ready = () => {
-    if(!window.google?.accounts?.oauth2) return
+    clearTimeout(googleLoadTimer)
+    if(!window.google?.accounts?.oauth2){authError.value='Google 로그인 준비 실패. 동기화를 다시 눌러 주세요.';document.getElementById('myon-google-gis')?.remove();return}
     googleClient = window.google.accounts.oauth2.initTokenClient({
       client_id: CLIENT, scope:'openid email profile',
       callback: result => { if(result.error || !result.access_token){loginBusy.value=false;authError.value='Google 로그인에 실패했습니다.';return} void googleLogin(result) },
       error_callback: () => {loginBusy.value=false;authError.value='Google 로그인 창이 닫혔거나 열리지 않았습니다.'}
     })
     googleReady.value = true
+    if(authError.value.startsWith('Google 로그인 준비') || authError.value.startsWith('Google 로그인 로딩')) authError.value=''
   }
   if(window.google?.accounts?.oauth2){ready();return}
   let script=document.getElementById('myon-google-gis')
   if(script) return
   script=document.createElement('script');script.id='myon-google-gis';script.src='https://accounts.google.com/gsi/client';script.async=true
   script.addEventListener('load',ready,{once:true})
-  script.addEventListener('error',()=>{authError.value='Google 로그인 로딩 실패. 동기화를 다시 눌러 주세요.';script.remove()},{once:true})
+  const failed = () => {clearTimeout(googleLoadTimer);authError.value='Google 로그인 로딩 실패. 동기화를 다시 눌러 주세요.';script.remove()}
+  script.addEventListener('error',failed,{once:true})
+  googleLoadTimer=setTimeout(failed,15000)
   document.head.append(script)
 }
 function startGoogleLogin() {
   if(loginBusy.value) return
-  if(!googleClient){mountGoogle();return}
+  if(!googleClient){
+    mountGoogle()
+    if(!googleClient){authError.value='Google 로그인 준비 중입니다. 준비가 끝나면 동기화를 다시 눌러 주세요.';return}
+  }
   authError.value=''
   loginBusy.value=true
   try {googleClient.requestAccessToken({prompt:'select_account'})} catch {loginBusy.value=false;authError.value='Google 로그인 창을 열 수 없습니다.'}
