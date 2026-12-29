@@ -31,7 +31,7 @@ try { token = sessionStorage.getItem('myon-session') || '' } catch {}
 async function api(path, options = {}) {
   const response = await fetch(API + path, {...options, headers: {...options.headers, ...(token ? {Authorization: 'Bearer '+token} : {})}})
   if (!response.ok) {
-    if (response.status === 401 && path.startsWith('/api/schedule-sync')) {
+    if (response.status === 401 && (path.startsWith('/api/schedule-sync') || path.startsWith('/api/game-missions/accept'))) {
       token = ''; try { sessionStorage.removeItem('myon-session') } catch {}
       user.value = null
     }
@@ -286,7 +286,7 @@ onUnmounted(() => {
           <span class="standard-clock-date">{{ clockSource === '서버 시간 확인 중' ? '시간 확인 중' : '서버 연결 실패' }}</span>
         </div>
         <Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
-      <section class="rion-content" aria-label="게임 콘텐츠"><BasicGame :now-ms="clock.nowMs" :clock-ready="serverClockReady" /></section>
+      <section class="rion-content" aria-label="게임 콘텐츠"><BasicGame :now-ms="clock.nowMs" :clock-ready="serverClockReady" :api="api" :account="user?.email || ''" :login="startGoogleLogin" :login-busy="loginBusy" :login-error="authError" /></section>
     </section>
     <section v-else-if="page === 'schedule'" class="rion-screen" aria-label="MYON">
       <header class="rion-header">

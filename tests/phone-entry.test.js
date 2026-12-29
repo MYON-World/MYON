@@ -100,7 +100,8 @@ test('정식 게임은 로그인 없이 공통 경영 화면으로 진입한다'
   assert.ok(app.includes(`:disabled="!appOpened || liveUpdating" @click="page = 'game'"`))
   assert.ok(!app.includes("if (page.value === 'game' && !user.value) page.value = 'home'"))
   const game = app.slice(app.indexOf(`v-else-if="page === 'game'"`), app.indexOf(`v-else-if="page === 'schedule'"`))
-  assert.ok(game.includes('<BasicGame :now-ms="clock.nowMs" :clock-ready="serverClockReady" />'))
+  assert.ok(game.includes('<BasicGame :now-ms="clock.nowMs" :clock-ready="serverClockReady" :api="api"'))
+  assert.ok(game.includes(':login="startGoogleLogin"'))
   assert.doesNotMatch(game, /authReady|캐릭터 생성|게임 시작|준비 중|<form|gameName|gameGender/)
 })
 

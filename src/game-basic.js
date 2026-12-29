@@ -11,16 +11,6 @@ export function migrateGameState(saved){
   return {...saved,version:2,offers:saved.offers.map(tagFreight),active:tagFreight(saved.active),
     lastCompleted:tagFreight(saved.lastCompleted),fieldCounts:{freight:saved.completedCount},fieldSequences:{},totalDurationMs:0}
 }
-function genericMission(field,sequence){
-  const template=field.missions[(sequence-1)%field.missions.length]
-  return {id:field.id+':'+sequence,fieldId:field.id,title:template.title,durationMs:template.durationMs}
-}
-export function fieldOffers(state,fieldId){
-  const field=getGameField(fieldId)
-  if(!field) return []
-  const sequence=state.fieldSequences[fieldId] || 1
-  return Array.from({length:Math.min(3,field.missions.length)},(_,i)=>genericMission(field,sequence+i))
-}
 export function advanceGame(state,nowMs){
   const mission=state.active
   if(!mission||!Number.isFinite(nowMs)||nowMs<mission.endsAtMs) return state
@@ -34,14 +24,18 @@ export function advanceGame(state,nowMs){
 }
 export function applyGameAction(old,command={}){
   const state=advanceGame(old,command.nowMs)
-  if(command.type!=='accept'||state.active||!Number.isFinite(command.nowMs)) return state
-  const fieldId=command.fieldId||freightId
-  const mission=fieldOffers(state,fieldId).find(item=>item.id===command.missionId)
-  if(!mission) return state
-  // One active task initially. Generic offers derive from compact field counters, not a giant stored list.
-  const sequence=Number(String(mission.id).split(':').pop())
-  return {...state,fieldSequences:{...state.fieldSequences,[fieldId]:sequence+1},
-   active:{...mission,startedAtMs:command.nowMs,endsAtMs:command.nowMs+mission.durationMs}}
+  const pending=state.pendingServerMission
+  if(command.type==='server-begin'){
+    if(state.active||pending||typeof command.missionId!=='string'||typeof command.requestId!=='string'||!command.account)return state
+    return {...state,pendingServerMission:{missionId:command.missionId,requestId:command.requestId,account:command.account}}
+  }
+  if(command.type==='server-reject'&&pending?.requestId===command.requestId)return {...state,pendingServerMission:null}
+  if(command.type!=='server-confirm'||state.active||!pending)return state
+  const mission=command.mission
+  if(!mission||mission.id!==pending.missionId||mission.requestId!==pending.requestId||!getGameField(mission.fieldId)||
+    typeof mission.title!=='string'||!Number.isFinite(mission.startedAtMs)||!Number.isFinite(mission.durationMs)||mission.durationMs<=0||
+    mission.endsAtMs!==mission.startedAtMs+mission.durationMs)return state
+  return advanceGame({...state,pendingServerMission:null,active:{...mission}},command.nowMs)
 }
 
 // Personal activity ranking uses completed missions only, grouped by the top-level field.

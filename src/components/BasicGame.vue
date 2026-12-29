@@ -1,19 +1,14 @@
 <script setup>
 import { computed,onMounted,onUnmounted,ref,watch } from 'vue'
-import { missionProgress,fieldOffers,activityRanking } from '../game-basic.js'
-import { fieldCategories,getGameField,gameFields } from '../game-fields.js'
+import { missionProgress,activityRanking } from '../game-basic.js'
+import { getGameField } from '../game-fields.js'
 import { transactGame } from '../game-storage.js'
-const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean})
+const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
 const state=ref(null),busy=ref(false),error=ref('')
+const offers=ref([]),boardBusy=ref(false),boardError=ref(''),acceptBusy=ref(false),acceptError=ref('')
+const refreshAt=ref(0)
 const ranking=computed(()=>activityRanking(state.value))
-const categoryId=ref(''),groupId=ref(''),fieldId=ref('')
-const groups=computed(()=>fieldCategories.find(c=>c.id===categoryId.value)?.groups||[])
-const fields=computed(()=>groups.value.find(g=>g.id===groupId.value)?.fields||[])
-const field=computed(()=>getGameField(fieldId.value))
-const offers=computed(()=>state.value?fieldOffers(state.value,fieldId.value):[])
-function setCategory(){groupId.value=groups.value[0]?.id||'';setGroup()}
-function setGroup(){fieldId.value=fields.value[0]?.id||''}
-let disposed=false
+let disposed=false,boardFetchedAt=0,afterLogin=null
 const number=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:2})
 const km=value=>number.format(value/1000)+' km'
 const weight=value=>value>=1000?number.format(value/1000)+' t':number.format(value)+' kg'
@@ -23,17 +18,78 @@ function duration(ms){
 }
 function info(mission){return [mission.weightKg?weight(mission.weightKg):'',mission.distanceM?km(mission.distanceM):'',duration(mission.durationMs)].filter(Boolean).join(' · ')}
 const progress=computed(()=>missionProgress(state.value?.active,props.clockReady?props.nowMs:null))
-async function update(type='load',missionId=null){
- if(busy.value||disposed||(type==='accept'&&!props.clockReady))return
+const now=()=>props.clockReady?props.nowMs:null
+async function save(command={type:'load'}){
+ const saved=await transactGame({...command,nowMs:now()})
+ if(!disposed)state.value=saved
+ return saved
+}
+async function update(){
+ if(busy.value||acceptBusy.value||disposed)return
  busy.value=true;error.value=''
- try{const saved=await transactGame({type,missionId,fieldId:fieldId.value,nowMs:props.clockReady?props.nowMs:null});if(!disposed)state.value=saved}
- catch{if(!disposed)error.value='게임 저장소를 확인하지 못했습니다. 다시 시도해 주세요.'}
+ try{await save()}catch{if(!disposed)error.value='게임 저장소를 확인하지 못했습니다. 다시 시도해 주세요.'}
  finally{if(!disposed)busy.value=false}
 }
-function onVisible(){if(!document.hidden)void update()}
-onMounted(()=>{void update();document.addEventListener('visibilitychange',onVisible)})
+async function loadBoard(force=false){
+ if(boardBusy.value||disposed||(!force&&Date.now()-boardFetchedAt<30000))return
+ boardBusy.value=true;boardError.value='';boardFetchedAt=Date.now()
+ try{
+  const data=await props.api('/api/game-missions')
+  if(!Array.isArray(data.missions)||!Number.isFinite(data.refreshAtMs))throw Error('invalid')
+  if(!disposed){offers.value=data.missions;refreshAt.value=data.refreshAtMs}
+ }catch{if(!disposed){boardError.value='서버 임무를 불러오지 못했습니다. 다시 확인해 주세요.';offers.value=[];refreshAt.value=0}}
+ finally{if(!disposed)boardBusy.value=false}
+}
+async function submitPending(pending){
+ if(!pending)return
+ if(!props.account){props.login();return}
+ if(pending.account!==props.account){acceptError.value='임무를 요청한 계정으로 로그인해 주세요.';return}
+ try{
+  const data=await props.api('/api/game-missions/accept',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({missionId:pending.missionId,requestId:pending.requestId})})
+  if(data.mission?.id!==pending.missionId||data.mission?.requestId!==pending.requestId)throw Error('invalid receipt')
+  const saved=await save({type:'server-confirm',mission:data.mission})
+  if(saved.pendingServerMission)throw Error('save pending')
+  await loadBoard(true)
+ }catch(e){
+  if(e.status===409||e.status===400){
+   await save({type:'server-reject',requestId:pending.requestId})
+   acceptError.value='이미 수락되었거나 갱신된 임무입니다. 다른 임무를 선택해 주세요.'
+   await loadBoard(true)
+  }else if(e.status===401)acceptError.value='로그인이 만료되었습니다. 다시 로그인해 주세요.'
+  else acceptError.value='서버 수락을 확인하지 못했습니다. 다시 확인해 주세요.'
+ }
+}
+async function accept(missionId){
+ if(disposed||busy.value||acceptBusy.value||!state.value||state.value.active||state.value.pendingServerMission||!props.clockReady)return
+ if(!props.account){afterLogin=missionId;props.login();return}
+ acceptBusy.value=true;acceptError.value=''
+ try{
+  const requestId=crypto.randomUUID()
+  const saved=await save({type:'server-begin',missionId,requestId,account:props.account})
+  if(saved.pendingServerMission?.requestId===requestId)await submitPending(saved.pendingServerMission)
+ }catch{if(!disposed)acceptError.value='임무 요청을 저장하지 못했습니다. 다시 시도해 주세요.'}
+ finally{if(!disposed)acceptBusy.value=false}
+}
+async function retryPending(){
+ if(acceptBusy.value||!state.value?.pendingServerMission)return
+ if(!props.account){props.login();return}
+ acceptBusy.value=true;acceptError.value=''
+ try{await submitPending(state.value.pendingServerMission)}catch{acceptError.value='임무 수락을 확인하지 못했습니다.'}
+ finally{if(!disposed)acceptBusy.value=false}
+}
+function onVisible(){if(!document.hidden){void update();void loadBoard()}}
+onMounted(async()=>{await update();if(disposed)return;void loadBoard(true);if(state.value?.pendingServerMission&&props.account)void retryPending();document.addEventListener('visibilitychange',onVisible)})
 onUnmounted(()=>{disposed=true;document.removeEventListener('visibilitychange',onVisible)})
-watch([()=>props.nowMs,()=>props.clockReady],()=>{if(props.clockReady&&state.value?.active&&props.nowMs>=state.value.active.endsAtMs&&!busy.value&&!error.value)void update()})
+watch(()=>props.account,account=>{
+ if(!account)return
+ if(state.value?.pendingServerMission){void retryPending();return}
+ if(afterLogin){const id=afterLogin;afterLogin=null;void accept(id)}
+})
+watch([()=>props.nowMs,()=>props.clockReady],()=>{
+ if(!props.clockReady||document.hidden)return
+ if(state.value?.active&&props.nowMs>=state.value.active.endsAtMs&&!busy.value&&!acceptBusy.value&&!error.value)void update()
+ if(refreshAt.value&&props.nowMs>=refreshAt.value)void loadBoard()
+})
 </script>
 
 <template>
@@ -52,6 +108,20 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{if(props.clockReady&&state.val
       </li>
     </ol>
    </section>
+   <section class="game-section" aria-label="서버 임무판">
+    <div class="status-heading"><h2>서버 임무판 <small>0단계</small></h2><button type="button" class="mission-refresh" :disabled="boardBusy" @click="loadBoard(true)">새로고침</button></div>
+    <p v-if="!account" class="game-notice">임무 수락 시 Google 로그인이 필요합니다.</p>
+    <p v-if="loginError&&!account" class="game-notice" role="alert">{{loginError}}</p>
+    <p v-if="boardError" class="game-notice" role="alert">{{boardError}}</p>
+    <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
+    <p v-if="state.pendingServerMission" class="game-notice">수락 확인 대기 중 <button type="button" :disabled="acceptBusy||loginBusy" @click="retryPending">다시 확인</button></p>
+    <p v-if="boardBusy&&!offers.length" class="game-empty">서버 임무 확인 중…</p>
+    <p v-else-if="!offers.length&&!boardError" class="game-empty">현재 제공되는 임무가 없습니다.</p>
+    <article v-for="mission in offers" :key="mission.id" class="mission-card">
+      <div><div class="mission-field">{{getGameField(mission.fieldId)?.label||'임무'}}</div><strong>{{mission.title}}</strong><div class="mission-info">{{info(mission)}}</div></div>
+      <button type="button" :disabled="acceptBusy||loginBusy||busy||!!state.active||!!state.pendingServerMission||!clockReady" @click="accept(mission.id)">수락</button>
+    </article>
+   </section>
    <section class="game-section" aria-label="진행 중인 임무">
     <h2>진행 중인 임무</h2>
     <article v-if="state.active" class="active-mission">
@@ -61,24 +131,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{if(props.clockReady&&state.val
      <div class="mission-line mission-info"><span>{{ clockReady?duration(progress.remainingMs)+' 남음':'서버 시간 확인 중' }}</span><span>{{ progress.percent }}%</span></div>
     </article>
     <p v-else class="game-empty">{{ state.lastCompleted?state.lastCompleted.title+' 완료':'진행 중인 임무 없음' }}</p>
-   </section>
-   <section class="game-section" aria-label="분야 선택">
-    <h2>분야 선택 <small>{{ gameFields.length }}개 분야</small></h2>
-    <div class="field-selects">
-     <label>대분류<select v-model="categoryId" @change="setCategory"><option value="">분야 선택</option><option v-for="c in fieldCategories" :key="c.id" :value="c.id">{{c.label}}</option></select></label>
-     <label>중분류<select v-model="groupId" :disabled="!categoryId" @change="setGroup"><option v-if="!groupId" value="">중분류 선택</option><option v-for="g in groups" :key="g.id" :value="g.id">{{g.label}}</option></select></label>
-     <label>소분류<select v-model="fieldId" :disabled="!groupId"><option v-if="!fieldId" value="">소분류 선택</option><option v-for="f in fields" :key="f.id" :value="f.id">{{f.label}}</option></select></label>
-    </div>
-    <p v-if="field" class="stage-label">{{ field?.label }} · 0단계 · 완료 {{ state.fieldCounts[fieldId]||0 }}건</p>
-   </section>
-   <section class="game-section" aria-label="신규 임무">
-    <h2>신규 임무 <small>개인 · 0단계</small></h2>
-    <p v-if="!fieldId" class="game-empty">분야를 선택하면 임무를 확인할 수 있습니다.</p>
-    <article v-for="mission in offers" :key="mission.id" class="mission-card">
-     <div><strong>{{mission.title}}</strong><div class="mission-info">{{info(mission)}}</div></div>
-     <button type="button" :disabled="busy||!!state.active||!clockReady" @click="update('accept',mission.id)">수락</button>
-    </article>
-    <p v-if="!clockReady" class="game-notice" role="status">서버 표준시간 확인 중</p>
    </section>
    <small class="save-note">표준시간 기반 · 이 기기에 자동 저장</small>
   </template>
@@ -110,9 +162,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{if(props.clockReady&&state.val
 .mission-card button,.game-notice button { border:1px solid #83d9d077; border-radius:7px; min-height:38px; background:#83d9d0; color:#0e252c; padding:7px 13px; font:inherit; font-weight:650; flex-shrink:0; cursor:pointer; }
 .mission-card button:disabled { opacity:.45; cursor:not-allowed; }
 .save-note { font-size:11px; text-align:center; color:#91aab7; }
-.field-selects { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
-.field-selects label { display:flex; flex-direction:column; gap:5px; font-size:12px; color:#b9c9d4; min-width:0; }
-.field-selects select { min-width:0; width:100%; min-height:37px; background:#192c39; border:1px solid #8daebc55; border-radius:6px; color:#e2f5f4; padding:6px; font:inherit; }
-.stage-label { color:#83d9d0; font-size:12px; margin:8px 0 0; }
-@media(max-width:400px){.field-selects{grid-template-columns:1fr 1fr}.field-selects label:last-child{grid-column:1/-1}}
+.mission-refresh { color:#83d9d0; background:transparent; border:0; font:inherit; font-size:12px; cursor:pointer; }
+.mission-refresh:disabled { opacity:.5; }
+.mission-field { font-size:11px; color:#83d9d0; margin-bottom:3px; }
 </style>
