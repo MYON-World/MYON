@@ -1,10 +1,11 @@
 <script setup>
 import { computed,onMounted,onUnmounted,ref,watch } from 'vue'
-import { missionProgress,fieldOffers } from '../game-basic.js'
+import { missionProgress,fieldOffers,activityRanking } from '../game-basic.js'
 import { fieldCategories,getGameField,gameFields } from '../game-fields.js'
 import { transactGame } from '../game-storage.js'
 const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean})
 const state=ref(null),busy=ref(false),error=ref('')
+const ranking=computed(()=>activityRanking(state.value))
 const categoryId=ref(''),groupId=ref(''),fieldId=ref('')
 const groups=computed(()=>fieldCategories.find(c=>c.id===categoryId.value)?.groups||[])
 const fields=computed(()=>groups.value.find(g=>g.id===groupId.value)?.fields||[])
@@ -36,18 +37,20 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{if(props.clockReady&&state.val
 </script>
 
 <template>
- <section class="basic-game" aria-label="마이온 경영">
-  <header class="game-title"><h1>마이온 경영</h1><span class="dev-tag">개발 중</span></header>
+ <section class="basic-game" aria-label="게임">
   <p v-if="error" class="game-notice" role="alert">{{ error }} <button type="button" @click="update()">다시 시도</button></p>
   <p v-if="!state&&!error" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
   <template v-if="state">
    <section class="game-section" aria-label="전체 운영 현황">
-    <h2>운영 현황</h2>
-    <dl class="game-stats">
-     <div><dt>완료 임무</dt><dd>{{ number.format(state.completedCount) }}건</dd></div>
-     <div><dt>누적 진행시간</dt><dd>{{ duration(state.totalDurationMs) }}</dd></div>
-     <div><dt>진행 중</dt><dd>{{ state.active?1:0 }}건</dd></div>
-    </dl>
+    <div class="status-heading"><h2>운영 현황</h2><span class="dev-tag">개발 중</span></div>
+    <p v-if="!ranking.length" class="game-empty">임무를 완료하면 분야별 실적이 표시됩니다.</p>
+    <ol v-else class="activity-ranking">
+      <li v-for="(item,index) in ranking" :key="item.id">
+        <span class="rank-index">{{ index+1 }}</span><strong>{{item.label}}</strong>
+        <span class="rank-count">{{number.format(item.count)}}건</span>
+        <span class="rank-percent">{{ number.format(item.percent) }}%</span>
+      </li>
+    </ol>
    </section>
    <section class="game-section" aria-label="진행 중인 임무">
     <h2>진행 중인 임무</h2>
@@ -84,16 +87,19 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{if(props.clockReady&&state.val
 
 <style scoped>
 .basic-game { max-width:760px; margin:auto; padding:20px 16px 28px; display:flex; flex-direction:column; gap:14px; color:#e2f5f4; }
-.game-title,.mission-line { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.game-title h1 { font-size:20px; font-weight:650; margin:0; }
+.status-heading,.mission-line { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.status-heading h2 { margin:0 0 10px; }
 .dev-tag { font-size:11px; line-height:1; padding:5px 8px; border:1px solid #e7bb6e66; color:#f6cf8a; border-radius:5px; white-space:nowrap; }
 .game-section { border:1px solid #ffffff19; background:#152632; border-radius:10px; padding:14px; }
 .game-section h2 { font-size:15px; margin:0 0 10px; }
 .game-section h2 small { font-size:11px; color:#9fb8c5; font-weight:400; margin-left:5px; }
-.game-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin:0; padding:4px 0; }
-.game-stats div { min-width:0; }
-.game-stats dt,.mission-info { font-size:12px; color:#b9c9d4; line-height:1.5; }
-.game-stats dd { font-size:16px; font-weight:650; margin:5px 0 0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.mission-info { font-size:12px; color:#b9c9d4; line-height:1.5; }
+.activity-ranking { list-style:none; margin:4px 0 0; padding:0; }
+.activity-ranking li { display:grid; grid-template-columns:24px minmax(0,1fr) auto 58px; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #ffffff12; font-size:13px; }
+.activity-ranking li:last-child { border:0; }
+.rank-index,.rank-percent { color:#9fb8c5; font-variant-numeric:tabular-nums; }
+.rank-count,.rank-percent { text-align:right; white-space:nowrap; }
+.rank-count { font-weight:600; color:#83d9d0; }
 .game-empty,.game-notice { font-size:13px; color:#b9c9d4; margin:8px 0; }
 .mission-card,.active-mission { border:1px solid #8daebc40; background:#192c39; padding:12px; border-radius:8px; }
 .mission-card { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:7px; }

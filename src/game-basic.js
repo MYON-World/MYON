@@ -1,6 +1,6 @@
 // All fields share this Level 0 time engine. Existing freight save is upgraded in place.
 import { createGameState as createFreightState, missionProgress } from './game-freight.js'
-import { getGameField } from './game-fields.js'
+import { getGameField, gameFields, fieldCategories } from './game-fields.js'
 export { missionProgress }
 const freightId = 'freight'
 const tagFreight = mission => mission ? {...mission,fieldId:freightId,title:mission.cargo} : null
@@ -42,4 +42,18 @@ export function applyGameAction(old,command={}){
   const sequence=Number(String(mission.id).split(':').pop())
   return {...state,fieldSequences:{...state.fieldSequences,[fieldId]:sequence+1},
    active:{...mission,startedAtMs:command.nowMs,endsAtMs:command.nowMs+mission.durationMs}}
+}
+
+// Personal activity ranking uses completed missions only, grouped by the top-level field.
+export function activityRanking(state) {
+  const categories = new Map()
+  for (const f of gameFields) {
+    const count = state?.fieldCounts?.[f.id] || 0
+    categories.set(f.categoryId,(categories.get(f.categoryId)||0)+count)
+  }
+  const total = [...categories.values()].reduce((sum,count)=>sum+count,0)
+  return fieldCategories.map(c=>({id:c.id,label:c.label,count:categories.get(c.id)||0}))
+    .filter(c=>c.count>0)
+    .sort((a,b)=>b.count-a.count)
+    .map(c=>({...c,percent:total?c.count/total*100:0}))
 }
