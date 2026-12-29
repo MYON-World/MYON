@@ -54,7 +54,7 @@ export async function applyLiveUpdate({baseUrl,revision,getPage}){
   for(const href of css)styles.push(await loadStyle(href))
   const page=getPage()
   if(page==='schedule'||document.hidden||runtime.current!==old||old.host.querySelector('[data-game-busy="true"]'))throw Error('Update deferred')
-  const scrollTop=old.host.querySelector('.rion-content')?.scrollTop||0
+  const scrollTop=(old.host.querySelector('.game-scroll')||old.host.querySelector('.rion-content'))?.scrollTop||0
   staged=document.createElement('div')
   staged.style.cssText='position:fixed;inset:0;visibility:hidden;pointer-events:none;overflow:hidden'
   staged.inert=true
@@ -68,7 +68,7 @@ export async function applyLiveUpdate({baseUrl,revision,getPage}){
   old.host.removeAttribute('id')
   staged.id='app';staged.style.cssText='';staged.inert=false
   runtime.current={app:newApp,host:staged,revision:latest}
-  const newScroll=staged.querySelector('.rion-content')
+  const newScroll=staged.querySelector('.game-scroll')||staged.querySelector('.rion-content')
   if(newScroll)newScroll.scrollTop=scrollTop
   old.app.unmount();old.host.remove()
   for(const link of [...document.querySelectorAll('link[rel="stylesheet"]')]){

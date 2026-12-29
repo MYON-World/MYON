@@ -20,12 +20,6 @@ export const developmentRoadmap = [
     "detail": "수입·지출·자산 내역과 자금 관리, 이후 선택형 금융 확장"
   },
   {
-    "id": "mobile-navigation",
-    "title": "모바일 메뉴 구조",
-    "status": "개발 예정",
-    "detail": "임무·운영·생활을 구분해 콘텐츠 확장에 맞는 화면 구성"
-  },
-  {
     "id": "daily-life",
     "title": "생활 기초 콘텐츠",
     "status": "개발 예정",
@@ -60,5 +54,11 @@ export const developmentRoadmap = [
     "title": "개인 업그레이드 확장",
     "status": "개발 예정",
     "detail": "업그레이드 시간·개인 기능 및 단계별 선택지 확장"
+  },
+  {
+    "id": "settings-preferences",
+    "title": "개인 설정 메뉴",
+    "status": "개발 예정",
+    "detail": "설정 잠금 해제와 분야별 플레이 설정·편의 기능 정리"
   }
 ]

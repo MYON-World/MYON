@@ -4,6 +4,15 @@ import { missionProgress,activityRanking,externalPickupMissions,missionSlot,over
 import { getGameField } from '../game-fields.js'
 import { transactGame } from '../game-storage.js'
 const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
+let initialTab='dashboard'
+try{if(sessionStorage.getItem('myon-game-tab')==='missions')initialTab='missions'}catch{}
+const gameTab=ref(initialTab),scrollArea=ref(null)
+function selectGameTab(tab){
+ if(!['dashboard','missions'].includes(tab)||gameTab.value===tab)return
+ gameTab.value=tab
+ try{sessionStorage.setItem('myon-game-tab',tab)}catch{}
+ if(scrollArea.value)scrollArea.value.scrollTop=0
+}
 const localState=ref(null),accountState=ref(null),loadedAccount=ref(''),busy=ref(false),error=ref('')
 const state=computed(()=>props.account?(loadedAccount.value===props.account?accountState.value:null):localState.value)
 const activeMissions=computed(()=>props.account?(state.value?.activeMissions||[]):state.value?.active?[state.value.active]:[])
@@ -159,10 +168,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 
 <template>
  <section class="basic-game" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||busy||loginBusy)">
+  <div ref="scrollArea" class="game-scroll">
   <p v-if="error" class="game-notice" role="alert">{{ error }} <button type="button" @click="update()">다시 시도</button></p>
   <p v-if="!state&&!error" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
   <template v-if="state">
-   <section class="game-section" aria-label="전체 운영 현황">
+   <section class="game-section" aria-label="전체 운영 현황" v-show="gameTab==='dashboard'">
     <div class="status-heading"><h2>운영 현황</h2><span class="dev-tag">개발 중</span></div>
     <p v-if="!ranking.length" class="game-empty">임무를 완료하면 분야별 실적이 표시됩니다.</p>
     <ol v-else class="activity-ranking">
@@ -173,7 +183,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       </li>
     </ol>
    </section>
-   <section class="game-section" aria-label="개인 업그레이드">
+   <section class="game-section" aria-label="개인 업그레이드" v-show="gameTab==='dashboard'">
     <div class="status-heading"><h2>개인 업그레이드</h2><span class="mission-running">동시 임무 {{missionLimit}}건</span></div>
     <p v-if="upgradeError" class="game-notice" role="alert">{{upgradeError}}</p>
     <article v-if="activeUpgrade" class="active-mission">
@@ -188,7 +198,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     </article>
     <p v-else class="game-empty">{{upgradeServerReady?'현재 최고 임무 수락 한도에 도달했습니다.':'업그레이드 서버 연결 확인 중…'}}</p>
    </section>
-   <section class="game-section" aria-label="서버 임무판">
+   <section class="game-section" aria-label="서버 임무판" v-show="gameTab==='missions'">
     <div class="status-heading"><h2>서버 임무판 <small>0단계</small></h2><button type="button" class="mission-refresh" :disabled="boardBusy" @click="loadBoard(true)">새로고침</button></div>
     <div class="mission-auth">
       <button v-if="!account" type="button" class="mission-login" :disabled="loginBusy" @click="loginOnly">{{loginBusy?'로그인 중…':'Google 로그인'}}</button>
@@ -208,7 +218,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       <button v-else type="button" :disabled="acceptBusy||loginBusy||busy||boardSnapshotPending||!!(account&&activeMissions.length>=missionLimit)||!!(account&&error)||!clockReady" @click="accept(mission.id)">수락</button>
     </article>
    </section>
-   <section class="game-section" aria-label="진행 중인 임무">
+   <section class="game-section" aria-label="진행 중인 임무" v-show="gameTab==='dashboard'">
     <div class="status-heading"><h2>진행 중인 임무</h2><span class="mission-info">{{activeMissions.length}} / {{missionLimit}}건</span></div>
     <article v-for="mission in activeMissions" :key="mission.id" class="active-mission">
      <div class="mission-line"><strong>{{ mission.title }}</strong><span class="mission-running">진행 중</span></div>
@@ -218,13 +228,34 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     </article>
     <p v-if="!activeMissions.length" class="game-empty">{{ state.lastCompleted?state.lastCompleted.title+' 완료':'진행 중인 임무 없음' }}</p>
    </section>
-   <small class="save-note">{{account?'표준시간 기반 · 계정 자동 동기화':'표준시간 기반 · 기존 기기 기록 (로그인 시 계정 동기화)'}}</small>
+   <small v-show="gameTab==='dashboard'" class="save-note">{{account?'표준시간 기반 · 계정 자동 동기화':'표준시간 기반 · 기존 기기 기록 (로그인 시 계정 동기화)'}}</small>
   </template>
+  </div>
+  <nav class="game-bottom-nav" aria-label="게임 하단 메뉴">
+   <button type="button" :class="{selected:gameTab==='dashboard'}" :aria-pressed="gameTab==='dashboard'" @click="selectGameTab('dashboard')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span>대시보드</span>
+   </button>
+   <button type="button" :class="{selected:gameTab==='missions'}" :aria-pressed="gameTab==='missions'" @click="selectGameTab('missions')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4"/></svg><span>임무판</span>
+   </button>
+   <button type="button" disabled aria-label="설정 (잠김)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><span>설정</span>
+   </button>
+  </nav>
  </section>
 </template>
 
 <style scoped>
-.basic-game { max-width:760px; margin:auto; padding:20px 16px 28px; display:flex; flex-direction:column; gap:14px; color:#e2f5f4; }
+.basic-game { width:100%; max-width:760px; height:100%; min-height:0; margin:0 auto; display:flex; flex-direction:column; color:#e2f5f4; overflow:hidden; }
+.game-scroll { flex:1; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; display:flex; flex-direction:column; gap:14px; padding:20px 16px 24px; }
+.game-scroll::-webkit-scrollbar { display:none; }
+.game-scroll > * { flex-shrink:0; }
+.game-bottom-nav { flex-shrink:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; padding:6px 10px max(8px,env(safe-area-inset-bottom)); border-top:1px solid #ffffff1c; background:#111e2b; }
+.game-bottom-nav button { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:4px; min-height:54px; border:0; background:transparent; color:#91aab7; border-radius:8px; font-size:12px; cursor:pointer; font-weight:600; }
+.game-bottom-nav button svg { width:23px; height:23px; }
+.game-bottom-nav button.selected { background:#83d9d01b; color:#83d9d0; }
+.game-bottom-nav button:disabled { opacity:.4; cursor:not-allowed; }
+
 .status-heading,.mission-line { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .status-heading h2 { margin:0 0 10px; }
 .dev-tag { font-size:11px; line-height:1; padding:5px 8px; border:1px solid #e7bb6e66; color:#f6cf8a; border-radius:5px; white-space:nowrap; }
