@@ -56,7 +56,7 @@ async function loadBoard(force=false){
     const count=externalPickupCount(offers.value,data.missions,[...activeMissions.value.map(m=>m.id),state.value?.lastCompleted?.id,pendingId.value])
     if(count){
      pickupCount.value=count;clearTimeout(pickupTimer)
-     pickupTimer=setTimeout(()=>{pickupCount.value=0},3000)
+     pickupTimer=setTimeout(()=>{pickupCount.value=0},5000)
     }
     offers.value=data.missions;refreshAt.value=data.refreshAtMs
   }
@@ -132,7 +132,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <p v-if="boardError" class="game-notice" role="alert">{{boardError}}</p>
     <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
     <p v-if="account&&error" class="game-notice">서버 상태 확인 후 임무를 수락할 수 있습니다.</p>
-    <p v-if="pickupCount" class="npc-pickup" role="status">NPC가 임무 {{pickupCount}}건을 수령했습니다.</p>
+    <p v-if="pickupCount" class="npc-pickup" role="status">NPC 수령 · {{pickupCount}}건</p>
     <div class="mission-sort"><label for="mission-sort">정렬</label><select id="mission-sort" v-model="sortOrder"><option value="server">기본순</option><option value="short">소요 시간 짧은 순</option><option value="long">소요 시간 긴 순</option></select></div>
     <p v-if="boardBusy&&!offers.length" class="game-empty">서버 임무 확인 중…</p>
     <p v-else-if="!offers.length&&!boardError" class="game-empty">현재 제공되는 임무가 없습니다.</p>

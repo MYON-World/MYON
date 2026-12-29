@@ -12,7 +12,7 @@ test('both NPC and other-user removals are counted without assigning identity',(
 })
 test('unified pickup notice is rendered without a recipient identity',async()=>{
  const page=await readFile(new URL('../src/components/BasicGame.vue',import.meta.url),'utf8')
- assert.ok(page.includes('NPC가 임무 {{pickupCount}}건을 수령했습니다.'))
+ assert.ok(page.includes('NPC 수령 · {{pickupCount}}건'))
  assert.ok(page.includes('NPC가 해당 임무를 이미 수령했습니다.'))
  assert.ok(page.includes('externalPickupCount(offers.value,data.missions,'))
 })
