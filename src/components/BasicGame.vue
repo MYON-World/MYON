@@ -1,6 +1,6 @@
 <script setup>
 import { computed,onMounted,onUnmounted,ref,watch } from 'vue'
-import { missionProgress,activityRanking,externalPickupMissions,missionSlot,overlayPickupCards } from '../game-basic.js'
+import { missionProgress,activityRanking,externalPickupMissions,missionSlot,overlayPickupCards,isLiveBoardRefresh } from '../game-basic.js'
 import { getGameField } from '../game-fields.js'
 import { transactGame } from '../game-storage.js'
 const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
@@ -9,13 +9,17 @@ const state=computed(()=>props.account?(loadedAccount.value===props.account?acco
 const activeMissions=computed(()=>props.account?(state.value?.activeMissions||[]):state.value?.active?[state.value.active]:[])
 const syncing=ref(false),pendingId=ref('')
 const offers=ref([]),boardBusy=ref(false),boardError=ref(''),acceptBusy=ref(false),acceptError=ref('')
-const refreshAt=ref(0),sortOrder=ref('server'),pickupCards=ref([])
+const refreshAt=ref(0),sortOrder=ref('server'),pickupCards=ref([]),boardSnapshotPending=ref(true)
 const displayOffers=computed(()=>overlayPickupCards(offers.value,pickupCards.value))
 const sortedOffers=computed(()=>sortOrder.value==='server'?displayOffers.value:[...displayOffers.value].sort((a,b)=>sortOrder.value==='short'?a.durationMs-b.durationMs:b.durationMs-a.durationMs))
 const ranking=computed(()=>activityRanking(state.value))
-let disposed=false,boardFetchedAt=0,afterLogin=null,progressSequence=0,progressFetchedAt=0,timer,migratedAccount=''
+let disposed=false,boardFetchedAt=0,boardLastSuccessAt=0,boardGeneration=0,refreshAfterBusy=false,afterLogin=null,progressSequence=0,progressFetchedAt=0,timer,migratedAccount=''
 const pickupTimers=new Map()
 function clearPickups(){for(const timeout of pickupTimers.values())clearTimeout(timeout);pickupTimers.clear();pickupCards.value=[]}
+function requireBoardSnapshot(){
+ boardGeneration++;boardSnapshotPending.value=true;clearPickups()
+ if(boardBusy.value)refreshAfterBusy=true
+}
 function showPickup(mission){
  const slot=missionSlot(mission)
  clearTimeout(pickupTimers.get(slot))
@@ -67,23 +71,31 @@ async function update(){
  finally{if(!disposed)busy.value=false}
 }
 async function loadBoard(force=false){
- if(boardBusy.value||disposed||(!force&&Date.now()-boardFetchedAt<30000))return
- boardBusy.value=true;boardError.value='';boardFetchedAt=Date.now()
+ if(boardBusy.value||disposed||document.hidden||(!force&&Date.now()-boardFetchedAt<30000))return
+ if(!isLiveBoardRefresh(boardLastSuccessAt,Date.now(),boardSnapshotPending.value)){
+  boardSnapshotPending.value=true;clearPickups()
+ }
+ const generation=boardGeneration
+ refreshAfterBusy=false;boardBusy.value=true;boardError.value='';boardFetchedAt=Date.now()
  try{
   const data=await props.api('/api/game-missions')
   if(!Array.isArray(data.missions)||!Number.isFinite(data.refreshAtMs))throw Error('invalid')
   if(props.account)await syncProgress(true)
-  if(!disposed){
-    const removed=externalPickupMissions(offers.value,data.missions,[...activeMissions.value.map(m=>m.id),state.value?.lastCompleted?.id,pendingId.value])
-    for(const mission of removed)showPickup(mission)
+  if(!disposed&&!document.hidden&&generation===boardGeneration){
+    const live=isLiveBoardRefresh(boardLastSuccessAt,Date.now(),boardSnapshotPending.value)
+    if(live){
+     const removed=externalPickupMissions(offers.value,data.missions,[...activeMissions.value.map(m=>m.id),state.value?.lastCompleted?.id,pendingId.value])
+     for(const mission of removed)showPickup(mission)
+    }else clearPickups()
     offers.value=data.missions;refreshAt.value=data.refreshAtMs
+    boardLastSuccessAt=Date.now();boardSnapshotPending.value=false
   }
- }catch{if(!disposed){boardError.value='서버 임무를 불러오지 못했습니다. 다시 확인해 주세요.';offers.value=[];refreshAt.value=0;clearPickups()}}
- finally{if(!disposed)boardBusy.value=false}
+ }catch{if(!disposed&&generation===boardGeneration&&!document.hidden){boardError.value='서버 임무를 불러오지 못했습니다. 다시 확인해 주세요.';offers.value=[];refreshAt.value=0;boardSnapshotPending.value=true;clearPickups()}}
+ finally{if(!disposed){boardBusy.value=false;if(refreshAfterBusy&&!document.hidden)void loadBoard(true)}}
 }
 function loginOnly(){afterLogin=null;props.login()}
 async function accept(missionId){
- if(disposed||busy.value||acceptBusy.value||!state.value||!props.clockReady)return
+ if(disposed||busy.value||acceptBusy.value||boardSnapshotPending.value||!state.value||!props.clockReady)return
  if(!props.account){afterLogin=missionId;props.login();return}
  if(activeMissions.value.length||error.value)return
  const account=props.account
@@ -106,9 +118,14 @@ async function accept(missionId){
  }
  finally{if(!disposed){pendingId.value='';acceptBusy.value=false}}
 }
-function onVisible(){if(!document.hidden){void update();void loadBoard(true)}}
-onMounted(async()=>{await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);timer=setInterval(()=>{if(!document.hidden&&props.account)void syncProgress()},15000)})
-onUnmounted(()=>{disposed=true;clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible)})
+function onVisible(){
+ if(document.hidden){requireBoardSnapshot();return}
+ if(!boardSnapshotPending.value&&!isLiveBoardRefresh(boardLastSuccessAt,Date.now()))requireBoardSnapshot()
+ void update();void loadBoard(true)
+}
+function onPageShow(event){if(event.persisted){requireBoardSnapshot();onVisible()}}
+onMounted(async()=>{await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account)void syncProgress()},15000)})
+onUnmounted(()=>{disposed=true;clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
 watch(()=>props.account,async account=>{
  ++progressSequence;migratedAccount='';accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value=''
  if(!account){afterLogin=null;void update();return}
@@ -124,7 +141,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section class="basic-game" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError)" :data-game-busy="String(acceptBusy||busy||loginBusy)">
+ <section class="basic-game" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||busy||loginBusy)">
   <p v-if="error" class="game-notice" role="alert">{{ error }} <button type="button" @click="update()">다시 시도</button></p>
   <p v-if="!state&&!error" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
   <template v-if="state">
@@ -156,7 +173,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <article v-for="mission in sortedOffers" :key="mission.id" class="mission-card" :class="{'npc-picked-card':mission.npcPicked}">
       <div><div class="mission-field">{{getGameField(mission.fieldId)?.label||'임무'}}</div><strong>{{mission.title}}</strong><div class="mission-info">{{info(mission)}}</div></div>
       <span v-if="mission.npcPicked" class="npc-picked-label" role="status">NPC 수령</span>
-      <button v-else type="button" :disabled="acceptBusy||loginBusy||busy||!!(account&&activeMissions.length)||!!(account&&error)||!clockReady" @click="accept(mission.id)">수락</button>
+      <button v-else type="button" :disabled="acceptBusy||loginBusy||busy||boardSnapshotPending||!!(account&&activeMissions.length)||!!(account&&error)||!clockReady" @click="accept(mission.id)">수락</button>
     </article>
    </section>
    <section class="game-section" aria-label="진행 중인 임무">

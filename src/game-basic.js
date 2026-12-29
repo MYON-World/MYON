@@ -69,3 +69,10 @@ export function overlayPickupCards(offers,pickups){
  const bySlot=new Map(pickups.map(m=>[missionSlot(m),m]))
  return offers.map(m=>bySlot.has(missionSlot(m))?{...bySlot.get(missionSlot(m)),npcPicked:true}:m)
 }
+
+// A fresh server snapshot is not a stream of missed pickup events. A suspended or
+// disconnected board must silently catch up before animating live changes again.
+export const MAX_LIVE_BOARD_GAP_MS=45000
+export function isLiveBoardRefresh(lastSuccessAt,now,needsSnapshot=false){
+ return !needsSnapshot&&Number.isFinite(lastSuccessAt)&&lastSuccessAt>0&&Number.isFinite(now)&&now>=lastSuccessAt&&now-lastSuccessAt<=MAX_LIVE_BOARD_GAP_MS
+}
