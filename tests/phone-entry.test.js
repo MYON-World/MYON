@@ -141,3 +141,14 @@ test('로그인 준비 전에도 일정 동기화 버튼을 누를 수 있다', 
   assert.ok(board.includes("if(!props.account){props.login();return}"))
   assert.ok(app.includes('Google 로그인 준비 중입니다.'))
 })
+
+test('빈 계정 문자열은 disabled 속성으로 렌더링되지 않는다', async () => {
+  const board = await readFile(new URL('../src/components/ScheduleBoard.vue', import.meta.url), 'utf8')
+  const disabledLine = board.split('\n').find(line => line.startsWith('const syncDisabled ='))
+  const expression = disabledLine.slice(disabledLine.indexOf('computed(() => ') + 'computed(() => '.length, -1)
+  const evaluate = new Function('ready','busy','formOpen','props','syncChecking','syncState','return '+expression)
+  const check = (account, state) => evaluate({value:true},{value:false},{value:false},{account,loginBusy:false},{value:false},{value:state})
+  assert.strictEqual(check('', 'unknown'), false)
+  assert.strictEqual(check('user@example.com', 'idle'), false)
+  assert.strictEqual(check('user@example.com', 'sent'), true)
+})
