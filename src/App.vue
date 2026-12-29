@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { sampleClock, formatClock } from './game-clock.js'
+import { sampleClock, formatClock, requestServerClock, serverClockNow } from './game-clock.js'
 import {
   checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts,
   cleanUpdateUrl, nextUpdateUrl, entryDecision
@@ -87,6 +87,14 @@ const updateBlocked = ref(false)
 const status = ref('업데이트 확인 중…')
 const clock = ref(sampleClock())
 const clockLabel = computed(() => formatClock(clock.value.nowMs))
+const clockSource = ref('서버 시간 확인 중')
+const serverClockReady = ref(false)
+let serverAnchor = null
+let clockSyncTimer
+let clockSyncBusy = false
+let lastClockAttempt = -Infinity
+let lastClockSuccess = -Infinity
+let clockDisposed = false
 
 let clockTimer
 let revisionTimer
@@ -111,11 +119,30 @@ async function checkLiveRevision() {
 }
 function onVisible() {
   refreshClock()
-  if (!document.hidden) void checkLiveRevision()
+  if (!document.hidden) { void syncServerClock(); void checkLiveRevision() }
 }
 
 function refreshClock() {
-  clock.value = sampleClock(clock.value)
+  const nowMs = serverAnchor ? serverClockNow(serverAnchor, performance.now()) : Date.now()
+  clock.value = sampleClock(clock.value, nowMs)
+}
+
+async function syncServerClock(periodic = false) {
+  const now = performance.now()
+  if (clockDisposed || document.hidden || clockSyncBusy || now - lastClockAttempt < 60000 || (periodic && now - lastClockSuccess < 300000)) return
+  clockSyncBusy = true
+  lastClockAttempt = now
+  try {
+    const anchor = await requestServerClock(fetch, API + '/api/time', () => performance.now())
+    if (clockDisposed) return
+    serverAnchor = anchor
+    lastClockSuccess = performance.now()
+    serverClockReady.value = true
+    clockSource.value = '서버 표준시간'
+    refreshClock()
+  } catch {
+    if (!clockDisposed) clockSource.value = serverAnchor ? '서버 시간 · 마지막 동기화' : '기기 기준 · 서버 연결 실패'
+  } finally { clockSyncBusy = false }
 }
 
 async function openRion() {
@@ -171,6 +198,8 @@ function retryUpdate() {
 onMounted(() => {
   refreshClock()
   clockTimer = setInterval(refreshClock, 1000)
+  void syncServerClock()
+  clockSyncTimer = setInterval(() => syncServerClock(true), 60000)
   document.addEventListener('visibilitychange', onVisible)
   window.addEventListener('focus', checkLiveRevision)
   revisionTimer = setInterval(checkLiveRevision, 30000)
@@ -178,7 +207,9 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  clockDisposed = true
   clearInterval(clockTimer)
+  clearInterval(clockSyncTimer)
   document.removeEventListener('visibilitychange', onVisible)
   window.removeEventListener('focus', checkLiveRevision)
   clearInterval(revisionTimer)
@@ -222,7 +253,7 @@ onUnmounted(() => {
           </section>
         </div>
         <div v-else class="test-character-form" aria-label="테스트 게임">
-          <TestFreightGame :now-ms="clock.nowMs" />
+          <TestFreightGame :now-ms="clock.nowMs" :clock-source="clockSource" :clock-ready="serverClockReady" />
         </div>
       </section>
     </section>
@@ -241,7 +272,7 @@ onUnmounted(() => {
     <section v-else-if="page === 'schedule'" class="rion-screen" aria-label="MYON">
       <header class="rion-header">
         <div class="rion-header-brand"><button class="myon-back" type="button" aria-label="시작 페이지로 돌아가기" @click="page = 'home'">←</button><RionSymbol /><span>MYON</span></div>
-        <time class="standard-clock" :datetime="new Date(clock.nowMs).toISOString()" aria-label="한국 표준시">
+        <time class="standard-clock" :datetime="new Date(clock.nowMs).toISOString()" aria-label="한국 표준시" :title="clockSource">
           <span class="standard-clock-time">{{ clockLabel.time }}</span>
           <span class="standard-clock-date">{{ clockLabel.date }}</span>
         </time>

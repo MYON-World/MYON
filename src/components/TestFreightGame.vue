@@ -2,12 +2,13 @@
 import { computed, ref, watch } from 'vue'
 import { formatClock } from '../game-clock.js'
 import { createFreightState, acceptFreight, advanceFreight, freightProgress } from '../test-freight.js'
-const props = defineProps({ nowMs: { type: Number, required: true } })
+const props = defineProps({ nowMs: { type: Number, required: true }, clockSource: { type: String, required: true }, clockReady: Boolean })
 const state = ref(createFreightState())
 const clock = computed(() => formatClock(props.nowMs))
 const progress = computed(() => freightProgress(state.value.active, props.nowMs))
 watch(() => props.nowMs, now => { state.value = advanceFreight(state.value, now) })
 function accept(id) {
+  if (!props.clockReady) return
   state.value = acceptFreight(advanceFreight(state.value, props.nowMs), id, props.nowMs)
 }
 </script>
@@ -16,7 +17,7 @@ function accept(id) {
   <section class="freight-game" aria-label="도로 화물 운송">
     <div class="freight-top">
       <div><small>도로 화물</small><h1>운송 관리</h1></div>
-      <div class="freight-clock"><time>{{ clock.time }}</time><small>{{ clock.date }} · 기기 기준</small></div>
+      <div class="freight-clock"><time>{{ clock.time }}</time><small>{{ clock.date }} · {{ clockSource }}</small></div>
     </div>
     <div class="freight-summary"><span>완료 임무</span><strong>{{ state.completed }}건</strong><span>테스트 · 저장 안 됨</span></div>
     <section class="freight-section" aria-label="진행 중인 임무">
@@ -33,7 +34,7 @@ function accept(id) {
       <h2>개인 임무 <span>{{ state.offers.length }}건</span></h2>
       <article v-for="mission in state.offers" :key="mission.id" class="freight-offer">
         <div><strong>{{ mission.origin }} → {{ mission.destination }}</strong><small>{{ mission.cargo }} · {{ mission.seconds }}초</small></div>
-        <button type="button" :disabled="!!state.active" @click="accept(mission.id)">수락</button>
+        <button type="button" :disabled="!!state.active || !clockReady" @click="accept(mission.id)">수락</button>
       </article>
     </section>
     <nav class="freight-menu" aria-label="콘텐츠 메뉴"><button type="button" aria-current="page">화물 운송</button></nav>

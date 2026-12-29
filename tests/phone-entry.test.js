@@ -92,7 +92,7 @@ test('테스트 게임은 캐릭터 생성 없이 시작 버튼을 제공한다'
   assert.ok(testPage.includes('v-if="!testGameStarted"'))
   assert.ok(testPage.includes('@click="testGameStarted = true">게임 시작</button>'))
   assert.ok(testPage.includes('v-else class="test-character-form" aria-label="테스트 게임"'))
-  assert.ok(testPage.includes('<TestFreightGame :now-ms="clock.nowMs" />'))
+  assert.ok(testPage.includes('<TestFreightGame :now-ms="clock.nowMs" :clock-source="clockSource" :clock-ready="serverClockReady" />'))
   assert.ok(!app.slice(app.indexOf(`v-else-if="page === 'game'`)).includes('<TestFreightGame'))
   assert.doesNotMatch(testPage, /캐릭터 생성|이름 변경|행정센터|v-model=|<form/)
   assert.doesNotMatch(app, /testName|testGender|testCharacters|createTestCharacter|renameTestCharacter/)
