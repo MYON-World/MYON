@@ -8,12 +8,6 @@ export const developmentRoadmap = [
     "detail": "IndexedDB에 운영·설정·진행 기록 저장"
   },
   {
-    "id": "world-time",
-    "title": "서버 표준시간과 로그인",
-    "status": "개발 예정",
-    "detail": "접속 시 기준 시각 확인, 기존 개인 진행 유지"
-  },
-  {
     "id": "road-freight",
     "title": "도로 화물 운송",
     "status": "개발 예정",
@@ -60,5 +54,11 @@ export const developmentRoadmap = [
     "title": "여객·화물 연계 운송",
     "status": "개발 예정",
     "detail": "도로·철도·항공·선박을 연결한 운송"
+  },
+  {
+    "id": "transport-rules",
+    "title": "운송수단별 운영 특성",
+    "status": "개발 예정",
+    "detail": "거리·시간·운송량을 바탕으로 수단별 특성 확장"
   }
 ]
