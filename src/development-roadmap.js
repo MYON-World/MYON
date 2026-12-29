@@ -14,12 +14,6 @@ export const developmentRoadmap = [
     "detail": "누적 완료 시간으로 경험치를 쌓고 분야별 성장 기준 설계"
   },
   {
-    "id": "mission-capacity",
-    "title": "동시 임무 수락 한도",
-    "status": "개발 예정",
-    "detail": "성장 단계와 운영 능력에 따른 임무 수락·진행 건수 확장"
-  },
-  {
     "id": "finance",
     "title": "기초 경제 및 금융",
     "status": "개발 예정",
@@ -60,5 +54,11 @@ export const developmentRoadmap = [
     "title": "상품·설계 데이터 공유 시장",
     "status": "개발 예정",
     "detail": "검증된 상품·설계 자산 공유, 창작자 거래 및 보상 구조"
+  },
+  {
+    "id": "upgrade-modes",
+    "title": "개인 업그레이드 확장",
+    "status": "개발 예정",
+    "detail": "업그레이드 시간·개인 기능 및 단계별 선택지 확장"
   }
 ]

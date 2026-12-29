@@ -29,6 +29,7 @@ test('real worker handler: guests browse, only authenticated users reserve, no d
  let now=123*BOARD_INTERVAL_MS+1000
  t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration)
+ sqlite.exec(await readFile(new URL('../worker/migrations/0007_game_upgrades.sql',import.meta.url),'utf8'))
  const db=adapter(sqlite),env={DB:db}
  for(const [sub,token] of [['a',tokA],['b',tokB]]){
   sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,Date.now())
@@ -62,6 +63,7 @@ test('two sessions of the same account share records and cannot reserve two miss
  let now=123*BOARD_INTERVAL_MS+1000
  t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration)
+ sqlite.exec(await readFile(new URL('../worker/migrations/0007_game_upgrades.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0005_game_account_progress.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0006_game_legacy_counts.sql',import.meta.url),'utf8'))
  const env={DB:adapter(sqlite)},tokC='c'.repeat(72)
@@ -95,6 +97,7 @@ test('legacy freight and server trade counts are restored exactly once across de
  let now=123*BOARD_INTERVAL_MS+1000
  t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration)
+ sqlite.exec(await readFile(new URL('../worker/migrations/0007_game_upgrades.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0006_game_legacy_counts.sql',import.meta.url),'utf8'))
  const env={DB:adapter(sqlite)},tokC='c'.repeat(72)
  for(const sub of ['a','b'])sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,now)
@@ -114,5 +117,51 @@ test('legacy freight and server trade counts are restored exactly once across de
  sqlite.prepare('INSERT INTO game_mission_claims VALUES (?,?,?,?,?,?,?,?)').run('new-freight',123,'a','new','freight','생활용품 운송',60000,now-120000)
  assert.equal((await (await request(tokA,local)).json()).state.fieldCounts.freight,2)
  assert.equal((await (await request(tokC,local)).json()).state.completedCount,3)
+ sqlite.close()
+})
+
+test('personal capacity upgrade runs independently, unlocks a second shared slot exactly once',async(t)=>{
+ let now=123*BOARD_INTERVAL_MS+1000
+ t.mock.method(Date,'now',()=>now)
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration)
+ for(const path of ['0006_game_legacy_counts.sql','0007_game_upgrades.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+path,import.meta.url),'utf8'))
+ const env={DB:adapter(sqlite)},tokC='c'.repeat(72)
+ for(const sub of ['a','b'])sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,now)
+ for(const [sub,token] of [['a',tokA],['a',tokC],['b',tokB]])sqlite.prepare('INSERT INTO myon_sessions VALUES (?,?,?)').run(await digest(token),sub,now+30*86400000)
+ const request=(path,token,body)=>worker.fetch(new Request('https://worker.invalid'+path,{method:body?'POST':'GET',headers:{Origin:origin,...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})}),env)
+ const read=async token=>(await (await request('/api/game-state',token)).json()).state
+ const offers=async()=>(await (await request('/api/game-missions')).json()).missions
+ const start=async(token,targetLimit)=>request('/api/game-upgrades/start',token,{targetLimit})
+ const accept=async(token,m)=>request('/api/game-missions/accept',token,{missionId:m.id,requestId:crypto.randomUUID()})
+ assert.equal((await read(tokA)).missionLimit,1)
+ assert.equal((await start(null,2)).status,401)
+ assert.equal((await start(tokA,3)).status,409)
+ const pair=await Promise.all([start(tokA,2),start(tokC,2)])
+ assert.deepEqual(pair.map(r=>r.status),[200,200])
+ const upgrade=(await pair[0].json()).upgrade
+ assert.deepEqual((await pair[1].json()).upgrade,upgrade)
+ assert.equal(upgrade.endsAtMs-now,30*60000)
+ const longMission=(await offers()).sort((a,b)=>b.durationMs-a.durationMs)[0]
+ assert.ok(longMission.durationMs>upgrade.durationMs)
+ assert.equal((await accept(tokA,longMission)).status,200)
+ assert.equal((await read(tokC)).activeMissions.length,1)
+ assert.deepEqual((await read(tokC)).activeUpgrade,upgrade)
+ assert.equal((await start(tokA,3)).status,409)
+ assert.equal((await accept(tokC,(await offers())[0])).status,409)
+ now=upgrade.endsAtMs
+ const upgraded=await read(tokC)
+ assert.equal(upgraded.missionLimit,2)
+ assert.equal(upgraded.activeUpgrade,null)
+ assert.equal(upgraded.nextUpgrade.targetLimit,3)
+ assert.equal(upgraded.nextUpgrade.durationMs,60*60000)
+ const newOffers=await offers()
+ const secondPair=await Promise.all([accept(tokA,newOffers[0]),accept(tokC,newOffers[1])])
+ assert.deepEqual(secondPair.map(r=>r.status).sort(),[200,409])
+ assert.equal((await read(tokA)).activeMissions.length,2)
+ assert.equal((await read(tokB)).missionLimit,1)
+ assert.equal((await start(tokC,3)).status,200)
+ assert.equal((await read(tokA)).activeUpgrade.targetLimit,3)
+ assert.equal((await start(tokA,2)).status,200)
+ assert.equal((await read(tokA)).activeUpgrade.targetLimit,3)
  sqlite.close()
 })

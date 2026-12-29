@@ -3,6 +3,8 @@
 import { gameFields } from './game-fields.js'
 export const BOARD_INTERVAL_MS = 5*60*1000
 export const BOARD_SIZE=6
+export const MAX_MISSION_LIMIT=10
+export const capacityUpgradeDuration=target=>30*60000*(target-1)
 export const missionEpoch=now=>Math.floor(now/BOARD_INTERVAL_MS)
 function score(value){let h=2166136261;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619)}h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;return h>>>0}
 const templates=gameFields.flatMap(f=>f.missions.map((m,i)=>({key:f.id+':'+i,fieldId:f.id,title:m.title,durationMs:m.durationMs})))
@@ -47,10 +49,15 @@ export async function accountGameProgress(db,sub,json,now=Date.now()){
   (SELECT json_group_array(json_object('mission_id',mission_id,'request_id',request_id,'field_id',field_id,'title',title,'duration_ms',duration_ms,'started_at',started_at))
     FROM (SELECT * FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>? ORDER BY started_at,mission_id)) AS active,
   (SELECT json_object('mission_id',mission_id,'request_id',request_id,'field_id',field_id,'title',title,'duration_ms',duration_ms,'started_at',started_at)
-    FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=? ORDER BY started_at+duration_ms DESC,mission_id DESC LIMIT 1) AS last_completed`
- ).bind(sub,now,sub,sub,now,sub,now,sub,now).first()
+    FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=? ORDER BY started_at+duration_ms DESC,mission_id DESC LIMIT 1) AS last_completed,
+  (SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?) AS completed_upgrades,
+  (SELECT json_object('target_limit',target_limit,'started_at',started_at,'duration_ms',duration_ms) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms>? ORDER BY target_limit LIMIT 1) AS active_upgrade`
+ ).bind(sub,now,sub,sub,now,sub,now,sub,now,sub,now,sub,now).first()
  const fieldCounts=JSON.parse(row.counts||'{}'),activeMissions=JSON.parse(row.active||'[]').map(receipt)
- return json({state:{fieldCounts,completedCount:Object.values(fieldCounts).reduce((a,b)=>a+b,0),totalDurationMs:row.total_duration,activeMissions,lastCompleted:row.last_completed?receipt(JSON.parse(row.last_completed)):null},serverTime:now})
+ const missionLimit=1+row.completed_upgrades
+ const activeUpgrade=row.active_upgrade?upgradeReceipt(JSON.parse(row.active_upgrade)):null
+ const nextUpgrade=missionLimit<MAX_MISSION_LIMIT?{targetLimit:missionLimit+1,durationMs:capacityUpgradeDuration(missionLimit+1)}:null
+ return json({state:{missionLimit,activeUpgrade,nextUpgrade,fieldCounts,completedCount:Object.values(fieldCounts).reduce((a,b)=>a+b,0),totalDurationMs:row.total_duration,activeMissions,lastCompleted:row.last_completed?receipt(JSON.parse(row.last_completed)):null},serverTime:now})
 }
 // Legacy clients retained only aggregate counts, not full IDs. Restore only the
 // deficit above known server receipts: repeated or concurrent imports cannot add twice.
@@ -70,6 +77,19 @@ export async function importLegacyGameCounts(db,sub,body,json,now=Date.now()){
  .bind(sub,sub,now,JSON.stringify(counts)).run()
  return await accountGameProgress(db,sub,json,now)
 }
+const upgradeReceipt=row=>({targetLimit:row.target_limit,startedAtMs:row.started_at,durationMs:row.duration_ms,endsAtMs:row.started_at+row.duration_ms})
+// Starting the same target is idempotent, and future levels cannot be skipped.
+// Upgrade timing is independent of the shared mission quota.
+export async function startCapacityUpgrade(db,sub,body,json,now=Date.now()){
+ const target=body?.targetLimit
+ if(!Number.isInteger(target)||target<2||target>MAX_MISSION_LIMIT)return json({error:'잘못된 업그레이드 단계입니다.'},400)
+ await db.prepare(`INSERT INTO game_capacity_upgrades(google_sub,target_limit,started_at,duration_ms)
+ SELECT ?,?,?,? WHERE ?=2+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?)
+ AND NOT EXISTS (SELECT 1 FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms>?)
+ ON CONFLICT DO NOTHING`).bind(sub,target,now,capacityUpgradeDuration(target),target,sub,now,sub,now).run()
+ const row=await db.prepare('SELECT * FROM game_capacity_upgrades WHERE google_sub=? AND target_limit=?').bind(sub,target).first()
+ return row?json({upgrade:upgradeReceipt(row)}):json({error:'현재 진행 중인 업그레이드를 확인해 주세요.',code:'UPGRADE_UNAVAILABLE'},409)
+}
 export async function publicGameMissions(db,json,now=Date.now()){return json(await board(db,now))}
 export async function acceptGameMission(db,sub,body,json,now=Date.now()){
  const requestId=body?.requestId,missionId=body?.missionId
@@ -81,11 +101,11 @@ export async function acceptGameMission(db,sub,body,json,now=Date.now()){
  const mission=current.missions.find(m=>m.id===missionId)
  if(!mission)return json({error:'이미 수락되었거나 갱신된 임무입니다.'},409)
  const generation=Number(mission.id.split(':')[2])
- await db.prepare('INSERT INTO game_mission_claims (mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at) SELECT ?,?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>?) ON CONFLICT DO NOTHING').bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now,sub,now).run()
+ await db.prepare('INSERT INTO game_mission_claims (mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at) SELECT ?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>?) < 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?) ON CONFLICT DO NOTHING').bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now,sub,now,sub,now).run()
  row=await existing()
  if(!row||row.mission_id!==missionId){
-  const active=await db.prepare('SELECT 1 FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>? LIMIT 1').bind(sub,now).first()
-  return active?json({error:'이미 다른 기기에서 진행 중인 임무가 있습니다.',code:'ACTIVE_MISSION'},409):json({error:'이미 수락된 임무입니다.'},409)
+  const full=await db.prepare('SELECT (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>?) >= 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?) AS full').bind(sub,now,sub,now).first()
+  return full?.full?json({error:'동시 임무 수락 한도에 도달했습니다.',code:'ACTIVE_MISSION'},409):json({error:'이미 수락된 임무입니다.'},409)
  }
  return json({mission:receipt(row)})
 }

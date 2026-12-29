@@ -7,6 +7,11 @@ const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,ap
 const localState=ref(null),accountState=ref(null),loadedAccount=ref(''),busy=ref(false),error=ref('')
 const state=computed(()=>props.account?(loadedAccount.value===props.account?accountState.value:null):localState.value)
 const activeMissions=computed(()=>props.account?(state.value?.activeMissions||[]):state.value?.active?[state.value.active]:[])
+const missionLimit=computed(()=>Math.max(1,state.value?.missionLimit||1))
+const activeUpgrade=computed(()=>props.account?state.value?.activeUpgrade:null)
+const upgradeServerReady=computed(()=>!props.account||Number.isInteger(state.value?.missionLimit))
+const nextUpgrade=computed(()=>props.account?state.value?.nextUpgrade:{targetLimit:2,durationMs:30*60000})
+const upgradeBusy=ref(false),upgradeError=ref('')
 const syncing=ref(false),pendingId=ref('')
 const offers=ref([]),boardBusy=ref(false),boardError=ref(''),acceptBusy=ref(false),acceptError=ref('')
 const refreshAt=ref(0),sortOrder=ref('server'),pickupCards=ref([]),boardSnapshotPending=ref(true)
@@ -94,10 +99,22 @@ async function loadBoard(force=false){
  finally{if(!disposed){boardBusy.value=false;if(refreshAfterBusy&&!document.hidden)void loadBoard(true)}}
 }
 function loginOnly(){afterLogin=null;props.login()}
+async function startUpgrade(){
+ if(!props.account){loginOnly();return}
+ if(disposed||upgradeBusy.value||activeUpgrade.value||!nextUpgrade.value||!props.clockReady||error.value)return
+ const account=props.account,targetLimit=nextUpgrade.value.targetLimit
+ upgradeBusy.value=true;upgradeError.value=''
+ try{
+  const data=await props.api('/api/game-upgrades/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({targetLimit})})
+  if(data.upgrade?.targetLimit!==targetLimit)throw Error('invalid upgrade')
+  if(!disposed&&props.account===account)await syncProgress(true)
+ }catch(e){if(!disposed&&props.account===account){upgradeError.value=e.status===409?'이미 시작한 업그레이드를 확인해 주세요.':'업그레이드 상태를 확인하지 못했습니다.';await syncProgress(true)}}
+ finally{if(!disposed)upgradeBusy.value=false}
+}
 async function accept(missionId){
  if(disposed||busy.value||acceptBusy.value||boardSnapshotPending.value||!state.value||!props.clockReady)return
  if(!props.account){afterLogin=missionId;props.login();return}
- if(activeMissions.value.length||error.value)return
+ if(activeMissions.value.length>=missionLimit.value||error.value)return
  const account=props.account
  acceptBusy.value=true;acceptError.value='';pendingId.value=missionId
  try{
@@ -110,7 +127,7 @@ async function accept(missionId){
  }catch(e){
   if(disposed||props.account!==account)return
   if(e.status===409){
-   acceptError.value=e.code==='ACTIVE_MISSION'?'다른 기기에서 이미 임무를 진행 중입니다.':'NPC가 해당 임무를 이미 수령했습니다. 다른 임무를 선택해 주세요.'
+   acceptError.value=e.code==='ACTIVE_MISSION'?'동시 임무 수락 한도에 도달했습니다.':'NPC가 해당 임무를 이미 수령했습니다. 다른 임무를 선택해 주세요.'
    await syncProgress(true);await loadBoard(true)
   }else if(e.status===400)acceptError.value='임무 요청을 확인하지 못했습니다. 다른 임무를 선택해 주세요.'
   else if(e.status===401)acceptError.value='로그인이 만료되었습니다. 다시 로그인해 주세요.'
@@ -127,7 +144,7 @@ function onPageShow(event){if(event.persisted){requireBoardSnapshot();onVisible(
 onMounted(async()=>{await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account)void syncProgress()},15000)})
 onUnmounted(()=>{disposed=true;clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
 watch(()=>props.account,async account=>{
- ++progressSequence;migratedAccount='';accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value=''
+ ++progressSequence;migratedAccount='';accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value='';upgradeError.value=''
  if(!account){afterLogin=null;void update();return}
  await syncProgress(true)
  if(account!==props.account||disposed)return
@@ -135,13 +152,13 @@ watch(()=>props.account,async account=>{
 })
 watch([()=>props.nowMs,()=>props.clockReady],()=>{
  if(!props.clockReady||document.hidden)return
- if(activeMissions.value.some(m=>props.nowMs>=m.endsAtMs)&&!busy.value&&!syncing.value&&!acceptBusy.value&&!error.value)void update()
+ if((activeMissions.value.some(m=>props.nowMs>=m.endsAtMs)||activeUpgrade.value&&props.nowMs>=activeUpgrade.value.endsAtMs)&&!busy.value&&!syncing.value&&!acceptBusy.value&&!upgradeBusy.value&&!error.value)void update()
  if(refreshAt.value&&props.nowMs>=refreshAt.value)void loadBoard()
 })
 </script>
 
 <template>
- <section class="basic-game" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||busy||loginBusy)">
+ <section class="basic-game" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||busy||loginBusy)">
   <p v-if="error" class="game-notice" role="alert">{{ error }} <button type="button" @click="update()">다시 시도</button></p>
   <p v-if="!state&&!error" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
   <template v-if="state">
@@ -155,6 +172,21 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
         <span class="rank-percent">{{ number.format(item.percent) }}%</span>
       </li>
     </ol>
+   </section>
+   <section class="game-section" aria-label="개인 업그레이드">
+    <div class="status-heading"><h2>개인 업그레이드</h2><span class="mission-running">동시 임무 {{missionLimit}}건</span></div>
+    <p v-if="upgradeError" class="game-notice" role="alert">{{upgradeError}}</p>
+    <article v-if="activeUpgrade" class="active-mission">
+     <div class="mission-line"><strong>임무 수락 한도 {{missionLimit}} → {{activeUpgrade.targetLimit}}건</strong><span class="mission-running">진행 중</span></div>
+     <div class="mission-info">소요 시간 {{duration(activeUpgrade.durationMs)}}</div>
+     <progress :value="progress(activeUpgrade).percent" max="100" aria-label="업그레이드 진행률"></progress>
+     <div class="mission-line mission-info"><span>{{clockReady?duration(progress(activeUpgrade).remainingMs)+' 남음':'서버 시간 확인 중'}}</span><span>{{progress(activeUpgrade).percent}}%</span></div>
+    </article>
+    <article v-else-if="nextUpgrade" class="mission-card">
+     <div><strong>임무 수락 한도 {{missionLimit}} → {{nextUpgrade.targetLimit}}건</strong><div class="mission-info">소요 시간 {{duration(nextUpgrade.durationMs)}}</div></div>
+     <button type="button" :disabled="upgradeBusy||loginBusy||!clockReady||!!(account&&error)" @click="startUpgrade">{{account?'업그레이드':'로그인'}}</button>
+    </article>
+    <p v-else class="game-empty">{{upgradeServerReady?'현재 최고 임무 수락 한도에 도달했습니다.':'업그레이드 서버 연결 확인 중…'}}</p>
    </section>
    <section class="game-section" aria-label="서버 임무판">
     <div class="status-heading"><h2>서버 임무판 <small>0단계</small></h2><button type="button" class="mission-refresh" :disabled="boardBusy" @click="loadBoard(true)">새로고침</button></div>
@@ -173,11 +205,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <article v-for="mission in sortedOffers" :key="mission.id" class="mission-card" :class="{'npc-picked-card':mission.npcPicked}">
       <div><div class="mission-field">{{getGameField(mission.fieldId)?.label||'임무'}}</div><strong>{{mission.title}}</strong><div class="mission-info">{{info(mission)}}</div></div>
       <span v-if="mission.npcPicked" class="npc-picked-label" role="status">NPC 수령</span>
-      <button v-else type="button" :disabled="acceptBusy||loginBusy||busy||boardSnapshotPending||!!(account&&activeMissions.length)||!!(account&&error)||!clockReady" @click="accept(mission.id)">수락</button>
+      <button v-else type="button" :disabled="acceptBusy||loginBusy||busy||boardSnapshotPending||!!(account&&activeMissions.length>=missionLimit)||!!(account&&error)||!clockReady" @click="accept(mission.id)">수락</button>
     </article>
    </section>
    <section class="game-section" aria-label="진행 중인 임무">
-    <h2>진행 중인 임무</h2>
+    <div class="status-heading"><h2>진행 중인 임무</h2><span class="mission-info">{{activeMissions.length}} / {{missionLimit}}건</span></div>
     <article v-for="mission in activeMissions" :key="mission.id" class="active-mission">
      <div class="mission-line"><strong>{{ mission.title }}</strong><span class="mission-running">진행 중</span></div>
      <div class="mission-info">{{ getGameField(mission.fieldId)?.label }} · {{ info(mission) }}</div>

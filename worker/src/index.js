@@ -1,4 +1,4 @@
-import { publicGameMissions, acceptGameMission, accountGameProgress, importLegacyGameCounts } from './game-missions.js'
+import { publicGameMissions, acceptGameMission, accountGameProgress, importLegacyGameCounts, startCapacityUpgrade } from './game-missions.js'
 const ORIGIN = 'https://myon-world.github.io';
 const decode = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')), c=>c.charCodeAt(0));
 const parse = s => JSON.parse(new TextDecoder().decode(decode(s)));
@@ -71,6 +71,12 @@ export default {
      return await importLegacyGameCounts(env.DB,session.google_sub,body,json)
     }
     return await accountGameProgress(env.DB,session.google_sub,json)
+   }
+   if(path==='/api/game-upgrades/start'&&request.method==='POST'){
+    const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
+    if(!session)return json({error:'Unauthorized'},401)
+    let body;try{body=await request.json()}catch{return json({error:'잘못된 업그레이드 요청입니다.'},400)}
+    return await startCapacityUpgrade(env.DB,session.google_sub,body,json)
    }
    if(path==='/api/game-missions/accept'&&request.method==='POST'){
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first();
