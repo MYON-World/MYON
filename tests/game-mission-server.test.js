@@ -61,6 +61,7 @@ test('two sessions of the same account share records and cannot reserve two miss
  t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration)
  sqlite.exec(await readFile(new URL('../worker/migrations/0005_game_account_progress.sql',import.meta.url),'utf8'))
+ sqlite.exec(await readFile(new URL('../worker/migrations/0006_game_legacy_counts.sql',import.meta.url),'utf8'))
  const env={DB:adapter(sqlite)},tokC='c'.repeat(72)
  for(const sub of ['a','b'])sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,now)
  for(const [sub,token] of [['a',tokA],['a',tokC],['b',tokB]])sqlite.prepare('INSERT INTO myon_sessions VALUES (?,?,?)').run(await digest(token),sub,now+30*86400000)
@@ -85,5 +86,31 @@ test('two sessions of the same account share records and cannot reserve two miss
  assert.equal((await request('/api/game-missions/accept',tokC,{missionId:next.id,requestId:crypto.randomUUID()})).status,200)
  assert.equal((await read(tokA)).activeMissions.length,1);assert.equal((await read(tokA)).completedCount,1)
  assert.equal((await read(tokB)).completedCount,0)
+ sqlite.close()
+})
+
+test('legacy freight and server trade counts are restored exactly once across devices',async(t)=>{
+ let now=123*BOARD_INTERVAL_MS+1000
+ t.mock.method(Date,'now',()=>now)
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration)
+ sqlite.exec(await readFile(new URL('../worker/migrations/0006_game_legacy_counts.sql',import.meta.url),'utf8'))
+ const env={DB:adapter(sqlite)},tokC='c'.repeat(72)
+ for(const sub of ['a','b'])sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,now)
+ for(const [sub,token] of [['a',tokA],['a',tokC],['b',tokB]])sqlite.prepare('INSERT INTO myon_sessions VALUES (?,?,?)').run(await digest(token),sub,now+30*86400000)
+ sqlite.prepare('INSERT INTO game_mission_claims VALUES (?,?,?,?,?,?,?,?)').run('old-trade',122,'a','old','online','생활용품 판매',60000,now-120000)
+ const request=(token,body)=>worker.fetch(new Request('https://worker.invalid/api/game-state',{method:body?'POST':'GET',headers:{Origin:origin,...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})}),env)
+ const before=(await (await request(tokA)).json()).state
+ assert.deepEqual(before.fieldCounts,{online:1})
+ const local={fieldCounts:{freight:1,online:1}}
+ const results=await Promise.all([request(tokA,local),request(tokC,local)])
+ for(const result of results){assert.equal(result.status,200);assert.deepEqual((await result.json()).state.fieldCounts,{freight:1,online:1})}
+ const synced=(await (await request(tokC)).json()).state
+ assert.equal(synced.completedCount,2)
+ assert.deepEqual((await (await request(tokB)).json()).state.fieldCounts,{})
+ assert.equal((await request(tokA,{fieldCounts:{freight:-1}})).status,400)
+ assert.equal((await request(null,local)).status,401)
+ sqlite.prepare('INSERT INTO game_mission_claims VALUES (?,?,?,?,?,?,?,?)').run('new-freight',123,'a','new','freight','생활용품 운송',60000,now-120000)
+ assert.equal((await (await request(tokA,local)).json()).state.fieldCounts.freight,2)
+ assert.equal((await (await request(tokC,local)).json()).state.completedCount,3)
  sqlite.close()
 })

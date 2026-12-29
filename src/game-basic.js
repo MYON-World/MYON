@@ -25,6 +25,11 @@ export function advanceGame(state,nowMs){
 export function applyGameAction(old,command={}){
   const state=advanceGame(old,command.nowMs)
   const pending=state.pendingServerMission
+  if(command.type==='legacy-import'){
+    if(typeof command.account!=='string'||!command.account||state.legacyImportAccount&&state.legacyImportAccount!==command.account||pending?.account&&pending.account!==command.account)return state
+    if(state.legacyImportAccount===command.account||!Object.values(state.fieldCounts||{}).some(n=>n>0))return state
+    return {...state,legacyImportAccount:command.account}
+  }
   if(command.type==='server-begin'){
     if(state.active||pending||typeof command.missionId!=='string'||typeof command.requestId!=='string'||!command.account)return state
     return {...state,pendingServerMission:{missionId:command.missionId,requestId:command.requestId,account:command.account}}

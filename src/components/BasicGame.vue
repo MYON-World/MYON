@@ -12,7 +12,7 @@ const offers=ref([]),boardBusy=ref(false),boardError=ref(''),acceptBusy=ref(fals
 const refreshAt=ref(0),sortOrder=ref('server'),pickupCount=ref(0)
 const sortedOffers=computed(()=>sortOrder.value==='server'?offers.value:[...offers.value].sort((a,b)=>sortOrder.value==='short'?a.durationMs-b.durationMs:b.durationMs-a.durationMs))
 const ranking=computed(()=>activityRanking(state.value))
-let disposed=false,boardFetchedAt=0,afterLogin=null,progressSequence=0,progressFetchedAt=0,timer,pickupTimer
+let disposed=false,boardFetchedAt=0,afterLogin=null,progressSequence=0,progressFetchedAt=0,timer,pickupTimer,migratedAccount=''
 const number=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:2})
 const km=value=>number.format(value/1000)+' km'
 const weight=value=>value>=1000?number.format(value/1000)+' t':number.format(value)+' kg'
@@ -29,7 +29,16 @@ async function syncProgress(force=false){
  const sequence=++progressSequence
  syncing.value=true;progressFetchedAt=Date.now()
  try{
-  const data=await props.api('/api/game-state')
+  let data
+  if(migratedAccount!==account){
+   const saved=await transactGame({type:'legacy-import',account,nowMs:now()})
+   if(disposed||props.account!==account||progressSequence!==sequence)return
+   const fieldCounts=saved.legacyImportAccount===account?saved.fieldCounts:{}
+   if(Object.values(fieldCounts).some(n=>n>0))data=await props.api('/api/game-state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fieldCounts})})
+   if(disposed||props.account!==account||progressSequence!==sequence)return
+   migratedAccount=account
+  }
+  if(!data)data=await props.api('/api/game-state')
   if(!data.state||!Array.isArray(data.state.activeMissions)||!data.state.fieldCounts)throw Error('invalid')
   if(!disposed&&props.account===account&&progressSequence===sequence){
    accountState.value=data.state;loadedAccount.value=account;error.value=''
@@ -92,7 +101,7 @@ function onVisible(){if(!document.hidden){void update();void loadBoard(true)}}
 onMounted(async()=>{await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);timer=setInterval(()=>{if(!document.hidden&&props.account)void syncProgress()},15000)})
 onUnmounted(()=>{disposed=true;clearInterval(timer);clearTimeout(pickupTimer);document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible)})
 watch(()=>props.account,async account=>{
- ++progressSequence;accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value=''
+ ++progressSequence;migratedAccount='';accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value=''
  if(!account){afterLogin=null;void update();return}
  await syncProgress(true)
  if(account!==props.account||disposed)return
@@ -151,7 +160,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     </article>
     <p v-if="!activeMissions.length" class="game-empty">{{ state.lastCompleted?state.lastCompleted.title+' 완료':'진행 중인 임무 없음' }}</p>
    </section>
-   <small class="save-note">{{account?'표준시간 기반 · 계정 자동 동기화':'표준시간 기반 · 기존 기기 기록 (로그인하면 계정 기록 표시)'}}</small>
+   <small class="save-note">{{account?'표준시간 기반 · 계정 자동 동기화':'표준시간 기반 · 기존 기기 기록 (로그인 시 계정 동기화)'}}</small>
   </template>
  </section>
 </template>

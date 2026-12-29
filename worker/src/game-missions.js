@@ -38,16 +38,34 @@ const receipt=row=>({id:row.mission_id,requestId:row.request_id,fieldId:row.fiel
 export async function accountGameProgress(db,sub,json,now=Date.now()){
  const row=await db.prepare(`SELECT
   (SELECT json_group_object(field_id,n) FROM (
-    SELECT field_id,COUNT(*) AS n FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=? GROUP BY field_id
+    SELECT field_id,SUM(n) AS n FROM (SELECT field_id,COUNT(*) AS n FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=? GROUP BY field_id UNION ALL SELECT field_id,legacy_count AS n FROM game_legacy_counts WHERE google_sub=? AND legacy_count>0) GROUP BY field_id
   )) AS counts,
   (SELECT COALESCE(SUM(duration_ms),0) FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=?) AS total_duration,
   (SELECT json_group_array(json_object('mission_id',mission_id,'request_id',request_id,'field_id',field_id,'title',title,'duration_ms',duration_ms,'started_at',started_at))
     FROM (SELECT * FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>? ORDER BY started_at,mission_id)) AS active,
   (SELECT json_object('mission_id',mission_id,'request_id',request_id,'field_id',field_id,'title',title,'duration_ms',duration_ms,'started_at',started_at)
     FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=? ORDER BY started_at+duration_ms DESC,mission_id DESC LIMIT 1) AS last_completed`
- ).bind(sub,now,sub,now,sub,now,sub,now).first()
+ ).bind(sub,now,sub,sub,now,sub,now,sub,now).first()
  const fieldCounts=JSON.parse(row.counts||'{}'),activeMissions=JSON.parse(row.active||'[]').map(receipt)
  return json({state:{fieldCounts,completedCount:Object.values(fieldCounts).reduce((a,b)=>a+b,0),totalDurationMs:row.total_duration,activeMissions,lastCompleted:row.last_completed?receipt(JSON.parse(row.last_completed)):null},serverTime:now})
+}
+// Legacy clients retained only aggregate counts, not full IDs. Restore only the
+// deficit above known server receipts: repeated or concurrent imports cannot add twice.
+// Legacy statistics remain separate from verified receipts and cannot grant rewards.
+export async function importLegacyGameCounts(db,sub,body,json,now=Date.now()){
+ const raw=body?.fieldCounts
+ if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).length>gameFields.length)return json({error:'Invalid legacy counts'},400)
+ const known=new Set(gameFields.map(f=>f.id)),counts=Object.create(null)
+ for(const [id,n] of Object.entries(raw)){
+  if(!known.has(id)||!Number.isSafeInteger(n)||n<0||n>1000000)return json({error:'Invalid legacy counts'},400)
+  if(n)counts[id]=n
+ }
+ await db.prepare(`INSERT INTO game_legacy_counts(google_sub,field_id,legacy_count)
+ SELECT ?,j.key,MAX(0,j.value-(SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND field_id=j.key AND started_at+duration_ms<=?))
+ FROM json_each(?) j WHERE j.value>0
+ ON CONFLICT(google_sub,field_id) DO UPDATE SET legacy_count=MAX(game_legacy_counts.legacy_count,excluded.legacy_count)`)
+ .bind(sub,sub,now,JSON.stringify(counts)).run()
+ return await accountGameProgress(db,sub,json,now)
 }
 export async function publicGameMissions(db,json,now=Date.now()){return json(await board(db,now))}
 export async function acceptGameMission(db,sub,body,json,now=Date.now()){
