@@ -22,7 +22,6 @@ const gameName = ref('')
 const gameGender = ref('')
 watch([page, user], () => { gameName.value=''; gameGender.value='' })
 const authError = ref('')
-const googleButton = ref(null)
 const googleReady = ref(false)
 const loginBusy = ref(false)
 let googleClient
@@ -32,7 +31,13 @@ let token = ''
 try { token = sessionStorage.getItem('myon-session') || '' } catch {}
 async function api(path, options = {}) {
   const response = await fetch(API + path, {...options, headers: {...options.headers, ...(token ? {Authorization: 'Bearer '+token} : {})}})
-  if (!response.ok) throw Object.assign(new Error('인증 요청 실패'), {status: response.status})
+  if (!response.ok) {
+    if (response.status === 401 && path.startsWith('/api/schedule-sync')) {
+      token = ''; try { sessionStorage.removeItem('myon-session') } catch {}
+      user.value = null
+    }
+    throw Object.assign(new Error('인증 요청 실패'), {status: response.status})
+  }
   return response.json()
 }
 async function googleLogin(result) {
@@ -52,7 +57,7 @@ async function initAuth() {
   authReady.value = true
 }
 function mountGoogle() {
-  if(!googleButton.value || user.value) return
+  if(googleReady.value || user.value) return
   const ready = () => {
     if(!window.google?.accounts?.oauth2) return
     googleClient = window.google.accounts.oauth2.initTokenClient({
@@ -64,12 +69,15 @@ function mountGoogle() {
   }
   if(window.google?.accounts?.oauth2){ready();return}
   let script=document.getElementById('myon-google-gis')
-  if(!script){script=document.createElement('script');script.id='myon-google-gis';script.src='https://accounts.google.com/gsi/client';script.async=true;document.head.append(script)}
+  if(script) return
+  script=document.createElement('script');script.id='myon-google-gis';script.src='https://accounts.google.com/gsi/client';script.async=true
   script.addEventListener('load',ready,{once:true})
-  script.addEventListener('error',()=>{authError.value='Google 로그인 로딩 실패. 새로고침해 주세요.'},{once:true})
+  script.addEventListener('error',()=>{authError.value='Google 로그인 로딩 실패. 동기화를 다시 눌러 주세요.';script.remove()},{once:true})
+  document.head.append(script)
 }
 function startGoogleLogin() {
-  if(!googleClient || loginBusy.value) return
+  if(loginBusy.value) return
+  if(!googleClient){mountGoogle();return}
   authError.value=''
   loginBusy.value=true
   try {googleClient.requestAccessToken({prompt:'select_account'})} catch {loginBusy.value=false;authError.value='Google 로그인 창을 열 수 없습니다.'}
@@ -77,9 +85,9 @@ function startGoogleLogin() {
 async function logout() {
   try { await api('/api/auth/logout',{method:'POST'}) } catch {authError.value='로그아웃 실패. 다시 시도해 주세요.';return}
   token='';try{sessionStorage.removeItem('myon-session')}catch{}
-  user.value=null;page.value='home';window.google?.accounts?.id?.disableAutoSelect()
+  user.value=null;window.google?.accounts?.id?.disableAutoSelect()
 }
-watch(googleButton, mountGoogle, {flush:'post'})
+watch([page,user], () => { if(page.value==='schedule' && !user.value) mountGoogle() }, {immediate:true})
 const checking = ref(false)
 const updateBlocked = ref(false)
 const status = ref('업데이트 확인 중…')
@@ -218,16 +226,10 @@ onUnmounted(() => {
     <section v-if="page === 'home'" class="rion-screen myon-home-screen" aria-label="마이온 시작 페이지">
       <header class="rion-header">
         <div class="rion-header-brand"><RionSymbol /><span>MYON</span></div>
-        <div class="myon-account">
-          <span v-if="!authReady">확인 중…</span>
-          <template v-else-if="user"><span class="myon-account-name">{{ user.email }}</span><button class="myon-back" type="button" @click="logout">로그아웃</button></template>
-          <button v-else ref="googleButton" class="myon-google-button" type="button" :disabled="!googleReady || loginBusy" @click="startGoogleLogin">{{ loginBusy ? '로그인 중…' : 'Google 로그인' }}</button>
-        </div>
       </header>
       <section class="rion-content myon-home">
         <div class="myon-launch"><div class="myon-launch-brand"><RionSymbol /><span v-if="liveUpdating || !appOpened" class="myon-launch-update" role="status">{{ updateBlocked ? status : liveUpdating || checking ? '새 버전 적용 중…' : status }}</span></div>
         <button v-if="updateBlocked" class="myon-back" type="button" @click="retryUpdate">다시 시도</button>
-        <p v-if="authError" role="alert">{{ authError }}</p>
         <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'schedule'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3m3 0h3"/></svg></span><span class="myon-service-copy"><strong>개인 일정 관리</strong><small>동기화 시 로그인 필요</small></span><span aria-hidden="true">›</span></button>
         <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'game'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h10c3 0 4 3 5 8s-2 6-5 3l-2-2H9l-2 2c-3 3-6 2-5-3s2-8 5-8Z"/><path d="M7 10v5m-2.5-2.5h5m6.5-1h2m0 3h2"/></svg></span><span class="myon-service-copy"><strong>게임 시작</strong><small>로그인 없이 이용 가능</small></span><span aria-hidden="true">›</span></button>
         <button class="myon-menu-button myon-test-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'roadmap'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 3h6M10 3v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8"/></svg></span><span class="myon-service-copy"><strong>개발 로드맵</strong><small>개발 현황 및 예정 기능</small></span><span aria-hidden="true">›</span></button>
@@ -270,7 +272,7 @@ onUnmounted(() => {
         </time>
       <Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
       <section class="rion-content" aria-label="콘텐츠 영역">
-        <ScheduleBoard :now-ms="clock.nowMs" :sync-api="api" :account="user?.email || ''" />
+        <ScheduleBoard :now-ms="clock.nowMs" :sync-api="api" :account="user?.email || ''" :login="startGoogleLogin" :logout="logout" :login-ready="googleReady" :login-busy="loginBusy" :login-error="authError" />
       </section>
     </section>
   </main>

@@ -12,7 +12,7 @@ test('리온 헤더 아래 일정 화면을 표시하고 기존 게임과 구글
   assert.match(app, /v-else-if="page === 'schedule'" class="rion-screen"/)
   assert.match(app, /<header class="rion-header">/)
   assert.match(app, /<section class="rion-content" aria-label="콘텐츠 영역">/)
-  assert.ok(app.includes('<ScheduleBoard :now-ms="clock.nowMs" :sync-api="api" :account="user?.email || \'\'" />'))
+  assert.ok(app.includes('<ScheduleBoard :now-ms="clock.nowMs" :sync-api="api" :account="user?.email || \'\'" :login="startGoogleLogin" :logout="logout" :login-ready="googleReady" :login-busy="loginBusy" :login-error="authError" />'))
   assert.doesNotMatch(app, /google-calendar|connectGoogle|loadGoogleEvents|calendar-test/)
   for (const removed of ['Management', 'createManagementPlayer', 'advanceManagement',
     'buyLotteryTicket', 'loadPlayerSave', 'persistPlayerSave', 'snapshotPlayerForSave',
@@ -107,4 +107,17 @@ test('정식 게임은 로그인 없이 진입하며 기존 게임 시작 제한
   assert.ok(game.includes('type="button" disabled>게임 시작</button>'))
   assert.ok(game.includes('@submit.prevent'))
   assert.doesNotMatch(game, /createTestCharacter|testCharacters|api\(|생년월일/)
+})
+
+test('일정 동기화에서만 로그인하고 송신·수신을 구분한다', async () => {
+  const home = app.slice(app.indexOf(`v-if="page === 'home'"`), app.indexOf(`v-else-if="page === 'roadmap'"`))
+  assert.doesNotMatch(home, /Google 로그인|googleButton|startGoogleLogin/)
+  assert.ok(app.includes(':login="startGoogleLogin"'))
+  const board = await readFile(new URL('../src/components/ScheduleBoard.vue', import.meta.url), 'utf8')
+  assert.ok(board.includes("if(!props.account){props.login();return}"))
+  assert.ok(board.includes("watch(() => props.account"))
+  assert.ok(board.includes('동기화 보내기'))
+  assert.ok(board.includes('동기화 자료 받기'))
+  assert.equal((board.match(/@click="syncClick"/g)||[]).length, 2)
+  assert.ok(board.includes("window.confirm('이 기기의 기존 일정을 모두 덮어쓸까요?')"))
 })
