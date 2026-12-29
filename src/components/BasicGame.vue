@@ -12,7 +12,7 @@ const offers=ref([]),boardBusy=ref(false),boardError=ref(''),acceptBusy=ref(fals
 const refreshAt=ref(0),sortOrder=ref('server'),pickupCount=ref(0)
 const sortedOffers=computed(()=>sortOrder.value==='server'?offers.value:[...offers.value].sort((a,b)=>sortOrder.value==='short'?a.durationMs-b.durationMs:b.durationMs-a.durationMs))
 const ranking=computed(()=>activityRanking(state.value))
-let disposed=false,boardFetchedAt=0,afterLogin=null,progressSequence=0,progressFetchedAt=0,timer
+let disposed=false,boardFetchedAt=0,afterLogin=null,progressSequence=0,progressFetchedAt=0,timer,pickupTimer
 const number=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:2})
 const km=value=>number.format(value/1000)+' km'
 const weight=value=>value>=1000?number.format(value/1000)+' t':number.format(value)+' kg'
@@ -54,7 +54,10 @@ async function loadBoard(force=false){
   if(props.account)await syncProgress(true)
   if(!disposed){
     const count=externalPickupCount(offers.value,data.missions,[...activeMissions.value.map(m=>m.id),state.value?.lastCompleted?.id,pendingId.value])
-    if(count)pickupCount.value=count
+    if(count){
+     pickupCount.value=count;clearTimeout(pickupTimer)
+     pickupTimer=setTimeout(()=>{pickupCount.value=0},3000)
+    }
     offers.value=data.missions;refreshAt.value=data.refreshAtMs
   }
  }catch{if(!disposed){boardError.value='서버 임무를 불러오지 못했습니다. 다시 확인해 주세요.';offers.value=[];refreshAt.value=0;pickupCount.value=0}}
@@ -87,7 +90,7 @@ async function accept(missionId){
 }
 function onVisible(){if(!document.hidden){void update();void loadBoard(true)}}
 onMounted(async()=>{await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);timer=setInterval(()=>{if(!document.hidden&&props.account)void syncProgress()},15000)})
-onUnmounted(()=>{disposed=true;clearInterval(timer);document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible)})
+onUnmounted(()=>{disposed=true;clearInterval(timer);clearTimeout(pickupTimer);document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible)})
 watch(()=>props.account,async account=>{
  ++progressSequence;accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value=''
  if(!account){afterLogin=null;void update();return}
