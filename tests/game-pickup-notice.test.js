@@ -2,8 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 const ui=await readFile(new URL('../src/components/BasicGame.vue',import.meta.url),'utf8')
-test('NPC pickup notice disappears after five seconds and timer resets on new pickup',()=>{
- assert.match(ui,/pickupCount.value=count;clearTimeout\(pickupTimer\)/)
- assert.match(ui,/pickupTimer=setTimeout\(\(\)=>\{pickupCount.value=0\},5000\)/)
- assert.match(ui,/clearInterval\(timer\);clearTimeout\(pickupTimer\)/)
+test('NPC pickup card is disabled and replaced after five seconds per slot',()=>{
+ assert.ok(ui.includes('pickupTimers.set(slot,setTimeout('))
+ assert.ok(ui.includes('},5000))'))
+ assert.ok(ui.includes('pickupCards.value=pickupCards.value.filter(m=>missionSlot(m)!==slot)'))
+ assert.ok(ui.includes('v-if="mission.npcPicked" class="npc-picked-label"'))
+ assert.ok(ui.includes('clearInterval(timer);clearPickups()'))
 })

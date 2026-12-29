@@ -1,6 +1,6 @@
 <script setup>
 import { computed,onMounted,onUnmounted,ref,watch } from 'vue'
-import { missionProgress,activityRanking,externalPickupCount } from '../game-basic.js'
+import { missionProgress,activityRanking,externalPickupMissions,missionSlot,overlayPickupCards } from '../game-basic.js'
 import { getGameField } from '../game-fields.js'
 import { transactGame } from '../game-storage.js'
 const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
@@ -9,10 +9,22 @@ const state=computed(()=>props.account?(loadedAccount.value===props.account?acco
 const activeMissions=computed(()=>props.account?(state.value?.activeMissions||[]):state.value?.active?[state.value.active]:[])
 const syncing=ref(false),pendingId=ref('')
 const offers=ref([]),boardBusy=ref(false),boardError=ref(''),acceptBusy=ref(false),acceptError=ref('')
-const refreshAt=ref(0),sortOrder=ref('server'),pickupCount=ref(0)
-const sortedOffers=computed(()=>sortOrder.value==='server'?offers.value:[...offers.value].sort((a,b)=>sortOrder.value==='short'?a.durationMs-b.durationMs:b.durationMs-a.durationMs))
+const refreshAt=ref(0),sortOrder=ref('server'),pickupCards=ref([])
+const displayOffers=computed(()=>overlayPickupCards(offers.value,pickupCards.value))
+const sortedOffers=computed(()=>sortOrder.value==='server'?displayOffers.value:[...displayOffers.value].sort((a,b)=>sortOrder.value==='short'?a.durationMs-b.durationMs:b.durationMs-a.durationMs))
 const ranking=computed(()=>activityRanking(state.value))
-let disposed=false,boardFetchedAt=0,afterLogin=null,progressSequence=0,progressFetchedAt=0,timer,pickupTimer,migratedAccount=''
+let disposed=false,boardFetchedAt=0,afterLogin=null,progressSequence=0,progressFetchedAt=0,timer,migratedAccount=''
+const pickupTimers=new Map()
+function clearPickups(){for(const timeout of pickupTimers.values())clearTimeout(timeout);pickupTimers.clear();pickupCards.value=[]}
+function showPickup(mission){
+ const slot=missionSlot(mission)
+ clearTimeout(pickupTimers.get(slot))
+ pickupCards.value=[...pickupCards.value.filter(m=>missionSlot(m)!==slot),mission]
+ pickupTimers.set(slot,setTimeout(()=>{
+  pickupCards.value=pickupCards.value.filter(m=>missionSlot(m)!==slot)
+  pickupTimers.delete(slot)
+ },5000))
+}
 const number=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:2})
 const km=value=>number.format(value/1000)+' km'
 const weight=value=>value>=1000?number.format(value/1000)+' t':number.format(value)+' kg'
@@ -62,14 +74,11 @@ async function loadBoard(force=false){
   if(!Array.isArray(data.missions)||!Number.isFinite(data.refreshAtMs))throw Error('invalid')
   if(props.account)await syncProgress(true)
   if(!disposed){
-    const count=externalPickupCount(offers.value,data.missions,[...activeMissions.value.map(m=>m.id),state.value?.lastCompleted?.id,pendingId.value])
-    if(count){
-     pickupCount.value=count;clearTimeout(pickupTimer)
-     pickupTimer=setTimeout(()=>{pickupCount.value=0},5000)
-    }
+    const removed=externalPickupMissions(offers.value,data.missions,[...activeMissions.value.map(m=>m.id),state.value?.lastCompleted?.id,pendingId.value])
+    for(const mission of removed)showPickup(mission)
     offers.value=data.missions;refreshAt.value=data.refreshAtMs
   }
- }catch{if(!disposed){boardError.value='서버 임무를 불러오지 못했습니다. 다시 확인해 주세요.';offers.value=[];refreshAt.value=0;pickupCount.value=0}}
+ }catch{if(!disposed){boardError.value='서버 임무를 불러오지 못했습니다. 다시 확인해 주세요.';offers.value=[];refreshAt.value=0;clearPickups()}}
  finally{if(!disposed)boardBusy.value=false}
 }
 function loginOnly(){afterLogin=null;props.login()}
@@ -99,7 +108,7 @@ async function accept(missionId){
 }
 function onVisible(){if(!document.hidden){void update();void loadBoard(true)}}
 onMounted(async()=>{await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);timer=setInterval(()=>{if(!document.hidden&&props.account)void syncProgress()},15000)})
-onUnmounted(()=>{disposed=true;clearInterval(timer);clearTimeout(pickupTimer);document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible)})
+onUnmounted(()=>{disposed=true;clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible)})
 watch(()=>props.account,async account=>{
  ++progressSequence;migratedAccount='';accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value=''
  if(!account){afterLogin=null;void update();return}
@@ -115,7 +124,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section class="basic-game" aria-label="게임" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError)" :data-game-busy="String(acceptBusy||busy||loginBusy)">
+ <section class="basic-game" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError)" :data-game-busy="String(acceptBusy||busy||loginBusy)">
   <p v-if="error" class="game-notice" role="alert">{{ error }} <button type="button" @click="update()">다시 시도</button></p>
   <p v-if="!state&&!error" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
   <template v-if="state">
@@ -141,13 +150,13 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <p v-if="boardError" class="game-notice" role="alert">{{boardError}}</p>
     <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
     <p v-if="account&&error" class="game-notice">서버 상태 확인 후 임무를 수락할 수 있습니다.</p>
-    <p v-if="pickupCount" class="npc-pickup" role="status">NPC 수령 · {{pickupCount}}건</p>
     <div class="mission-sort"><label for="mission-sort">정렬</label><select id="mission-sort" v-model="sortOrder"><option value="server">기본순</option><option value="short">소요 시간 짧은 순</option><option value="long">소요 시간 긴 순</option></select></div>
     <p v-if="boardBusy&&!offers.length" class="game-empty">서버 임무 확인 중…</p>
     <p v-else-if="!offers.length&&!boardError" class="game-empty">현재 제공되는 임무가 없습니다.</p>
-    <article v-for="mission in sortedOffers" :key="mission.id" class="mission-card">
+    <article v-for="mission in sortedOffers" :key="mission.id" class="mission-card" :class="{'npc-picked-card':mission.npcPicked}">
       <div><div class="mission-field">{{getGameField(mission.fieldId)?.label||'임무'}}</div><strong>{{mission.title}}</strong><div class="mission-info">{{info(mission)}}</div></div>
-      <button type="button" :disabled="acceptBusy||loginBusy||busy||!!(account&&activeMissions.length)||!!(account&&error)||!clockReady" @click="accept(mission.id)">수락</button>
+      <span v-if="mission.npcPicked" class="npc-picked-label" role="status">NPC 수령</span>
+      <button v-else type="button" :disabled="acceptBusy||loginBusy||busy||!!(account&&activeMissions.length)||!!(account&&error)||!clockReady" @click="accept(mission.id)">수락</button>
     </article>
    </section>
    <section class="game-section" aria-label="진행 중인 임무">
@@ -197,7 +206,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .mission-login-status { font-size:12px; color:#83d9d0; }
 .mission-refresh { color:#83d9d0; background:transparent; border:0; font:inherit; font-size:12px; cursor:pointer; }
 .mission-refresh:disabled { opacity:.5; }
-.npc-pickup { margin:6px 0; color:#9fb8c5; font-size:12px; }
+.npc-picked-card { border-color:#8daebc25; background:#192c39a0; }
+.npc-picked-label { display:grid; place-items:center; min-height:38px; padding:7px 9px; border:1px solid #8daebc40; color:#9fb8c5; font-size:12px; font-weight:650; border-radius:7px; white-space:nowrap; flex-shrink:0; }
 .mission-sort { display:flex; align-items:center; justify-content:flex-end; gap:8px; font-size:12px; color:#b9c9d4; margin:8px 0; }
 .mission-sort select { font:inherit; color:#e2f5f4; background:#192c39; border:1px solid #8daebc66; border-radius:6px; padding:8px; }
 .mission-field { font-size:11px; color:#83d9d0; margin-bottom:3px; }

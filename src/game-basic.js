@@ -58,7 +58,14 @@ export function activityRanking(state) {
 }
 
 // Other players and virtual NPCs look identical on the public board.
-export function externalPickupCount(previous,next,ownIds=[]){
+export function externalPickupMissions(previous,next,ownIds=[]){
  const remaining=new Set(next.map(m=>m.id)),own=new Set(ownIds)
- return previous.filter(m=>!remaining.has(m.id)&&!own.has(m.id)).length
+ return previous.filter(m=>!remaining.has(m.id)&&!own.has(m.id))
+}
+export const externalPickupCount=(previous,next,ownIds=[])=>externalPickupMissions(previous,next,ownIds).length
+// The server's NPC slot is stable when its offer changes.
+export const missionSlot=mission=>typeof mission.id==='string'?(mission.id.match(/^npc:(\d+):/)?.[1]??mission.id):String(mission.id)
+export function overlayPickupCards(offers,pickups){
+ const bySlot=new Map(pickups.map(m=>[missionSlot(m),m]))
+ return offers.map(m=>bySlot.has(missionSlot(m))?{...bySlot.get(missionSlot(m)),npcPicked:true}:m)
 }
