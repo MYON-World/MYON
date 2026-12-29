@@ -18,9 +18,6 @@ const page = ref(resumePage)
 watch(page, value => { try { sessionStorage.setItem('myon-active-page', value) } catch {} }, {flush:'sync'})
 const user = ref(null)
 const authReady = ref(false)
-const gameName = ref('')
-const gameGender = ref('')
-watch([page, user], () => { gameName.value=''; gameGender.value='' })
 const authError = ref('')
 const googleReady = ref(false)
 const loginBusy = ref(false)
@@ -288,14 +285,7 @@ onUnmounted(() => {
           <span class="standard-clock-date">{{ clockSource === '서버 시간 확인 중' ? '시간 확인 중' : '서버 연결 실패' }}</span>
         </div>
         <Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
-      <section class="rion-content test-character-screen">
-        <form class="test-character-form" @submit.prevent>
-          <h1>캐릭터 생성</h1>
-          <label>이름<input v-model="gameName" maxlength="30" placeholder="캐릭터 이름" /></label>
-          <fieldset><legend>성별</legend><div class="test-gender"><button v-for="gender in ['남성','여성']" :key="gender" type="button" :aria-pressed="gameGender === gender" @click="gameGender = gender">{{ gender }}</button></div></fieldset>
-          <button class="test-create" type="button" disabled>게임 시작</button>
-        </form>
-      </section>
+      <section class="rion-content" aria-label="게임 콘텐츠"></section>
     </section>
     <section v-else-if="page === 'schedule'" class="rion-screen" aria-label="MYON">
       <header class="rion-header">
