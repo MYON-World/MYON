@@ -121,3 +121,14 @@ test('일정 동기화에서만 로그인하고 송신·수신을 구분한다',
   assert.equal((board.match(/@click="syncClick"/g)||[]).length, 2)
   assert.ok(board.includes("window.confirm('이 기기의 기존 일정을 모두 덮어쓸까요?')"))
 })
+
+test('시작 화면 상단에 클라우드 표준시간만 표시한다', () => {
+  const home = app.slice(app.indexOf(`v-if="page === 'home'"`), app.indexOf(`v-else-if="page === 'roadmap'"`))
+  assert.ok(home.includes('<time v-if="serverClockReady" class="standard-clock"'))
+  assert.ok(home.includes('aria-label="서버 표준시간"'))
+  assert.ok(home.includes('{{ clockLabel.time }}'))
+  assert.ok(home.includes('{{ clockLabel.date }}'))
+  assert.ok(home.includes('--:--'))
+  assert.ok(app.includes("API + '/api/time'"))
+  assert.doesNotMatch(home, /Google 로그인/)
+})

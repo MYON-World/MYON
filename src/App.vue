@@ -226,6 +226,14 @@ onUnmounted(() => {
     <section v-if="page === 'home'" class="rion-screen myon-home-screen" aria-label="마이온 시작 페이지">
       <header class="rion-header">
         <div class="rion-header-brand"><RionSymbol /><span>MYON</span></div>
+        <time v-if="serverClockReady" class="standard-clock" :datetime="new Date(clock.nowMs).toISOString()" aria-label="서버 표준시간" :title="clockSource">
+          <span class="standard-clock-time">{{ clockLabel.time }}</span>
+          <span class="standard-clock-date">{{ clockLabel.date }}</span>
+        </time>
+        <div v-else class="standard-clock" role="status" aria-label="서버 표준시간 확인 중">
+          <span class="standard-clock-time">--:--</span>
+          <span class="standard-clock-date">{{ clockSource === '서버 시간 확인 중' ? '시간 확인 중' : '서버 연결 실패' }}</span>
+        </div>
       </header>
       <section class="rion-content myon-home">
         <div class="myon-launch"><div class="myon-launch-brand"><RionSymbol /><span v-if="liveUpdating || !appOpened" class="myon-launch-update" role="status">{{ updateBlocked ? status : liveUpdating || checking ? '새 버전 적용 중…' : status }}</span></div>
