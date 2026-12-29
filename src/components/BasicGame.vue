@@ -6,15 +6,16 @@ import { transactGame } from '../game-storage.js'
 const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
 const state=ref(null),busy=ref(false),error=ref('')
 const offers=ref([]),boardBusy=ref(false),boardError=ref(''),acceptBusy=ref(false),acceptError=ref('')
-const refreshAt=ref(0)
+const refreshAt=ref(0),sortOrder=ref('server')
+const sortedOffers=computed(()=>sortOrder.value==='server'?offers.value:[...offers.value].sort((a,b)=>sortOrder.value==='short'?a.durationMs-b.durationMs:b.durationMs-a.durationMs))
 const ranking=computed(()=>activityRanking(state.value))
 let disposed=false,boardFetchedAt=0,afterLogin=null
 const number=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:2})
 const km=value=>number.format(value/1000)+' km'
 const weight=value=>value>=1000?number.format(value/1000)+' t':number.format(value)+' kg'
 function duration(ms){
- const sec=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60
- return [h?h+'시간':'',m?m+'분':'',s||!h&&!m?s+'초':''].filter(Boolean).join(' ')
+ const sec=Math.max(0,Math.ceil(ms/1000)),d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60),s=sec%60
+ return [d?d+'일':'',h?h+'시간':'',m?m+'분':'',s||!d&&!h&&!m?s+'초':''].filter(Boolean).join(' ')
 }
 function info(mission){return [mission.weightKg?weight(mission.weightKg):'',mission.distanceM?km(mission.distanceM):'',duration(mission.durationMs)].filter(Boolean).join(' · ')}
 const progress=computed(()=>missionProgress(state.value?.active,props.clockReady?props.nowMs:null))
@@ -120,9 +121,10 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <p v-if="boardError" class="game-notice" role="alert">{{boardError}}</p>
     <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
     <p v-if="state.pendingServerMission" class="game-notice">수락 확인 대기 중 <button type="button" :disabled="acceptBusy||loginBusy" @click="retryPending">다시 확인</button></p>
+    <div class="mission-sort"><label for="mission-sort">정렬</label><select id="mission-sort" v-model="sortOrder"><option value="server">기본순</option><option value="short">소요 시간 짧은 순</option><option value="long">소요 시간 긴 순</option></select></div>
     <p v-if="boardBusy&&!offers.length" class="game-empty">서버 임무 확인 중…</p>
     <p v-else-if="!offers.length&&!boardError" class="game-empty">현재 제공되는 임무가 없습니다.</p>
-    <article v-for="mission in offers" :key="mission.id" class="mission-card">
+    <article v-for="mission in sortedOffers" :key="mission.id" class="mission-card">
       <div><div class="mission-field">{{getGameField(mission.fieldId)?.label||'임무'}}</div><strong>{{mission.title}}</strong><div class="mission-info">{{info(mission)}}</div></div>
       <button type="button" :disabled="acceptBusy||loginBusy||busy||!!state.active||!!state.pendingServerMission||!clockReady" @click="accept(mission.id)">수락</button>
     </article>
@@ -174,5 +176,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .mission-login-status { font-size:12px; color:#83d9d0; }
 .mission-refresh { color:#83d9d0; background:transparent; border:0; font:inherit; font-size:12px; cursor:pointer; }
 .mission-refresh:disabled { opacity:.5; }
+.mission-sort { display:flex; align-items:center; justify-content:flex-end; gap:8px; font-size:12px; color:#b9c9d4; margin:8px 0; }
+.mission-sort select { font:inherit; color:#e2f5f4; background:#192c39; border:1px solid #8daebc66; border-radius:6px; padding:8px; }
 .mission-field { font-size:11px; color:#83d9d0; margin-bottom:3px; }
 </style>
