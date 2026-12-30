@@ -30,3 +30,10 @@ test('board cards show top-level category next to the existing specific field',(
  assert.ok(page.includes('class="mission-category">{{categoryLabel(mission.fieldId)}}'))
  assert.ok(page.includes("getGameField(mission.fieldId)?.label||'임무'"))
 })
+
+test('mission cards show the intermediate group and specific field separately',()=>{
+ assert.ok(page.includes("groupLabels.get(field.categoryId+':'+field.groupId)"))
+ assert.ok(page.includes('{{groupLabel(mission.fieldId)}}'))
+ assert.ok(page.includes("<strong>{{getGameField(mission.fieldId)?.label||'임무'}}</strong>"))
+ assert.ok(page.includes('class="mission-title">{{mission.title}}'))
+})

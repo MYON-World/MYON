@@ -4,6 +4,8 @@ import { missionProgress,activityRanking,externalPickupMissions,missionSlot,over
 import { getGameField,fieldCategories } from '../game-fields.js'
 const categoryLabels=new Map(fieldCategories.map(category=>[category.id,category.label]))
 const categoryLabel=fieldId=>categoryLabels.get(getGameField(fieldId)?.categoryId)||''
+const groupLabels=new Map(fieldCategories.flatMap(category=>category.groups.map(group=>[category.id+':'+group.id,group.label])))
+const groupLabel=fieldId=>{const field=getGameField(fieldId);return field?groupLabels.get(field.categoryId+':'+field.groupId)||'':''}
 import { transactGame } from '../game-storage.js'
 const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
 let initialTab='dashboard'
@@ -214,7 +216,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <p v-if="boardBusy&&!offers.length" class="game-empty">서버 임무 확인 중…</p>
     <p v-else-if="!offers.length&&!boardError" class="game-empty">현재 제공되는 임무가 없습니다.</p>
     <article v-for="mission in sortedOffers" :key="mission.id" class="mission-card" :class="{'npc-picked-card':mission.npcPicked}">
-      <div><div class="mission-field"><span v-if="categoryLabel(mission.fieldId)" class="mission-category">{{categoryLabel(mission.fieldId)}}</span><span>{{getGameField(mission.fieldId)?.label||'임무'}}</span></div><strong>{{mission.title}}</strong><div class="mission-info">{{info(mission)}}</div></div>
+      <div><div class="mission-field"><span v-if="categoryLabel(mission.fieldId)" class="mission-category">{{categoryLabel(mission.fieldId)}}</span><span v-if="groupLabel(mission.fieldId)">{{groupLabel(mission.fieldId)}}</span></div><strong>{{getGameField(mission.fieldId)?.label||'임무'}}</strong><div class="mission-title">{{mission.title}}</div><div class="mission-info">{{info(mission)}}</div></div>
       <span v-if="mission.npcPicked" class="npc-picked-label" role="status">NPC 수령</span>
       <button v-else type="button" :disabled="acceptBusy||loginBusy||busy||!state||boardSnapshotPending||!!(account&&activeMissions.length>=missionLimit)||!!(account&&error)||!clockReady" @click="accept(mission.id)">수락</button>
     </article>
@@ -295,5 +297,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .mission-sort { display:flex; align-items:center; justify-content:flex-end; gap:8px; font-size:12px; color:#b9c9d4; margin:8px 0; }
 .mission-sort select { font:inherit; color:#e2f5f4; background:#192c39; border:1px solid #8daebc66; border-radius:6px; padding:8px; }
 .mission-field { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:11px; color:#83d9d0; margin-bottom:5px; }
+.mission-title { font-size:13px; color:#d8e7eb; margin-top:4px; }
 .mission-category { padding:2px 6px; border:1px solid #83d9d066; border-radius:4px; background:#83d9d01b; color:#a5eee6; font-weight:650; white-space:nowrap; }
 </style>
