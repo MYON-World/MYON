@@ -33,7 +33,7 @@ try { token = sessionStorage.getItem('myon-session') || '' } catch {}
 async function api(path, options = {}) {
   const response = await fetch(API + path, {...options, headers: {...options.headers, ...(token ? {Authorization: 'Bearer '+token} : {})}})
   if (!response.ok) {
-    if (response.status === 401 && (path.startsWith('/api/schedule-sync') || path.startsWith('/api/game-missions/accept') || path==='/api/game-state' || path==='/api/game-upgrades/start')) {
+    if (response.status === 401 && (path.startsWith('/api/schedule-sync') || path.startsWith('/api/game-missions/accept') || path==='/api/game-state' || path==='/api/game-character' || path==='/api/game-upgrades/start')) {
       token = ''; try { sessionStorage.removeItem('myon-session') } catch {}
       user.value = null
     }

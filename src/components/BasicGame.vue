@@ -113,9 +113,42 @@ async function loadBoard(force=false){
  }catch{if(!disposed&&generation===boardGeneration&&!document.hidden){boardError.value='서버 임무를 불러오지 못했습니다. 다시 확인해 주세요.';offers.value=[];refreshAt.value=0;boardSnapshotPending.value=true;clearPickups()}}
  finally{if(!disposed){boardBusy.value=false;if(refreshAfterBusy&&!document.hidden)void loadBoard(true)}}
 }
+
+const character=ref(null),characterReady=ref(false),characterBusy=ref(false),characterError=ref('')
+const characterName=ref(''),characterGender=ref('')
+let characterSequence=0
+async function loadCharacter(openIfMissing=false){
+ const account=props.account
+ if(!account||disposed)return
+ const sequence=++characterSequence
+ characterReady.value=false;characterError.value=''
+ try{
+  const data=await props.api('/api/game-character')
+  if(disposed||props.account!==account||sequence!==characterSequence)return
+  character.value=data.character||null;characterReady.value=true
+  if(openIfMissing&&!character.value)selectGameTab('character')
+ }catch{if(!disposed&&props.account===account&&sequence===characterSequence)characterError.value='캐릭터 정보를 불러오지 못했습니다. 다시 시도해 주세요.'}
+}
+async function registerCharacter(){
+ if(!props.account||!characterReady.value||character.value||characterBusy.value||!characterName.value.trim()||!characterGender.value)return
+ const account=props.account
+ characterBusy.value=true;characterError.value=''
+ try{
+  const data=await props.api('/api/game-character',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:characterName.value,gender:characterGender.value})})
+  if(!disposed&&props.account===account){character.value=data.character;characterReady.value=true;characterName.value='';characterGender.value=''}
+ }catch(e){if(!disposed&&props.account===account){await loadCharacter();if(!character.value)characterError.value=e.status===400?'이름과 성별을 확인해 주세요.':'캐릭터 등록을 확인하지 못했습니다. 다시 시도해 주세요.'}}
+ finally{if(!disposed&&props.account===account)characterBusy.value=false}
+}
+function requireCharacter(){
+ if(characterReady.value&&character.value)return true
+ afterLogin=null;selectGameTab('character')
+ if(!characterReady.value&&!characterBusy.value)void loadCharacter()
+ return false
+}
 function loginOnly(){afterLogin=null;props.login()}
 async function startUpgrade(){
  if(!props.account){loginOnly();return}
+ if(!requireCharacter())return
  if(disposed||upgradeBusy.value||activeUpgrade.value||!nextUpgrade.value||!props.clockReady||error.value)return
  const account=props.account,targetLimit=nextUpgrade.value.targetLimit
  upgradeBusy.value=true;upgradeError.value=''
@@ -123,12 +156,13 @@ async function startUpgrade(){
   const data=await props.api('/api/game-upgrades/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({targetLimit})})
   if(data.upgrade?.targetLimit!==targetLimit)throw Error('invalid upgrade')
   if(!disposed&&props.account===account)await syncProgress(true)
- }catch(e){if(!disposed&&props.account===account){upgradeError.value=e.status===409?'이미 시작한 업그레이드를 확인해 주세요.':'업그레이드 상태를 확인하지 못했습니다.';await syncProgress(true)}}
+ }catch(e){if(!disposed&&props.account===account){if(e.code==='CHARACTER_REQUIRED'){await loadCharacter(true);return}upgradeError.value=e.status===409?'이미 시작한 업그레이드를 확인해 주세요.':'업그레이드 상태를 확인하지 못했습니다.';await syncProgress(true)}}
  finally{if(!disposed)upgradeBusy.value=false}
 }
 async function accept(missionId){
  if(disposed||busy.value||acceptBusy.value||boardSnapshotPending.value||!state.value||!props.clockReady)return
  if(!props.account){afterLogin=missionId;props.login();return}
+ if(!requireCharacter())return
  if(activeMissions.value.length>=missionLimit.value||error.value||goalStatus(offers.value.find(m=>m.id===missionId)?.fieldId))return
  const account=props.account
  acceptBusy.value=true;acceptError.value='';pendingId.value=missionId
@@ -141,6 +175,7 @@ async function accept(missionId){
   await loadBoard(true)
  }catch(e){
   if(disposed||props.account!==account)return
+  if(e.code==='CHARACTER_REQUIRED'){await loadCharacter(true);return}
   if(e.status===409){
    acceptError.value=e.code==='FIELD_STAGE_UNAVAILABLE'?'다음 단계 미개발':e.code==='FIELD_GOAL_RESERVED'?'해당 분야 100건 완료 대기 중':e.code==='ACTIVE_MISSION'?'동시 임무 수락 한도에 도달했습니다.':'NPC가 해당 임무를 이미 수령했습니다. 다른 임무를 선택해 주세요.'
    await syncProgress(true);await loadBoard(true)
@@ -156,14 +191,15 @@ function onVisible(){
  void update();void loadBoard(true)
 }
 function onPageShow(event){if(event.persisted){requireBoardSnapshot();onVisible()}}
-onMounted(async()=>{await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account)void syncProgress()},15000)})
+onMounted(async()=>{if(props.account)void loadCharacter(true);await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account)void syncProgress()},15000)})
 onUnmounted(()=>{disposed=true;clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
 watch(()=>props.account,async account=>{
+ ++characterSequence;character.value=null;characterReady.value=false;characterBusy.value=false;characterError.value='';characterName.value='';characterGender.value=''
  ++progressSequence;migratedAccount='';accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value='';upgradeError.value=''
  if(!account){afterLogin=null;void update();return}
- await syncProgress(true)
+ await Promise.all([syncProgress(true),loadCharacter(true)])
  if(account!==props.account||disposed)return
- if(afterLogin){const id=afterLogin;afterLogin=null;void accept(id)}
+ if(afterLogin){const id=afterLogin;afterLogin=null;if(character.value)void accept(id)}
 })
 watch([()=>props.nowMs,()=>props.clockReady],()=>{
  if(!props.clockReady||document.hidden)return
@@ -173,12 +209,33 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section class="basic-game" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||busy||loginBusy)">
+ <section class="basic-game" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy)">
   <div ref="scrollArea" class="game-scroll">
   <p v-if="!state&&gameTab==='dashboard'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
    <section class="game-section" aria-label="캐릭터 정보" v-show="gameTab==='character'">
     <div class="status-heading"><h2>캐릭터 정보</h2><span class="dev-tag">개발 중</span></div>
-    <p class="game-empty">캐릭터 기본 정보 등록 기능을 준비하고 있습니다.</p>
+    <div v-if="!account" class="character-form">
+     <p class="game-empty">로그인 후 게임 캐릭터를 등록할 수 있습니다.</p>
+     <button type="button" class="mission-login" :disabled="loginBusy" @click="loginOnly">{{loginBusy?'로그인 중…':'Google 로그인'}}</button>
+     <p v-if="loginError" class="game-notice" role="alert">{{loginError}}</p>
+    </div>
+    <p v-else-if="characterError&&!characterReady" class="game-notice" role="alert">{{characterError}} <button type="button" @click="loadCharacter()">다시 시도</button></p>
+    <p v-else-if="!characterReady" class="game-empty" role="status">캐릭터 정보 확인 중…</p>
+    <dl v-else-if="character" class="character-stats">
+     <div><dt>이름</dt><dd>{{character.name}}</dd></div>
+     <div><dt>성별</dt><dd>{{character.gender==='male'?'남성':'여성'}}</dd></div>
+    </dl>
+    <form v-else class="character-form" @submit.prevent="registerCharacter">
+     <label for="character-name">캐릭터 이름</label>
+     <input id="character-name" v-model="characterName" maxlength="24" required autocomplete="off" placeholder="게임에서 사용할 이름" :disabled="characterBusy">
+     <fieldset :disabled="characterBusy"><legend>성별</legend>
+      <label><input v-model="characterGender" type="radio" name="character-gender" value="male" required> 남성</label>
+      <label><input v-model="characterGender" type="radio" name="character-gender" value="female"> 여성</label>
+     </fieldset>
+     <p class="game-empty">성별은 최초 등록 후 변경할 수 없습니다. 이름 변경은 추후 행정센터에서 지원합니다.</p>
+     <p v-if="characterError" class="game-notice" role="alert">{{characterError}}</p>
+     <button type="submit" class="mission-login" :disabled="characterBusy||!characterName.trim()||!characterGender">{{characterBusy?'등록 중…':'캐릭터 등록'}}</button>
+    </form>
    </section>
   <template v-if="state">
    <section class="game-section" aria-label="전체 운영 현황" v-show="gameTab==='dashboard'">
@@ -275,6 +332,16 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 
 .status-heading,.mission-line { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .status-heading h2 { margin:0 0 10px; }
+.character-form { display:grid; gap:10px; }
+.character-form > label,.character-form legend { color:#b9c9d4; font-size:13px; font-weight:600; }
+.character-form > input { border:1px solid #8daebc66; border-radius:7px; min-height:42px; padding:8px 10px; font:inherit; color:inherit; background:#111e2b; min-width:0; }
+.character-form fieldset { display:flex; gap:22px; border:1px solid #8daebc40; border-radius:7px; padding:10px; margin:0; }
+.character-form input[type=radio] { accent-color:#83d9d0; }
+.character-stats { margin:0; }
+.character-stats div { display:flex; align-items:center; justify-content:space-between; padding:12px 0; border-bottom:1px solid #ffffff12; }
+.character-stats div:last-child { border:0; }
+.character-stats dt { font-size:13px; color:#b9c9d4; }
+.character-stats dd { margin:0; font-weight:650; overflow-wrap:anywhere; }
 .dev-tag { font-size:11px; line-height:1; padding:5px 8px; border:1px solid #e7bb6e66; color:#f6cf8a; border-radius:5px; white-space:nowrap; }
 .game-section { border:1px solid #ffffff19; background:#152632; border-radius:10px; padding:14px; }
 .game-section h2 { font-size:15px; margin:0 0 10px; }

@@ -1,4 +1,5 @@
 import { publicGameMissions, acceptGameMission, accountGameProgress, importLegacyGameCounts, startCapacityUpgrade } from './game-missions.js'
+import {readCharacter,createCharacter} from './game-character.js'
 const ORIGIN = 'https://myon-world.github.io';
 const decode = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')), c=>c.charCodeAt(0));
 const parse = s => JSON.parse(new TextDecoder().decode(decode(s)));
@@ -63,6 +64,13 @@ export default {
     const user=await env.DB.prepare('SELECT u.name,u.email FROM myon_sessions s JOIN myon_users u ON u.google_sub=s.google_sub WHERE s.token_hash=? AND s.expires_at>?').bind(digest,Date.now()).first();
     return user?json({user}):json({error:'Unauthorized'},401);
    }
+   if(path==='/api/game-character'&&['GET','POST'].includes(request.method)){
+    const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
+    if(!session)return json({error:'Unauthorized'},401)
+    if(request.method==='GET')return json({character:await readCharacter(env.DB,session.google_sub)})
+    let body;try{body=await request.json()}catch{return json({error:'잘못된 캐릭터 등록 요청입니다.'},400)}
+    return await createCharacter(env.DB,session.google_sub,body,json)
+   }
    if(path==='/api/game-state'&&['GET','POST'].includes(request.method)){
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
     if(!session)return json({error:'Unauthorized'},401)
@@ -75,12 +83,14 @@ export default {
    if(path==='/api/game-upgrades/start'&&request.method==='POST'){
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
     if(!session)return json({error:'Unauthorized'},401)
+    if(!await readCharacter(env.DB,session.google_sub))return json({error:'캐릭터를 먼저 등록해 주세요.',code:'CHARACTER_REQUIRED'},409)
     let body;try{body=await request.json()}catch{return json({error:'잘못된 업그레이드 요청입니다.'},400)}
     return await startCapacityUpgrade(env.DB,session.google_sub,body,json)
    }
    if(path==='/api/game-missions/accept'&&request.method==='POST'){
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first();
     if(!session)return json({error:'Unauthorized'},401);
+    if(!await readCharacter(env.DB,session.google_sub))return json({error:'캐릭터를 먼저 등록해 주세요.',code:'CHARACTER_REQUIRED'},409)
     let body;try{body=await request.json()}catch{return json({error:'잘못된 임무 요청입니다.'},400)}
     return await acceptGameMission(env.DB,session.google_sub,body,json);
    }
