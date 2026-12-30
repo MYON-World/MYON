@@ -27,7 +27,7 @@ test('new character is account-scoped, one-time, immutable and required for new 
  assert.deepEqual(pair.map(r=>r.status),[200,200])
  const first=(await pair[0].json()).character,other=(await pair[1].json()).character
  assert.deepEqual(first,other)
- assert.deepEqual(first.residence,{id:'4111710700:studio:000001',regionCode:'4111710700',type:'studio',number:1,label:'원룸 000001호',areaM2:16,tenure:'starter'})
+ assert.deepEqual(first.residence,{id:'4111710700:studio:000001',regionCode:'4111710700',type:'studio',number:1,label:'원룸 000001호',areaM2:16,stage:0,tenure:'starter'})
  assert.deepEqual(await (await request(tb)).json(),{character:first})
  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM game_properties').get().count,1)
  sqlite.prepare('INSERT INTO game_characters (google_sub,name,gender,start_region_code) VALUES (?,?,?,?)').run('c','이웃','male',chosen.startRegionCode)

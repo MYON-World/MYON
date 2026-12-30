@@ -39,9 +39,9 @@ export const developmentRoadmap = [
   },
   {
     "id": "housing-and-lifestyle",
-    "title": "부동산 및 생활 콘텐츠",
+    "title": "부동산 1단계 및 생활 콘텐츠",
     "status": "개발 예정",
-    "detail": "지역별 매물 조회·현장 계약, 주거지와 인테리어·상품 이용"
+    "detail": "0단계 기본 원룸 제공 완료; 1단계 매물 조회·월세·보증금·매매·이사 및 생활 확장"
   },
   {
     "id": "transport-network",
