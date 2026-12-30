@@ -20,6 +20,12 @@ export const developmentRoadmap = [
     "detail": "도착 지역의 임무만 제공, 유저·NPC 수령과 주기적 갱신을 가볍게 처리"
   },
   {
+    "id": "social-missions",
+    "title": "관계 임무 및 NPC 만남",
+    "status": "개발 예정",
+    "detail": "공용 지역 NPC와 만남·관계 성장, 관계 성사 시 공용 만남 목록에서 제외"
+  },
+  {
     "id": "public-administration",
     "title": "공용 행정 및 주민 등록",
     "status": "개발 예정",
@@ -33,15 +39,9 @@ export const developmentRoadmap = [
   },
   {
     "id": "field-stage-unlock",
-    "title": "소분류별 단계 해금 및 설정",
+    "title": "분야별 단계 해금 및 첫 금융 운영",
     "status": "개발 예정",
-    "detail": "완료 100건과 개발 완료 조건, 24시간 해금 한 건씩 진행 및 단계 선택"
-  },
-  {
-    "id": "first-bank-operation",
-    "title": "운영 메뉴 및 첫 금융 분야",
-    "status": "개발 예정",
-    "detail": "은행 업무 1단계부터 장소별 운영·수익·비용을 순차 개발"
+    "detail": "소분류 100건·개발 완료, 24시간 한 건씩 해금 및 단계 선택; 은행 1단계부터 운영 개방"
   },
   {
     "id": "housing-and-lifestyle",
