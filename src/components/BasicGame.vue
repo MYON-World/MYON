@@ -255,6 +255,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <div><dt>등록 주소</dt><dd><StartRegionPicker v-if="gameTab==='character'" :model-value="character.startRegionCode" readonly /></dd></div>
      <div v-if="character.residence" class="home-info"><dt>거주지</dt><dd><strong>{{residenceName}}</strong><small>{{character.residence.areaM2}}㎡</small></dd></div>
      <div v-else><dt>거주지</dt><dd class="mission-info">{{characterError||'기본 원룸 배정 확인 중'}} <button type="button" class="home-retry" @click="loadCharacter()">다시 확인</button></dd></div>
+     <div><dt>자금 (M코인)</dt><dd class="mission-info">은행 계좌 개설 필요</dd></div>
     </dl>
     <form v-else class="character-form" @submit.prevent="registerCharacter">
      <label for="character-name">캐릭터 이름</label>
