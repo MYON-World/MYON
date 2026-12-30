@@ -123,6 +123,8 @@ async function loadBoard(force=false){
 const character=ref(null),characterReady=ref(false),characterBusy=ref(false),characterError=ref('')
 const characterName=ref(''),characterGender=ref(''),characterRegion=ref('')
 const characterComplete=computed(()=>!!character.value?.startRegionCode)
+const residenceTypeLabels={studio:'원룸',officetel:'오피스텔',apartment:'아파트',house:'단독주택'}
+const residenceName=computed(()=>residenceTypeLabels[character.value?.residence?.type]||'주거 공간')
 watch(()=>character.value?.startRegionCode||'',()=>{requireBoardSnapshot();offers.value=[];refreshAt.value=0;void loadBoard(true)})
 let characterSequence=0,homeRetryTimer,homeRetryAttempted=false
 async function loadCharacter(openIfMissing=false){
@@ -248,7 +250,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <div><dt>이름</dt><dd>{{character.name}}</dd></div>
      <div><dt>성별</dt><dd>{{character.gender==='male'?'남성':'여성'}}</dd></div>
      <div><dt>등록 주소</dt><dd><StartRegionPicker v-if="gameTab==='character'" :model-value="character.startRegionCode" readonly /></dd></div>
-     <div v-if="character.residence" class="home-info"><dt>거주지</dt><dd><strong>{{character.residence.label}}</strong><small>{{character.residence.areaM2}}㎡ · {{character.residence.tenure==='starter'?'기본 무료 거주':character.residence.tenure==='owned'?'자가':'임대'}}</small></dd></div>
+     <div v-if="character.residence" class="home-info"><dt>거주지</dt><dd><strong>{{residenceName}}</strong><small>{{character.residence.areaM2}}㎡ · {{character.residence.tenure==='starter'?'기본 무료 거주':character.residence.tenure==='owned'?'자가':'임대'}}</small></dd></div>
      <div v-else><dt>거주지</dt><dd class="mission-info">{{characterError||'기본 원룸 배정 확인 중'}} <button type="button" class="home-retry" @click="loadCharacter()">다시 확인</button></dd></div>
     </dl>
     <form v-else class="character-form" @submit.prevent="registerCharacter">
