@@ -2,40 +2,34 @@
 // 새로운 개발 항목을 끝에 추가하여 항상 진행 예정 10개만 유지한다.
 export const developmentRoadmap = [
   {
-    "id": "character-foundation",
-    "title": "캐릭터 정보와 개인 능력",
-    "status": "다음 개발",
-    "detail": "기존 개인 업그레이드 유지, 능력·실적·거주지·설정의 공통 틀 마련"
-  },
-  {
     "id": "world-location",
     "title": "지역 및 장소 이동",
-    "status": "개발 예정",
-    "detail": "전국 읍·면·동 데이터 활용, 현재 위치와 목적지·이동 시간 관리"
+    "status": "다음 개발",
+    "detail": "등록 주소와 현재 위치를 분리, 목적지 선택·이동 시간·도착 상태의 서버 동기화"
   },
   {
     "id": "local-missions",
-    "title": "장소별 공용 임무와 NPC",
+    "title": "장소별 시설과 지역 특화 임무",
     "status": "개발 예정",
-    "detail": "도착 지역의 임무만 제공, 유저·NPC 수령과 주기적 갱신을 가볍게 처리"
+    "detail": "지역별 공용 임무 5건 기반, 도착한 시설에서 수락·지역 특색과 공평한 보상 적용"
   },
   {
     "id": "social-missions",
     "title": "관계 임무 및 NPC 만남",
     "status": "개발 예정",
-    "detail": "공용 지역 NPC와 만남·관계 성장, 관계 성사 시 공용 만남 목록에서 제외"
+    "detail": "가벼운 공용 지역 NPC, 비서·친구·관계 성장 및 성사 후 개인 데이터 전환"
   },
   {
     "id": "public-administration",
     "title": "공용 행정 및 주민 등록",
     "status": "개발 예정",
-    "detail": "게임 내 주민 등록과 거주 지역 관리, 실제 개인정보 없이 공용 서비스 제공"
+    "detail": "공용 행정센터와 주민 등록, 캐릭터 이름 변경 및 주소 이전"
   },
   {
     "id": "bank-and-rewards",
     "title": "공용 은행 계좌 및 임무 보상",
     "status": "개발 예정",
-    "detail": "계좌 개설 후 초기 자금 0원, 임무 보상 입금·중복 지급 방지"
+    "detail": "공용 계좌 개설, 초기 자금 0원, 완료 임무 보상 입금과 중복 지급 방지"
   },
   {
     "id": "field-stage-unlock",
@@ -60,5 +54,11 @@ export const developmentRoadmap = [
     "title": "분야 연계 및 생활 경제 확장",
     "status": "개발 예정",
     "detail": "각 분야 독립 단계와 지역 서비스·상품·설계 거래를 점진적으로 연결"
+  },
+  {
+    "id": "international-world",
+    "title": "가상 세계 확장과 해외 생활",
+    "status": "개발 예정",
+    "detail": "한반도 가상 세계 설정, 해외 교통·현지 언어·환율 및 지역별 사업 콘텐츠"
   }
 ]
