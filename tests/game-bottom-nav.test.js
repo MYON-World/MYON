@@ -28,7 +28,7 @@ test('dashboard shows status, character shows upgrades and active missions; miss
  assert.ok(ui.includes("['dashboard','character','missions'].includes(tab)"))
  assert.ok(ui.includes('grid-template-columns:repeat(4,minmax(0,1fr))'))
  assert.ok(ui.includes("let initialTab='world'"))
- assert.ok(ui.includes("selectGameTab('missions')"))
+ assert.ok(ui.includes("toggleGameTab('missions')"))
  assert.ok(ui.includes('.game-bottom-nav { flex-shrink:0;'))
  assert.ok(ui.includes('.game-scroll { position:absolute; inset:0;'))
  assert.ok(ui.includes('aria-label="월드"'))
