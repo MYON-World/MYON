@@ -29,6 +29,7 @@ test('real worker handler: guests browse, only authenticated users reserve, no d
  let now=123*BOARD_INTERVAL_MS+1000
  t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration)
+ sqlite.exec(await readFile(new URL('../worker/migrations/0006_game_legacy_counts.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0007_game_upgrades.sql',import.meta.url),'utf8'))
  const db=adapter(sqlite),env={DB:db}
  for(const [sub,token] of [['a',tokA],['b',tokB]]){
@@ -185,5 +186,49 @@ test('personal capacity upgrade runs independently, unlocks a second shared slot
  }
  assert.equal((await read(tokB)).missionLimit,1)
  assert.equal((await start(tokA,Number.MAX_SAFE_INTEGER)).status,400)
+ sqlite.close()
+})
+
+test('zero-stage leaf caps at 100, including concurrent reservations, without removing shared offers',async(t)=>{
+ let now=123*BOARD_INTERVAL_MS
+ let pair=[]
+ for(let epoch=123;epoch<5000&&!pair.length;epoch++){
+  now=epoch*BOARD_INTERVAL_MS
+  const board=availableMissions(now)
+  const first=board.find(m=>board.filter(n=>n.fieldId===m.fieldId).length>=2)
+  if(first)pair=board.filter(m=>m.fieldId===first.fieldId).slice(0,2)
+ }
+ assert.equal(pair.length,2)
+ t.mock.method(Date,'now',()=>now)
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration)
+ for(const path of ['0005_game_account_progress.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql','0008_game_upgrades_unbounded.sql','0009_game_field_progress.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+path,import.meta.url),'utf8'))
+ const env={DB:adapter(sqlite)},tokC='c'.repeat(72)
+ for(const sub of ['a','b'])sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,now)
+ for(const [sub,token] of [['a',tokA],['a',tokC],['b',tokB]])sqlite.prepare('INSERT INTO myon_sessions VALUES (?,?,?)').run(await digest(token),sub,now+365*86400000)
+ const request=(path,token,body)=>worker.fetch(new Request('https://worker.invalid'+path,{method:body?'POST':'GET',headers:{Origin:origin,...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})}),env)
+ const read=async token=>(await (await request('/api/game-state',token)).json()).state
+ const accept=(token,m)=>request('/api/game-missions/accept',token,{missionId:m.id,requestId:crypto.randomUUID()})
+ const fieldId=pair[0].fieldId
+ for(let i=0;i<99;i++)sqlite.prepare('INSERT INTO game_mission_claims VALUES (?,?,?,?,?,?,?,?)').run('old-'+i,0,'a','old-'+i,fieldId,'기존 완료 임무',60000,now-120000)
+ sqlite.prepare('INSERT INTO game_capacity_upgrades VALUES (?,?,?,?)').run('a',2,now-3600000,1800000)
+ assert.equal((await read(tokA)).fieldCounts[fieldId],99)
+ const results=await Promise.all([accept(tokA,pair[0]),accept(tokC,pair[1])])
+ assert.deepEqual(results.map(r=>r.status).sort(),[200,409])
+ const accepted=(await results.find(r=>r.status===200).json()).mission
+ assert.equal((await results.find(r=>r.status===409).json()).code,'FIELD_GOAL_RESERVED')
+ const rejected=pair.find(m=>m.id!==accepted.id)
+ assert.equal((await accept(tokB,rejected)).status,200)
+ now=accepted.endsAtMs
+ assert.equal((await read(tokC)).fieldCounts[fieldId],100)
+ let sameField=null
+ for(let i=0;i<5000&&!sameField;i++){
+  const board=(await (await request('/api/game-missions')).json()).missions
+  sameField=board.find(m=>m.fieldId===fieldId)
+  if(!sameField)now+=BOARD_INTERVAL_MS
+ }
+ assert.ok(sameField)
+ const blocked=await accept(tokA,sameField)
+ assert.equal(blocked.status,409);assert.equal((await blocked.json()).code,'FIELD_STAGE_UNAVAILABLE')
+ assert.equal((await read(tokA)).fieldCounts[fieldId],100)
  sqlite.close()
 })

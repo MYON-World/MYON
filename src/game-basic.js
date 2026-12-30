@@ -1,7 +1,8 @@
 // All fields share this Level 0 time engine. Existing freight save is upgraded in place.
 import { createGameState as createFreightState, missionProgress } from './game-freight.js'
 import { getGameField, gameFields, fieldCategories } from './game-fields.js'
-export { missionProgress }
+import {LEVEL_ZERO_FIELD_GOAL} from '../worker/src/game-progression.js'
+export { missionProgress,LEVEL_ZERO_FIELD_GOAL }
 const freightId = 'freight'
 const tagFreight = mission => mission ? {...mission,fieldId:freightId,title:mission.cargo} : null
 export function createGameState(){return migrateGameState(createFreightState())}
@@ -82,4 +83,16 @@ export function orderActiveWork(missions=[],upgrade=null){
  const work=missions.map(task=>({kind:'mission',key:'mission:'+task.id,task}))
  if(upgrade)work.push({kind:'upgrade',key:'upgrade:'+upgrade.targetLimit,task:upgrade})
  return work.sort((a,b)=>a.task.endsAtMs-b.task.endsAtMs||a.key.localeCompare(b.key))
+}
+
+// Growth is independent per leaf field. Retain historical counts; only the display is capped.
+export function fieldGrowthRanking(state){
+ return gameFields.map(field=>({id:field.id,label:field.label,categoryId:field.categoryId,count:Math.min(LEVEL_ZERO_FIELD_GOAL,Math.max(0,state?.fieldCounts?.[field.id]||0))}))
+  .filter(field=>field.count>0).sort((a,b)=>b.count-a.count)
+}
+export function fieldGoalStatus(state,fieldId,activeMissions=[]){
+ const completed=Math.max(0,state?.fieldCounts?.[fieldId]||0)
+ if(completed>=LEVEL_ZERO_FIELD_GOAL)return 'complete'
+ if(completed+activeMissions.filter(m=>m.fieldId===fieldId).length>=LEVEL_ZERO_FIELD_GOAL)return 'reserved'
+ return ''
 }

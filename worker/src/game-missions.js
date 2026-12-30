@@ -1,6 +1,7 @@
 // Six independent shared slots. Virtual NPC arrivals are deterministic from server time,
 // so idle time advances the market without per-NPC rows, cron jobs or client-side randomness.
 import { gameFields } from './game-fields.js'
+import {LEVEL_ZERO_FIELD_GOAL} from './game-progression.js'
 export const BOARD_INTERVAL_MS = 5*60*1000
 export const BOARD_SIZE=6
 export const capacityUpgradeDuration=target=>30*60000*(target-1)
@@ -102,9 +103,17 @@ export async function acceptGameMission(db,sub,body,json,now=Date.now()){
  const mission=current.missions.find(m=>m.id===missionId)
  if(!mission)return json({error:'이미 수락되었거나 갱신된 임무입니다.'},409)
  const generation=Number(mission.id.split(':')[2])
- await db.prepare('INSERT INTO game_mission_claims (mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at) SELECT ?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>?) < 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?) ON CONFLICT DO NOTHING').bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now,sub,now,sub,now).run()
+ await db.prepare(`INSERT INTO game_mission_claims (mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at)
+ SELECT ?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>?) < 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?)
+ AND (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND field_id=?) + COALESCE((SELECT legacy_count FROM game_legacy_counts WHERE google_sub=? AND field_id=?),0) < ?
+ ON CONFLICT DO NOTHING`).bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now,sub,now,sub,now,sub,mission.fieldId,sub,mission.fieldId,LEVEL_ZERO_FIELD_GOAL).run()
  row=await existing()
  if(!row||row.mission_id!==missionId){
+  const field=await db.prepare(`SELECT COUNT(*) AS reserved,COALESCE(SUM(CASE WHEN started_at+duration_ms<=? THEN 1 ELSE 0 END),0) AS completed,
+   COALESCE((SELECT legacy_count FROM game_legacy_counts WHERE google_sub=? AND field_id=?),0) AS legacy
+   FROM game_mission_claims WHERE google_sub=? AND field_id=?`).bind(now,sub,mission.fieldId,sub,mission.fieldId).first()
+  if(field.completed+field.legacy>=LEVEL_ZERO_FIELD_GOAL)return json({error:'다음 단계 미개발',code:'FIELD_STAGE_UNAVAILABLE'},409)
+  if(field.reserved+field.legacy>=LEVEL_ZERO_FIELD_GOAL)return json({error:'해당 분야 100건 완료 대기 중',code:'FIELD_GOAL_RESERVED'},409)
   const full=await db.prepare('SELECT (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>?) >= 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?) AS full').bind(sub,now,sub,now).first()
   return full?.full?json({error:'동시 임무 수락 한도에 도달했습니다.',code:'ACTIVE_MISSION'},409):json({error:'이미 수락된 임무입니다.'},409)
  }

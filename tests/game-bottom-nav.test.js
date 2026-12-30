@@ -22,7 +22,14 @@ test('dashboard shows status and active missions; upgrades precede shared missio
  assert.ok(ui.includes('.game-scroll { flex:1;'))
 })
 
-test('dashboard displays at most five fields without changing the underlying ranking calculation',()=>{
- assert.ok(ui.includes('activityRanking(state.value).slice(0,5)'))
+test('dashboard displays at most five fields using leaf field progress and a fixed 100-mission goal',()=>{
+ assert.ok(ui.includes('fieldGrowthRanking(state.value).slice(0,5)'))
  assert.ok(ui.includes('v-for="(item,index) in ranking"'))
+})
+
+test('completed zero-stage fields show a development lock instead of accepting more missions',()=>{
+ assert.ok(ui.includes('{{number.format(item.count)}} / {{LEVEL_ZERO_FIELD_GOAL}}건'))
+ assert.ok(ui.includes('goalStatus(mission.fieldId)'))
+ assert.ok(ui.includes('다음 단계 미개발'))
+ assert.ok(!ui.includes('item.percent'))
 })

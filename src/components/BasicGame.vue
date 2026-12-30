@@ -1,6 +1,6 @@
 <script setup>
 import { computed,onMounted,onUnmounted,ref,watch } from 'vue'
-import { missionProgress,activityRanking,externalPickupMissions,missionSlot,overlayPickupCards,isLiveBoardRefresh,orderActiveWork } from '../game-basic.js'
+import { missionProgress,fieldGrowthRanking,fieldGoalStatus,LEVEL_ZERO_FIELD_GOAL,externalPickupMissions,missionSlot,overlayPickupCards,isLiveBoardRefresh,orderActiveWork } from '../game-basic.js'
 import { getGameField,fieldCategories } from '../game-fields.js'
 const categoryLabels=new Map(fieldCategories.map(category=>[category.id,category.label]))
 const categoryLabel=fieldId=>categoryLabels.get(getGameField(fieldId)?.categoryId)||''
@@ -31,7 +31,8 @@ const offers=ref([]),boardBusy=ref(false),boardError=ref(''),acceptBusy=ref(fals
 const refreshAt=ref(0),pickupCards=ref([]),boardSnapshotPending=ref(true)
 const displayOffers=computed(()=>overlayPickupCards(offers.value,pickupCards.value))
 const sortedOffers=computed(()=>[...displayOffers.value].sort((a,b)=>a.durationMs-b.durationMs))
-const ranking=computed(()=>activityRanking(state.value).slice(0,5))
+const ranking=computed(()=>fieldGrowthRanking(state.value).slice(0,5))
+const goalStatus=fieldId=>props.account?fieldGoalStatus(state.value,fieldId,activeMissions.value):''
 let disposed=false,boardFetchedAt=0,boardLastSuccessAt=0,boardGeneration=0,refreshAfterBusy=false,afterLogin=null,progressSequence=0,progressFetchedAt=0,timer,migratedAccount=''
 const pickupTimers=new Map()
 function clearPickups(){for(const timeout of pickupTimers.values())clearTimeout(timeout);pickupTimers.clear();pickupCards.value=[]}
@@ -128,7 +129,7 @@ async function startUpgrade(){
 async function accept(missionId){
  if(disposed||busy.value||acceptBusy.value||boardSnapshotPending.value||!state.value||!props.clockReady)return
  if(!props.account){afterLogin=missionId;props.login();return}
- if(activeMissions.value.length>=missionLimit.value||error.value)return
+ if(activeMissions.value.length>=missionLimit.value||error.value||goalStatus(offers.value.find(m=>m.id===missionId)?.fieldId))return
  const account=props.account
  acceptBusy.value=true;acceptError.value='';pendingId.value=missionId
  try{
@@ -141,7 +142,7 @@ async function accept(missionId){
  }catch(e){
   if(disposed||props.account!==account)return
   if(e.status===409){
-   acceptError.value=e.code==='ACTIVE_MISSION'?'동시 임무 수락 한도에 도달했습니다.':'NPC가 해당 임무를 이미 수령했습니다. 다른 임무를 선택해 주세요.'
+   acceptError.value=e.code==='FIELD_STAGE_UNAVAILABLE'?'다음 단계 미개발':e.code==='FIELD_GOAL_RESERVED'?'해당 분야 100건 완료 대기 중':e.code==='ACTIVE_MISSION'?'동시 임무 수락 한도에 도달했습니다.':'NPC가 해당 임무를 이미 수령했습니다. 다른 임무를 선택해 주세요.'
    await syncProgress(true);await loadBoard(true)
   }else if(e.status===400)acceptError.value='임무 요청을 확인하지 못했습니다. 다른 임무를 선택해 주세요.'
   else if(e.status===401)acceptError.value='로그인이 만료되었습니다. 다시 로그인해 주세요.'
@@ -182,8 +183,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <ol v-else class="activity-ranking">
       <li v-for="(item,index) in ranking" :key="item.id">
         <span class="rank-index">{{ index+1 }}</span><strong>{{item.label}}</strong>
-        <span class="rank-count">{{number.format(item.count)}}건</span>
-        <span class="rank-percent">{{ number.format(item.percent) }}%</span>
+        <span class="rank-count">{{number.format(item.count)}} / {{LEVEL_ZERO_FIELD_GOAL}}건</span>
+        <small v-if="item.count>=LEVEL_ZERO_FIELD_GOAL" class="rank-stage">다음 단계 미개발</small>
       </li>
     </ol>
    </section>
@@ -217,6 +218,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <article v-for="mission in sortedOffers" :key="mission.id" class="mission-card" :class="{'npc-picked-card':mission.npcPicked}">
       <div><div class="mission-field"><span v-if="categoryLabel(mission.fieldId)" class="mission-category">{{categoryLabel(mission.fieldId)}}</span><span v-if="groupLabel(mission.fieldId)">{{groupLabel(mission.fieldId)}}</span></div><strong>{{getGameField(mission.fieldId)?.label||'임무'}}</strong><div class="mission-title">{{mission.title}}</div><div class="mission-info">{{info(mission)}}</div></div>
       <span v-if="mission.npcPicked" class="npc-picked-label" role="status">NPC 수령</span>
+      <span v-else-if="goalStatus(mission.fieldId)" class="npc-picked-label field-stage-label" role="status">{{goalStatus(mission.fieldId)==='complete'?'다음 단계 미개발':'100건 완료 대기'}}</span>
       <button v-else type="button" :disabled="acceptBusy||loginBusy||busy||!state||boardSnapshotPending||!!(account&&activeMissions.length>=missionLimit)||!!(account&&error)||!clockReady" @click="accept(mission.id)">수락</button>
     </article>
    </section>
@@ -269,11 +271,13 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .game-section h2 small { font-size:11px; color:#9fb8c5; font-weight:400; margin-left:5px; }
 .mission-info { font-size:12px; color:#b9c9d4; line-height:1.5; }
 .activity-ranking { list-style:none; margin:4px 0 0; padding:0; }
-.activity-ranking li { display:grid; grid-template-columns:24px minmax(0,1fr) auto 58px; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #ffffff12; font-size:13px; }
+.activity-ranking li { display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #ffffff12; font-size:13px; }
 .activity-ranking li:last-child { border:0; }
-.rank-index,.rank-percent { color:#9fb8c5; font-variant-numeric:tabular-nums; }
-.rank-count,.rank-percent { text-align:right; white-space:nowrap; }
+.rank-index { color:#9fb8c5; font-variant-numeric:tabular-nums; }
+.rank-count { text-align:right; white-space:nowrap; }
 .rank-count { font-weight:600; color:#83d9d0; }
+.rank-stage { grid-column:2/-1; color:#f6cf8a; font-size:11px; }
+.field-stage-label { color:#f6cf8a; font-size:11px; }
 .game-empty,.game-notice { font-size:13px; color:#b9c9d4; margin:8px 0; }
 .mission-card,.active-mission { border:1px solid #8daebc40; background:#192c39; padding:12px; border-radius:8px; }
 .mission-card { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:7px; }
