@@ -12,7 +12,7 @@ import { transactGame } from '../game-storage.js'
 const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
 let initialTab='world'
 try{const savedTab=sessionStorage.getItem('myon-game-panel');if(['world','character','missions'].includes(savedTab))initialTab=savedTab}catch{}
-const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':initialTab),scrollArea=ref(null),gameRoot=ref(null),worldMenuOpen=ref(false),worldMarker=ref(null),popupClose=ref(null)
+const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':initialTab),scrollArea=ref(null),gameRoot=ref(null),worldMenuOpen=ref(initialTab==='world'),worldMarker=ref(null),popupClose=ref(null)
 let gameViewport=null
 watch(()=>props.loginBusy,busy=>{if(!busy)gameViewport?.refresh()})
 function selectGameTab(tab){
@@ -27,6 +27,7 @@ function closeGamePanel(){
  try{sessionStorage.setItem('myon-game-panel','world')}catch{}
 }
 function toggleWorldMenu(){worldMenuOpen.value=!worldMenuOpen.value}
+async function closeWorldMenu(){worldMenuOpen.value=false;await nextTick();worldMarker.value?.focus({preventScroll:true})}
 async function openWorldPanel(tab){
  selectGameTab(tab)
  await nextTick();popupClose.value?.focus({preventScroll:true})
@@ -256,12 +257,13 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <section class="world-view" aria-label="월드" :inert="gameTab!=='world'">
     <div class="world-heading"><h2>월드</h2><span class="dev-tag">개발 중</span></div>
     <div class="world-location">
-     <div class="world-marker-wrap" @keydown.esc.stop="worldMenuOpen=false">
+     <div class="world-marker-wrap" @keydown.esc.stop="closeWorldMenu">
       <button ref="worldMarker" type="button" class="world-character-marker" aria-label="내 위치 메뉴" :aria-expanded="worldMenuOpen" aria-controls="world-location-menu" @click="toggleWorldMenu"><span class="world-location-dot" aria-hidden="true"></span><span class="world-marker-label">내 위치</span></button>
       <Transition name="world-menu">
        <div v-if="worldMenuOpen" id="world-location-menu" class="world-location-menu" aria-label="현재 위치 메뉴">
-        <button type="button" @click="openWorldPanel('character')">캐릭터 정보</button>
+        <button type="button" aria-label="캐릭터 정보" @click="openWorldPanel('character')">캐릭터</button>
         <button type="button" @click="openWorldPanel('missions')">임무판</button>
+        <button type="button" class="world-menu-close" aria-label="메뉴 닫기" @click="closeWorldMenu">×</button>
        </div>
       </Transition>
      </div>
@@ -398,11 +400,13 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .world-heading h2 { margin:0; font-size:15px; }
 .world-location { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; text-align:center; }
 .world-marker-wrap { position:relative; z-index:1; }
-.world-location-menu { position:absolute; top:calc(100% + 4px); left:50%; transform:translateX(-50%); display:grid; gap:5px; width:152px; padding:7px; background:#152632; border:1px solid #83d9d066; border-radius:9px; box-shadow:0 10px 22px #0006; }
-.world-location-menu button { min-height:42px; padding:8px 12px; white-space:nowrap; border:1px solid #ffffff16; background:#ffffff08; color:#e2f5f4; border-radius:6px; font:inherit; font-size:13px; cursor:pointer; }
+.world-location-menu { position:absolute; bottom:calc(100% + 9px); left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:5px; width:max-content; padding:6px; background:#152632; border:1px solid #83d9d066; border-radius:10px; box-shadow:0 6px 22px #0006; }
+.world-location-menu::after { content:''; position:absolute; width:10px; height:10px; left:calc(50% - 5px); bottom:-6px; transform:rotate(45deg); background:#152632; border-right:1px solid #83d9d066; border-bottom:1px solid #83d9d066; }
+.world-location-menu button { min-height:40px; padding:7px 12px; white-space:nowrap; border:0; background:#ffffff08; color:#e2f5f4; border-radius:6px; font:inherit; font-size:13px; cursor:pointer; }
 .world-location-menu button:hover { background:#83d9d01b; color:#83d9d0; }
+.world-location-menu .world-menu-close { min-width:40px; padding:4px; background:transparent; font-size:22px; }
 .world-menu-enter-active,.world-menu-leave-active { transition:opacity .15s ease,transform .15s ease; }
-.world-menu-enter-from,.world-menu-leave-to { opacity:0; transform:translate(-50%,-5px); }
+.world-menu-enter-from,.world-menu-leave-to { opacity:0; transform:translate(-50%,5px); }
 .world-character-marker { display:grid; justify-items:center; gap:8px; cursor:pointer; min-width:56px; min-height:44px; color:inherit; background:transparent; border:0; padding:8px; border-radius:8px; }
 .world-character-marker:hover .world-location-dot { box-shadow:0 0 0 10px #83d9d02b; }
 .world-marker-label { font-size:12px; color:#83d9d0; font-weight:600; }

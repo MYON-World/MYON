@@ -19,7 +19,7 @@ test('world marker exposes only character and mission panels; existing character
  assert.ok(ui.includes('<Transition name="game-panel">'))
  assert.ok(ui.includes('v-show="gameTab!==\'world\'"'))
  const menu=ui.slice(ui.indexOf('id="world-location-menu"'),ui.indexOf('</Transition>',ui.indexOf('id="world-location-menu"')))
- assert.deepEqual([...menu.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map(x=>x[1]),['캐릭터 정보','임무판'])
+ assert.deepEqual([...menu.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map(x=>x[1]),['캐릭터','임무판','×'])
  assert.ok(menu.includes("openWorldPanel('character')"))
  assert.ok(menu.includes("openWorldPanel('missions')"))
 })
