@@ -76,3 +76,10 @@ export const MAX_LIVE_BOARD_GAP_MS=45000
 export function isLiveBoardRefresh(lastSuccessAt,now,needsSnapshot=false){
  return !needsSnapshot&&Number.isFinite(lastSuccessAt)&&lastSuccessAt>0&&Number.isFinite(now)&&now>=lastSuccessAt&&now-lastSuccessAt<=MAX_LIVE_BOARD_GAP_MS
 }
+
+// Shared missions and personal upgrades use the same server completion clock.
+export function orderActiveWork(missions=[],upgrade=null){
+ const work=missions.map(task=>({kind:'mission',key:'mission:'+task.id,task}))
+ if(upgrade)work.push({kind:'upgrade',key:'upgrade:'+upgrade.targetLimit,task:upgrade})
+ return work.sort((a,b)=>a.task.endsAtMs-b.task.endsAtMs||a.key.localeCompare(b.key))
+}

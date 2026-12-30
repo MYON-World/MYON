@@ -1,6 +1,6 @@
 <script setup>
 import { computed,onMounted,onUnmounted,ref,watch } from 'vue'
-import { missionProgress,activityRanking,externalPickupMissions,missionSlot,overlayPickupCards,isLiveBoardRefresh } from '../game-basic.js'
+import { missionProgress,activityRanking,externalPickupMissions,missionSlot,overlayPickupCards,isLiveBoardRefresh,orderActiveWork } from '../game-basic.js'
 import { getGameField } from '../game-fields.js'
 import { transactGame } from '../game-storage.js'
 const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
@@ -18,6 +18,7 @@ const state=computed(()=>props.account?(loadedAccount.value===props.account?acco
 const activeMissions=computed(()=>props.account?(state.value?.activeMissions||[]):state.value?.active?[state.value.active]:[])
 const missionLimit=computed(()=>Math.max(1,state.value?.missionLimit||1))
 const activeUpgrade=computed(()=>props.account?state.value?.activeUpgrade:null)
+const activeWork=computed(()=>orderActiveWork(activeMissions.value,activeUpgrade.value))
 const upgradeServerReady=computed(()=>!props.account||Number.isInteger(state.value?.missionLimit))
 const nextUpgrade=computed(()=>props.account?state.value?.nextUpgrade:{targetLimit:2,durationMs:30*60000})
 const upgradeBusy=ref(false),upgradeError=ref('')
@@ -219,17 +220,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
   <template v-if="state">
    <section class="game-section" aria-label="진행 중인 임무" v-show="gameTab==='dashboard'">
     <div class="status-heading"><h2>진행 중인 임무</h2><span class="mission-info">{{activeMissions.length}} / {{missionLimit}}건</span></div>
-    <article v-if="activeUpgrade" class="active-mission" aria-label="진행 중인 개인 업그레이드">
-     <div class="mission-line"><strong>임무 수락 한도 {{missionLimit}} → {{activeUpgrade.targetLimit}}건</strong><span class="mission-running">진행 중</span></div>
-     <div class="mission-info">개인 업그레이드 · 소요 시간 {{duration(activeUpgrade.durationMs)}}</div>
-     <progress :value="progress(activeUpgrade).percent" max="100" aria-label="업그레이드 진행률"></progress>
-     <div class="mission-line mission-info"><span>{{clockReady?duration(progress(activeUpgrade).remainingMs)+' 남음':'서버 시간 확인 중'}}</span><span>{{progress(activeUpgrade).percent}}%</span></div>
-    </article>
-    <article v-for="mission in activeMissions" :key="mission.id" class="active-mission">
-     <div class="mission-line"><strong>{{ mission.title }}</strong><span class="mission-running">진행 중</span></div>
-     <div class="mission-info">{{ getGameField(mission.fieldId)?.label }} · {{ info(mission) }}</div>
-     <progress :value="progress(mission).percent" max="100" aria-label="임무 진행률"></progress>
-     <div class="mission-line mission-info"><span>{{ clockReady?duration(progress(mission).remainingMs)+' 남음':'서버 시간 확인 중' }}</span><span>{{ progress(mission).percent }}%</span></div>
+    <article v-for="work in activeWork" :key="work.key" class="active-mission" :aria-label="work.kind==='upgrade'?'진행 중인 개인 업그레이드':'진행 중인 서버 임무'">
+     <div class="mission-line"><strong>{{work.kind==='upgrade'?'임무 수락 한도 '+missionLimit+' → '+work.task.targetLimit+'건':work.task.title}}</strong><span class="mission-running">진행 중</span></div>
+     <div class="mission-info">{{work.kind==='upgrade'?'개인 업그레이드 · 소요 시간 '+duration(work.task.durationMs):(getGameField(work.task.fieldId)?.label||'임무')+' · '+info(work.task)}}</div>
+     <progress :value="progress(work.task).percent" max="100" :aria-label="work.kind==='upgrade'?'업그레이드 진행률':'임무 진행률'"></progress>
+     <div class="mission-line mission-info"><span>{{clockReady?duration(progress(work.task).remainingMs)+' 남음':'서버 시간 확인 중'}}</span><span>{{progress(work.task).percent}}%</span></div>
     </article>
     <p v-if="!activeMissions.length&&!activeUpgrade" class="game-empty">{{ state.lastCompleted?state.lastCompleted.title+' 완료':'진행 중인 임무 없음' }}</p>
    </section>

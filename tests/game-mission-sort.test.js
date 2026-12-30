@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
+import {orderActiveWork} from '../src/game-basic.js'
 import {gameFields} from '../worker/src/game-fields.js'
 const page=await readFile(new URL('../src/components/BasicGame.vue',import.meta.url),'utf8')
 test('mission board uses total duration, including days, and supports both directions',()=>{
@@ -11,4 +12,14 @@ test('mission board uses total duration, including days, and supports both direc
  assert.ok(find('building-work').every(m=>m.durationMs>=86400000))
  assert.ok(find('sea-cargo').some(m=>m.durationMs>=7*86400000))
  assert.ok(find('taxi').every(m=>m.durationMs>=10*60000))
+})
+
+test('dashboard orders both missions and upgrades by actual completion time without changing stored order',()=>{
+ const missions=[{id:'slow',endsAtMs:30,durationMs:1},{id:'soon',endsAtMs:10,durationMs:100}]
+ const upgrade={targetLimit:2,endsAtMs:20,durationMs:5}
+ assert.deepEqual(orderActiveWork(missions,upgrade).map(w=>w.key),['mission:soon','upgrade:2','mission:slow'])
+ assert.deepEqual(missions.map(m=>m.id),['slow','soon'])
+ assert.deepEqual(orderActiveWork([],upgrade).map(w=>w.key),['upgrade:2'])
+ assert.deepEqual(orderActiveWork([],null),[])
+ assert.match(page,/v-for="work in activeWork"/)
 })
