@@ -1,7 +1,13 @@
 import {validStartRegionCodes} from './game-region-codes.js'
+import {ensureStarterResidence} from './game-properties.js'
 // A game character is separate from the real Google account identity.
 export async function readCharacter(db,sub){
  return await db.prepare('SELECT name,gender,start_region_code AS startRegionCode FROM game_characters WHERE google_sub=?').bind(sub).first()||null
+}
+export async function readCharacterWithResidence(db,sub){
+ const character=await readCharacter(db,sub)
+ if(!character?.startRegionCode)return character
+ return {...character,residence:await ensureStarterResidence(db,sub,character.startRegionCode)}
 }
 export async function createCharacter(db,sub,body,json){
  const name=typeof body?.name==='string'?body.name.normalize('NFC').trim():''
@@ -13,5 +19,5 @@ export async function createCharacter(db,sub,body,json){
  await db.prepare('INSERT INTO game_characters (google_sub,name,gender,start_region_code) VALUES (?,?,?,?) ON CONFLICT(google_sub) DO UPDATE SET start_region_code=excluded.start_region_code WHERE game_characters.start_region_code IS NULL AND game_characters.name=excluded.name AND game_characters.gender=excluded.gender').bind(sub,name,gender,startRegionCode).run()
  const character=await readCharacter(db,sub)
  return character?.name===name&&character?.gender===gender&&character?.startRegionCode===startRegionCode
-  ?json({character}):json({error:'이미 등록된 캐릭터가 있습니다.',code:'CHARACTER_EXISTS'},409)
+  ?json({character:{...character,residence:await ensureStarterResidence(db,sub,character.startRegionCode)}}):json({error:'이미 등록된 캐릭터가 있습니다.',code:'CHARACTER_EXISTS'},409)
 }

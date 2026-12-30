@@ -235,6 +235,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <div><dt>이름</dt><dd>{{character.name}}</dd></div>
      <div><dt>성별</dt><dd>{{character.gender==='male'?'남성':'여성'}}</dd></div>
      <div><dt>등록 주소</dt><dd><StartRegionPicker v-if="gameTab==='character'" :model-value="character.startRegionCode" readonly /></dd></div>
+     <div v-if="character.residence" class="home-info"><dt>거주지</dt><dd><strong>{{character.residence.label}}</strong><small>{{character.residence.areaM2}}㎡ · {{character.residence.tenure==='starter'?'기본 무료 거주':character.residence.tenure==='owned'?'자가':'임대'}}</small></dd></div>
+     <div v-else><dt>거주지</dt><dd class="mission-info">거주지 확인 중</dd></div>
     </dl>
     <form v-else class="character-form" @submit.prevent="registerCharacter">
      <label for="character-name">캐릭터 이름</label>
@@ -245,7 +247,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      </fieldset>
      <label>등록 주소 (시작 지역)</label>
      <StartRegionPicker v-if="gameTab==='character'" v-model="characterRegion" :disabled="characterBusy" />
-     <p class="game-empty">성별은 최초 등록 후 변경할 수 없습니다. 이름 변경과 주소 이전은 추후 행정센터에서 지원합니다.</p>
+     <p class="game-empty">등록 주소에 16㎡ 기본 원룸이 무료로 배정됩니다. 성별은 최초 등록 후 변경할 수 없습니다. 이름 변경과 주소 이전은 추후 행정센터에서 지원합니다.</p>
      <p v-if="characterError" class="game-notice" role="alert">{{characterError}}</p>
      <button type="submit" class="mission-login" :disabled="characterBusy||!characterName.trim()||!characterGender||!characterRegion">{{characterBusy?'등록 중…':'캐릭터 등록'}}</button>
     </form>
@@ -367,7 +369,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .character-stats div { display:flex; align-items:center; justify-content:space-between; padding:12px 0; border-bottom:1px solid #ffffff12; }
 .character-stats div:last-child { border:0; }
 .character-stats dt { font-size:13px; color:#b9c9d4; }
-.character-stats dd { margin:0; font-weight:650; overflow-wrap:anywhere; }
+.character-stats dd { margin:0; font-weight:650; overflow-wrap:anywhere; text-align:right; }
+.home-info dd { display:grid; gap:4px; }
+.home-info small { font-size:12px; color:#b9c9d4; font-weight:400; }
 .dev-tag { font-size:11px; line-height:1; padding:5px 8px; border:1px solid #e7bb6e66; color:#f6cf8a; border-radius:5px; white-space:nowrap; }
 .game-section { border:1px solid #ffffff19; background:#152632; border-radius:10px; padding:14px; }
 .game-section h2 { font-size:15px; margin:0 0 10px; }

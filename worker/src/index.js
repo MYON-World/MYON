@@ -1,5 +1,5 @@
 import { publicGameMissions, acceptGameMission, accountGameProgress, importLegacyGameCounts, startCapacityUpgrade } from './game-missions.js'
-import {readCharacter,createCharacter} from './game-character.js'
+import {readCharacter,readCharacterWithResidence,createCharacter} from './game-character.js'
 import {validStartRegionCodes} from './game-region-codes.js'
 const ORIGIN = 'https://myon-world.github.io';
 const decode = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')), c=>c.charCodeAt(0));
@@ -72,7 +72,7 @@ export default {
    if(path==='/api/game-character'&&['GET','POST'].includes(request.method)){
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
     if(!session)return json({error:'Unauthorized'},401)
-    if(request.method==='GET')return json({character:await readCharacter(env.DB,session.google_sub)})
+    if(request.method==='GET')return json({character:await readCharacterWithResidence(env.DB,session.google_sub)})
     let body;try{body=await request.json()}catch{return json({error:'잘못된 캐릭터 등록 요청입니다.'},400)}
     return await createCharacter(env.DB,session.google_sub,body,json)
    }
