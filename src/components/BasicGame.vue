@@ -185,11 +185,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <section class="game-section" aria-label="개인 업그레이드" v-show="gameTab==='missions'">
     <div class="status-heading"><h2>개인 업그레이드</h2><span class="mission-running">동시 임무 {{missionLimit}}건</span></div>
     <p v-if="upgradeError" class="game-notice" role="alert">{{upgradeError}}</p>
-    <article v-if="activeUpgrade" class="active-mission">
-     <div class="mission-line"><strong>임무 수락 한도 {{missionLimit}} → {{activeUpgrade.targetLimit}}건</strong><span class="mission-running">진행 중</span></div>
-     <div class="mission-info">소요 시간 {{duration(activeUpgrade.durationMs)}}</div>
-     <progress :value="progress(activeUpgrade).percent" max="100" aria-label="업그레이드 진행률"></progress>
-     <div class="mission-line mission-info"><span>{{clockReady?duration(progress(activeUpgrade).remainingMs)+' 남음':'서버 시간 확인 중'}}</span><span>{{progress(activeUpgrade).percent}}%</span></div>
+    <article v-if="activeUpgrade" class="mission-card">
+     <div><strong>임무 수락 한도 {{missionLimit}} → {{activeUpgrade.targetLimit}}건</strong><div class="mission-info">대시보드에서 진행 상황을 확인할 수 있습니다.</div></div>
+     <span class="mission-running" role="status">진행 중</span>
     </article>
     <article v-else-if="nextUpgrade" class="mission-card">
      <div><strong>임무 수락 한도 {{missionLimit}} → {{nextUpgrade.targetLimit}}건</strong><div class="mission-info">소요 시간 {{duration(nextUpgrade.durationMs)}}</div></div>
@@ -221,13 +219,19 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
   <template v-if="state">
    <section class="game-section" aria-label="진행 중인 임무" v-show="gameTab==='dashboard'">
     <div class="status-heading"><h2>진행 중인 임무</h2><span class="mission-info">{{activeMissions.length}} / {{missionLimit}}건</span></div>
+    <article v-if="activeUpgrade" class="active-mission" aria-label="진행 중인 개인 업그레이드">
+     <div class="mission-line"><strong>임무 수락 한도 {{missionLimit}} → {{activeUpgrade.targetLimit}}건</strong><span class="mission-running">진행 중</span></div>
+     <div class="mission-info">개인 업그레이드 · 소요 시간 {{duration(activeUpgrade.durationMs)}}</div>
+     <progress :value="progress(activeUpgrade).percent" max="100" aria-label="업그레이드 진행률"></progress>
+     <div class="mission-line mission-info"><span>{{clockReady?duration(progress(activeUpgrade).remainingMs)+' 남음':'서버 시간 확인 중'}}</span><span>{{progress(activeUpgrade).percent}}%</span></div>
+    </article>
     <article v-for="mission in activeMissions" :key="mission.id" class="active-mission">
      <div class="mission-line"><strong>{{ mission.title }}</strong><span class="mission-running">진행 중</span></div>
      <div class="mission-info">{{ getGameField(mission.fieldId)?.label }} · {{ info(mission) }}</div>
      <progress :value="progress(mission).percent" max="100" aria-label="임무 진행률"></progress>
      <div class="mission-line mission-info"><span>{{ clockReady?duration(progress(mission).remainingMs)+' 남음':'서버 시간 확인 중' }}</span><span>{{ progress(mission).percent }}%</span></div>
     </article>
-    <p v-if="!activeMissions.length" class="game-empty">{{ state.lastCompleted?state.lastCompleted.title+' 완료':'진행 중인 임무 없음' }}</p>
+    <p v-if="!activeMissions.length&&!activeUpgrade" class="game-empty">{{ state.lastCompleted?state.lastCompleted.title+' 완료':'진행 중인 임무 없음' }}</p>
    </section>
   </template>
   </div>
@@ -275,6 +279,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .mission-card strong,.active-mission strong { font-size:14px; font-weight:650; }
 .mission-info { margin-top:4px; font-variant-numeric:tabular-nums; }
 .mission-running { font-size:12px; color:#83d9d0; }
+.active-mission + .active-mission { margin-top:8px; }
 .active-mission progress { display:block; width:100%; height:8px; margin:10px 0; accent-color:#83d9d0; }
 .mission-card button,.game-notice button { border:1px solid #83d9d077; border-radius:7px; min-height:38px; background:#83d9d0; color:#0e252c; padding:7px 13px; font:inherit; font-weight:650; flex-shrink:0; cursor:pointer; }
 .mission-card button:disabled { opacity:.45; cursor:not-allowed; }
