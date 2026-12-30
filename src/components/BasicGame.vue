@@ -202,14 +202,14 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </section>
   </template>
    <section class="game-section" aria-label="서버 임무판" v-show="gameTab==='missions'">
-    <div class="status-heading"><h2>서버 임무판 <small>0단계</small></h2><button type="button" class="mission-refresh" :disabled="boardBusy" @click="loadBoard(true)">새로고침</button></div>
-    <div class="mission-auth">
-      <button v-if="!account" type="button" class="mission-login" :disabled="loginBusy" @click="loginOnly">{{loginBusy?'로그인 중…':'Google 로그인'}}</button>
-      <span v-if="account" class="mission-login-status" role="status">로그인 완료</span>
-      <small v-else>임무를 수락하려면 로그인해 주세요.</small>
+    <div class="status-heading mission-board-heading">
+     <h2>서버 임무판 <small>0단계</small></h2>
+     <button v-if="!account" type="button" class="mission-login" :disabled="loginBusy" @click="loginOnly">{{loginBusy?'로그인 중…':'Google 로그인'}}</button>
+     <span v-if="account" class="mission-login-status" role="status">로그인 완료</span>
     </div>
+    <small v-if="!account" class="mission-auth-hint">임무를 수락하려면 로그인해 주세요.</small>
     <p v-if="loginError&&!account" class="game-notice" role="alert">{{loginError}}</p>
-    <p v-if="boardError" class="game-notice" role="alert">{{boardError}}</p>
+    <p v-if="boardError" class="game-notice" role="alert">{{boardError}} <button type="button" :disabled="boardBusy" @click="loadBoard(true)">다시 시도</button></p>
     <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
     <p v-if="error" class="game-notice" role="alert">{{ error }} <button type="button" @click="update()">다시 시도</button></p>
     <p v-if="boardBusy&&!offers.length" class="game-empty">서버 임무 확인 중…</p>
@@ -284,13 +284,12 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .active-mission progress { display:block; width:100%; height:8px; margin:10px 0; accent-color:#83d9d0; }
 .mission-card button,.game-notice button { border:1px solid #83d9d077; border-radius:7px; min-height:38px; background:#83d9d0; color:#0e252c; padding:7px 13px; font:inherit; font-weight:650; flex-shrink:0; cursor:pointer; }
 .mission-card button:disabled { opacity:.45; cursor:not-allowed; }
-.mission-auth { display:flex; flex-wrap:wrap; align-items:center; gap:9px; margin:2px 0 10px; }
-.mission-auth small { color:#b9c9d4; font-size:12px; }
-.mission-login { min-height:38px; padding:7px 12px; border-radius:7px; border:1px solid #83d9d0; background:#83d9d0; color:#0e252c; font:inherit; font-weight:650; cursor:pointer; }
+.mission-board-heading { align-items:center; margin-bottom:8px; }
+.mission-board-heading h2 { margin:0; }
+.mission-auth-hint { display:block; color:#b9c9d4; font-size:12px; margin-bottom:8px; }
+.mission-login { min-height:38px; padding:7px 12px; border-radius:7px; border:1px solid #83d9d0; background:#83d9d0; color:#0e252c; font:inherit; font-weight:650; cursor:pointer; flex-shrink:0; white-space:nowrap; }
 .mission-login:disabled { opacity:.5; cursor:not-allowed; }
-.mission-login-status { font-size:12px; color:#83d9d0; }
-.mission-refresh { color:#83d9d0; background:transparent; border:0; font:inherit; font-size:12px; cursor:pointer; }
-.mission-refresh:disabled { opacity:.5; }
+.mission-login-status { font-size:12px; color:#83d9d0; white-space:nowrap; flex-shrink:0; }
 .npc-picked-card { border-color:#8daebc25; background:#192c39a0; }
 .npc-picked-label { display:grid; place-items:center; min-height:38px; padding:7px 9px; border:1px solid #8daebc40; color:#9fb8c5; font-size:12px; font-weight:650; border-radius:7px; white-space:nowrap; flex-shrink:0; }
 .mission-field { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:11px; color:#83d9d0; margin-bottom:5px; }
