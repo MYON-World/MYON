@@ -6,4 +6,6 @@ test('character info shows its assigned residence without a property market',()=
  assert.ok(ui.includes('character.residence.label'))
  assert.ok(ui.includes('character.residence.areaM2'))
  assert.ok(ui.includes('기본 무료 거주'))
+ assert.ok(ui.includes('data.character?.startRegionCode&&!data.character.residence'))
+ assert.ok(ui.includes('class="home-retry"'))
 })

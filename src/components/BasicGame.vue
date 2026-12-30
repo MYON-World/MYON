@@ -124,16 +124,28 @@ const character=ref(null),characterReady=ref(false),characterBusy=ref(false),cha
 const characterName=ref(''),characterGender=ref(''),characterRegion=ref('')
 const characterComplete=computed(()=>!!character.value?.startRegionCode)
 watch(()=>character.value?.startRegionCode||'',()=>{requireBoardSnapshot();offers.value=[];refreshAt.value=0;void loadBoard(true)})
-let characterSequence=0
+let characterSequence=0,homeRetryTimer,homeRetryAttempted=false
 async function loadCharacter(openIfMissing=false){
  const account=props.account
  if(!account||disposed)return
  const sequence=++characterSequence
  characterReady.value=false;characterError.value=''
  try{
-  const data=await props.api('/api/game-character')
+  let data=await props.api('/api/game-character')
   if(disposed||props.account!==account||sequence!==characterSequence)return
+  // Older/partially deployed account responses may not yet include a home.
+  // Reissue the existing immutable registration once; the server is idempotent.
+  if(data.character?.startRegionCode&&!data.character.residence){
+   const {name,gender,startRegionCode}=data.character
+   try{const recovered=await props.api('/api/game-character',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,gender,startRegionCode})});if(recovered.character)data=recovered}catch{}
+   if(disposed||props.account!==account||sequence!==characterSequence)return
+  }
   character.value=data.character||null;characterReady.value=true
+  if(characterComplete.value&&!character.value.residence){
+   characterError.value='원룸 배정 정보를 아직 확인하지 못했습니다.'
+   clearTimeout(homeRetryTimer)
+   if(!homeRetryAttempted){homeRetryAttempted=true;homeRetryTimer=setTimeout(()=>{if(!disposed&&props.account===account&&gameTab.value==='character'&&!character.value?.residence)void loadCharacter()},12000)}
+  }else clearTimeout(homeRetryTimer)
   if(character.value&&!characterComplete.value){characterName.value=character.value.name;characterGender.value=character.value.gender}
   if(openIfMissing&&!characterComplete.value)selectGameTab('character')
  }catch{if(!disposed&&props.account===account&&sequence===characterSequence)characterError.value='캐릭터 정보를 불러오지 못했습니다. 다시 시도해 주세요.'}
@@ -197,14 +209,15 @@ async function accept(missionId){
 }
 function onVisible(){
  if(document.hidden){requireBoardSnapshot();return}
+ if(props.account&&characterReady.value&&characterComplete.value&&!character.value?.residence&&!characterBusy.value)void loadCharacter()
  if(!boardSnapshotPending.value&&!isLiveBoardRefresh(boardLastSuccessAt,Date.now()))requireBoardSnapshot()
  void update();void loadBoard(true)
 }
 function onPageShow(event){if(event.persisted){requireBoardSnapshot();onVisible()}}
 onMounted(async()=>{if(props.account)void loadCharacter(true);await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account)void syncProgress()},15000)})
-onUnmounted(()=>{disposed=true;clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
+onUnmounted(()=>{disposed=true;clearTimeout(homeRetryTimer);clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
 watch(()=>props.account,async account=>{
- ++characterSequence;character.value=null;characterReady.value=false;characterBusy.value=false;characterError.value='';characterName.value='';characterGender.value='';characterRegion.value=''
+ clearTimeout(homeRetryTimer);homeRetryAttempted=false;++characterSequence;character.value=null;characterReady.value=false;characterBusy.value=false;characterError.value='';characterName.value='';characterGender.value='';characterRegion.value=''
  ++progressSequence;migratedAccount='';accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value='';upgradeError.value=''
  if(!account){afterLogin=null;void update();return}
  await Promise.all([syncProgress(true),loadCharacter(true)])
@@ -236,7 +249,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <div><dt>성별</dt><dd>{{character.gender==='male'?'남성':'여성'}}</dd></div>
      <div><dt>등록 주소</dt><dd><StartRegionPicker v-if="gameTab==='character'" :model-value="character.startRegionCode" readonly /></dd></div>
      <div v-if="character.residence" class="home-info"><dt>거주지</dt><dd><strong>{{character.residence.label}}</strong><small>{{character.residence.areaM2}}㎡ · {{character.residence.tenure==='starter'?'기본 무료 거주':character.residence.tenure==='owned'?'자가':'임대'}}</small></dd></div>
-     <div v-else><dt>거주지</dt><dd class="mission-info">거주지 확인 중</dd></div>
+     <div v-else><dt>거주지</dt><dd class="mission-info">{{characterError||'기본 원룸 배정 확인 중'}} <button type="button" class="home-retry" @click="loadCharacter()">다시 확인</button></dd></div>
     </dl>
     <form v-else class="character-form" @submit.prevent="registerCharacter">
      <label for="character-name">캐릭터 이름</label>
@@ -371,6 +384,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .character-stats dt { font-size:13px; color:#b9c9d4; }
 .character-stats dd { margin:0; font-weight:650; overflow-wrap:anywhere; text-align:right; }
 .home-info dd { display:grid; gap:4px; }
+.home-retry { margin-left:4px; border:1px solid #83d9d077; border-radius:5px; padding:5px 8px; background:transparent; color:#83d9d0; cursor:pointer; }
 .home-info small { font-size:12px; color:#b9c9d4; font-weight:400; }
 .dev-tag { font-size:11px; line-height:1; padding:5px 8px; border:1px solid #e7bb6e66; color:#f6cf8a; border-radius:5px; white-space:nowrap; }
 .game-section { border:1px solid #ffffff19; background:#152632; border-radius:10px; padding:14px; }
