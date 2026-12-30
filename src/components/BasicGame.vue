@@ -388,7 +388,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 <style scoped>
 .basic-game { width:100%; max-width:760px; height:100%; min-height:0; margin:0 auto; display:grid; grid-template-rows:minmax(0,1fr) auto; color:#e2f5f4; overflow:hidden; }
 .game-view { position:relative; min-height:0; overflow:hidden; isolation:isolate; }
-.world-view { position:absolute; inset:0; padding:20px 16px; display:flex; flex-direction:column; background:#111e2b; }
+.world-view { position:absolute; inset:0; padding:20px 16px; display:flex; flex-direction:column; background-color:#111e2b; background-image:linear-gradient(#83d9d019 1px,transparent 1px),linear-gradient(90deg,#83d9d019 1px,transparent 1px),linear-gradient(#83d9d009 1px,transparent 1px),linear-gradient(90deg,#83d9d009 1px,transparent 1px); background-size:128px 128px,128px 128px,32px 32px,32px 32px; background-position:center; }
 .world-heading { display:flex; align-items:center; justify-content:space-between; }
 .world-heading h2 { margin:0; font-size:15px; }
 .world-location { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; text-align:center; }
