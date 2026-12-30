@@ -244,6 +244,18 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     </form>
    </section>
   <template v-if="state">
+   <section class="game-section" aria-label="진행 중인 임무" v-show="gameTab==='character'">
+    <div class="status-heading"><h2>진행 중인 임무</h2><span class="mission-info">{{activeMissions.length}} / {{missionLimit}}건</span></div>
+    <article v-for="work in activeWork" :key="work.key" class="active-mission" :aria-label="work.kind==='upgrade'?'진행 중인 개인 업그레이드':'진행 중인 서버 임무'">
+     <div class="mission-line"><strong>{{work.kind==='upgrade'?'임무 수락 한도 '+missionLimit+' → '+work.task.targetLimit+'건':work.task.title}}</strong><span class="mission-running">진행 중</span></div>
+     <div class="mission-info">{{work.kind==='upgrade'?'개인 업그레이드 · 소요 시간 '+duration(work.task.durationMs):(getGameField(work.task.fieldId)?.label||'임무')+' · '+info(work.task)}}</div>
+     <progress :value="progress(work.task).percent" max="100" :aria-label="work.kind==='upgrade'?'업그레이드 진행률':'임무 진행률'"></progress>
+     <div class="mission-line mission-info"><span>{{clockReady?duration(progress(work.task).remainingMs)+' 남음':'서버 시간 확인 중'}}</span><span>{{progress(work.task).percent}}%</span></div>
+    </article>
+    <p v-if="!activeMissions.length&&!activeUpgrade" class="game-empty">{{ state.lastCompleted?state.lastCompleted.title+' 완료':'진행 중인 임무 없음' }}</p>
+   </section>
+  </template>
+  <template v-if="state">
    <section class="game-section" aria-label="전체 운영 현황" v-show="gameTab==='dashboard'">
     <div class="status-heading"><h2>운영 현황</h2><span class="dev-tag">개발 중</span></div>
     <p v-if="!ranking.length" class="game-empty">임무를 완료하면 분야별 실적이 표시됩니다.</p>
@@ -259,7 +271,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <div class="status-heading"><h2>개인 업그레이드</h2><span class="mission-running">동시 임무 {{missionLimit}}건</span></div>
     <p v-if="upgradeError" class="game-notice" role="alert">{{upgradeError}}</p>
     <article v-if="activeUpgrade" class="mission-card">
-     <div><strong>임무 수락 한도 {{missionLimit}} → {{activeUpgrade.targetLimit}}건</strong><div class="mission-info">대시보드에서 진행 상황을 확인할 수 있습니다.</div></div>
+     <div><strong>임무 수락 한도 {{missionLimit}} → {{activeUpgrade.targetLimit}}건</strong><div class="mission-info">캐릭터에서 진행 상황을 확인할 수 있습니다.</div></div>
      <span class="mission-running" role="status">진행 중</span>
     </article>
     <article v-else-if="nextUpgrade" class="mission-card">
@@ -295,18 +307,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       <button v-else type="button" :disabled="acceptBusy||loginBusy||busy||!state||boardSnapshotPending||!!(account&&activeMissions.length>=missionLimit)||!!(account&&error)||!clockReady" @click="accept(mission.id)">수락</button>
     </article>
    </section>
-  <template v-if="state">
-   <section class="game-section" aria-label="진행 중인 임무" v-show="gameTab==='dashboard'">
-    <div class="status-heading"><h2>진행 중인 임무</h2><span class="mission-info">{{activeMissions.length}} / {{missionLimit}}건</span></div>
-    <article v-for="work in activeWork" :key="work.key" class="active-mission" :aria-label="work.kind==='upgrade'?'진행 중인 개인 업그레이드':'진행 중인 서버 임무'">
-     <div class="mission-line"><strong>{{work.kind==='upgrade'?'임무 수락 한도 '+missionLimit+' → '+work.task.targetLimit+'건':work.task.title}}</strong><span class="mission-running">진행 중</span></div>
-     <div class="mission-info">{{work.kind==='upgrade'?'개인 업그레이드 · 소요 시간 '+duration(work.task.durationMs):(getGameField(work.task.fieldId)?.label||'임무')+' · '+info(work.task)}}</div>
-     <progress :value="progress(work.task).percent" max="100" :aria-label="work.kind==='upgrade'?'업그레이드 진행률':'임무 진행률'"></progress>
-     <div class="mission-line mission-info"><span>{{clockReady?duration(progress(work.task).remainingMs)+' 남음':'서버 시간 확인 중'}}</span><span>{{progress(work.task).percent}}%</span></div>
-    </article>
-    <p v-if="!activeMissions.length&&!activeUpgrade" class="game-empty">{{ state.lastCompleted?state.lastCompleted.title+' 완료':'진행 중인 임무 없음' }}</p>
-   </section>
-  </template>
+
   </div>
   <nav class="game-bottom-nav" aria-label="게임 하단 메뉴">
    <button type="button" :class="{selected:gameTab==='dashboard'}" :aria-pressed="gameTab==='dashboard'" @click="selectGameTab('dashboard')">

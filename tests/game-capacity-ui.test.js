@@ -11,12 +11,12 @@ test('personal upgrade and shared missions have independent controls and server 
  assert.ok(ui.includes('upgradeBusy||loginBusy||!clockReady'))
 })
 
-test('upgrade progress is shown only in dashboard active work, not the mission board',()=>{
+test('upgrade progress is shown only in character active work, not the mission board',()=>{
  const board=ui.slice(ui.indexOf('aria-label="개인 업그레이드"'),ui.indexOf('aria-label="서버 임무판"'))
- const dashboard=ui.slice(ui.indexOf('aria-label="진행 중인 임무"'),ui.indexOf('aria-label="게임 하단 메뉴"'))
+ const character=ui.slice(ui.indexOf('aria-label="진행 중인 임무"'),ui.indexOf('aria-label="전체 운영 현황"'))
  assert.ok(board.includes('진행 중')&&board.includes('startUpgrade'))
  assert.ok(!board.includes('<progress'))
- assert.ok(dashboard.includes('진행 중인 개인 업그레이드'))
- assert.ok(dashboard.includes('progress(work.task).percent')&&dashboard.includes('progress(work.task).remainingMs'))
- assert.ok(dashboard.includes('!activeMissions.length&&!activeUpgrade'))
+ assert.ok(character.includes('진행 중인 개인 업그레이드'))
+ assert.ok(character.includes('progress(work.task).percent')&&character.includes('progress(work.task).remainingMs'))
+ assert.ok(character.includes('!activeMissions.length&&!activeUpgrade'))
 })
