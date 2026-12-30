@@ -4,9 +4,11 @@ import {readFile} from 'node:fs/promises'
 import {orderActiveWork} from '../src/game-basic.js'
 import {gameFields} from '../worker/src/game-fields.js'
 const page=await readFile(new URL('../src/components/BasicGame.vue',import.meta.url),'utf8')
-test('mission board uses total duration, including days, and supports both directions',()=>{
+test('mission board always shows shortest total duration first without a sorting selector',()=>{
  assert.match(page,/v-for="mission in sortedOffers"/)
- assert.match(page,/a\.durationMs-b\.durationMs:b\.durationMs-a\.durationMs/)
+ assert.match(page,/\.sort\(\(a,b\)=>a\.durationMs-b\.durationMs\)/)
+ assert.ok(!page.includes('sortOrder'))
+ assert.ok(!page.includes('id="mission-sort"'))
  assert.match(page,/Math\.floor\(sec\/86400\)/)
  const find=id=>gameFields.find(f=>f.id===id).missions
  assert.ok(find('building-work').every(m=>m.durationMs>=86400000))

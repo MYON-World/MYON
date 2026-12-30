@@ -28,9 +28,9 @@ const nextUpgrade=computed(()=>props.account?state.value?.nextUpgrade:{targetLim
 const upgradeBusy=ref(false),upgradeError=ref('')
 const syncing=ref(false),pendingId=ref('')
 const offers=ref([]),boardBusy=ref(false),boardError=ref(''),acceptBusy=ref(false),acceptError=ref('')
-const refreshAt=ref(0),sortOrder=ref('server'),pickupCards=ref([]),boardSnapshotPending=ref(true)
+const refreshAt=ref(0),pickupCards=ref([]),boardSnapshotPending=ref(true)
 const displayOffers=computed(()=>overlayPickupCards(offers.value,pickupCards.value))
-const sortedOffers=computed(()=>sortOrder.value==='server'?displayOffers.value:[...displayOffers.value].sort((a,b)=>sortOrder.value==='short'?a.durationMs-b.durationMs:b.durationMs-a.durationMs))
+const sortedOffers=computed(()=>[...displayOffers.value].sort((a,b)=>a.durationMs-b.durationMs))
 const ranking=computed(()=>activityRanking(state.value).slice(0,5))
 let disposed=false,boardFetchedAt=0,boardLastSuccessAt=0,boardGeneration=0,refreshAfterBusy=false,afterLogin=null,progressSequence=0,progressFetchedAt=0,timer,migratedAccount=''
 const pickupTimers=new Map()
@@ -212,7 +212,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <p v-if="boardError" class="game-notice" role="alert">{{boardError}}</p>
     <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
     <p v-if="error" class="game-notice" role="alert">{{ error }} <button type="button" @click="update()">다시 시도</button></p>
-    <div class="mission-sort"><label for="mission-sort">정렬</label><select id="mission-sort" v-model="sortOrder"><option value="server">기본순</option><option value="short">소요 시간 짧은 순</option><option value="long">소요 시간 긴 순</option></select></div>
     <p v-if="boardBusy&&!offers.length" class="game-empty">서버 임무 확인 중…</p>
     <p v-else-if="!offers.length&&!boardError" class="game-empty">현재 제공되는 임무가 없습니다.</p>
     <article v-for="mission in sortedOffers" :key="mission.id" class="mission-card" :class="{'npc-picked-card':mission.npcPicked}">
@@ -294,8 +293,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .mission-refresh:disabled { opacity:.5; }
 .npc-picked-card { border-color:#8daebc25; background:#192c39a0; }
 .npc-picked-label { display:grid; place-items:center; min-height:38px; padding:7px 9px; border:1px solid #8daebc40; color:#9fb8c5; font-size:12px; font-weight:650; border-radius:7px; white-space:nowrap; flex-shrink:0; }
-.mission-sort { display:flex; align-items:center; justify-content:flex-end; gap:8px; font-size:12px; color:#b9c9d4; margin:8px 0; }
-.mission-sort select { font:inherit; color:#e2f5f4; background:#192c39; border:1px solid #8daebc66; border-radius:6px; padding:8px; }
 .mission-field { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:11px; color:#83d9d0; margin-bottom:5px; }
 .mission-title { font-size:13px; color:#d8e7eb; margin-top:4px; }
 .mission-category { padding:2px 6px; border:1px solid #83d9d066; border-radius:4px; background:#83d9d01b; color:#a5eee6; font-weight:650; white-space:nowrap; }
