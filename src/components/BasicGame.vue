@@ -1,5 +1,5 @@
 <script setup>
-import { computed,onMounted,onUnmounted,ref,watch } from 'vue'
+import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue'
 import StartRegionPicker from './StartRegionPicker.vue'
 import { bindGameViewport } from '../game-viewport.js'
 import { missionProgress,fieldGrowthRanking,fieldGoalStatus,LEVEL_ZERO_FIELD_GOAL,externalPickupMissions,missionSlot,overlayPickupCards,isLiveBoardRefresh,orderActiveWork } from '../game-basic.js'
@@ -12,19 +12,34 @@ import { transactGame } from '../game-storage.js'
 const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
 let initialTab='world'
 try{const savedTab=sessionStorage.getItem('myon-game-panel');if(['world','dashboard','character','missions'].includes(savedTab))initialTab=savedTab}catch{}
-const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'dashboard':initialTab),scrollArea=ref(null),gameRoot=ref(null)
+let initialPopup=false
+try{initialPopup=initialTab==='character'&&sessionStorage.getItem('myon-game-popup')==='character'}catch{}
+const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'dashboard':initialTab),scrollArea=ref(null),gameRoot=ref(null),characterPopup=ref(initialPopup),worldMarker=ref(null),popupClose=ref(null)
 let gameViewport=null
 watch(()=>props.loginBusy,busy=>{if(!busy)gameViewport?.refresh()})
-function selectGameTab(tab){
+function selectGameTab(tab,popup=false){
  if(!['dashboard','character','missions'].includes(tab)||gameTab.value===tab)return
+ characterPopup.value=tab==='character'&&popup
  panelTab.value=tab;gameTab.value=tab
- try{sessionStorage.setItem('myon-game-panel',tab)}catch{}
+ try{sessionStorage.setItem('myon-game-panel',tab);sessionStorage.setItem('myon-game-popup',characterPopup.value?'character':'')}catch{}
  if(scrollArea.value)scrollArea.value.scrollTop=0
+}
+function closeGamePanel(){
+ gameTab.value='world'
+ try{sessionStorage.setItem('myon-game-panel','world');sessionStorage.removeItem('myon-game-popup')}catch{}
 }
 function toggleGameTab(tab){
  if(gameTab.value!==tab){selectGameTab(tab);return}
- gameTab.value='world'
- try{sessionStorage.setItem('myon-game-panel','world')}catch{}
+ if(characterPopup.value){closeCharacterPopup();return}
+ closeGamePanel()
+}
+async function openCharacterPopup(){
+ selectGameTab('character',true)
+ await nextTick();popupClose.value?.focus({preventScroll:true})
+}
+async function closeCharacterPopup(){
+ closeGamePanel()
+ await nextTick();worldMarker.value?.focus({preventScroll:true})
 }
 const localState=ref(null),accountState=ref(null),loadedAccount=ref(''),busy=ref(false),error=ref('')
 const state=computed(()=>props.account?(loadedAccount.value===props.account?accountState.value:null):localState.value)
@@ -247,14 +262,15 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <section class="world-view" aria-label="월드" :inert="gameTab!=='world'">
     <div class="world-heading"><h2>월드</h2><span class="dev-tag">개발 중</span></div>
     <div class="world-location">
-     <span class="world-location-dot" aria-hidden="true"></span>
+     <button ref="worldMarker" type="button" class="world-character-marker" aria-label="캐릭터 정보 열기" :aria-expanded="gameTab==='character'&&characterPopup" @click="openCharacterPopup"><span class="world-location-dot" aria-hidden="true"></span><span class="world-marker-label">캐릭터 정보</span></button>
      <template v-if="characterComplete"><strong>시작 지역</strong><StartRegionPicker :model-value="character.startRegionCode" readonly /></template>
      <strong v-else>시작 지역 미등록</strong>
      <small>지역 위치 데이터 및 이동 기능 준비 중</small>
     </div>
    </section>
    <Transition name="game-panel">
-   <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll" :inert="gameTab==='world'">
+   <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll" :class="{'character-popup':characterPopup&&panelTab==='character'}" :role="characterPopup&&panelTab==='character'?'dialog':undefined" :aria-label="characterPopup&&panelTab==='character'?'캐릭터 정보':undefined" :inert="gameTab==='world'" @keydown.esc="characterPopup&&closeCharacterPopup()">
+   <div v-if="characterPopup&&panelTab==='character'" class="character-popup-toolbar"><button ref="popupClose" type="button" aria-label="캐릭터 정보 닫기" @click="closeCharacterPopup">×</button></div>
   <p v-if="!state&&panelTab==='dashboard'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
    <section class="game-section" aria-label="캐릭터 정보" v-show="panelTab==='character'">
     <div class="status-heading"><h2>캐릭터 정보</h2><span class="dev-tag">개발 중</span></div>
@@ -392,10 +408,17 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .world-heading { display:flex; align-items:center; justify-content:space-between; }
 .world-heading h2 { margin:0; font-size:15px; }
 .world-location { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; text-align:center; }
-.world-location-dot { width:18px; height:18px; border:3px solid #83d9d0; border-radius:50%; background:#83d9d044; box-shadow:0 0 0 8px #83d9d018; margin-bottom:6px; }
+.world-character-marker { display:grid; justify-items:center; gap:8px; cursor:pointer; min-width:56px; min-height:44px; color:inherit; background:transparent; border:0; padding:8px; border-radius:8px; }
+.world-character-marker:hover .world-location-dot { box-shadow:0 0 0 10px #83d9d02b; }
+.world-marker-label { font-size:12px; color:#83d9d0; font-weight:600; }
+.world-location-dot { display:block; width:18px; height:18px; border:3px solid #83d9d0; border-radius:50%; background:#83d9d044; box-shadow:0 0 0 8px #83d9d018; margin-bottom:6px; }
 .world-location small { color:#9fb8c5; font-size:12px; }
 .game-scroll { position:absolute; inset:0; z-index:1; background:#111e2b; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; display:flex; flex-direction:column; gap:14px; padding:20px 16px 24px; }
-.game-panel-enter-active,.game-panel-leave-active { transition:transform .24s ease; }
+.game-scroll.character-popup { inset: max(12px,6%) 10px; max-width:540px; margin:0 auto; border:1px solid #83d9d055; border-radius:15px; box-shadow:0 0 0 100vmax #07101899,0 16px 44px #0008; padding:0 12px 16px; background:#111e2b; }
+.character-popup-toolbar { position:sticky; top:0; z-index:2; display:flex; justify-content:flex-end; background:#111e2b; padding:6px 0 0; }
+.character-popup-toolbar button { min-width:44px; min-height:44px; border:0; background:transparent; color:#e2f5f4; font-size:28px; cursor:pointer; border-radius:8px; }
+.game-panel-enter-active,.game-panel-leave-active { transition:transform .24s ease,opacity .2s ease; }
+.character-popup.game-panel-enter-from,.character-popup.game-panel-leave-to { transform:scale(.97); opacity:0; }
 .game-panel-enter-from,.game-panel-leave-to { transform:translateY(100%); }
 @media (prefers-reduced-motion:reduce) { .game-panel-enter-active,.game-panel-leave-active { transition:none; } }
 .game-scroll::-webkit-scrollbar { display:none; }
