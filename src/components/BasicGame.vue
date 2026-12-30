@@ -320,6 +320,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </section>
 
   </template>
+   <p v-show="gameTab==='missions'" class="mission-movement-notice">지역 이동으로 임무판이 개선될 예정입니다.</p>
    <section class="game-section" aria-label="서버 임무판" v-show="gameTab==='missions'">
     <div class="status-heading mission-board-heading">
      <h2>서버 임무판 <small>0단계</small></h2>
@@ -426,6 +427,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .mission-board-heading h2 { margin:0; }
 .mission-region { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px 10px; margin-bottom:8px; padding:7px 0; border-bottom:1px solid #ffffff12; font-size:12px; color:#b9c9d4; }
 .mission-region > span { color:#83d9d0; }
+.mission-movement-notice { margin:0; padding:10px 12px; border:1px solid #83d9d033; border-radius:8px; color:#b9c9d4; background:#83d9d00a; font-size:12px; line-height:1.5; }
 .mission-auth-hint { display:block; color:#b9c9d4; font-size:12px; margin-bottom:8px; }
 .mission-login { min-height:38px; padding:7px 12px; border-radius:7px; border:1px solid #83d9d0; background:#83d9d0; color:#0e252c; font:inherit; font-weight:650; cursor:pointer; flex-shrink:0; white-space:nowrap; }
 .mission-login:disabled { opacity:.5; cursor:not-allowed; }
