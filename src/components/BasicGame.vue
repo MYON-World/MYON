@@ -216,7 +216,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <p v-if="boardBusy&&!offers.length" class="game-empty">서버 임무 확인 중…</p>
     <p v-else-if="!offers.length&&!boardError" class="game-empty">현재 제공되는 임무가 없습니다.</p>
     <article v-for="mission in sortedOffers" :key="mission.id" class="mission-card" :class="{'npc-picked-card':mission.npcPicked}">
-      <div><div class="mission-field"><span v-if="categoryLabel(mission.fieldId)" class="mission-category">{{categoryLabel(mission.fieldId)}}</span><span v-if="groupLabel(mission.fieldId)">{{groupLabel(mission.fieldId)}}</span></div><strong>{{getGameField(mission.fieldId)?.label||'임무'}}</strong><div class="mission-title">{{mission.title}}</div><div class="mission-info">{{info(mission)}}</div></div>
+      <div><div class="mission-field"><span v-if="categoryLabel(mission.fieldId)" class="mission-category">{{categoryLabel(mission.fieldId)}}</span><span v-if="groupLabel(mission.fieldId)">{{groupLabel(mission.fieldId)}}</span></div><strong>{{getGameField(mission.fieldId)?.label||'임무'}}</strong><div class="mission-title">{{mission.title}}</div><div class="mission-info">{{info(mission)}}</div><div v-if="Number.isSafeInteger(mission.rewardAmount)" class="mission-reward">예상 보상 {{number.format(mission.rewardAmount)}}원</div></div>
       <span v-if="mission.npcPicked" class="npc-picked-label" role="status">NPC 수령</span>
       <span v-else-if="goalStatus(mission.fieldId)" class="npc-picked-label field-stage-label" role="status">{{goalStatus(mission.fieldId)==='complete'?'다음 단계 미개발':'100건 완료 대기'}}</span>
       <button v-else type="button" :disabled="acceptBusy||loginBusy||busy||!state||boardSnapshotPending||!!(account&&activeMissions.length>=missionLimit)||!!(account&&error)||!clockReady" @click="accept(mission.id)">수락</button>
@@ -297,6 +297,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .npc-picked-card { border-color:#8daebc25; background:#192c39a0; }
 .npc-picked-label { display:grid; place-items:center; min-height:38px; padding:7px 9px; border:1px solid #8daebc40; color:#9fb8c5; font-size:12px; font-weight:650; border-radius:7px; white-space:nowrap; flex-shrink:0; }
 .mission-field { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:11px; color:#83d9d0; margin-bottom:5px; }
+.mission-reward { margin-top:5px; color:#f6cf8a; font-size:13px; font-weight:650; }
 .mission-title { font-size:13px; color:#d8e7eb; margin-top:4px; }
 .mission-category { padding:2px 6px; border:1px solid #83d9d066; border-radius:4px; background:#83d9d01b; color:#a5eee6; font-weight:650; white-space:nowrap; }
 </style>

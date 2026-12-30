@@ -2,6 +2,7 @@
 // so idle time advances the market without per-NPC rows, cron jobs or client-side randomness.
 import { gameFields } from './game-fields.js'
 import {LEVEL_ZERO_FIELD_GOAL} from './game-progression.js'
+import {stageZeroReward} from './game-rewards.js'
 export const BOARD_INTERVAL_MS = 5*60*1000
 export const BOARD_SIZE=6
 export const capacityUpgradeDuration=target=>30*60000*(target-1)
@@ -28,8 +29,9 @@ export function availableMissions(now,claimed=[]){
   let i=0,sequence
   do{sequence='npc:'+slot+':'+generation+':'+i;i++}while(taken.has(sequence))
   const m=pool[(i-1)%pool.length]
-  const id=sequence+':'+m.key+':'+score(m.key+':'+m.title+':'+m.durationMs)
-  return {id,fieldId:m.fieldId,title:m.title,durationMs:m.durationMs}
+  const rewardAmount=stageZeroReward(m.fieldId,m.durationMs)
+  const id=sequence+':'+m.key+':'+score(m.key+':'+m.title+':'+m.durationMs+':'+rewardAmount)
+  return {id,fieldId:m.fieldId,title:m.title,durationMs:m.durationMs,rewardAmount}
  }).filter(Boolean)
 }
 async function board(db,now){
@@ -38,7 +40,7 @@ async function board(db,now){
  const next=Math.min(...Array.from({length:BOARD_SIZE},(_,slot)=>npcPickupAt(slot,slotGeneration(slot,now)+1)))
  return {missions:availableMissions(now,rows.results.map(r=>r.mission_id)),refreshAtMs:Math.min(next,now+30000)}
 }
-const receipt=row=>({id:row.mission_id,requestId:row.request_id,fieldId:row.field_id,title:row.title,durationMs:row.duration_ms,startedAtMs:row.started_at,endsAtMs:row.started_at+row.duration_ms})
+const receipt=row=>({id:row.mission_id,requestId:row.request_id,fieldId:row.field_id,title:row.title,durationMs:row.duration_ms,startedAtMs:row.started_at,endsAtMs:row.started_at+row.duration_ms,rewardAmount:row.reward_amount??null})
 // One read snapshot derives progress directly from durable server receipts.
 export async function accountGameProgress(db,sub,json,now=Date.now()){
  const row=await db.prepare(`SELECT
@@ -46,9 +48,9 @@ export async function accountGameProgress(db,sub,json,now=Date.now()){
     SELECT field_id,SUM(n) AS n FROM (SELECT field_id,COUNT(*) AS n FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=? GROUP BY field_id UNION ALL SELECT field_id,legacy_count AS n FROM game_legacy_counts WHERE google_sub=? AND legacy_count>0) GROUP BY field_id
   )) AS counts,
   (SELECT COALESCE(SUM(duration_ms),0) FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=?) AS total_duration,
-  (SELECT json_group_array(json_object('mission_id',mission_id,'request_id',request_id,'field_id',field_id,'title',title,'duration_ms',duration_ms,'started_at',started_at))
+  (SELECT json_group_array(json_object('mission_id',mission_id,'request_id',request_id,'field_id',field_id,'title',title,'duration_ms',duration_ms,'started_at',started_at,'reward_amount',reward_amount))
     FROM (SELECT * FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>? ORDER BY started_at,mission_id)) AS active,
-  (SELECT json_object('mission_id',mission_id,'request_id',request_id,'field_id',field_id,'title',title,'duration_ms',duration_ms,'started_at',started_at)
+  (SELECT json_object('mission_id',mission_id,'request_id',request_id,'field_id',field_id,'title',title,'duration_ms',duration_ms,'started_at',started_at,'reward_amount',reward_amount)
     FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=? ORDER BY started_at+duration_ms DESC,mission_id DESC LIMIT 1) AS last_completed,
   (SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?) AS completed_upgrades,
   (SELECT json_object('target_limit',target_limit,'started_at',started_at,'duration_ms',duration_ms) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms>? ORDER BY target_limit LIMIT 1) AS active_upgrade`
@@ -103,10 +105,10 @@ export async function acceptGameMission(db,sub,body,json,now=Date.now()){
  const mission=current.missions.find(m=>m.id===missionId)
  if(!mission)return json({error:'이미 수락되었거나 갱신된 임무입니다.'},409)
  const generation=Number(mission.id.split(':')[2])
- await db.prepare(`INSERT INTO game_mission_claims (mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at)
- SELECT ?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>?) < 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?)
+ await db.prepare(`INSERT INTO game_mission_claims (mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at,reward_amount)
+ SELECT ?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>?) < 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?)
  AND (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND field_id=?) + COALESCE((SELECT legacy_count FROM game_legacy_counts WHERE google_sub=? AND field_id=?),0) < ?
- ON CONFLICT DO NOTHING`).bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now,sub,now,sub,now,sub,mission.fieldId,sub,mission.fieldId,LEVEL_ZERO_FIELD_GOAL).run()
+ ON CONFLICT DO NOTHING`).bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now,mission.rewardAmount,sub,now,sub,now,sub,mission.fieldId,sub,mission.fieldId,LEVEL_ZERO_FIELD_GOAL).run()
  row=await existing()
  if(!row||row.mission_id!==missionId){
   const field=await db.prepare(`SELECT COUNT(*) AS reserved,COALESCE(SUM(CASE WHEN started_at+duration_ms<=? THEN 1 ELSE 0 END),0) AS completed,

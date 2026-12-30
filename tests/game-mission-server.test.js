@@ -29,6 +29,7 @@ test('real worker handler: guests browse, only authenticated users reserve, no d
  let now=123*BOARD_INTERVAL_MS+1000
  t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration)
+ sqlite.exec(await readFile(new URL('../worker/migrations/0010_game_mission_reward_quotes.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0006_game_legacy_counts.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0007_game_upgrades.sql',import.meta.url),'utf8'))
  const db=adapter(sqlite),env={DB:db}
@@ -46,6 +47,8 @@ test('real worker handler: guests browse, only authenticated users reserve, no d
  const response=await request('/api/game-missions/accept',tokA,body)
  assert.equal(response.status,200);const {mission}=await response.json()
  assert.equal(mission.id,m.id);assert.equal(mission.endsAtMs-mission.startedAtMs,m.durationMs)
+ assert.equal(mission.rewardAmount,m.rewardAmount)
+ assert.equal(sqlite.prepare('SELECT reward_amount FROM game_mission_claims WHERE mission_id=?').get(m.id).reward_amount,m.rewardAmount)
  const retry=await request('/api/game-missions/accept',tokA,body)
  assert.deepEqual((await retry.json()).mission,mission)
  const conflict=await request('/api/game-missions/accept',tokB,{...body,requestId:crypto.randomUUID()})
@@ -64,6 +67,7 @@ test('two sessions of the same account share records and cannot reserve two miss
  let now=123*BOARD_INTERVAL_MS+1000
  t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration)
+ sqlite.exec(await readFile(new URL('../worker/migrations/0010_game_mission_reward_quotes.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0007_game_upgrades.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0005_game_account_progress.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0006_game_legacy_counts.sql',import.meta.url),'utf8'))
@@ -98,12 +102,13 @@ test('legacy freight and server trade counts are restored exactly once across de
  let now=123*BOARD_INTERVAL_MS+1000
  t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration)
+ sqlite.exec(await readFile(new URL('../worker/migrations/0010_game_mission_reward_quotes.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0007_game_upgrades.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0006_game_legacy_counts.sql',import.meta.url),'utf8'))
  const env={DB:adapter(sqlite)},tokC='c'.repeat(72)
  for(const sub of ['a','b'])sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,now)
  for(const [sub,token] of [['a',tokA],['a',tokC],['b',tokB]])sqlite.prepare('INSERT INTO myon_sessions VALUES (?,?,?)').run(await digest(token),sub,now+30*86400000)
- sqlite.prepare('INSERT INTO game_mission_claims VALUES (?,?,?,?,?,?,?,?)').run('old-trade',122,'a','old','online','생활용품 판매',60000,now-120000)
+ sqlite.prepare('INSERT INTO game_mission_claims(mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at) VALUES (?,?,?,?,?,?,?,?)').run('old-trade',122,'a','old','online','생활용품 판매',60000,now-120000)
  const request=(token,body)=>worker.fetch(new Request('https://worker.invalid/api/game-state',{method:body?'POST':'GET',headers:{Origin:origin,...(token?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})}),env)
  const before=(await (await request(tokA)).json()).state
  assert.deepEqual(before.fieldCounts,{online:1})
@@ -115,7 +120,7 @@ test('legacy freight and server trade counts are restored exactly once across de
  assert.deepEqual((await (await request(tokB)).json()).state.fieldCounts,{})
  assert.equal((await request(tokA,{fieldCounts:{freight:-1}})).status,400)
  assert.equal((await request(null,local)).status,401)
- sqlite.prepare('INSERT INTO game_mission_claims VALUES (?,?,?,?,?,?,?,?)').run('new-freight',123,'a','new','freight','생활용품 운송',60000,now-120000)
+ sqlite.prepare('INSERT INTO game_mission_claims(mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at) VALUES (?,?,?,?,?,?,?,?)').run('new-freight',123,'a','new','freight','생활용품 운송',60000,now-120000)
  assert.equal((await (await request(tokA,local)).json()).state.fieldCounts.freight,2)
  assert.equal((await (await request(tokC,local)).json()).state.completedCount,3)
  sqlite.close()
@@ -125,6 +130,7 @@ test('personal capacity upgrade runs independently, unlocks a second shared slot
  let now=123*BOARD_INTERVAL_MS+1000
  t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration)
+ sqlite.exec(await readFile(new URL('../worker/migrations/0010_game_mission_reward_quotes.sql',import.meta.url),'utf8'))
  for(const path of ['0006_game_legacy_counts.sql','0007_game_upgrades.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+path,import.meta.url),'utf8'))
  const env={DB:adapter(sqlite)},tokC='c'.repeat(72)
  for(const sub of ['a','b'])sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,now)
@@ -201,6 +207,7 @@ test('zero-stage leaf caps at 100, including concurrent reservations, without re
  assert.equal(pair.length,2)
  t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration)
+ sqlite.exec(await readFile(new URL('../worker/migrations/0010_game_mission_reward_quotes.sql',import.meta.url),'utf8'))
  for(const path of ['0005_game_account_progress.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql','0008_game_upgrades_unbounded.sql','0009_game_field_progress.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+path,import.meta.url),'utf8'))
  const env={DB:adapter(sqlite)},tokC='c'.repeat(72)
  for(const sub of ['a','b'])sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,now)
@@ -209,7 +216,7 @@ test('zero-stage leaf caps at 100, including concurrent reservations, without re
  const read=async token=>(await (await request('/api/game-state',token)).json()).state
  const accept=(token,m)=>request('/api/game-missions/accept',token,{missionId:m.id,requestId:crypto.randomUUID()})
  const fieldId=pair[0].fieldId
- for(let i=0;i<99;i++)sqlite.prepare('INSERT INTO game_mission_claims VALUES (?,?,?,?,?,?,?,?)').run('old-'+i,0,'a','old-'+i,fieldId,'기존 완료 임무',60000,now-120000)
+ for(let i=0;i<99;i++)sqlite.prepare('INSERT INTO game_mission_claims(mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at) VALUES (?,?,?,?,?,?,?,?)').run('old-'+i,0,'a','old-'+i,fieldId,'기존 완료 임무',60000,now-120000)
  sqlite.prepare('INSERT INTO game_capacity_upgrades VALUES (?,?,?,?)').run('a',2,now-3600000,1800000)
  assert.equal((await read(tokA)).fieldCounts[fieldId],99)
  const results=await Promise.all([accept(tokA,pair[0]),accept(tokC,pair[1])])
