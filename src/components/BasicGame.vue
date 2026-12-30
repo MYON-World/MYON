@@ -227,7 +227,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <dl v-else-if="characterComplete" class="character-stats">
      <div><dt>이름</dt><dd>{{character.name}}</dd></div>
      <div><dt>성별</dt><dd>{{character.gender==='male'?'남성':'여성'}}</dd></div>
-     <div><dt>시작 지역</dt><dd><StartRegionPicker v-if="gameTab==='character'" :model-value="character.startRegionCode" readonly /></dd></div>
+     <div><dt>등록 주소</dt><dd><StartRegionPicker v-if="gameTab==='character'" :model-value="character.startRegionCode" readonly /></dd></div>
     </dl>
     <form v-else class="character-form" @submit.prevent="registerCharacter">
      <label for="character-name">캐릭터 이름</label>
@@ -236,9 +236,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       <label><input v-model="characterGender" type="radio" name="character-gender" value="male" required> 남성</label>
       <label><input v-model="characterGender" type="radio" name="character-gender" value="female"> 여성</label>
      </fieldset>
-     <label>시작 지역</label>
+     <label>등록 주소 (시작 지역)</label>
      <StartRegionPicker v-if="gameTab==='character'" v-model="characterRegion" :disabled="characterBusy" />
-     <p class="game-empty">성별은 최초 등록 후 변경할 수 없습니다. 이름 변경은 추후 행정센터에서 지원합니다.</p>
+     <p class="game-empty">성별은 최초 등록 후 변경할 수 없습니다. 이름 변경과 주소 이전은 추후 행정센터에서 지원합니다.</p>
      <p v-if="characterError" class="game-notice" role="alert">{{characterError}}</p>
      <button type="submit" class="mission-login" :disabled="characterBusy||!characterName.trim()||!characterGender||!characterRegion">{{characterBusy?'등록 중…':'캐릭터 등록'}}</button>
     </form>
