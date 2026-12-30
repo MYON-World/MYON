@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
+import {validStartRegionCodes} from '../worker/src/game-region-codes.js'
 const base=new URL('../public/data/myon/world/kr/',import.meta.url)
 const load=async file=>JSON.parse(await readFile(new URL(file,base),'utf8'))
 test('official Korean location data is complete, unique and hierarchically valid',async()=>{
@@ -19,6 +20,7 @@ test('official Korean location data is complete, unique and hierarchically valid
   assert.deepEqual(local,province.counts)
  }
  assert.deepEqual(counts,index.counts);assert.equal(records.size,5355)
+ assert.deepEqual([...validStartRegionCodes].sort(),[...records].filter(([,row])=>row[3]==='eup-myeon-dong').map(([code])=>code).sort())
  const path=code=>{
   const names=[],visited=new Set()
   while(code){

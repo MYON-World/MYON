@@ -1,5 +1,6 @@
 <script setup>
 import { computed,onMounted,onUnmounted,ref,watch } from 'vue'
+import StartRegionPicker from './StartRegionPicker.vue'
 import { missionProgress,fieldGrowthRanking,fieldGoalStatus,LEVEL_ZERO_FIELD_GOAL,externalPickupMissions,missionSlot,overlayPickupCards,isLiveBoardRefresh,orderActiveWork } from '../game-basic.js'
 import { getGameField,fieldCategories } from '../game-fields.js'
 const categoryLabels=new Map(fieldCategories.map(category=>[category.id,category.label]))
@@ -115,7 +116,8 @@ async function loadBoard(force=false){
 }
 
 const character=ref(null),characterReady=ref(false),characterBusy=ref(false),characterError=ref('')
-const characterName=ref(''),characterGender=ref('')
+const characterName=ref(''),characterGender=ref(''),characterRegion=ref('')
+const characterComplete=computed(()=>!!character.value?.startRegionCode)
 let characterSequence=0
 async function loadCharacter(openIfMissing=false){
  const account=props.account
@@ -126,21 +128,22 @@ async function loadCharacter(openIfMissing=false){
   const data=await props.api('/api/game-character')
   if(disposed||props.account!==account||sequence!==characterSequence)return
   character.value=data.character||null;characterReady.value=true
-  if(openIfMissing&&!character.value)selectGameTab('character')
+  if(character.value&&!characterComplete.value){characterName.value=character.value.name;characterGender.value=character.value.gender}
+  if(openIfMissing&&!characterComplete.value)selectGameTab('character')
  }catch{if(!disposed&&props.account===account&&sequence===characterSequence)characterError.value='캐릭터 정보를 불러오지 못했습니다. 다시 시도해 주세요.'}
 }
 async function registerCharacter(){
- if(!props.account||!characterReady.value||character.value||characterBusy.value||!characterName.value.trim()||!characterGender.value)return
+ if(!props.account||!characterReady.value||characterComplete.value||characterBusy.value||!characterName.value.trim()||!characterGender.value||!characterRegion.value)return
  const account=props.account
  characterBusy.value=true;characterError.value=''
  try{
-  const data=await props.api('/api/game-character',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:characterName.value,gender:characterGender.value})})
-  if(!disposed&&props.account===account){character.value=data.character;characterReady.value=true;characterName.value='';characterGender.value=''}
- }catch(e){if(!disposed&&props.account===account){await loadCharacter();if(!character.value)characterError.value=e.status===400?'이름과 성별을 확인해 주세요.':'캐릭터 등록을 확인하지 못했습니다. 다시 시도해 주세요.'}}
+  const data=await props.api('/api/game-character',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:characterName.value,gender:characterGender.value,startRegionCode:characterRegion.value})})
+  if(!disposed&&props.account===account){character.value=data.character;characterReady.value=true;characterName.value='';characterGender.value='';characterRegion.value=''}
+ }catch(e){if(!disposed&&props.account===account){await loadCharacter();if(!characterComplete.value)characterError.value=e.status===400?'이름, 성별과 시작 지역을 확인해 주세요.':'캐릭터 등록을 확인하지 못했습니다. 다시 시도해 주세요.'}}
  finally{if(!disposed&&props.account===account)characterBusy.value=false}
 }
 function requireCharacter(){
- if(characterReady.value&&character.value)return true
+ if(characterReady.value&&characterComplete.value)return true
  afterLogin=null;selectGameTab('character')
  if(!characterReady.value&&!characterBusy.value)void loadCharacter()
  return false
@@ -194,12 +197,12 @@ function onPageShow(event){if(event.persisted){requireBoardSnapshot();onVisible(
 onMounted(async()=>{if(props.account)void loadCharacter(true);await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account)void syncProgress()},15000)})
 onUnmounted(()=>{disposed=true;clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
 watch(()=>props.account,async account=>{
- ++characterSequence;character.value=null;characterReady.value=false;characterBusy.value=false;characterError.value='';characterName.value='';characterGender.value=''
+ ++characterSequence;character.value=null;characterReady.value=false;characterBusy.value=false;characterError.value='';characterName.value='';characterGender.value='';characterRegion.value=''
  ++progressSequence;migratedAccount='';accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value='';upgradeError.value=''
  if(!account){afterLogin=null;void update();return}
  await Promise.all([syncProgress(true),loadCharacter(true)])
  if(account!==props.account||disposed)return
- if(afterLogin){const id=afterLogin;afterLogin=null;if(character.value)void accept(id)}
+ if(afterLogin){const id=afterLogin;afterLogin=null;if(characterComplete.value)void accept(id)}
 })
 watch([()=>props.nowMs,()=>props.clockReady],()=>{
  if(!props.clockReady||document.hidden)return
@@ -221,20 +224,23 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     </div>
     <p v-else-if="characterError&&!characterReady" class="game-notice" role="alert">{{characterError}} <button type="button" @click="loadCharacter()">다시 시도</button></p>
     <p v-else-if="!characterReady" class="game-empty" role="status">캐릭터 정보 확인 중…</p>
-    <dl v-else-if="character" class="character-stats">
+    <dl v-else-if="characterComplete" class="character-stats">
      <div><dt>이름</dt><dd>{{character.name}}</dd></div>
      <div><dt>성별</dt><dd>{{character.gender==='male'?'남성':'여성'}}</dd></div>
+     <div><dt>시작 지역</dt><dd><StartRegionPicker v-if="gameTab==='character'" :model-value="character.startRegionCode" readonly /></dd></div>
     </dl>
     <form v-else class="character-form" @submit.prevent="registerCharacter">
      <label for="character-name">캐릭터 이름</label>
-     <input id="character-name" v-model="characterName" maxlength="24" required autocomplete="off" placeholder="게임에서 사용할 이름" :disabled="characterBusy">
-     <fieldset :disabled="characterBusy"><legend>성별</legend>
+     <input id="character-name" v-model="characterName" maxlength="24" required autocomplete="off" placeholder="게임에서 사용할 이름" :disabled="characterBusy||!!character">
+     <fieldset :disabled="characterBusy||!!character"><legend>성별</legend>
       <label><input v-model="characterGender" type="radio" name="character-gender" value="male" required> 남성</label>
       <label><input v-model="characterGender" type="radio" name="character-gender" value="female"> 여성</label>
      </fieldset>
+     <label>시작 지역</label>
+     <StartRegionPicker v-if="gameTab==='character'" v-model="characterRegion" :disabled="characterBusy" />
      <p class="game-empty">성별은 최초 등록 후 변경할 수 없습니다. 이름 변경은 추후 행정센터에서 지원합니다.</p>
      <p v-if="characterError" class="game-notice" role="alert">{{characterError}}</p>
-     <button type="submit" class="mission-login" :disabled="characterBusy||!characterName.trim()||!characterGender">{{characterBusy?'등록 중…':'캐릭터 등록'}}</button>
+     <button type="submit" class="mission-login" :disabled="characterBusy||!characterName.trim()||!characterGender||!characterRegion">{{characterBusy?'등록 중…':'캐릭터 등록'}}</button>
     </form>
    </section>
   <template v-if="state">
