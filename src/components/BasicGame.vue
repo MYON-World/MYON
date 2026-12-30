@@ -9,10 +9,10 @@ const groupLabel=fieldId=>{const field=getGameField(fieldId);return field?groupL
 import { transactGame } from '../game-storage.js'
 const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
 let initialTab='dashboard'
-try{const savedTab=sessionStorage.getItem('myon-game-tab');if(['dashboard','character','missions'].includes(savedTab))initialTab=savedTab}catch{}
+try{if(sessionStorage.getItem('myon-game-tab')==='missions')initialTab='missions'}catch{}
 const gameTab=ref(initialTab),scrollArea=ref(null)
 function selectGameTab(tab){
- if(!['dashboard','character','missions'].includes(tab)||gameTab.value===tab)return
+ if(!['dashboard','missions'].includes(tab)||gameTab.value===tab)return
  gameTab.value=tab
  try{sessionStorage.setItem('myon-game-tab',tab)}catch{}
  if(scrollArea.value)scrollArea.value.scrollTop=0
@@ -176,19 +176,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  <section class="basic-game" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||busy||loginBusy)">
   <div ref="scrollArea" class="game-scroll">
   <p v-if="!state&&gameTab==='dashboard'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
-   <section class="game-section" aria-label="캐릭터 정보" v-show="gameTab==='character'">
-    <div class="status-heading character-heading">
-     <h2>캐릭터 정보</h2>
-     <button type="button" class="character-settings" disabled aria-label="설정 (잠김)" title="설정 개발 중">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m10 3-.8 2.4-2 .9L5 5l-2 3.5 1.8 1.8v2.4L3 14.5 5 18l2.2-1.3 2 .9L10 20h4l.8-2.4 2-.9L19 18l2-3.5-1.8-1.8v-2.4L21 8.5 19 5l-2.2 1.3-2-.9L14 3z"/></svg>
-     </button>
-    </div>
-    <dl v-if="state" class="character-stats">
-     <div><dt>동시 임무 수락 한도</dt><dd>{{missionLimit}}건</dd></div>
-     <div><dt>진행 중인 임무</dt><dd>{{activeMissions.length}}건</dd></div>
-    </dl>
-    <p v-else class="game-empty" role="status">캐릭터 정보 불러오는 중…</p>
-   </section>
   <template v-if="state">
    <section class="game-section" aria-label="전체 운영 현황" v-show="gameTab==='dashboard'">
     <div class="status-heading"><h2>운영 현황</h2><span class="dev-tag">개발 중</span></div>
@@ -258,7 +245,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <button type="button" :class="{selected:gameTab==='dashboard'}" :aria-pressed="gameTab==='dashboard'" @click="selectGameTab('dashboard')">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span>대시보드</span>
    </button>
-   <button type="button" :class="{selected:gameTab==='character'}" :aria-pressed="gameTab==='character'" @click="selectGameTab('character')">
+   <button type="button" disabled aria-label="캐릭터 (잠김)">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span>캐릭터</span>
    </button>
    <button type="button" disabled aria-label="운영 (잠김)">
@@ -284,13 +271,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 
 .status-heading,.mission-line { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .status-heading h2 { margin:0 0 10px; }
-.character-heading h2 { margin:0; }
-.character-settings { display:grid; place-items:center; width:38px; height:38px; border:1px solid #ffffff19; border-radius:7px; background:transparent; color:#b9c9d4; opacity:.5; cursor:not-allowed; }
-.character-settings svg { width:22px; height:22px; }
-.character-stats { margin:10px 0 0; }
-.character-stats div { display:flex; align-items:center; justify-content:space-between; padding:10px 0; border-bottom:1px solid #ffffff12; font-size:13px; }
-.character-stats div:last-child { border:0; }
-.character-stats dd { margin:0; font-weight:650; color:#83d9d0; }
 .dev-tag { font-size:11px; line-height:1; padding:5px 8px; border:1px solid #e7bb6e66; color:#f6cf8a; border-radius:5px; white-space:nowrap; }
 .game-section { border:1px solid #ffffff19; background:#152632; border-radius:10px; padding:14px; }
 .game-section h2 { font-size:15px; margin:0 0 10px; }
