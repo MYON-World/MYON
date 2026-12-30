@@ -1,6 +1,7 @@
 <script setup>
 import { computed,onMounted,onUnmounted,ref,watch } from 'vue'
 import StartRegionPicker from './StartRegionPicker.vue'
+import { bindGameViewport } from '../game-viewport.js'
 import { missionProgress,fieldGrowthRanking,fieldGoalStatus,LEVEL_ZERO_FIELD_GOAL,externalPickupMissions,missionSlot,overlayPickupCards,isLiveBoardRefresh,orderActiveWork } from '../game-basic.js'
 import { getGameField,fieldCategories } from '../game-fields.js'
 const categoryLabels=new Map(fieldCategories.map(category=>[category.id,category.label]))
@@ -11,7 +12,9 @@ import { transactGame } from '../game-storage.js'
 const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
 let initialTab='dashboard'
 try{const savedTab=sessionStorage.getItem('myon-game-tab');if(['dashboard','character','missions'].includes(savedTab))initialTab=savedTab}catch{}
-const gameTab=ref(initialTab),scrollArea=ref(null)
+const gameTab=ref(initialTab),scrollArea=ref(null),gameRoot=ref(null)
+let gameViewport=null
+watch(()=>props.loginBusy,busy=>{if(!busy)gameViewport?.refresh()})
 function selectGameTab(tab){
  if(!['dashboard','character','missions'].includes(tab)||gameTab.value===tab)return
  gameTab.value=tab
@@ -216,8 +219,8 @@ function onVisible(){
  void update();void loadBoard(true)
 }
 function onPageShow(event){if(event.persisted){requireBoardSnapshot();onVisible()}}
-onMounted(async()=>{if(props.account)void loadCharacter(true);await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account)void syncProgress()},15000)})
-onUnmounted(()=>{disposed=true;clearTimeout(homeRetryTimer);clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
+onMounted(async()=>{gameViewport=bindGameViewport(gameRoot.value?.closest('.myon-game-screen'));if(props.account)void loadCharacter(true);await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account)void syncProgress()},15000)})
+onUnmounted(()=>{gameViewport?.dispose();disposed=true;clearTimeout(homeRetryTimer);clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
 watch(()=>props.account,async account=>{
  clearTimeout(homeRetryTimer);homeRetryAttempted=false;++characterSequence;character.value=null;characterReady.value=false;characterBusy.value=false;characterError.value='';characterName.value='';characterGender.value='';characterRegion.value=''
  ++progressSequence;migratedAccount='';accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value='';upgradeError.value=''
@@ -234,7 +237,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section class="basic-game" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy)">
+ <section ref="gameRoot" class="basic-game" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy)">
   <div ref="scrollArea" class="game-scroll">
   <p v-if="!state&&gameTab==='dashboard'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
    <section class="game-section" aria-label="캐릭터 정보" v-show="gameTab==='character'">
@@ -363,7 +366,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </template>
 
 <style scoped>
-.basic-game { width:100%; max-width:760px; height:100%; min-height:0; margin:0 auto; display:flex; flex-direction:column; color:#e2f5f4; overflow:hidden; }
+.basic-game { width:100%; max-width:760px; height:100%; min-height:0; margin:0 auto; display:grid; grid-template-rows:minmax(0,1fr) auto; color:#e2f5f4; overflow:hidden; }
 .game-scroll { flex:1; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; display:flex; flex-direction:column; gap:14px; padding:20px 16px 24px; }
 .game-scroll::-webkit-scrollbar { display:none; }
 .game-scroll > * { flex-shrink:0; }

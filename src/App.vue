@@ -279,7 +279,7 @@ onUnmounted(() => {
         </div>
       </section>
     </section>
-    <section v-else-if="page === 'game'" class="rion-screen" aria-label="게임">
+    <section v-else-if="page === 'game'" class="rion-screen myon-game-screen" aria-label="게임">
       <header class="rion-header myon-clock-header"><div class="rion-header-brand"><button class="myon-back" type="button" @click="page = 'home'">←</button><RionSymbol /><span>MYON</span></div>
         <time v-if="serverClockReady" class="standard-clock" :datetime="new Date(clock.nowMs).toISOString()" aria-label="서버 표준시간" :title="clockSource">
           <span class="standard-clock-time">{{ clockLabel.time }}</span>
@@ -309,6 +309,9 @@ onUnmounted(() => {
 
 
 <style scoped>
+/* The game owns its visible viewport; schedule and home keep their original layout. */
+.myon-game-screen { position:fixed; inset-inline:0; top:var(--game-viewport-top,0px); height:100vh; height:var(--game-viewport-height,100dvh); min-height:0; }
+.myon-game-screen > .rion-content { overflow:hidden; }
 .myon-account { display:flex; align-items:center; gap:8px; min-width:0; }
 .myon-account-name { max-width: min(24vw, 220px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
 .myon-account .myon-google-button { width:auto; min-height:36px; padding:6px 12px; white-space:nowrap; }
