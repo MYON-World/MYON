@@ -1,10 +1,7 @@
 // The first residence is a public starter unit, not an owned or saleable asset.
 // Region/type/serial is the enduring property identity for future operations.
-export const PROPERTY_STAGE_RULES=Object.freeze({
- starterHousing:Object.freeze({stage:0,areaM2:16,oneTime:true,saleable:false}),
- transactions:Object.freeze({stage:1,enabled:false})
-})
-export const STARTER_HOME_AREA_M2=PROPERTY_STAGE_RULES.starterHousing.areaM2
+import {PROPERTY_STAGE_RULES,STARTER_HOME_AREA_M2} from './content/property/0/user-actions/rules.js'
+export {PROPERTY_STAGE_RULES,STARTER_HOME_AREA_M2}
 const propertyLabels={studio:'원룸',officetel:'오피스텔',apartment:'아파트',house:'단독주택'}
 const readHome=(db,sub)=>db.prepare('SELECT region_code,property_type,unit_number,area_m2,owner_sub,starter_for_sub FROM game_properties WHERE resident_sub=?').bind(sub).first()
 function homeDto(row,sub){

@@ -1,6 +1,8 @@
 // Level-zero content extension. Category/group/field IDs remain stable.
 // Each final pair defines a fictional game assignment and estimated minutes.
 // [category ID,label,group ID,label,field ID,label,title,minutes,title,minutes]
+import {propertyExpansionRows} from './content/property/0/server-missions/catalog.js'
+import {administrationRows} from './content/administration/0/server-missions/catalog.js'
 export const expansionRows = [
   ["transport","교통","road","도로 운송","courier-transport","퀵서비스","서류 긴급 배송",45,"소형 화물 배송",90],
   ["transport","교통","road","도로 운송","special-cargo","특수 화물 운송","냉장 화물 운송",240,"규격 외 화물 운송",480],
@@ -17,10 +19,7 @@ export const expansionRows = [
   ["trade","유통","wholesale","도매","produce-wholesale","농수산물 도매","농산물 도매 주문",180,"신선식품 검품",240],
   ["trade","유통","wholesale","도매","building-supply","건축자재 유통","자재 공급 주문",240,"대량 자재 출고",480],
   ["trade","유통","retail","소매","fashion-retail","패션 소매","의류 상품 판매",90,"매장 재고 정리",180],
-  ["property","부동산","housing","주거","apartment-management","공동주택 관리","공용부 시설 점검",120,"입주 지원",240],
-  ["property","부동산","real-estate","부동산 거래","commercial-property","상업용 부동산","상가 매물 상담",180,"사무실 임대 지원",240],
-  ["property","부동산","real-estate","부동산 거래","property-valuation","부동산 감정","주택 가치 검토",240,"상업용 건물 평가",1440],
-  ["property","부동산","real-estate","부동산 거래","land-management","토지 관리","토지 현황 조사",240,"토지 이용 검토",1440],
+  ...propertyExpansionRows,
   ["construction","건설","design","설계","civil-design","토목 설계","도로 기초 설계",4320,"공공시설 설계 검토",10080],
   ["construction","건설","design","설계","landscape-design","조경 설계","정원 설계",1440,"공원 평면 설계",4320],
   ["construction","건설","building","시공","electrical-construction","전기 공사","조명 설치 공사",480,"배선 개선 공사",1440],
@@ -65,11 +64,7 @@ export const expansionRows = [
   ["culture","문화","venues","문화시설","gallery","갤러리 운영","작품 설치 지원",480,"전시 운영 준비",1440],
   ["culture","문화","venues","문화시설","museum","박물관 운영","전시 자료 정리",240,"기획 전시 준비",4320],
   ["culture","문화","venues","문화시설","performance-venue","공연장 운영","공연장 준비",240,"공연 운영 지원",480],
-  ["administration","행정","civil","민원 행정","civil-service","민원 처리","일반 민원 검토",30,"서류 접수 지원",60],
-  ["administration","행정","civil","민원 행정","records-administration","문서 관리","기록 문서 분류",120,"공공 기록 정리",240],
-  ["administration","행정","business-registration","기업 행정","business-registration-service","기업 등록 지원","사업 등록 자료 검토",120,"업종 변경 신청 검토",240],
-  ["administration","행정","business-registration","기업 행정","trademark-registration","상표 등록 지원","상표 신청 자료 검토",240,"상표 분류 업무",480],
-  ["administration","행정","urban-planning","도시 행정","urban-administration","도시 계획 지원","시설 현황 정리",480,"계획 자료 검토",1440],
+  ...administrationRows,
   ["logistics","물류","warehousing","물류 거점","cold-storage","냉장 물류 보관","냉장 입고 검수",120,"냉장 재고 점검",240],
   ["logistics","물류","warehousing","물류 거점","fulfillment","풀필먼트","상품 포장 및 출고",180,"주문 물량 분류",240],
   ["logistics","물류","warehousing","물류 거점","distribution-center","물류센터 운영","입출고 일정 관리",240,"센터 운영 지원",480],

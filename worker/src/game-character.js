@@ -1,4 +1,5 @@
 import {validStartRegionCodes} from './game-region-codes.js'
+import {ADMINISTRATION_STAGE_ZERO} from './content/administration/0/user-actions/rules.js'
 import {ensureStarterResidence} from './game-properties.js'
 // A game character is separate from the real Google account identity.
 export async function readCharacter(db,sub){
@@ -12,7 +13,7 @@ export async function readCharacterWithResidence(db,sub){
 export async function createCharacter(db,sub,body,json){
  const name=typeof body?.name==='string'?body.name.normalize('NFC').trim():''
  const gender=body?.gender,startRegionCode=body?.startRegionCode
- if(!name||Array.from(name).length>24||/[\p{Cc}\p{Cf}]/u.test(name)||!['male','female'].includes(gender)||!validStartRegionCodes.has(startRegionCode))
+ if(!name||Array.from(name).length>ADMINISTRATION_STAGE_ZERO.nameMaxLength||/[\p{Cc}\p{Cf}]/u.test(name)||!ADMINISTRATION_STAGE_ZERO.genders.includes(gender)||!validStartRegionCodes.has(startRegionCode))
   return json({error:'캐릭터 이름, 성별과 시작 지역을 확인해 주세요.',code:'INVALID_CHARACTER'},400)
  // Insert complete characters atomically. Previously registered characters may
  // complete their missing start region, but never overwrite name or gender.

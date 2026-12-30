@@ -1,5 +1,6 @@
 // MYON: editable field catalog. IDs are stable save references; durations are game examples, not real-world specifications.
 import { expansionRows } from './game-fields-expansion.js'
+import {propertyBaseCategory} from './content/property/0/server-missions/catalog.js'
 // [category ID, label, [[group ID, label, [[field ID, label, [mission name, minutes], ...]]]]]
 const catalog = [
   [
@@ -262,72 +263,7 @@ const catalog = [
       ]
     ]
   ],
-  [
-    "property",
-    "부동산",
-    [
-      [
-        "housing",
-        "주거",
-        [
-          [
-            "housing-management",
-            "주거 관리",
-            [
-              "주거 공간 관리",
-              120
-            ],
-            [
-              "시설 점검",
-              60
-            ]
-          ],
-          [
-            "interior",
-            "인테리어",
-            [
-              "인테리어 의뢰",
-              4320
-            ],
-            [
-              "가구 구성 의뢰",
-              480
-            ]
-          ]
-        ]
-      ],
-      [
-        "real-estate",
-        "부동산 거래",
-        [
-          [
-            "brokerage",
-            "부동산 중개",
-            [
-              "매물 상담",
-              60
-            ],
-            [
-              "계약 지원",
-              180
-            ]
-          ],
-          [
-            "leasing",
-            "임대 관리",
-            [
-              "임대 관리 의뢰",
-              240
-            ],
-            [
-              "임대 시설 점검",
-              90
-            ]
-          ]
-        ]
-      ]
-    ]
-  ],
+  structuredClone(propertyBaseCategory),
   [
     "construction",
     "건설",
