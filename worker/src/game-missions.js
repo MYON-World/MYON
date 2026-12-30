@@ -3,7 +3,6 @@
 import { gameFields } from './game-fields.js'
 export const BOARD_INTERVAL_MS = 5*60*1000
 export const BOARD_SIZE=6
-export const MAX_MISSION_LIMIT=10
 export const capacityUpgradeDuration=target=>30*60000*(target-1)
 export const missionEpoch=now=>Math.floor(now/BOARD_INTERVAL_MS)
 function score(value){let h=2166136261;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619)}h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;return h>>>0}
@@ -56,7 +55,9 @@ export async function accountGameProgress(db,sub,json,now=Date.now()){
  const fieldCounts=JSON.parse(row.counts||'{}'),activeMissions=JSON.parse(row.active||'[]').map(receipt)
  const missionLimit=1+row.completed_upgrades
  const activeUpgrade=row.active_upgrade?upgradeReceipt(JSON.parse(row.active_upgrade)):null
- const nextUpgrade=missionLimit<MAX_MISSION_LIMIT?{targetLimit:missionLimit+1,durationMs:capacityUpgradeDuration(missionLimit+1)}:null
+ const nextTarget=missionLimit+1
+ const nextDuration=capacityUpgradeDuration(nextTarget)
+ const nextUpgrade=Number.isSafeInteger(now+nextDuration)?{targetLimit:nextTarget,durationMs:nextDuration}:null
  return json({state:{missionLimit,activeUpgrade,nextUpgrade,fieldCounts,completedCount:Object.values(fieldCounts).reduce((a,b)=>a+b,0),totalDurationMs:row.total_duration,activeMissions,lastCompleted:row.last_completed?receipt(JSON.parse(row.last_completed)):null},serverTime:now})
 }
 // Legacy clients retained only aggregate counts, not full IDs. Restore only the
@@ -82,7 +83,7 @@ const upgradeReceipt=row=>({targetLimit:row.target_limit,startedAtMs:row.started
 // Upgrade timing is independent of the shared mission quota.
 export async function startCapacityUpgrade(db,sub,body,json,now=Date.now()){
  const target=body?.targetLimit
- if(!Number.isInteger(target)||target<2||target>MAX_MISSION_LIMIT)return json({error:'잘못된 업그레이드 단계입니다.'},400)
+ if(!Number.isSafeInteger(target)||target<2||!Number.isSafeInteger(now+capacityUpgradeDuration(target)))return json({error:'잘못된 업그레이드 단계입니다.'},400)
  await db.prepare(`INSERT INTO game_capacity_upgrades(google_sub,target_limit,started_at,duration_ms)
  SELECT ?,?,?,? WHERE ?=2+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?)
  AND NOT EXISTS (SELECT 1 FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms>?)

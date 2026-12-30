@@ -163,5 +163,27 @@ test('personal capacity upgrade runs independently, unlocks a second shared slot
  assert.equal((await read(tokA)).activeUpgrade.targetLimit,3)
  assert.equal((await start(tokA,2)).status,200)
  assert.equal((await read(tokA)).activeUpgrade.targetLimit,3)
+ const beforeMigration=await read(tokA)
+ const rowsBefore=sqlite.prepare('SELECT * FROM game_capacity_upgrades ORDER BY target_limit').all()
+ sqlite.exec(await readFile(new URL('../worker/migrations/0008_game_upgrades_unbounded.sql',import.meta.url),'utf8'))
+ assert.deepEqual(sqlite.prepare('SELECT * FROM game_capacity_upgrades ORDER BY target_limit').all(),rowsBefore)
+ assert.deepEqual(await read(tokA),beforeMigration)
+ // Advance through the old 10-mission cap and verify both sessions see the same progression.
+ for(let target=3;target<=12;target++){
+  assert.equal((await start(tokA,target+1)).status,409)
+  const attempts=await Promise.all([start(tokA,target),start(tokC,target)])
+  assert.deepEqual(attempts.map(r=>r.status),[200,200])
+  const current=(await attempts[0].json()).upgrade
+  assert.deepEqual((await attempts[1].json()).upgrade,current)
+  assert.equal(current.durationMs,30*60000*(target-1))
+  now=current.endsAtMs
+  const account=await read(tokC)
+  assert.equal(account.missionLimit,target)
+  assert.equal(account.activeUpgrade,null)
+  assert.equal(account.nextUpgrade.targetLimit,target+1)
+  assert.equal(account.nextUpgrade.durationMs,30*60000*target)
+ }
+ assert.equal((await read(tokB)).missionLimit,1)
+ assert.equal((await start(tokA,Number.MAX_SAFE_INTEGER)).status,400)
  sqlite.close()
 })
