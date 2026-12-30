@@ -23,3 +23,10 @@ test('dashboard orders both missions and upgrades by actual completion time with
  assert.deepEqual(orderActiveWork([],null),[])
  assert.match(page,/v-for="work in activeWork"/)
 })
+
+test('board cards show top-level category next to the existing specific field',()=>{
+ assert.ok(page.includes('fieldCategories.map(category=>[category.id,category.label])'))
+ assert.ok(page.includes('categoryLabels.get(getGameField(fieldId)?.categoryId)'))
+ assert.ok(page.includes('class="mission-category">{{categoryLabel(mission.fieldId)}}'))
+ assert.ok(page.includes("getGameField(mission.fieldId)?.label||'임무'"))
+})
