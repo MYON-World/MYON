@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "organization": "행정안전부",
+    "document": "행정기관(행정동) 및 관할구역(법정동) 변경내역(2026.10.23. 시행)",
+    "url": "https://www.mois.go.kr/frt/bbs/type001/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000052&nttId=131063",
+    "archive": "jscode20261111.zip",
+    "worksheet": "KIKcd_B.20261111.xlsx",
+    "dataDate": "2026-11-11",
+    "archiveSha256": "5b4493acbb3d2a130ffc5a9d8fc2b2e860d1386156a7faef918b065fef91dcde"
+  },
+  "scope": "현행 법정구역(시도, 시군구, 읍면동); 리·출장소·좌표·거리 제외",
+  "columns": [
+    "code",
+    "parentCode",
+    "name",
+    "level"
+  ],
+  "counts": {
+    "sido": 16,
+    "sigungu": 272,
+    "eup-myeon-dong": 5067
+  },
+  "legalCodeAliases": {
+    "3611000000": "3600000000"
+  },
+  "provinces": [
+    {
+      "code": "1100000000",
+      "name": "서울특별시",
+      "file": "11.json",
+      "counts": {
+        "sido": 1,
+        "sigungu": 25,
+        "eup-myeon-dong": 467
+      }
+    },
+    {
+      "code": "1200000000",
+      "name": "전남광주통합특별시",
+      "file": "12.json",
+      "counts": {
+        "sido": 1,
+        "sigungu": 27,
+        "eup-myeon-dong": 623
+      }
+    },
+    {
+      "code": "2600000000",
+      "name": "부산광역시",
+      "file": "26.json",
+      "counts": {
+        "sido": 1,
+        "sigungu": 16,
+        "eup-myeon-dong": 192
+      }
+    },
+    {
+      "code": "2700000000",
+      "name": "대구광역시",
+      "file": "27.json",
+      "counts": {
+        "sido": 1,
+        "sigungu": 9,
+        "eup-myeon-dong": 212
+      }
+    },
+    {
+      "code": "2800000000",
+      "name": "인천광역시",
+      "file": "28.json",
+      "counts": {
+        "sido": 1,
+        "sigungu": 14,
+        "eup-myeon-dong": 156
+      }
+    },
+    {
+      "code": "3000000000",
+      "name": "대전광역시",
+      "file": "30.json",
+      "counts": {
+        "sido": 1,
+        "sigungu": 5,
+        "eup-myeon-dong": 177
+      }
+    },
+    {
+      "code": "3100000000",
+      "name": "울산광역시",
+      "file": "31.json",
+      "counts": {
+        "sido": 1,
+        "sigungu": 5,
+        "eup-myeon-dong": 84
+      }
+    },
+    {
+      "code": "3600000000",
+      "name": "세종특별자치시",
+      "file": "36.json",
+      "counts": {
+        "sido": 1,
+        "eup-myeon-dong": 33
+      }
+    },
+    {
+      "code": "4100000000",
+      "name": "경기도",
+      "file": "41.json",
+      "counts": {
+        "sido": 1,
+        "sigungu": 55,
+        "eup-myeon-dong": 747
+      }
+    },
+    {
+      "code": "4300000000",
+      "name": "충청북도",
+      "file": "43.json",
+      "counts": {
+        "sido": 1,
+        "sigungu": 15,
+        "eup-myeon-dong": 238
+      }
+    },
+    {
+      "code": "4400000000",
+      "name": "충청남도",
+      "file": "44.json",
+      "counts": {
+        "sido": 1,
+        "sigungu": 17,
+        "eup-myeon-dong": 285
+      }
+    },
+    {
+      "code": "4700000000",
+      "name": "경상북도",
+      "file": "47.json",
+      "counts": {
+        "sido": 1,
+        "sigungu": 24,
+        "eup-myeon-dong": 525
+      }
+    },
+    {
+      "code": "4800000000",
+      "name": "경상남도",
+      "file": "48.json",
+      "counts": {
+        "sido": 1,
+        "sigungu": 24,
+        "eup-myeon-dong": 546
+      }
+    },
+    {
+      "code": "5000000000",
+      "name": "제주특별자치도",
+      "file": "50.json",
+      "counts": {
+        "sido": 1,
+        "sigungu": 2,
+        "eup-myeon-dong": 74
+      }
+    },
+    {
+      "code": "5100000000",
+      "name": "강원특별자치도",
+      "file": "51.json",
+      "counts": {
+        "sido": 1,
+        "sigungu": 18,
+        "eup-myeon-dong": 298
+      }
+    },
+    {
+      "code": "5200000000",
+      "name": "전북특별자치도",
+      "file": "52.json",
+      "counts": {
+        "sido": 1,
+        "sigungu": 16,
+        "eup-myeon-dong": 410
+      }
+    }
+  ]
+}
