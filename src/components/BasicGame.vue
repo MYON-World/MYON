@@ -237,6 +237,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <button type="button" :class="{selected:gameTab==='missions'}" :aria-pressed="gameTab==='missions'" @click="selectGameTab('missions')">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4"/></svg><span>임무판</span>
    </button>
+   <button type="button" disabled aria-label="운영 (잠김)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M8 6V4h8v2M3 11h18"/><rect x="9" y="11" width="6" height="6" rx="1"/><path d="M10 11V9a2 2 0 0 1 4 0v2"/></svg><span>운영</span>
+   </button>
    <button type="button" disabled aria-label="설정 (잠김)">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><span>설정</span>
    </button>
@@ -249,7 +252,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .game-scroll { flex:1; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; display:flex; flex-direction:column; gap:14px; padding:20px 16px 24px; }
 .game-scroll::-webkit-scrollbar { display:none; }
 .game-scroll > * { flex-shrink:0; }
-.game-bottom-nav { flex-shrink:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; padding:6px 10px max(8px,env(safe-area-inset-bottom)); border-top:1px solid #ffffff1c; background:#111e2b; }
+.game-bottom-nav { flex-shrink:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; padding:6px 10px max(8px,env(safe-area-inset-bottom)); border-top:1px solid #ffffff1c; background:#111e2b; }
 .game-bottom-nav button { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:4px; min-height:54px; border:0; background:transparent; color:#91aab7; border-radius:8px; font-size:12px; cursor:pointer; font-weight:600; }
 .game-bottom-nav button svg { width:23px; height:23px; }
 .game-bottom-nav button.selected { background:#83d9d01b; color:#83d9d0; }
