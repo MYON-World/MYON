@@ -182,7 +182,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       </li>
     </ol>
    </section>
-   <section class="game-section" aria-label="개인 업그레이드" v-show="gameTab==='dashboard'">
+   <section class="game-section" aria-label="개인 업그레이드" v-show="gameTab==='missions'">
     <div class="status-heading"><h2>개인 업그레이드</h2><span class="mission-running">동시 임무 {{missionLimit}}건</span></div>
     <p v-if="upgradeError" class="game-notice" role="alert">{{upgradeError}}</p>
     <article v-if="activeUpgrade" class="active-mission">
