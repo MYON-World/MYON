@@ -247,6 +247,19 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     </form>
    </section>
   <template v-if="state">
+   <section class="game-section" aria-label="개인 업그레이드" v-show="gameTab==='character'">
+    <div class="status-heading"><h2>개인 업그레이드</h2><span class="mission-running">동시 임무 {{missionLimit}}건</span></div>
+    <p v-if="upgradeError" class="game-notice" role="alert">{{upgradeError}}</p>
+    <article v-if="activeUpgrade" class="mission-card">
+     <div><strong>임무 수락 한도 {{missionLimit}} → {{activeUpgrade.targetLimit}}건</strong><div class="mission-info">아래 진행 중인 임무에서 확인할 수 있습니다.</div></div>
+     <span class="mission-running" role="status">진행 중</span>
+    </article>
+    <article v-else-if="nextUpgrade" class="mission-card">
+     <div><strong>임무 수락 한도 {{missionLimit}} → {{nextUpgrade.targetLimit}}건</strong><div class="mission-info">소요 시간 {{duration(nextUpgrade.durationMs)}}</div></div>
+     <button type="button" :disabled="upgradeBusy||loginBusy||!clockReady||!!(account&&error)" @click="startUpgrade">{{account?'업그레이드':'로그인'}}</button>
+    </article>
+    <p v-else class="game-empty">{{upgradeServerReady?'현재 최고 임무 수락 한도에 도달했습니다.':'업그레이드 서버 연결 확인 중…'}}</p>
+   </section>
    <section class="game-section" aria-label="진행 중인 임무" v-show="gameTab==='character'">
     <div class="status-heading"><h2>진행 중인 임무</h2><span class="mission-info">{{activeMissions.length}} / {{missionLimit}}건</span></div>
     <article v-for="work in activeWork" :key="work.key" class="active-mission" :aria-label="work.kind==='upgrade'?'진행 중인 개인 업그레이드':'진행 중인 서버 임무'">
@@ -280,19 +293,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       </li>
     </ol>
    </section>
-   <section class="game-section" aria-label="개인 업그레이드" v-show="gameTab==='missions'">
-    <div class="status-heading"><h2>개인 업그레이드</h2><span class="mission-running">동시 임무 {{missionLimit}}건</span></div>
-    <p v-if="upgradeError" class="game-notice" role="alert">{{upgradeError}}</p>
-    <article v-if="activeUpgrade" class="mission-card">
-     <div><strong>임무 수락 한도 {{missionLimit}} → {{activeUpgrade.targetLimit}}건</strong><div class="mission-info">캐릭터에서 진행 상황을 확인할 수 있습니다.</div></div>
-     <span class="mission-running" role="status">진행 중</span>
-    </article>
-    <article v-else-if="nextUpgrade" class="mission-card">
-     <div><strong>임무 수락 한도 {{missionLimit}} → {{nextUpgrade.targetLimit}}건</strong><div class="mission-info">소요 시간 {{duration(nextUpgrade.durationMs)}}</div></div>
-     <button type="button" :disabled="upgradeBusy||loginBusy||!clockReady||!!(account&&error)" @click="startUpgrade">{{account?'업그레이드':'로그인'}}</button>
-    </article>
-    <p v-else class="game-empty">{{upgradeServerReady?'현재 최고 임무 수락 한도에 도달했습니다.':'업그레이드 서버 연결 확인 중…'}}</p>
-   </section>
+
   </template>
    <section class="game-section" aria-label="서버 임무판" v-show="gameTab==='missions'">
     <div class="status-heading mission-board-heading">

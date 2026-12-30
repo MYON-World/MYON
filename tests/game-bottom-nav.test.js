@@ -2,13 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 const ui=await readFile(new URL('../src/components/BasicGame.vue',import.meta.url),'utf8')
-test('dashboard shows status, character shows active missions; upgrades precede shared mission browsing',()=>{
+test('dashboard shows status, character shows upgrades and active missions; mission board stays separate',()=>{
  const dashboardSections=['전체 운영 현황']
  for(const name of dashboardSections)assert.ok(ui.includes('aria-label="'+name+'" v-show="gameTab===\'dashboard\'"'))
  assert.ok(ui.includes('aria-label="서버 임무판" v-show="gameTab===\'missions\'"'))
- assert.ok(ui.includes('aria-label="개인 업그레이드" v-show="gameTab===\'missions\'"'))
+ assert.ok(ui.includes('aria-label="개인 업그레이드" v-show="gameTab===\'character\'"'))
  assert.ok(!ui.includes('aria-label="개인 업그레이드" v-show="gameTab===\'dashboard\'"'))
- assert.ok(ui.indexOf('aria-label="개인 업그레이드"')<ui.indexOf('aria-label="서버 임무판"'))
+ assert.ok(ui.indexOf('aria-label="캐릭터 정보"')<ui.indexOf('aria-label="개인 업그레이드"'))
+ assert.ok(ui.indexOf('aria-label="개인 업그레이드"')<ui.indexOf('aria-label="진행 중인 임무"'))
  assert.ok(ui.includes('aria-label="진행 중인 임무" v-show="gameTab===\'character\'"'))
  assert.ok(ui.indexOf('aria-label="캐릭터 정보"')<ui.indexOf('aria-label="진행 중인 임무"'))
  assert.ok(ui.indexOf('aria-label="진행 중인 임무"')<ui.indexOf('aria-label="전체 운영 현황"'))
