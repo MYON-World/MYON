@@ -12,18 +12,17 @@ import { transactGame } from '../game-storage.js'
 const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
 let initialTab='world'
 try{const savedTab=sessionStorage.getItem('myon-game-panel');if(['world','character','missions'].includes(savedTab))initialTab=savedTab}catch{}
-const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':initialTab),scrollArea=ref(null),gameRoot=ref(null),worldMenuOpen=ref(initialTab==='world'),worldMarker=ref(null),popupClose=ref(null)
+const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':initialTab),scrollArea=ref(null),gameRoot=ref(null),worldMenuOpen=ref(true),worldMarker=ref(null),popupClose=ref(null)
 let gameViewport=null
 watch(()=>props.loginBusy,busy=>{if(!busy)gameViewport?.refresh()})
 function selectGameTab(tab){
  if(!['character','missions'].includes(tab)||gameTab.value===tab)return
- worldMenuOpen.value=false
  panelTab.value=tab;gameTab.value=tab
  try{sessionStorage.setItem('myon-game-panel',tab);sessionStorage.removeItem('myon-game-popup')}catch{}
  if(scrollArea.value)scrollArea.value.scrollTop=0
 }
 function closeGamePanel(){
- gameTab.value='world';worldMenuOpen.value=false
+ gameTab.value='world'
  try{sessionStorage.setItem('myon-game-panel','world')}catch{}
 }
 function toggleWorldMenu(){worldMenuOpen.value=!worldMenuOpen.value}
