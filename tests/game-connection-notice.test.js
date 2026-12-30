@@ -10,7 +10,7 @@ test('account connection errors and retry action appear only inside the mission 
  assert.ok(markup.slice(start,end).includes('@click="update()">다시 시도'))
  assert.ok(!markup.slice(0,start).includes('v-if="error"'))
  assert.ok(!markup.slice(end).includes('v-if="error"'))
- assert.ok(markup.includes("!state&&panelTab==='dashboard'"))
+ assert.ok(markup.includes("!state&&panelTab==='character'"))
 })
 
 test('mission board header switches login button to connected status; manual refresh is only an error retry',()=>{

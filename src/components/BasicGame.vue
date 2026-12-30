@@ -11,33 +11,27 @@ const groupLabel=fieldId=>{const field=getGameField(fieldId);return field?groupL
 import { transactGame } from '../game-storage.js'
 const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
 let initialTab='world'
-try{const savedTab=sessionStorage.getItem('myon-game-panel');if(['world','dashboard','character','missions'].includes(savedTab))initialTab=savedTab}catch{}
-let initialPopup=false
-try{initialPopup=initialTab==='character'&&sessionStorage.getItem('myon-game-popup')==='character'}catch{}
-const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'dashboard':initialTab),scrollArea=ref(null),gameRoot=ref(null),characterPopup=ref(initialPopup),worldMarker=ref(null),popupClose=ref(null)
+try{const savedTab=sessionStorage.getItem('myon-game-panel');if(['world','character','missions'].includes(savedTab))initialTab=savedTab}catch{}
+const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':initialTab),scrollArea=ref(null),gameRoot=ref(null),worldMenuOpen=ref(false),worldMarker=ref(null),popupClose=ref(null)
 let gameViewport=null
 watch(()=>props.loginBusy,busy=>{if(!busy)gameViewport?.refresh()})
-function selectGameTab(tab,popup=false){
- if(!['dashboard','character','missions'].includes(tab)||gameTab.value===tab)return
- characterPopup.value=tab==='character'&&popup
+function selectGameTab(tab){
+ if(!['character','missions'].includes(tab)||gameTab.value===tab)return
+ worldMenuOpen.value=false
  panelTab.value=tab;gameTab.value=tab
- try{sessionStorage.setItem('myon-game-panel',tab);sessionStorage.setItem('myon-game-popup',characterPopup.value?'character':'')}catch{}
+ try{sessionStorage.setItem('myon-game-panel',tab);sessionStorage.removeItem('myon-game-popup')}catch{}
  if(scrollArea.value)scrollArea.value.scrollTop=0
 }
 function closeGamePanel(){
- gameTab.value='world'
- try{sessionStorage.setItem('myon-game-panel','world');sessionStorage.removeItem('myon-game-popup')}catch{}
+ gameTab.value='world';worldMenuOpen.value=false
+ try{sessionStorage.setItem('myon-game-panel','world')}catch{}
 }
-function toggleGameTab(tab){
- if(gameTab.value!==tab){selectGameTab(tab);return}
- if(characterPopup.value){closeCharacterPopup();return}
- closeGamePanel()
-}
-async function openCharacterPopup(){
- selectGameTab('character',true)
+function toggleWorldMenu(){worldMenuOpen.value=!worldMenuOpen.value}
+async function openWorldPanel(tab){
+ selectGameTab(tab)
  await nextTick();popupClose.value?.focus({preventScroll:true})
 }
-async function closeCharacterPopup(){
+async function closeWorldPanel(){
  closeGamePanel()
  await nextTick();worldMarker.value?.focus({preventScroll:true})
 }
@@ -262,16 +256,24 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <section class="world-view" aria-label="월드" :inert="gameTab!=='world'">
     <div class="world-heading"><h2>월드</h2><span class="dev-tag">개발 중</span></div>
     <div class="world-location">
-     <button ref="worldMarker" type="button" class="world-character-marker" aria-label="캐릭터 정보 열기" :aria-expanded="gameTab==='character'&&characterPopup" @click="openCharacterPopup"><span class="world-location-dot" aria-hidden="true"></span><span class="world-marker-label">캐릭터 정보</span></button>
+     <div class="world-marker-wrap" @keydown.esc.stop="worldMenuOpen=false">
+      <button ref="worldMarker" type="button" class="world-character-marker" aria-label="내 위치 메뉴" :aria-expanded="worldMenuOpen" aria-controls="world-location-menu" @click="toggleWorldMenu"><span class="world-location-dot" aria-hidden="true"></span><span class="world-marker-label">내 위치</span></button>
+      <Transition name="world-menu">
+       <div v-if="worldMenuOpen" id="world-location-menu" class="world-location-menu" aria-label="현재 위치 메뉴">
+        <button type="button" @click="openWorldPanel('character')">캐릭터 정보</button>
+        <button type="button" @click="openWorldPanel('missions')">임무판</button>
+       </div>
+      </Transition>
+     </div>
      <template v-if="characterComplete"><strong>시작 지역</strong><StartRegionPicker :model-value="character.startRegionCode" readonly /></template>
      <strong v-else>시작 지역 미등록</strong>
      <small>지역 위치 데이터 및 이동 기능 준비 중</small>
     </div>
    </section>
    <Transition name="game-panel">
-   <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll" :class="{'character-popup':characterPopup&&panelTab==='character'}" :role="characterPopup&&panelTab==='character'?'dialog':undefined" :aria-label="characterPopup&&panelTab==='character'?'캐릭터 정보':undefined" :inert="gameTab==='world'" @keydown.esc="characterPopup&&closeCharacterPopup()">
-   <div v-if="characterPopup&&panelTab==='character'" class="character-popup-toolbar"><button ref="popupClose" type="button" aria-label="캐릭터 정보 닫기" @click="closeCharacterPopup">×</button></div>
-  <p v-if="!state&&panelTab==='dashboard'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
+   <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" role="dialog" :aria-label="panelTab==='character'?'캐릭터 정보':'서버 임무판'" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
+   <div class="character-popup-toolbar"><button ref="popupClose" type="button" aria-label="팝업 닫기" @click="closeWorldPanel">×</button></div>
+  <p v-if="!state&&panelTab==='character'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
    <section class="game-section" aria-label="캐릭터 정보" v-show="panelTab==='character'">
     <div class="status-heading"><h2>캐릭터 정보</h2><span class="dev-tag">개발 중</span></div>
     <div v-if="!account" class="character-form">
@@ -329,7 +331,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </section>
   </template>
   <template v-if="state">
-   <section class="game-section" aria-label="알림판" v-show="panelTab==='dashboard'">
+   <section class="game-section" aria-label="알림판" v-show="panelTab==='character'">
     <div class="status-heading"><h2>알림판</h2><span class="mission-info">최근 5건</span></div>
     <p v-if="!notifications.length" class="game-empty">완료된 임무와 업그레이드 알림이 여기에 표시됩니다.</p>
     <ol v-else class="notification-list" aria-live="polite">
@@ -339,7 +341,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      </li>
     </ol>
    </section>
-   <section class="game-section" aria-label="전체 운영 현황" v-show="panelTab==='dashboard'">
+   <section class="game-section" aria-label="전체 운영 현황" v-show="panelTab==='character'">
     <div class="status-heading"><h2>운영 현황</h2><span class="dev-tag">개발 중</span></div>
     <p v-if="!ranking.length" class="game-empty">임무를 완료하면 분야별 실적이 표시됩니다.</p>
     <ol v-else class="activity-ranking">
@@ -384,30 +386,23 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </div>
    </Transition>
   </div>
-  <nav class="game-bottom-nav" aria-label="게임 하단 메뉴">
-   <button type="button" :class="{selected:gameTab==='dashboard'}" :aria-pressed="gameTab==='dashboard'" @click="toggleGameTab('dashboard')">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span>대시보드</span>
-   </button>
-   <button type="button" :class="{selected:gameTab==='character'}" :aria-pressed="gameTab==='character'" @click="toggleGameTab('character')">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span>캐릭터</span>
-   </button>
-   <button type="button" disabled aria-label="운영 (잠김)">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M8 6V4h8v2M3 11h18"/><rect x="9" y="11" width="6" height="6" rx="1"/><path d="M10 11V9a2 2 0 0 1 4 0v2"/></svg><span>운영</span>
-   </button>
-   <button type="button" :class="{selected:gameTab==='missions'}" :aria-pressed="gameTab==='missions'" @click="toggleGameTab('missions')">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4"/></svg><span>임무판</span>
-   </button>
-  </nav>
+
  </section>
 </template>
 
 <style scoped>
-.basic-game { width:100%; max-width:760px; height:100%; min-height:0; margin:0 auto; display:grid; grid-template-rows:minmax(0,1fr) auto; color:#e2f5f4; overflow:hidden; }
+.basic-game { width:100%; max-width:760px; height:100%; min-height:0; margin:0 auto; display:grid; grid-template-rows:minmax(0,1fr); color:#e2f5f4; overflow:hidden; }
 .game-view { position:relative; min-height:0; overflow:hidden; isolation:isolate; }
 .world-view { position:absolute; inset:0; padding:20px 16px; display:flex; flex-direction:column; background-color:#111e2b; background-image:linear-gradient(#83d9d019 1px,transparent 1px),linear-gradient(90deg,#83d9d019 1px,transparent 1px),linear-gradient(#83d9d009 1px,transparent 1px),linear-gradient(90deg,#83d9d009 1px,transparent 1px); background-size:128px 128px,128px 128px,32px 32px,32px 32px; background-position:center; }
 .world-heading { display:flex; align-items:center; justify-content:space-between; }
 .world-heading h2 { margin:0; font-size:15px; }
 .world-location { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; text-align:center; }
+.world-marker-wrap { position:relative; z-index:1; }
+.world-location-menu { position:absolute; top:calc(100% + 4px); left:50%; transform:translateX(-50%); display:grid; gap:5px; width:152px; padding:7px; background:#152632; border:1px solid #83d9d066; border-radius:9px; box-shadow:0 10px 22px #0006; }
+.world-location-menu button { min-height:42px; padding:8px 12px; white-space:nowrap; border:1px solid #ffffff16; background:#ffffff08; color:#e2f5f4; border-radius:6px; font:inherit; font-size:13px; cursor:pointer; }
+.world-location-menu button:hover { background:#83d9d01b; color:#83d9d0; }
+.world-menu-enter-active,.world-menu-leave-active { transition:opacity .15s ease,transform .15s ease; }
+.world-menu-enter-from,.world-menu-leave-to { opacity:0; transform:translate(-50%,-5px); }
 .world-character-marker { display:grid; justify-items:center; gap:8px; cursor:pointer; min-width:56px; min-height:44px; color:inherit; background:transparent; border:0; padding:8px; border-radius:8px; }
 .world-character-marker:hover .world-location-dot { box-shadow:0 0 0 10px #83d9d02b; }
 .world-marker-label { font-size:12px; color:#83d9d0; font-weight:600; }
@@ -420,14 +415,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .game-panel-enter-active,.game-panel-leave-active { transition:transform .24s ease,opacity .2s ease; }
 .character-popup.game-panel-enter-from,.character-popup.game-panel-leave-to { transform:scale(.97); opacity:0; }
 .game-panel-enter-from,.game-panel-leave-to { transform:translateY(100%); }
-@media (prefers-reduced-motion:reduce) { .game-panel-enter-active,.game-panel-leave-active { transition:none; } }
+@media (prefers-reduced-motion:reduce) { .game-panel-enter-active,.game-panel-leave-active,.world-menu-enter-active,.world-menu-leave-active { transition:none; } }
 .game-scroll::-webkit-scrollbar { display:none; }
 .game-scroll > * { flex-shrink:0; }
-.game-bottom-nav { flex-shrink:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; padding:6px 10px max(8px,env(safe-area-inset-bottom)); border-top:1px solid #ffffff1c; background:#111e2b; }
-.game-bottom-nav button { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:4px; min-height:54px; border:0; background:transparent; color:#91aab7; border-radius:8px; font-size:12px; cursor:pointer; font-weight:600; }
-.game-bottom-nav button svg { width:23px; height:23px; }
-.game-bottom-nav button.selected { background:#83d9d01b; color:#83d9d0; }
-.game-bottom-nav button:disabled { opacity:.4; cursor:not-allowed; }
 
 .status-heading,.mission-line { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .status-heading h2 { margin:0 0 10px; }
