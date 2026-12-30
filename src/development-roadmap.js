@@ -21,9 +21,9 @@ export const developmentRoadmap = [
   },
   {
     "id": "public-administration",
-    "title": "공용 행정 및 주민 등록",
+    "title": "공용 행정 1단계",
     "status": "개발 예정",
-    "detail": "공용 행정센터와 주민 등록, 캐릭터 이름 변경 및 주소 이전"
+    "detail": "행정 0단계 이름·성별 등록 완료; 행정센터 이름 변경·주소 이전 등 공용 업무"
   },
   {
     "id": "bank-and-rewards",
@@ -41,7 +41,7 @@ export const developmentRoadmap = [
     "id": "housing-and-lifestyle",
     "title": "부동산 1단계 및 생활 콘텐츠",
     "status": "개발 예정",
-    "detail": "0단계 기본 원룸 제공 완료; 1단계 매물 조회·월세·보증금·매매·이사 및 생활 확장"
+    "detail": "0단계 등록 주소·기본 원룸 제공 완료; 1단계 매물 조회·월세·보증금·매매·이사 및 생활 확장"
   },
   {
     "id": "transport-network",
