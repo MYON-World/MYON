@@ -102,7 +102,9 @@ async function loadBoard(force=false){
  const generation=boardGeneration
  refreshAfterBusy=false;boardBusy.value=true;boardError.value='';boardFetchedAt=Date.now()
  try{
-  const data=await props.api('/api/game-missions')
+  const regionCode=character.value?.startRegionCode||''
+  const data=await props.api('/api/game-missions'+(regionCode?'?regionCode='+encodeURIComponent(regionCode):''))
+  if((data.regionCode||'')!==regionCode)throw Error('invalid region')
   if(!Array.isArray(data.missions)||!Number.isFinite(data.refreshAtMs))throw Error('invalid')
   if(props.account)await syncProgress(true)
   if(!disposed&&!document.hidden&&generation===boardGeneration){
@@ -121,6 +123,7 @@ async function loadBoard(force=false){
 const character=ref(null),characterReady=ref(false),characterBusy=ref(false),characterError=ref('')
 const characterName=ref(''),characterGender=ref(''),characterRegion=ref('')
 const characterComplete=computed(()=>!!character.value?.startRegionCode)
+watch(()=>character.value?.startRegionCode||'',()=>{requireBoardSnapshot();offers.value=[];refreshAt.value=0;void loadBoard(true)})
 let characterSequence=0
 async function loadCharacter(openIfMissing=false){
  const account=props.account
@@ -169,6 +172,7 @@ async function accept(missionId){
  if(disposed||busy.value||acceptBusy.value||boardSnapshotPending.value||!state.value||!props.clockReady)return
  if(!props.account){afterLogin=missionId;props.login();return}
  if(!requireCharacter())return
+ if(offers.value.find(m=>m.id===missionId)?.regionCode!==character.value.startRegionCode){void loadBoard(true);return}
  if(activeMissions.value.length>=missionLimit.value||error.value||goalStatus(offers.value.find(m=>m.id===missionId)?.fieldId))return
  const account=props.account
  acceptBusy.value=true;acceptError.value='';pendingId.value=missionId
@@ -205,7 +209,7 @@ watch(()=>props.account,async account=>{
  if(!account){afterLogin=null;void update();return}
  await Promise.all([syncProgress(true),loadCharacter(true)])
  if(account!==props.account||disposed)return
- if(afterLogin){const id=afterLogin;afterLogin=null;if(characterComplete.value)void accept(id)}
+ if(afterLogin){afterLogin=null;selectGameTab(characterComplete.value?'missions':'character')}
 })
 watch([()=>props.nowMs,()=>props.clockReady],()=>{
  if(!props.clockReady||document.hidden)return
@@ -301,7 +305,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <button v-if="!account" type="button" class="mission-login" :disabled="loginBusy" @click="loginOnly">{{loginBusy?'로그인 중…':'Google 로그인'}}</button>
      <span v-if="account" class="mission-login-status" role="status">로그인 완료</span>
     </div>
-    <small v-if="!account" class="mission-auth-hint">임무를 수락하려면 로그인해 주세요.</small>
+    <div v-if="characterComplete" class="mission-region"><span>현재 지역</span><StartRegionPicker v-if="gameTab==='missions'" :model-value="character.startRegionCode" readonly /></div>
+    <small v-else class="mission-auth-hint">로그인하고 캐릭터 주소를 등록하면 지역 임무판이 열립니다. 아래는 공용 미리보기입니다.</small>
     <p v-if="loginError&&!account" class="game-notice" role="alert">{{loginError}}</p>
     <p v-if="boardError" class="game-notice" role="alert">{{boardError}} <button type="button" :disabled="boardBusy" @click="loadBoard(true)">다시 시도</button></p>
     <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
@@ -395,6 +400,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .mission-card button:disabled { opacity:.45; cursor:not-allowed; }
 .mission-board-heading { align-items:center; margin-bottom:8px; }
 .mission-board-heading h2 { margin:0; }
+.mission-region { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px 10px; margin-bottom:8px; padding:7px 0; border-bottom:1px solid #ffffff12; font-size:12px; color:#b9c9d4; }
+.mission-region > span { color:#83d9d0; }
 .mission-auth-hint { display:block; color:#b9c9d4; font-size:12px; margin-bottom:8px; }
 .mission-login { min-height:38px; padding:7px 12px; border-radius:7px; border:1px solid #83d9d0; background:#83d9d0; color:#0e252c; font:inherit; font-weight:650; cursor:pointer; flex-shrink:0; white-space:nowrap; }
 .mission-login:disabled { opacity:.5; cursor:not-allowed; }

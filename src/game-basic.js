@@ -65,7 +65,11 @@ export function externalPickupMissions(previous,next,ownIds=[]){
 }
 export const externalPickupCount=(previous,next,ownIds=[])=>externalPickupMissions(previous,next,ownIds).length
 // The server's NPC slot is stable when its offer changes.
-export const missionSlot=mission=>typeof mission.id==='string'?(mission.id.match(/^npc:(\d+):/)?.[1]??mission.id):String(mission.id)
+export const missionSlot=mission=>{
+ if(typeof mission.id!=='string')return String(mission.id)
+ const regional=mission.id.match(/^(r\d{10}):(\d+):/)
+ return regional?regional[1]+':'+regional[2]:(mission.id.match(/^npc:(\d+):/)?.[1]??mission.id)
+}
 export function overlayPickupCards(offers,pickups){
  const bySlot=new Map(pickups.map(m=>[missionSlot(m),m]))
  return offers.map(m=>bySlot.has(missionSlot(m))?{...bySlot.get(missionSlot(m)),npcPicked:true}:m)

@@ -5,42 +5,45 @@ import {LEVEL_ZERO_FIELD_GOAL} from './game-progression.js'
 import {stageZeroReward} from './game-rewards.js'
 export const BOARD_INTERVAL_MS = 5*60*1000
 export const BOARD_SIZE=6
+export const REGIONAL_BOARD_SIZE=5
 export const capacityUpgradeDuration=target=>30*60000*(target-1)
 export const missionEpoch=now=>Math.floor(now/BOARD_INTERVAL_MS)
 function score(value){let h=2166136261;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619)}h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;return h>>>0}
 const templates=gameFields.flatMap(f=>f.missions.map((m,i)=>({key:f.id+':'+i,fieldId:f.id,title:m.title,durationMs:m.durationMs})))
 // A slot receives one NPC pickup at a separately randomized point in each five-minute window.
 // A pickup replaces only that slot, not the entire board; previous offers cannot reappear.
-export function npcPickupAt(slot,epoch){
- return epoch*BOARD_INTERVAL_MS+15000+score('npc:'+slot+':'+epoch)%(BOARD_INTERVAL_MS-30000)
+export function npcPickupAt(slot,epoch,regionCode=''){
+ return epoch*BOARD_INTERVAL_MS+15000+score((regionCode?regionCode+':':'')+'npc:'+slot+':'+epoch)%(BOARD_INTERVAL_MS-30000)
 }
-function slotGeneration(slot,now){
+function slotGeneration(slot,now,regionCode=''){
  const epoch=missionEpoch(now)
- return now>=npcPickupAt(slot,epoch)?epoch:epoch-1
+ return now>=npcPickupAt(slot,epoch,regionCode)?epoch:epoch-1
 }
-export function availableMissions(now,claimed=[]){
+export function availableMissions(now,claimed=[],regionCode=''){
  // Old and new offer IDs reserve the same stable slot sequence. A catalog edit must
  // never change an already claimed slot or silently accept a stale title/duration.
  const taken=new Set(claimed.map(id=>id.split(':').slice(0,4).join(':')))
- return Array.from({length:BOARD_SIZE},(_,slot)=>{
-  const generation=slotGeneration(slot,now)
-  const pool=templates.filter((_,i)=>i%BOARD_SIZE===slot).sort((a,b)=>score(slot+':'+generation+':'+a.key)-score(slot+':'+generation+':'+b.key)||a.key.localeCompare(b.key))
+ const size=regionCode?REGIONAL_BOARD_SIZE:BOARD_SIZE
+ const seed=regionCode?regionCode+':':''
+ return Array.from({length:size},(_,slot)=>{
+  const generation=slotGeneration(slot,now,regionCode)
+  const pool=templates.filter((_,i)=>i%size===slot).sort((a,b)=>score(seed+slot+':'+generation+':'+a.key)-score(seed+slot+':'+generation+':'+b.key)||a.key.localeCompare(b.key))
   if(!pool.length)return null
   let i=0,sequence
-  do{sequence='npc:'+slot+':'+generation+':'+i;i++}while(taken.has(sequence))
+  do{sequence=(regionCode?'r'+regionCode:'npc')+':'+slot+':'+generation+':'+i;i++}while(taken.has(sequence))
   const m=pool[(i-1)%pool.length]
   const rewardAmount=stageZeroReward(m.fieldId,m.durationMs)
   const id=sequence+':'+m.key+':'+score(m.key+':'+m.title+':'+m.durationMs+':'+rewardAmount)
-  return {id,fieldId:m.fieldId,title:m.title,durationMs:m.durationMs,rewardAmount}
+  return {id,fieldId:m.fieldId,title:m.title,durationMs:m.durationMs,rewardAmount,...(regionCode?{regionCode}:{})}
  }).filter(Boolean)
 }
-async function board(db,now){
- const epoch=missionEpoch(now)
- const rows=await db.prepare('SELECT mission_id FROM game_mission_claims WHERE epoch BETWEEN ? AND ?').bind(epoch-1,epoch).all()
- const next=Math.min(...Array.from({length:BOARD_SIZE},(_,slot)=>npcPickupAt(slot,slotGeneration(slot,now)+1)))
- return {missions:availableMissions(now,rows.results.map(r=>r.mission_id)),refreshAtMs:Math.min(next,now+30000)}
+async function board(db,now,regionCode=''){
+ const epoch=missionEpoch(now),size=regionCode?REGIONAL_BOARD_SIZE:BOARD_SIZE
+ const rows=await db.prepare('SELECT mission_id FROM game_mission_claims WHERE region_code IS ? AND epoch BETWEEN ? AND ?').bind(regionCode||null,epoch-1,epoch).all()
+ const next=Math.min(...Array.from({length:size},(_,slot)=>npcPickupAt(slot,slotGeneration(slot,now,regionCode)+1,regionCode)))
+ return {missions:availableMissions(now,rows.results.map(r=>r.mission_id),regionCode),regionCode:regionCode||null,refreshAtMs:Math.min(next,now+30000)}
 }
-const receipt=row=>({id:row.mission_id,requestId:row.request_id,fieldId:row.field_id,title:row.title,durationMs:row.duration_ms,startedAtMs:row.started_at,endsAtMs:row.started_at+row.duration_ms,rewardAmount:row.reward_amount??null})
+const receipt=row=>({id:row.mission_id,requestId:row.request_id,fieldId:row.field_id,title:row.title,durationMs:row.duration_ms,startedAtMs:row.started_at,endsAtMs:row.started_at+row.duration_ms,rewardAmount:row.reward_amount??null,regionCode:row.region_code??null})
 // One read snapshot derives progress directly from durable server receipts.
 export async function accountGameProgress(db,sub,json,now=Date.now()){
  const row=await db.prepare(`SELECT
@@ -48,9 +51,9 @@ export async function accountGameProgress(db,sub,json,now=Date.now()){
     SELECT field_id,SUM(n) AS n FROM (SELECT field_id,COUNT(*) AS n FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=? GROUP BY field_id UNION ALL SELECT field_id,legacy_count AS n FROM game_legacy_counts WHERE google_sub=? AND legacy_count>0) GROUP BY field_id
   )) AS counts,
   (SELECT COALESCE(SUM(duration_ms),0) FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=?) AS total_duration,
-  (SELECT json_group_array(json_object('mission_id',mission_id,'request_id',request_id,'field_id',field_id,'title',title,'duration_ms',duration_ms,'started_at',started_at,'reward_amount',reward_amount))
+  (SELECT json_group_array(json_object('mission_id',mission_id,'request_id',request_id,'field_id',field_id,'title',title,'duration_ms',duration_ms,'started_at',started_at,'reward_amount',reward_amount,'region_code',region_code))
     FROM (SELECT * FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>? ORDER BY started_at,mission_id)) AS active,
-  (SELECT json_object('mission_id',mission_id,'request_id',request_id,'field_id',field_id,'title',title,'duration_ms',duration_ms,'started_at',started_at,'reward_amount',reward_amount)
+  (SELECT json_object('mission_id',mission_id,'request_id',request_id,'field_id',field_id,'title',title,'duration_ms',duration_ms,'started_at',started_at,'reward_amount',reward_amount,'region_code',region_code)
     FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=? ORDER BY started_at+duration_ms DESC,mission_id DESC LIMIT 1) AS last_completed,
   (SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?) AS completed_upgrades,
   (SELECT json_object('target_limit',target_limit,'started_at',started_at,'duration_ms',duration_ms) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms>? ORDER BY target_limit LIMIT 1) AS active_upgrade,
@@ -103,21 +106,21 @@ export async function startCapacityUpgrade(db,sub,body,json,now=Date.now()){
  const row=await db.prepare('SELECT * FROM game_capacity_upgrades WHERE google_sub=? AND target_limit=?').bind(sub,target).first()
  return row?json({upgrade:upgradeReceipt(row)}):json({error:'현재 진행 중인 업그레이드를 확인해 주세요.',code:'UPGRADE_UNAVAILABLE'},409)
 }
-export async function publicGameMissions(db,json,now=Date.now()){return json(await board(db,now))}
-export async function acceptGameMission(db,sub,body,json,now=Date.now()){
+export async function publicGameMissions(db,json,now=Date.now(),regionCode=''){return json(await board(db,now,regionCode))}
+export async function acceptGameMission(db,sub,body,json,now=Date.now(),regionCode=''){
  const requestId=body?.requestId,missionId=body?.missionId
  if(typeof requestId!=='string'||!/^[a-f0-9-]{36}$/.test(requestId)||typeof missionId!=='string'||missionId.length>120)return json({error:'잘못된 임무 요청입니다.'},400)
  const existing=()=>db.prepare('SELECT * FROM game_mission_claims WHERE google_sub=? AND request_id=?').bind(sub,requestId).first()
  let row=await existing()
  if(row)return row.mission_id===missionId?json({mission:receipt(row)}):json({error:'잘못된 임무 요청입니다.'},400)
- const current=await board(db,now)
+ const current=await board(db,now,regionCode)
  const mission=current.missions.find(m=>m.id===missionId)
  if(!mission)return json({error:'이미 수락되었거나 갱신된 임무입니다.'},409)
  const generation=Number(mission.id.split(':')[2])
- await db.prepare(`INSERT INTO game_mission_claims (mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at,reward_amount)
- SELECT ?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>?) < 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?)
+ await db.prepare(`INSERT INTO game_mission_claims (mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at,reward_amount,region_code)
+ SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>?) < 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?)
  AND (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND field_id=?) + COALESCE((SELECT legacy_count FROM game_legacy_counts WHERE google_sub=? AND field_id=?),0) < ?
- ON CONFLICT DO NOTHING`).bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now,mission.rewardAmount,sub,now,sub,now,sub,mission.fieldId,sub,mission.fieldId,LEVEL_ZERO_FIELD_GOAL).run()
+ ON CONFLICT DO NOTHING`).bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now,mission.rewardAmount,regionCode||null,sub,now,sub,now,sub,mission.fieldId,sub,mission.fieldId,LEVEL_ZERO_FIELD_GOAL).run()
  row=await existing()
  if(!row||row.mission_id!==missionId){
   const field=await db.prepare(`SELECT COUNT(*) AS reserved,COALESCE(SUM(CASE WHEN started_at+duration_ms<=? THEN 1 ELSE 0 END),0) AS completed,
