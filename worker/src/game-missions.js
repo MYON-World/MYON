@@ -53,15 +53,24 @@ export async function accountGameProgress(db,sub,json,now=Date.now()){
   (SELECT json_object('mission_id',mission_id,'request_id',request_id,'field_id',field_id,'title',title,'duration_ms',duration_ms,'started_at',started_at,'reward_amount',reward_amount)
     FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=? ORDER BY started_at+duration_ms DESC,mission_id DESC LIMIT 1) AS last_completed,
   (SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?) AS completed_upgrades,
-  (SELECT json_object('target_limit',target_limit,'started_at',started_at,'duration_ms',duration_ms) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms>? ORDER BY target_limit LIMIT 1) AS active_upgrade`
- ).bind(sub,now,sub,sub,now,sub,now,sub,now,sub,now,sub,now).first()
+  (SELECT json_object('target_limit',target_limit,'started_at',started_at,'duration_ms',duration_ms) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms>? ORDER BY target_limit LIMIT 1) AS active_upgrade,
+  (SELECT json_group_array(json_object('id',id,'kind',kind,'title',title,'completedAtMs',completed_at,'targetLimit',target_limit))
+    FROM (
+      SELECT * FROM (SELECT 'mission:'||mission_id AS id,'mission' AS kind,title,started_at+duration_ms AS completed_at,NULL AS target_limit
+        FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=? ORDER BY started_at+duration_ms DESC,mission_id DESC LIMIT 5)
+      UNION ALL
+      SELECT * FROM (SELECT 'upgrade:'||target_limit AS id,'upgrade' AS kind,'' AS title,started_at+duration_ms AS completed_at,target_limit
+        FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=? ORDER BY started_at+duration_ms DESC,target_limit DESC LIMIT 5)
+      ORDER BY completed_at DESC,id DESC LIMIT 5
+    )) AS recent_notifications`
+ ).bind(sub,now,sub,sub,now,sub,now,sub,now,sub,now,sub,now,sub,now,sub,now).first()
  const fieldCounts=JSON.parse(row.counts||'{}'),activeMissions=JSON.parse(row.active||'[]').map(receipt)
  const missionLimit=1+row.completed_upgrades
  const activeUpgrade=row.active_upgrade?upgradeReceipt(JSON.parse(row.active_upgrade)):null
  const nextTarget=missionLimit+1
  const nextDuration=capacityUpgradeDuration(nextTarget)
  const nextUpgrade=Number.isSafeInteger(now+nextDuration)?{targetLimit:nextTarget,durationMs:nextDuration}:null
- return json({state:{missionLimit,activeUpgrade,nextUpgrade,fieldCounts,completedCount:Object.values(fieldCounts).reduce((a,b)=>a+b,0),totalDurationMs:row.total_duration,activeMissions,lastCompleted:row.last_completed?receipt(JSON.parse(row.last_completed)):null},serverTime:now})
+ return json({state:{missionLimit,activeUpgrade,nextUpgrade,fieldCounts,completedCount:Object.values(fieldCounts).reduce((a,b)=>a+b,0),totalDurationMs:row.total_duration,activeMissions,notifications:JSON.parse(row.recent_notifications||'[]'),lastCompleted:row.last_completed?receipt(JSON.parse(row.last_completed)):null},serverTime:now})
 }
 // Legacy clients retained only aggregate counts, not full IDs. Restore only the
 // deficit above known server receipts: repeated or concurrent imports cannot add twice.

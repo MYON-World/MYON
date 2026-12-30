@@ -33,6 +33,9 @@ const refreshAt=ref(0),pickupCards=ref([]),boardSnapshotPending=ref(true)
 const displayOffers=computed(()=>overlayPickupCards(offers.value,pickupCards.value))
 const sortedOffers=computed(()=>[...displayOffers.value].sort((a,b)=>a.durationMs-b.durationMs))
 const ranking=computed(()=>fieldGrowthRanking(state.value).slice(0,5))
+const notifications=computed(()=>(state.value?.notifications||[]).slice(0,5))
+const notificationClock=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+const notificationTitle=notice=>notice.kind==='upgrade'?'동시 임무 수락 한도 '+notice.targetLimit+'건으로 증가':notice.title+' 완료'
 const goalStatus=fieldId=>props.account?fieldGoalStatus(state.value,fieldId,activeMissions.value):''
 let disposed=false,boardFetchedAt=0,boardLastSuccessAt=0,boardGeneration=0,refreshAfterBusy=false,afterLogin=null,progressSequence=0,progressFetchedAt=0,timer,migratedAccount=''
 const pickupTimers=new Map()
@@ -256,6 +259,16 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </section>
   </template>
   <template v-if="state">
+   <section class="game-section" aria-label="알림판" v-show="gameTab==='dashboard'">
+    <div class="status-heading"><h2>알림판</h2><span class="mission-info">최근 5건</span></div>
+    <p v-if="!notifications.length" class="game-empty">완료된 임무와 업그레이드 알림이 여기에 표시됩니다.</p>
+    <ol v-else class="notification-list" aria-live="polite">
+     <li v-for="notice in notifications" :key="notice.id">
+      <div class="notification-title"><span class="notification-kind">{{notice.kind==='upgrade'?'업그레이드':'임무 완료'}}</span><strong>{{notificationTitle(notice)}}</strong></div>
+      <time :datetime="new Date(notice.completedAtMs).toISOString()">{{notificationClock.format(notice.completedAtMs)}}</time>
+     </li>
+    </ol>
+   </section>
    <section class="game-section" aria-label="전체 운영 현황" v-show="gameTab==='dashboard'">
     <div class="status-heading"><h2>운영 현황</h2><span class="dev-tag">개발 중</span></div>
     <p v-if="!ranking.length" class="game-empty">임무를 완료하면 분야별 실적이 표시됩니다.</p>
@@ -354,6 +367,13 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .game-section h2 { font-size:15px; margin:0 0 10px; }
 .game-section h2 small { font-size:11px; color:#9fb8c5; font-weight:400; margin-left:5px; }
 .mission-info { font-size:12px; color:#b9c9d4; line-height:1.5; }
+.notification-list { list-style:none; padding:0; margin:0; }
+.notification-list li { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid #ffffff12; }
+.notification-list li:last-child { border-bottom:0; }
+.notification-title { min-width:0; display:flex; flex-direction:column; gap:3px; }
+.notification-title strong { font-size:13px; font-weight:550; overflow-wrap:anywhere; }
+.notification-kind { color:#83d9d0; font-size:11px; }
+.notification-list time { color:#9fb8c5; font-size:11px; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .activity-ranking { list-style:none; margin:4px 0 0; padding:0; }
 .activity-ranking li { display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid #ffffff12; font-size:13px; }
 .activity-ranking li:last-child { border:0; }

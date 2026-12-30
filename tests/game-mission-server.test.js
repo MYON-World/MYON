@@ -92,6 +92,8 @@ test('two sessions of the same account share records and cannot reserve two miss
  const end=await read(tokC)
  assert.equal(end.completedCount,1);assert.equal(end.fieldCounts[mission.fieldId],1);assert.equal(end.totalDurationMs,mission.durationMs)
  assert.deepEqual(end.activeMissions,[]);assert.deepEqual(end.lastCompleted,mission)
+ assert.deepEqual(end.notifications,[{id:'mission:'+mission.id,kind:'mission',title:mission.title,completedAtMs:mission.endsAtMs,targetLimit:null}])
+ assert.deepEqual((await read(tokB)).notifications,[])
  assert.deepEqual(await read(tokA),end);assert.deepEqual(await read(tokA),end)
  const next=(await (await request('/api/game-missions')).json()).missions[0]
  assert.equal((await request('/api/game-missions/accept',tokC,{missionId:next.id,requestId:crypto.randomUUID()})).status,200)
@@ -161,6 +163,7 @@ test('personal capacity upgrade runs independently, unlocks a second shared slot
  const upgraded=await read(tokC)
  assert.equal(upgraded.missionLimit,2)
  assert.equal(upgraded.activeUpgrade,null)
+ assert.deepEqual(upgraded.notifications,[{id:'upgrade:2',kind:'upgrade',title:'',completedAtMs:upgrade.endsAtMs,targetLimit:2}])
  assert.equal(upgraded.nextUpgrade.targetLimit,3)
  assert.equal(upgraded.nextUpgrade.durationMs,60*60000)
  const newOffers=await offers()
@@ -239,5 +242,25 @@ test('zero-stage leaf caps at 100, including concurrent reservations, without re
  const blocked=await accept(tokA,sameField)
  assert.equal(blocked.status,409);assert.equal((await blocked.json()).code,'FIELD_STAGE_UNAVAILABLE')
  assert.equal((await read(tokA)).fieldCounts[fieldId],100)
+ sqlite.close()
+})
+
+test('account notifications combine completed work in latest-first order, bounded to five',async(t)=>{
+ const now=123*BOARD_INTERVAL_MS+1000
+ t.mock.method(Date,'now',()=>now)
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration)
+ for(const name of ['0010_game_mission_reward_quotes.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql','0013_game_notification_index.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+name,import.meta.url),'utf8'))
+ for(const sub of ['a','b'])sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,now)
+ for(const [sub,token] of [['a',tokA],['b',tokB]])sqlite.prepare('INSERT INTO myon_sessions VALUES (?,?,?)').run(await digest(token),sub,now+600000)
+ const insert=sqlite.prepare('INSERT INTO game_mission_claims (mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at,reward_amount) VALUES (?,?,?,?,?,?,?,?,?)')
+ for(let i=1;i<=7;i++)insert.run('test-'+i,123,'a',crypto.randomUUID(),'freight','임무 '+i,1000,now-i*1000-1000,10)
+ insert.run('active',123,'a',crypto.randomUUID(),'freight','진행 중',1000,now,10)
+ insert.run('other',123,'b',crypto.randomUUID(),'freight','다른 유저',1000,now-2000,10)
+ sqlite.prepare('INSERT INTO game_capacity_upgrades VALUES (?,?,?,?)').run('a',2,now-1801500,1800000)
+ const read=async token=>(await (await worker.fetch(new Request('https://worker.invalid/api/game-state',{headers:{Origin:origin,Authorization:'Bearer '+token}}),{DB:adapter(sqlite)})).json()).state
+ const a=await read(tokA),b=await read(tokB)
+ assert.deepEqual(a.notifications.map(n=>n.id),['mission:test-1','upgrade:2','mission:test-2','mission:test-3','mission:test-4'])
+ assert.deepEqual(b.notifications.map(n=>n.id),['mission:other'])
+ assert.deepEqual((await read(tokA)).notifications,a.notifications)
  sqlite.close()
 })
