@@ -21,3 +21,8 @@ test('dashboard shows status and active missions; upgrades precede shared missio
  assert.ok(ui.includes('.game-bottom-nav { flex-shrink:0;'))
  assert.ok(ui.includes('.game-scroll { flex:1;'))
 })
+
+test('dashboard displays at most five fields without changing the underlying ranking calculation',()=>{
+ assert.ok(ui.includes('activityRanking(state.value).slice(0,5)'))
+ assert.ok(ui.includes('v-for="(item,index) in ranking"'))
+})

@@ -27,7 +27,7 @@ const offers=ref([]),boardBusy=ref(false),boardError=ref(''),acceptBusy=ref(fals
 const refreshAt=ref(0),sortOrder=ref('server'),pickupCards=ref([]),boardSnapshotPending=ref(true)
 const displayOffers=computed(()=>overlayPickupCards(offers.value,pickupCards.value))
 const sortedOffers=computed(()=>sortOrder.value==='server'?displayOffers.value:[...displayOffers.value].sort((a,b)=>sortOrder.value==='short'?a.durationMs-b.durationMs:b.durationMs-a.durationMs))
-const ranking=computed(()=>activityRanking(state.value))
+const ranking=computed(()=>activityRanking(state.value).slice(0,5))
 let disposed=false,boardFetchedAt=0,boardLastSuccessAt=0,boardGeneration=0,refreshAfterBusy=false,afterLogin=null,progressSequence=0,progressFetchedAt=0,timer,migratedAccount=''
 const pickupTimers=new Map()
 function clearPickups(){for(const timeout of pickupTimers.values())clearTimeout(timeout);pickupTimers.clear();pickupCards.value=[]}
