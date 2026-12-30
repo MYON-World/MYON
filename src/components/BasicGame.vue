@@ -250,7 +250,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <div><dt>이름</dt><dd>{{character.name}}</dd></div>
      <div><dt>성별</dt><dd>{{character.gender==='male'?'남성':'여성'}}</dd></div>
      <div><dt>등록 주소</dt><dd><StartRegionPicker v-if="gameTab==='character'" :model-value="character.startRegionCode" readonly /></dd></div>
-     <div v-if="character.residence" class="home-info"><dt>거주지</dt><dd><strong>{{residenceName}}</strong><small>{{character.residence.areaM2}}㎡ · {{character.residence.tenure==='starter'?'기본 무료 거주':character.residence.tenure==='owned'?'자가':'임대'}}</small></dd></div>
+     <div v-if="character.residence" class="home-info"><dt>거주지</dt><dd><strong>{{residenceName}}</strong><small>{{character.residence.areaM2}}㎡</small></dd></div>
      <div v-else><dt>거주지</dt><dd class="mission-info">{{characterError||'기본 원룸 배정 확인 중'}} <button type="button" class="home-retry" @click="loadCharacter()">다시 확인</button></dd></div>
     </dl>
     <form v-else class="character-form" @submit.prevent="registerCharacter">
@@ -385,7 +385,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .character-stats div:last-child { border:0; }
 .character-stats dt { font-size:13px; color:#b9c9d4; }
 .character-stats dd { margin:0; font-weight:650; overflow-wrap:anywhere; text-align:right; }
-.home-info dd { display:grid; gap:4px; }
+.home-info dd { display:flex; align-items:baseline; justify-content:flex-end; gap:6px; }
 .home-retry { margin-left:4px; border:1px solid #83d9d077; border-radius:5px; padding:5px 8px; background:transparent; color:#83d9d0; cursor:pointer; }
 .home-info small { font-size:12px; color:#b9c9d4; font-weight:400; }
 .dev-tag { font-size:11px; line-height:1; padding:5px 8px; border:1px solid #e7bb6e66; color:#f6cf8a; border-radius:5px; white-space:nowrap; }
