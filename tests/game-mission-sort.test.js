@@ -36,6 +36,12 @@ test('board cards show top-level category next to the existing specific field',(
 test('mission cards show the intermediate group and specific field separately',()=>{
  assert.ok(page.includes("groupLabels.get(field.categoryId+':'+field.groupId)"))
  assert.ok(page.includes('{{groupLabel(mission.fieldId)}}'))
- assert.ok(page.includes("<strong>{{getGameField(mission.fieldId)?.label||'임무'}}</strong>"))
+ assert.ok(page.includes(`class="mission-leaf">{{getGameField(mission.fieldId)?.label||'임무'}}`))
  assert.ok(page.includes('class="mission-title">{{mission.title}}'))
+})
+
+test('shared mission cards use a compact three-row mobile layout',()=>{
+ assert.ok(page.includes('class="mission-card shared-mission-card"'))
+ assert.ok(page.includes('grid-template-areas:"classification classification" "title action" "details details"'))
+ assert.ok(page.includes('class="mission-details"'))
 })
