@@ -9,10 +9,10 @@ const groupLabel=fieldId=>{const field=getGameField(fieldId);return field?groupL
 import { transactGame } from '../game-storage.js'
 const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
 let initialTab='dashboard'
-try{if(sessionStorage.getItem('myon-game-tab')==='missions')initialTab='missions'}catch{}
+try{const savedTab=sessionStorage.getItem('myon-game-tab');if(['dashboard','character','missions'].includes(savedTab))initialTab=savedTab}catch{}
 const gameTab=ref(initialTab),scrollArea=ref(null)
 function selectGameTab(tab){
- if(!['dashboard','missions'].includes(tab)||gameTab.value===tab)return
+ if(!['dashboard','character','missions'].includes(tab)||gameTab.value===tab)return
  gameTab.value=tab
  try{sessionStorage.setItem('myon-game-tab',tab)}catch{}
  if(scrollArea.value)scrollArea.value.scrollTop=0
@@ -176,6 +176,10 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  <section class="basic-game" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||busy||loginBusy)">
   <div ref="scrollArea" class="game-scroll">
   <p v-if="!state&&gameTab==='dashboard'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
+   <section class="game-section" aria-label="캐릭터 정보" v-show="gameTab==='character'">
+    <div class="status-heading"><h2>캐릭터 정보</h2><span class="dev-tag">개발 중</span></div>
+    <p class="game-empty">캐릭터 기본 정보 등록 기능을 준비하고 있습니다.</p>
+   </section>
   <template v-if="state">
    <section class="game-section" aria-label="전체 운영 현황" v-show="gameTab==='dashboard'">
     <div class="status-heading"><h2>운영 현황</h2><span class="dev-tag">개발 중</span></div>
@@ -245,7 +249,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <button type="button" :class="{selected:gameTab==='dashboard'}" :aria-pressed="gameTab==='dashboard'" @click="selectGameTab('dashboard')">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span>대시보드</span>
    </button>
-   <button type="button" disabled aria-label="캐릭터 (잠김)">
+   <button type="button" :class="{selected:gameTab==='character'}" :aria-pressed="gameTab==='character'" @click="selectGameTab('character')">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg><span>캐릭터</span>
    </button>
    <button type="button" disabled aria-label="운영 (잠김)">
