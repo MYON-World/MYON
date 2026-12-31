@@ -439,7 +439,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <template v-if="isRegionPage"><button type="button" class="world-region-back" @click="leaveRegion">← 월드</button><h2>지역 활동</h2><div class="region-current-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div></template>
      <template v-else><h2>월드</h2><span class="dev-tag">개발 중</span></template>
     </div>
-    <div v-if="isRegionPage" class="region-activity-menu" aria-label="지역 활동 메뉴">
+    <div v-if="isRegionPage" class="region-activity-menu" :class="{'region-mobile-scroll':!desktopLayout}" aria-label="지역 활동 메뉴">
      <div class="region-mobile-controls">
       <button type="button" :disabled="locationBusy" @click="toggleRegionGroup('personal')" :aria-expanded="regionGroup==='personal'">개인 메뉴 <span>{{regionGroup==='personal'?'▴':'▾'}}</span></button>
       <div v-show="regionGroup==='personal'" class="region-submenu">
@@ -657,6 +657,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .world-heading { display:flex; align-items:center; justify-content:space-between; }
 .world-heading h2 { margin:0; font-size:15px; }
 .region-activity-menu { width:100%; max-width:560px; margin:20px auto 0; flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:10px; padding:0 0 20px; }
+.region-activity-menu.region-mobile-scroll { scrollbar-width:none; }
+.region-activity-menu.region-mobile-scroll::-webkit-scrollbar { display:none; }
 .region-menu-group,.region-mobile-controls { border:1px solid #83d9d033; border-radius:9px; background:#152632; padding:0; }
 .region-group-toggle,.region-mobile-controls>button { display:flex; align-items:center; justify-content:space-between; width:100%; border:0; background:transparent; color:#e2f5f4; text-align:left; font:inherit; font-size:14px; padding:13px 14px; cursor:pointer; }
 .region-submenu { display:grid; gap:6px; padding:0 10px 10px; }
