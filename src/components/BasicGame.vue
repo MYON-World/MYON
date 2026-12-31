@@ -1353,7 +1353,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <h2>임무판 <small>0단계</small></h2>
     </div>
     
-    <small v-else class="mission-auth-hint">캐릭터 주소를 등록하면 지역 임무판이 열립니다.</small>
+    <small v-if="!characterComplete" class="mission-auth-hint">캐릭터를 등록하면 임무판이 열립니다.</small>
     <p v-if="boardError" class="game-notice" role="alert">{{boardError}} <button type="button" :disabled="boardBusy" @click="loadBoard(true)">다시 시도</button></p>
     <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
     <p v-if="error" class="game-notice" role="alert">{{ error }} <button type="button" @click="update()">다시 시도</button></p>
