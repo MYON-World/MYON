@@ -51,15 +51,20 @@ test('mobile administration uses the bank panel, artwork crop and full-list scro
  assert.doesNotMatch(ui,/adminWorkCompleted/)
 })
 
-test('both administration staff conversations use the bank row without overriding the avatar size',()=>{
- const admin=ui.slice(ui.indexOf("v-else-if=\"panelTab==='administration'"),ui.indexOf("v-else-if=\"panelTab==='home'"))
- assert.equal((admin.match(/class="bank-work-conversation"/g)||[]).length,2)
+test('administration staff reuses the bank scene and dialogue row without overriding the avatar size',()=>{
+ const admin=ui.slice(ui.indexOf("v-else-if=\"adminWorkSceneActive"),ui.indexOf("v-else-if=\"panelTab==='administration'"))
+ assert.equal((admin.match(/class="bank-work-conversation"/g)||[]).length,1)
+ assert.match(admin,/class="game-section bank-scene-body"/)
+ assert.match(admin,/class="bank-service-detail"/)
+ assert.match(admin,/v-for="mission in adminWorkOffers"[^>]*class="mission-card shared-mission-card bank-mission-card"/)
+ assert.match(admin,/duration\(mission.durationMs\)\}\} · 예상 보상 \{\{number.format\(mission.rewardAmount\)\}\} M/)
+ assert.match(admin,/class="bank-work-actions"/)
  assert.match(ui,/\.bank-duty-avatar \{ width:58px; height:58px;/)
  assert.doesNotMatch(ui,/\.admin-person-detail img \{/)
- assert.match(ui,/\.admin-person-detail \{ display:flex; flex-direction:column;/)
+ assert.doesNotMatch(admin,/admin-staff-roster|admin-person-detail|admin-work-progress/)
 })
 
 test('unavailable field unlock uses a full-width disabled action rather than a staff grid',()=>{
  assert.match(ui,/class="mission-login admin-unlock-placeholder" disabled>신규 분야 해금 · 준비 중/)
- assert.match(ui,/\.admin-work-progress \.mission-login \{ width:100%; min-height:44px; text-align:center;/)
+ assert.match(ui,/\.admin-unlock-placeholder \{ width:100%; min-height:44px; text-align:center;/)
 })
