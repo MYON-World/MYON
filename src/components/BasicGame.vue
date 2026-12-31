@@ -10,7 +10,7 @@ const groupLabels=new Map(fieldCategories.flatMap(category=>category.groups.map(
 const groupLabel=fieldId=>{const field=getGameField(fieldId);return field?groupLabels.get(field.categoryId+':'+field.groupId)||'':''}
 import { transactGame } from '../game-storage.js'
 import {LOCAL_WORLD_PLACES,LOCAL_WORLD_MOVE_MS,localWorldPlace,localWorldDisplay,localWorldPosition} from '../../worker/src/content/world/0/user-actions/rules.js'
-const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
+const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,readMovementTime:{type:Function,default:null},api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
 let initialTab='world'
 try{const savedTab=sessionStorage.getItem('myon-game-panel');if(['world','character','missions'].includes(savedTab))initialTab=savedTab}catch{}
 const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':initialTab),scrollArea=ref(null),gameRoot=ref(null),worldMenuOpen=ref(true),worldMarker=ref(null),popupClose=ref(null)
@@ -162,6 +162,25 @@ const worldLocation=ref(null),locationBusy=ref(false),locationError=ref(''),sele
 let locationSequence=0
 const displayLocation=computed(()=>localWorldDisplay(worldLocation.value,props.clockReady?props.nowMs:null))
 const playerPosition=computed(()=>localWorldPosition(displayLocation.value,props.clockReady?props.nowMs:null))
+const worldPlayer=ref(null)
+let moveFrame=0
+function stopMovementAnimation(){if(moveFrame){cancelAnimationFrame(moveFrame);moveFrame=0}}
+function paintMovement(){
+ moveFrame=0
+ const movement=worldLocation.value?.movement,element=worldPlayer.value
+ if(!element||!movement||!props.clockReady)return
+ const serverNow=props.readMovementTime?.()??props.nowMs
+ const p=localWorldPosition(worldLocation.value,serverNow)
+ element.style.left=p.x+'%';element.style.top=p.y+'%'
+ if(serverNow<movement.arrivesAtMs)moveFrame=requestAnimationFrame(paintMovement)
+}
+function startMovementAnimation(){
+ stopMovementAnimation()
+ if(typeof window==='undefined'||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return
+ if(worldLocation.value?.movement&&props.clockReady)moveFrame=requestAnimationFrame(paintMovement)
+}
+watch([worldPlayer,()=>worldLocation.value?.movement?.startedAtMs,()=>worldLocation.value?.movement?.targetId,()=>props.clockReady],startMovementAnimation,{flush:'post'})
+
 const selectedFacility=computed(()=>localWorldPlace(selectedPlace.value))
 const currentFacility=computed(()=>localWorldPlace(displayLocation.value?.placeId))
 const destinationFacility=computed(()=>localWorldPlace(displayLocation.value?.movement?.targetId))
@@ -293,7 +312,7 @@ function onVisible(){
 }
 function onPageShow(event){if(event.persisted){requireBoardSnapshot();onVisible()}}
 onMounted(async()=>{desktopMedia?.addEventListener('change',onDesktopLayout);gameViewport=bindGameViewport(gameRoot.value?.closest('.myon-game-screen'));if(props.account)void loadCharacter(true);await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account){void syncProgress();void loadWorldLocation()}},15000)})
-onUnmounted(()=>{desktopMedia?.removeEventListener('change',onDesktopLayout);gameViewport?.dispose();disposed=true;clearTimeout(homeRetryTimer);clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
+onUnmounted(()=>{stopMovementAnimation();desktopMedia?.removeEventListener('change',onDesktopLayout);gameViewport?.dispose();disposed=true;clearTimeout(homeRetryTimer);clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
 watch(()=>props.account,async account=>{
  clearTimeout(homeRetryTimer);homeRetryAttempted=false;++characterSequence;character.value=null;characterReady.value=false;characterBusy.value=false;characterError.value='';characterName.value='';characterGender.value='';characterRegion.value=''
  ++progressSequence;migratedAccount='';accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value='';upgradeError.value=''
@@ -335,7 +354,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
        <span class="world-facility-symbol" aria-hidden="true">{{place.symbol}}</span><span class="world-facility-label">{{place.name}}</span>
       </button>
      </template>
-     <div class="world-player" :style="positionStyle(playerPosition)">
+     <div ref="worldPlayer" class="world-player" :style="positionStyle(playerPosition)">
       <div class="world-desktop-marker" aria-label="내 위치"><span class="world-location-dot" aria-hidden="true"></span></div>
      <div class="world-marker-wrap" @keydown.esc.stop="closeWorldMenu">
       <button ref="worldMarker" type="button" class="world-character-marker" aria-label="내 위치 메뉴" :aria-expanded="worldMenuOpen" aria-controls="world-location-menu" @click="toggleWorldMenu"><span class="world-location-dot" aria-hidden="true"></span></button>
@@ -507,7 +526,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .world-heading { display:flex; align-items:center; justify-content:space-between; }
 .world-heading h2 { margin:0; font-size:15px; }
 .world-location { flex:1; position:relative; min-height:0; text-align:center; }
-.world-player { position:absolute; display:grid; place-items:center; transform:translate(-50%,-50%); z-index:3; transition:left .8s linear,top .8s linear; }
+.world-player { position:absolute; display:grid; place-items:center; transform:translate(-50%,-50%); z-index:3; }
 .world-facility { position:absolute; transform:translate(-50%,-50%); display:grid; justify-items:center; align-content:center; gap:0; border:0; background:transparent; color:#e2f5f4; padding:0; width:58px; height:48px; cursor:pointer; }
 .world-facility:disabled { cursor:default; }
 .world-facility-symbol { font-size:19px; color:#c5d6e0; line-height:1; }
