@@ -1253,19 +1253,25 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 
 /* Desktop facilities use the whole game scene, not a centered mobile-style card. */
 @media (min-width:1024px) and (hover:hover) and (pointer:fine) {
+ .admin-scene-toolbar { position:absolute; z-index:3; top:12px; left:12px; right:12px; padding:0; border:0; background:transparent; pointer-events:none; }
+ .admin-scene-toolbar button,.admin-scene-toolbar span { pointer-events:auto; border:1px solid #ffffff38; border-radius:7px; padding:9px 13px; background:#101b29df; color:#fff; font:inherit; font-size:13px; letter-spacing:normal; }
+ .admin-scene-toolbar button { min-height:40px; }
  .admin-scene-body { padding:0; align-items:stretch; }
  .admin-lobby-card,.admin-staff-space,.admin-season-card { width:100%; max-width:none; margin:0; }
- .admin-lobby-card,.admin-counter-scene { flex:1 0 auto; min-height:100%; position:relative; isolation:isolate; overflow:hidden; background:#14252e; }
+ .admin-lobby-card,.admin-counter-scene { flex:1 1 auto; height:100%; min-height:0; position:relative; isolation:isolate; overflow:hidden; background:#14252e; }
+ .admin-counter-scene { overflow-y:auto; scrollbar-width:none; }
+ .admin-counter-scene > :not(.admin-counter-art) { flex-shrink:0; }
  .admin-lobby-card::before,.admin-counter-scene::before { content:''; position:absolute; inset:-20px; z-index:-1; background:var(--admin-scene-image) center/cover; filter:blur(20px) brightness(.57); }
  .admin-lobby-art,.admin-counter-scene .admin-counter-art { position:absolute; inset:0; width:100%; height:100%; max-height:none; object-fit:contain; object-position:center; border:0; border-radius:0; background:transparent; }
  .admin-lobby-card > :not(.admin-lobby-art),.admin-counter-scene > :not(.admin-counter-art) { position:relative; z-index:1; }
  .admin-lobby-card .admin-area-menu { margin-top:auto; padding:14px 18px; background:linear-gradient(150deg,#1d3340ed,#101b29f5); }
  .admin-lobby-card .admin-area-button { background:#213747e8; }
- .admin-staff-space { padding:16px; flex:1 0 auto; }
+ .admin-staff-space { padding:64px 16px 16px; flex:1 0 auto; }
+ .admin-staff-space.admin-counter-scene { flex:1 1 auto; }
  .admin-counter-scene .admin-counter-dialog { margin-top:auto; background:#152833ed; border-radius:10px 10px 0 0; }
  .admin-counter-scene .admin-name-form { background:#152833f2; }
  .admin-counter-scene .admin-lobby-back { background:#152833df; border-radius:6px; padding:6px 12px; }
- .admin-season-card { padding:16px 24px; margin:auto 0; }
+ .admin-season-card { padding:64px 24px 16px; margin:auto 0; }
  .admin-season-poster { max-height:calc(100dvh - 280px); min-height:180px; border:0; box-shadow:none; background:transparent; }
  .admin-season-copy { max-width:none; }
  .admin-staff-roster { grid-template-columns:repeat(2,minmax(0,1fr)); }

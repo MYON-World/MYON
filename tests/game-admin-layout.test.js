@@ -10,3 +10,10 @@ test('desktop administration uses a full-width visual scene while retaining mobi
  assert.match(desktop,/\.admin-lobby-card \.admin-area-menu \{ margin-top:auto;/)
  assert.match(ui,/@media \(max-width:1023px\), \(hover:none\), \(pointer:coarse\) \{ \.admin-area-menu \{ grid-template-columns:minmax\(0,1fr\)/)
 })
+
+test('desktop administration toolbar overlays the scene like the bank, leaving equal image height',()=>{
+ const desktop=ui.slice(ui.indexOf('/* Desktop facilities use the whole game scene'))
+ assert.match(desktop,/\.admin-scene-toolbar \{ position:absolute; z-index:3; top:12px; left:12px; right:12px;/)
+ assert.match(desktop,/\.admin-lobby-card,\.admin-counter-scene \{ flex:1 1 auto; height:100%; min-height:0;/)
+ assert.match(ui,/\.bank-encounter-art \{ position:absolute; inset:0; width:100%; height:100%; display:block; object-fit:contain/)
+})
