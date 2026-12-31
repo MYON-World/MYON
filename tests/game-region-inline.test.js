@@ -50,10 +50,28 @@ test('administration counter selection is fixed by chosen staff identity, not ra
 test('desktop region shares the original activity menu in a persistent second sidebar',()=>{
  assert.match(ui,/<aside v-show="desktopLayout&&isRegionPage" class="desktop-region-sidebar"/)
  assert.match(ui,/<Teleport defer :to="desktopRegionMenuTarget\|\|\'body\'" :disabled="!desktopLayout\|\|!isRegionPage\|\|!desktopRegionMenuTarget">/)
- assert.match(ui,/<div ref="desktopRegionMenuTarget" class="desktop-region-menu">/)
+ assert.match(ui,/<div v-show="!desktopFacilitySidebarActive" ref="desktopRegionMenuTarget" class="desktop-region-menu">/)
  assert.doesNotMatch(ui,/to="#desktop-region-menu"/)
  assert.equal((ui.match(/v-for="group in regionGroups"/g)||[]).length,1)
  assert.match(ui,/\.basic-game\.desktop-region-active \{ max-width:none; grid-template-columns:200px 220px minmax\(0,1fr\);/)
  assert.match(ui,/\.basic-game\.desktop-region-active \.desktop-game-sidebar \{ display:flex;/)
  assert.match(ui,/if\(desktopLayout.value&&gameTab.value==='facility'\)\{\s*if\(panelTab.value===id\)return\s*await closeWorldPanel\(\);if\(gameTab.value!=='world'\)return/)
+})
+
+test('PC facility selection replaces the regional sidebar header and docks the original facility navigation',()=>{
+ assert.match(ui,/desktopFacilitySidebarActive=computed\(\(\)=>desktopLayout.value&&isRegionPage.value&&gameTab.value==='facility'&&\['bank','administration','property'\]/)
+ assert.match(ui,/v-if="desktopFacilitySidebarActive" ref="desktopFacilityBack"[^>]*@click="closeWorldPanel">← 지역 활동/)
+ assert.match(ui,/desktopFacilitySidebarActive\?desktopFacilityName:'지역 활동'/)
+ assert.match(ui,/<div v-show="desktopFacilitySidebarActive" ref="desktopFacilityMenuTarget" class="desktop-facility-menu">/)
+ for(const [start,end,button] of [
+  ['v-if="panelTab===\'bank\'','v-else-if="panelTab===\'property\'',"@click=\"toggleBankService('account')\""],
+  ['v-else-if="panelTab===\'property\'','v-else-if="adminWorkSceneActive','@click="togglePropertyConsult"'],
+  ['v-else-if="adminLobbySceneActive','v-else-if="panelTab===\'administration\'','@click="chooseAdminArea(area)"']
+ ]){
+  const scene=ui.slice(ui.indexOf(start),ui.indexOf(end,ui.indexOf(start)+1))
+  assert.ok(scene.includes('desktopFacilityMenuTarget'),start)
+  assert.ok(scene.includes(button),button)
+ }
+ assert.match(ui,/:disabled="!desktopFacilitySidebarActive\|\|!desktopFacilityMenuTarget"/)
+ assert.match(ui,/\.desktop-facility-menu-active \.bank-scene-toolbar,\.desktop-facility-menu-active \.admin-scene-toolbar \{ display:none;/)
 })

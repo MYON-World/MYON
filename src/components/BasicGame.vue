@@ -427,7 +427,9 @@ async function continueAdminSeason(){
  finally{if(sequence===adminEntrySequence&&account===props.account&&adminSceneActive.value){adminSeasonSaving.value=false;adminIntroOpen.value=false}}
 }
 const adminPosterUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?adminSeason.desktopArt:adminSeason.mobileArt))
-const desktopRegionMenuTarget=ref(null)
+const desktopRegionMenuTarget=ref(null),desktopFacilityMenuTarget=ref(null),desktopFacilityBack=ref(null)
+const desktopFacilitySidebarActive=computed(()=>desktopLayout.value&&isRegionPage.value&&gameTab.value==='facility'&&['bank','administration','property'].includes(panelTab.value))
+const desktopFacilityName=computed(()=>panelTab.value==='administration'?'행정복지센터':localWorldPlace(panelTab.value)?.name||'지역 활동')
 const inlineActivityPanel=computed(()=>inlineRegionPanel.value&&!bankSceneActive.value&&!adminSceneActive.value&&!propertySceneActive.value)
 const desktopRegionNavigationBusy=computed(()=>desktopLayout.value&&isRegionPage.value&&(locationBusy.value||bankPresenceBusy.value||adminPresenceBusy.value||propertyPresenceBusy.value||acceptBusy.value||adminRenameBusy.value||adminSeasonSaving.value))
 const regionPanelTarget=computed(()=>inlineRegionPanel.value?'#region-inline-'+panelTab.value:'.game-view')
@@ -486,7 +488,7 @@ async function toggleFacilityMenu(){
  try{sessionStorage.setItem('myon-game-panel','world')}catch{}
  if(arrivedFacility.value.id==='bank'){bankService.value='';bankWorkSelected.value='';bankWorkReceipt.value=null;void loadBankAccount()}
  if(scrollArea.value)scrollArea.value.scrollTop=0
- await nextTick();popupClose.value?.focus({preventScroll:true})
+ await nextTick();(desktopFacilitySidebarActive.value?desktopFacilityBack.value:popupClose.value)?.focus({preventScroll:true})
 }
 const bankAccount=ref(null),bankReady=ref(false),bankBusy=ref(false),bankError=ref('')
 const bankService=ref('')
@@ -779,7 +781,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive,'desktop-region-active':desktopLayout&&isRegionPage}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&!propertyReceptionLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||deviceUpgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||propertyPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
+ <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive,'desktop-region-active':desktopLayout&&isRegionPage,'desktop-facility-menu-active':desktopFacilitySidebarActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&!propertyReceptionLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||deviceUpgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||propertyPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
   <nav class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
    <button type="button" data-panel="character" :aria-pressed="gameTab!=='world'&&desktopSection==='character'" @click="toggleDesktopPanel('character')">캐릭터</button>
    <button type="button" data-panel="missions" :aria-pressed="gameTab!=='world'&&desktopSection==='missions'" @click="toggleDesktopPanel('missions')">임무판</button>
@@ -791,9 +793,14 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </div>
   </nav>
   <aside v-show="desktopLayout&&isRegionPage" class="desktop-region-sidebar" aria-label="지역 활동">
-   <div class="desktop-region-heading"><button type="button" class="world-region-back" :disabled="desktopRegionNavigationBusy" @click="leaveRegion">← 월드</button><h2>지역 활동</h2></div>
-   <div v-if="desktopLayout&&isRegionPage" class="region-current-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
-   <div ref="desktopRegionMenuTarget" class="desktop-region-menu"></div>
+   <div class="desktop-region-heading">
+    <button v-if="desktopFacilitySidebarActive" ref="desktopFacilityBack" type="button" class="world-region-back" :disabled="desktopRegionNavigationBusy" @click="closeWorldPanel">← 지역 활동</button>
+    <button v-else type="button" class="world-region-back" :disabled="desktopRegionNavigationBusy" @click="leaveRegion">← 월드</button>
+    <h2>{{desktopFacilitySidebarActive?desktopFacilityName:'지역 활동'}}</h2>
+   </div>
+   <div v-if="desktopLayout&&isRegionPage&&!desktopFacilitySidebarActive" class="region-current-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
+   <div v-show="!desktopFacilitySidebarActive" ref="desktopRegionMenuTarget" class="desktop-region-menu"></div>
+   <div v-show="desktopFacilitySidebarActive" ref="desktopFacilityMenuTarget" class="desktop-facility-menu"></div>
    <p v-if="locationError" class="game-notice" role="alert">{{locationError}} <button type="button" :disabled="locationBusy" @click="loadWorldLocation">다시 확인</button></p>
   </aside>
   <div class="game-view" :class="{'desktop-panel-open':gameTab!=='world'}">
@@ -862,6 +869,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       </div>
       <template v-else-if="bankService!=='missions'"><strong class="bank-speaker">{{bankStaff?.name||'은행 직원'}}</strong>
        <button type="button" class="bank-dialogue-copy" :aria-label="bankDialogue" @click="finishBankDialogue"><span aria-hidden="true">{{bankDialogueVisible}}</span></button></template>
+      <Teleport defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget">
       <template v-if="bankReady&&!bankAccount">
        <button type="button" class="mission-login" :disabled="bankBusy" @click="openBankAccount">{{bankBusy?'신설 중…':'계좌 신설'}}</button>
       </template>
@@ -872,6 +880,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
         <button type="button" :aria-expanded="bankService==='missions'" @click="toggleBankService('missions')" :disabled="bankPresenceBusy">직원 업무 공간</button>
        </div>
       </template>
+      </Teleport>
       <p v-if="bankPresenceError" class="game-notice" role="alert">{{bankPresenceError}}</p>
       <p v-if="bankError" class="game-notice" role="alert">{{bankError}} <button type="button" :disabled="bankBusy" @click="loadBankAccount">다시 확인</button></p>
      <div v-if="bankAccount&&bankService" class="bank-service-detail">
@@ -936,18 +945,18 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
        <p v-if="propertyPresenceError&&propertyService!=='staff'" class="game-notice" role="alert">{{propertyPresenceError}}</p>
        <p v-if="propertyReceptionError" class="game-notice" role="alert">{{propertyReceptionError}} <button type="button" @click="loadPropertyReception">다시 확인</button></p>
        <template v-if="propertyService==='consult'">
-        <div class="bank-service-choices"><button v-if="selectedPropertyConsult" type="button" @click="clearPropertyConsult">← 상담 분야</button><button v-else type="button" @click="togglePropertyConsult">← 부동산 로비</button></div>
+        <Teleport defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget"><div class="bank-service-choices"><button v-if="selectedPropertyConsult" type="button" @click="clearPropertyConsult">← 상담 분야</button><button v-else type="button" @click="togglePropertyConsult">← 부동산 로비</button></div></Teleport>
         <div class="property-consult-region"><span>현재 지역</span><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
-        <div v-if="!selectedPropertyConsult" class="property-consult-roles" aria-label="매물 상담 분야">
+        <Teleport v-if="!selectedPropertyConsult" defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget"><div class="property-consult-roles" aria-label="매물 상담 분야">
          <button v-for="role in propertyConsultRoles" :key="role.id" type="button" @click="selectPropertyConsult(role)">{{role.name}} 상담 <small v-if="propertyStaffForRole(role)">{{propertyStaffForRole(role).name}}</small></button>
-        </div>
+        </div></Teleport>
         <div v-else class="property-consult-roles" aria-label="상담 가능한 매물 유형">
          <strong>{{selectedPropertyConsult.name}} 매물 유형</strong>
          <button v-for="type in selectedPropertyConsult.types" :key="type" type="button" disabled>{{type}} <span class="dev-tag">매물 준비 중</span></button>
         </div>
        </template>
        <template v-else-if="propertyService==='staff'">
-        <div class="bank-service-choices"><button type="button" @click="togglePropertyWork" :disabled="propertyPresenceBusy">← 부동산 로비로 돌아가기</button></div>
+        <Teleport defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget"><div class="bank-service-choices"><button type="button" @click="togglePropertyWork" :disabled="propertyPresenceBusy">← 부동산 로비로 돌아가기</button></div></Teleport>
         <p v-if="propertyPresenceError" class="game-notice" role="alert">{{propertyPresenceError}}</p>
         <div class="bank-service-detail">
          <section v-if="propertyFacilityWork.length" class="bank-active-work" aria-label="진행 중인 부동산 업무">
@@ -988,10 +997,10 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
          <button type="button" class="bank-work-back" @click="clearPropertyWork">다른 업무 보기</button>
         </div>
        </template>
-       <div v-else class="bank-service-choices property-service-choices">
+       <Teleport v-else defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget"><div class="bank-service-choices property-service-choices">
         <button type="button" @click="togglePropertyConsult">매물 상담</button>
         <button type="button" @click="togglePropertyWork" :disabled="propertyPresenceBusy">직원 업무 공간</button>
-       </div>
+       </div></Teleport>
       </div>
      </div>
    </section>
@@ -1003,7 +1012,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
        <div class="bank-work-speaker"><img v-if="adminFacilityWork.length?adminActivePerson:adminSelectedPerson" :src="adminProfile(adminFacilityWork.length?adminActivePerson:adminSelectedPerson)" class="bank-duty-avatar" alt="" /><strong class="bank-speaker">{{adminFacilityWork.length?adminFacilityWork[0].npcName:adminSelectedPerson?.npc.name}}</strong></div>
        <button type="button" class="bank-dialogue-copy" :aria-label="adminDialogue" @click="finishAdminDialogue"><span aria-hidden="true">{{adminDialogueVisible}}</span></button>
       </div>
-      <div class="bank-service-choices"><button type="button" @click="returnAdminLobby" :disabled="adminPresenceBusy">← 로비로 돌아가기</button></div>
+      <Teleport defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget"><div class="bank-service-choices"><button type="button" @click="returnAdminLobby" :disabled="adminPresenceBusy">← 로비로 돌아가기</button></div></Teleport>
       <p v-if="adminPresenceError" class="game-notice" role="alert">{{adminPresenceError}}</p>
       <div class="bank-service-detail">
        <section v-if="adminFacilityWork.length" class="bank-active-work" aria-label="진행 중인 행정 업무">
@@ -1052,9 +1061,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <img class="bank-encounter-art" :src="adminLobbyUrl" alt="행정복지센터 로비" loading="lazy" width="1536" height="1024" />
      <div class="bank-encounter-dialog">
       <p v-if="adminSeasonSaveError" class="game-empty" role="status">{{adminSeasonSaveError}}</p>
-      <div class="bank-service-choices" aria-label="행정센터 구역 선택">
+      <Teleport defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget"><div class="bank-service-choices" aria-label="행정센터 구역 선택">
        <button v-for="area in adminAreas" :key="area.id" type="button" :disabled="adminPresenceBusy" @click="chooseAdminArea(area)">{{area.name}}</button>
-      </div>
+      </div></Teleport>
      </div>
     </div>
    </section>
@@ -1069,7 +1078,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <article v-else class="admin-staff-space admin-counter-scene" :class="{'admin-choice-list':!adminDialogue}" :style="{'--admin-scene-image':'url('+adminSceneArt+')'}">
      <img class="admin-counter-art" :src="adminSceneArt" alt="행정복지센터 업무 공간" width="1536" height="1024" />
      <div class="admin-encounter-content bank-encounter-dialog">
-     <header class="admin-staff-heading"><button type="button" class="admin-lobby-back" :disabled="adminPresenceBusy" @click="returnAdminLobby">← 로비</button><h2>{{selectedAdminArea.name}}</h2></header>
+     <Teleport defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget"><header class="admin-staff-heading"><button type="button" class="admin-lobby-back" :disabled="adminPresenceBusy" @click="returnAdminLobby">← 로비</button><h2>{{selectedAdminArea.name}}</h2></header></Teleport>
      <p v-if="adminPresenceError" class="game-notice" role="alert">{{adminPresenceError}}</p>
      <p v-if="adminStaffLoading" class="game-empty" role="status">직원 확인 중…</p>
      <p v-else-if="adminStaffError" class="game-notice" role="alert">{{adminStaffError}} <button type="button" @click="loadAdminStaff">다시 시도</button></p>
@@ -1593,5 +1602,19 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .desktop-region-menu { min-width:0; flex:1; min-height:0; display:flex; flex-direction:column; }
  .desktop-region-menu .region-activity-menu { max-width:none; width:100%; margin:0; padding:0; }
  .desktop-region-active .world-heading,.desktop-region-active .world-view .world-location-error { display:none; }
+}
+
+.desktop-facility-menu { display:flex; flex-direction:column; gap:8px; min-width:0; }
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+ .desktop-facility-menu-active .bank-scene-toolbar,.desktop-facility-menu-active .admin-scene-toolbar { display:none; }
+ .desktop-facility-menu-active .bank-encounter-dialog:empty { display:none; }
+ .desktop-facility-menu-active .desktop-region-heading { gap:7px; }
+ .desktop-facility-menu-active .desktop-region-heading h2 { font-size:13px; min-width:0; overflow-wrap:anywhere; }
+ .desktop-facility-menu .bank-service-choices,.desktop-facility-menu .property-consult-roles { display:grid; grid-template-columns:minmax(0,1fr); width:100%; gap:8px; }
+ .desktop-facility-menu .bank-service-choices button,.desktop-facility-menu .property-consult-roles button,.desktop-facility-menu > .mission-login,.desktop-facility-menu .admin-lobby-back { min-height:42px; width:100%; border:1px solid #83d9d055; border-radius:7px; background:#ffffff08; color:#e2f5f4; font:inherit; font-size:13px; padding:8px 12px; text-align:left; cursor:pointer; }
+ .desktop-facility-menu .bank-service-choices button[aria-expanded="true"] { border-color:#83d9d0; color:#83d9d0; background:#83d9d019; }
+ .desktop-facility-menu .admin-staff-heading { display:flex; flex-direction:column; align-items:stretch; gap:8px; }
+ .desktop-facility-menu .admin-staff-heading h2 { font-size:13px; margin:0; }
+ .desktop-facility-menu button:disabled { opacity:.5; cursor:not-allowed; }
 }
 </style>
