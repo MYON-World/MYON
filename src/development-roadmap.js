@@ -1,63 +1,63 @@
-// 완료된 항목은 목록에서 제거하고 진행 예정 10개를 유지한다.
+// No login, cloud game runtime or device synchronization. Current next ten tasks.
 export const developmentRoadmap = [
   {
-    "id": "property-zero",
-    "title": "부동산 0단계 시설과 업무",
+    "id": "device-zero",
+    "title": "0단계 기기 구동 안정화",
     "status": "다음 개발",
-    "detail": "지역 부동산 사무소·고정 NPC·반복 업무와 주거/매물 안내부터 연결"
+    "detail": "로그인·클라우드·동기화 없이 캐릭터, 임무, 보상, 기기 저장과 일정 관리의 실제 동작을 검증"
   },
   {
-    "id": "interior-zero",
-    "title": "인테리어 0단계 및 공간 구성",
+    "id": "rion-data",
+    "title": "리온 단계별 데이터 정리",
     "status": "개발 예정",
-    "detail": "인테리어 업무 공간·담당 NPC, 기본 원룸 면적과 가구 배치 기능을 단계별 확장"
+    "detail": "GitHub에 분야별 리온과 단계별 원본 데이터 구축, 해당 단계만 필요한 시점에 로드"
   },
   {
-    "id": "shopping-and-lifestyle",
-    "title": "가구·생활용품 쇼핑 및 생활 시설",
+    "id": "minimal-state",
+    "title": "개인 상태 저장 경량화",
     "status": "개발 예정",
-    "detail": "가구, 생활용품 구매와 쇼핑몰, 인테리어·주거 콘텐츠 연계"
+    "detail": "리온 단계, 잔액, 임무 시각, 계약 등 개인 변화값만 기기별 저장하며 원본 데이터 중복 저장 방지"
   },
   {
-    "id": "mission-stage",
-    "title": "다른 분야의 0단계 시설 전환",
+    "id": "facility-zero",
+    "title": "은행·행정센터·부동산 0단계 확인",
     "status": "개발 예정",
-    "detail": "전체 임무를 검토하고 지역별 기관 및 담당 NPC와 반복 업무를 순서대로 연결"
+    "detail": "기존 고정 인물, 시설 업무, 원룸 계약·월세를 기기 구동 기준으로 하나씩 검증"
   },
   {
-    "id": "field-unlock",
-    "title": "행정센터 신규 분야 등록·민원 확장",
+    "id": "transport-zero",
+    "title": "교통 0단계 분야 구성",
     "status": "개발 예정",
-    "detail": "구현 완료된 분야만 선택적으로 해금, 주소 이전 및 지역 민원 서비스를 순차 개발"
+    "detail": "도로·철도·항공·해운 분야 메뉴를 기준으로 택시부터 기본 시간 임무 구현"
   },
   {
-    "id": "world-location",
-    "title": "지역 좌표·월드 지도와 지역 이동",
+    "id": "property-next",
+    "title": "부동산 임대 후속 기능",
     "status": "개발 예정",
-    "detail": "실제 지역·교통 거점 좌표 검증, 등록 주소와 현재 지역 분리, 이동 시간·도착 상태 저장"
+    "detail": "원룸 임대 해지·보증금 정산을 필요할 때 확장, 매매와 다른 유형은 별도 설계 후 해금"
   },
   {
-    "id": "bank-stage-one",
-    "title": "은행 1단계 선택형 확장",
+    "id": "field-zero",
+    "title": "다른 분야 0단계 순차 구축",
     "status": "개발 예정",
-    "detail": "희망 유저에 한해 영업시간·교대근무·ATM·은행 앱 등 금융 기능 개발"
+    "detail": "기존 임무를 분야별로 검토하고 필요한 기본 시설과 단순 임무만 하나씩 구현"
   },
   {
-    "id": "social-missions",
-    "title": "NPC 관계 및 만남",
+    "id": "rion-next",
+    "title": "선택형 리온 후속 단계",
     "status": "개발 예정",
-    "detail": "지역별 고정 인물의 짧은 대화, 친밀도, 관계 기록과 생활 장면 확장"
+    "detail": "0단계가 완성된 분야만 선택적으로 확장하고 이전 단계의 자유로운 플레이 유지"
   },
   {
-    "id": "transport-network",
-    "title": "교통망 구축 및 운영",
+    "id": "relationship-stage",
+    "title": "단계형 NPC 관계 검토",
     "status": "개발 예정",
-    "detail": "검증된 역·공항·항만과 거리·노선·시간 기반 운송 콘텐츠"
+    "detail": "관계 전용 상태를 추가하지 않고 기존 리온 단계와 상황을 활용하는 방식으로 검토"
   },
   {
-    "id": "world-expansion",
-    "title": "중앙 데이터센터와 세계관 확장",
+    "id": "world-story",
+    "title": "리온 기반 세계관 확장",
     "status": "개발 예정",
-    "detail": "리온 데이터 조사·검증, 시즌별 스토리, 테라리아 및 지역·분야 연계를 선택형 콘텐츠로 확장"
+    "detail": "시즌 이야기와 분야별 데이터의 발전을 선택형 콘텐츠로 확장, 실제 지명·공용 서버에 의존하지 않음"
   }
 ]
