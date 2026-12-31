@@ -98,7 +98,7 @@ export default {
    if(path==='/api/game-bank'&&['GET','POST'].includes(request.method)){
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
     if(!session)return json({error:'Unauthorized'},401)
-    if(request.method==='GET')return getGameBank(env.DB,session.google_sub,json)
+    if(request.method==='GET')return getGameBank(env.DB,session.google_sub,json,Date.now())
     return openGameBank(env.DB,session.google_sub,json,Date.now())
    }
    if(path==='/api/game-state'&&['GET','POST'].includes(request.method)){

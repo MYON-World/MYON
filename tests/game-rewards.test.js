@@ -11,8 +11,8 @@ test('temporary stage-zero mission quotes use a separately configured integer ho
  assert.equal(stageZeroReward('taxi',25*60000),417)
  for(const m of availableMissions(123*BOARD_INTERVAL_MS))assert.equal(m.rewardAmount,stageZeroReward(m.fieldId,m.durationMs))
 })
-test('mission board renders a server-provided quote and not a wallet or payment',async()=>{
+test('mission board renders the server-provided Mcoin quote',async()=>{
  const ui=await readFile(new URL('../src/components/BasicGame.vue',import.meta.url),'utf8')
- assert.ok(ui.includes('예상 보상 {{number.format(mission.rewardAmount)}}원'))
+ assert.ok(ui.includes('예상 보상 {{number.format(mission.rewardAmount)}} M'))
  assert.ok(ui.includes('Number.isSafeInteger(mission.rewardAmount)'))
 })

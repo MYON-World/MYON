@@ -125,7 +125,7 @@ async function syncProgress(force=false){
   if(!data)data=await props.api('/api/game-state')
   if(!data.state||!Array.isArray(data.state.activeMissions)||!data.state.fieldCounts)throw Error('invalid')
   if(!disposed&&props.account===account&&progressSequence===sequence){
-   accountState.value=data.state;loadedAccount.value=account;error.value=''
+   accountState.value=data.state;loadedAccount.value=account;error.value='';void loadBankAccount()
   }
  }catch{if(!disposed&&props.account===account&&progressSequence===sequence)error.value='계정 진행 상황을 동기화하지 못했습니다. 다시 시도해 주세요.'}
  finally{if(!disposed&&progressSequence===sequence)syncing.value=false}
@@ -461,7 +461,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <p v-if="bankError" class="game-notice" role="alert">{{bankError}} <button type="button" :disabled="bankBusy" @click="loadBankAccount">다시 확인</button></p>
     </div>
     <h3 class="bank-work-heading">은행 임무</h3>
-    <small class="mission-info">임무 보상 입금 기능은 준비 중입니다.</small>
+    <small class="mission-info">계좌 개설 후 완료한 임무 보상이 자동 입금됩니다.</small>
     <p v-if="bankBoardError" class="game-notice" role="alert">{{bankBoardError}} <button type="button" @click="loadBankMissions">다시 시도</button></p>
     <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
     <p v-if="bankBoardBusy&&!bankOffers.length" class="game-empty">은행 임무 확인 중…</p>
@@ -490,7 +490,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <div><dt>등록 주소</dt><dd><StartRegionPicker v-if="panelTab==='character'" :model-value="character.startRegionCode" readonly /></dd></div>
      <div v-if="character.residence" class="home-info"><dt>거주지</dt><dd><strong>{{residenceName}}</strong><small>{{character.residence.areaM2}}㎡</small></dd></div>
      <div v-else><dt>거주지</dt><dd class="mission-info">{{characterError||'기본 원룸 배정 확인 중'}} <button type="button" class="home-retry" @click="loadCharacter()">다시 확인</button></dd></div>
-     <div><dt>자금 (M코인)</dt><dd class="mission-info">{{bankAccount?number.format(bankAccount.balanceM)+' M':bankReady?'은행 계좌 개설 필요':'계좌 확인 중'}}</dd></div>
+     <div><dt>자금</dt><dd class="mission-info">{{bankAccount?number.format(bankAccount.balanceM)+' M':bankReady?'은행 계좌 개설 필요':'계좌 확인 중'}}</dd></div>
     </dl>
     <form v-else class="character-form" @submit.prevent="registerCharacter">
      <label for="character-name">캐릭터 이름</label>
@@ -577,7 +577,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
        <span class="mission-leaf">{{getGameField(mission.fieldId)?.label||'임무'}}</span>
       </div>
       <strong class="mission-title">{{mission.title}}</strong>
-      <div class="mission-details"><span class="mission-info">{{info(mission)}}</span><span v-if="Number.isSafeInteger(mission.rewardAmount)" class="mission-reward">예상 보상 {{number.format(mission.rewardAmount)}}원</span></div>
+      <div class="mission-details"><span class="mission-info">{{info(mission)}}</span><span v-if="Number.isSafeInteger(mission.rewardAmount)" class="mission-reward">예상 보상 {{number.format(mission.rewardAmount)}} M</span></div>
       <span v-if="mission.npcPicked" class="npc-picked-label" role="status">NPC 수령</span>
       <span v-else-if="goalStatus(mission.fieldId)" class="npc-picked-label field-stage-label" role="status">{{goalStatus(mission.fieldId)==='complete'?'다음 단계 미개발':'100건 완료 대기'}}</span>
       <button v-else type="button" :disabled="acceptBusy||loginBusy||busy||!state||boardSnapshotPending||!!(account&&activeMissions.length>=missionLimit)||!!(account&&error)||!clockReady" @click="accept(mission.id)">수락</button>
