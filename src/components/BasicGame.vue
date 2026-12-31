@@ -16,10 +16,14 @@ const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':init
 let gameViewport=null
 const desktopMedia=typeof window!=='undefined'&&typeof window.matchMedia==='function'?window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)'):null
 const desktopLayout=ref(!!desktopMedia?.matches)
+const desktopSection=ref(initialTab==='missions'?'missions':'character')
+const desktopSectionLabels={character:'캐릭터 정보',missions:'서버 임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
 function onDesktopLayout(event){desktopLayout.value=event.matches}
 watch(()=>props.loginBusy,busy=>{if(!busy)gameViewport?.refresh()})
 function selectGameTab(tab){
- if(!['character','missions'].includes(tab)||gameTab.value===tab)return
+ if(!['character','missions'].includes(tab))return
+ desktopSection.value=tab
+ if(gameTab.value===tab)return
  panelTab.value=tab;gameTab.value=tab
  try{sessionStorage.setItem('myon-game-panel',tab);sessionStorage.removeItem('myon-game-popup')}catch{}
  if(scrollArea.value)scrollArea.value.scrollTop=0
@@ -34,11 +38,17 @@ async function openWorldPanel(tab){
  selectGameTab(tab)
  await nextTick();popupClose.value?.focus({preventScroll:true})
 }
-function toggleDesktopPanel(tab){if(gameTab.value===tab)void closeWorldPanel();else void openWorldPanel(tab)}
+async function toggleDesktopPanel(tab){
+ if(gameTab.value!=='world'&&desktopSection.value===tab){void closeWorldPanel();return}
+ selectGameTab(tab==='missions'?'missions':'character')
+ desktopSection.value=tab
+ if(scrollArea.value)scrollArea.value.scrollTop=0
+ await nextTick();popupClose.value?.focus({preventScroll:true})
+}
 async function closeWorldPanel(){
  closeGamePanel()
  await nextTick()
- const desktopButton=gameRoot.value?.querySelector('.desktop-game-sidebar button[data-panel="'+panelTab.value+'"]')
+ const desktopButton=gameRoot.value?.querySelector('.desktop-game-sidebar button[data-panel="'+desktopSection.value+'"]')
  if(desktopButton?.getClientRects().length)desktopButton.focus({preventScroll:true})
  else worldMarker.value?.focus({preventScroll:true})
 }
@@ -265,8 +275,14 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <span v-else class="desktop-login-status" role="status">로그인 완료</span>
     <p v-if="loginError&&!account" class="desktop-login-error" role="alert">{{loginError}}</p>
    </div>
-   <button type="button" data-panel="character" :aria-pressed="gameTab==='character'" @click="toggleDesktopPanel('character')">캐릭터</button>
-   <button type="button" data-panel="missions" :aria-pressed="gameTab==='missions'" @click="toggleDesktopPanel('missions')">임무판</button>
+   <button type="button" data-panel="character" :aria-pressed="gameTab!=='world'&&desktopSection==='character'" @click="toggleDesktopPanel('character')">캐릭터</button>
+   <button type="button" data-panel="missions" :aria-pressed="gameTab!=='world'&&desktopSection==='missions'" @click="toggleDesktopPanel('missions')">임무판</button>
+   <div class="desktop-status-menu" aria-label="개인 현황 메뉴">
+    <button type="button" data-panel="upgrades" :aria-pressed="gameTab!=='world'&&desktopSection==='upgrades'" @click="toggleDesktopPanel('upgrades')">개인 업그레이드</button>
+    <button type="button" data-panel="active" :aria-pressed="gameTab!=='world'&&desktopSection==='active'" @click="toggleDesktopPanel('active')">진행 중인 임무 <span v-if="activeWork.length" class="desktop-status-count">{{activeWork.length}}</span></button>
+    <button type="button" data-panel="notifications" :aria-pressed="gameTab!=='world'&&desktopSection==='notifications'" @click="toggleDesktopPanel('notifications')">알림판</button>
+    <button type="button" data-panel="operations" :aria-pressed="gameTab!=='world'&&desktopSection==='operations'" @click="toggleDesktopPanel('operations')">운영 현황</button>
+   </div>
   </nav>
   <div class="game-view" :class="{'desktop-panel-open':gameTab!=='world'}">
    <section class="world-view" aria-label="월드" :inert="!desktopLayout&&gameTab!=='world'">
@@ -289,10 +305,10 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     </div>
    </section>
    <Transition name="game-panel">
-   <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" role="dialog" :aria-label="panelTab==='character'?'캐릭터 정보':'서버 임무판'" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
+   <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" role="dialog" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(panelTab==='character'?'캐릭터 정보':'서버 임무판')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
    <div class="character-popup-toolbar"><button ref="popupClose" type="button" aria-label="팝업 닫기" @click="closeWorldPanel">×</button></div>
   <p v-if="!state&&panelTab==='character'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
-   <section class="game-section" aria-label="캐릭터 정보" v-show="panelTab==='character'">
+   <section class="game-section" aria-label="캐릭터 정보" v-show="panelTab==='character'" data-character-section="character">
     <div class="status-heading"><h2>캐릭터 정보</h2><span class="dev-tag">개발 중</span></div>
     <div v-if="!account" class="character-form">
      <p class="game-empty">로그인 후 게임 캐릭터를 등록할 수 있습니다.</p>
@@ -324,7 +340,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     </form>
    </section>
   <template v-if="state">
-   <section class="game-section" aria-label="개인 업그레이드" v-show="panelTab==='character'">
+   <section class="game-section" aria-label="개인 업그레이드" v-show="panelTab==='character'" data-character-section="upgrades">
     <div class="status-heading"><h2>개인 업그레이드</h2><span class="mission-running">동시 임무 {{missionLimit}}건</span></div>
     <p v-if="upgradeError" class="game-notice" role="alert">{{upgradeError}}</p>
     <article v-if="activeUpgrade" class="mission-card">
@@ -337,7 +353,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     </article>
     <p v-else class="game-empty">{{upgradeServerReady?'현재 최고 임무 수락 한도에 도달했습니다.':'업그레이드 서버 연결 확인 중…'}}</p>
    </section>
-   <section class="game-section" aria-label="진행 중인 임무" v-show="panelTab==='character'">
+   <section class="game-section" aria-label="진행 중인 임무" v-show="panelTab==='character'" data-character-section="active">
     <div class="status-heading"><h2>진행 중인 임무</h2><span class="mission-info">{{activeMissions.length}} / {{missionLimit}}건</span></div>
     <article v-for="work in activeWork" :key="work.key" class="active-mission" :aria-label="work.kind==='upgrade'?'진행 중인 개인 업그레이드':'진행 중인 서버 임무'">
      <div class="mission-line"><strong>{{work.kind==='upgrade'?'임무 수락 한도 '+missionLimit+' → '+work.task.targetLimit+'건':work.task.title}}</strong><span class="mission-running">진행 중</span></div>
@@ -349,7 +365,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </section>
   </template>
   <template v-if="state">
-   <section class="game-section" aria-label="알림판" v-show="panelTab==='character'">
+   <section class="game-section" aria-label="알림판" v-show="panelTab==='character'" data-character-section="notifications">
     <div class="status-heading"><h2>알림판</h2><span class="mission-info">최근 5건</span></div>
     <p v-if="!notifications.length" class="game-empty">완료된 임무와 업그레이드 알림이 여기에 표시됩니다.</p>
     <ol v-else class="notification-list" aria-live="polite">
@@ -359,7 +375,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      </li>
     </ol>
    </section>
-   <section class="game-section" aria-label="전체 운영 현황" v-show="panelTab==='character'">
+   <section class="game-section" aria-label="전체 운영 현황" v-show="panelTab==='character'" data-character-section="operations">
     <div class="status-heading"><h2>운영 현황</h2><span class="dev-tag">개발 중</span></div>
     <p v-if="!ranking.length" class="game-empty">임무를 완료하면 분야별 실적이 표시됩니다.</p>
     <ol v-else class="activity-ranking">
@@ -417,6 +433,10 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .desktop-game-sidebar { display:flex; flex-direction:column; gap:10px; padding:20px 14px; min-height:0; background:#101b29; border-right:1px solid #83d9d022; }
  .desktop-game-sidebar button { min-height:46px; width:100%; border:1px solid #83d9d033; border-radius:9px; background:#ffffff08; color:inherit; text-align:left; padding:10px 14px; cursor:pointer; font:inherit; }
  .desktop-game-sidebar button:hover,.desktop-game-sidebar button[aria-pressed="true"] { background:#83d9d01b; border-color:#83d9d066; color:#83d9d0; }
+ .desktop-game-sidebar { overflow-y:auto; scrollbar-width:thin; }
+ .desktop-status-menu { display:flex; flex-direction:column; gap:8px; border-top:1px solid #83d9d022; padding-top:12px; margin-top:4px; }
+ .desktop-status-menu button { min-height:42px; font-size:13px; display:flex; align-items:center; justify-content:space-between; gap:4px; }
+ .desktop-status-count { font-size:11px; color:#83d9d0; }
  .desktop-game-auth { display:grid; gap:6px; padding-bottom:12px; border-bottom:1px solid #83d9d022; margin-bottom:4px; }
  .desktop-game-sidebar .desktop-google-login { color:#10232b; background:#83d9d0; border-color:#83d9d0; font-weight:650; text-align:center; }
  .desktop-game-sidebar .desktop-google-login:disabled { opacity:.6; cursor:wait; }
@@ -455,6 +475,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .game-view { --desktop-info-width:min(440px,45%); }
  .game-view .world-view { left:0; transition:left .24s ease; }
  .game-view.desktop-panel-open .world-view { left:var(--desktop-info-width); }
+ .character-popup:not([data-desktop-section="character"]) > [data-character-section="character"] { display:none; }
+ .character-popup:not([data-desktop-section="upgrades"]) > [data-character-section="upgrades"] { display:none; }
+ .character-popup:not([data-desktop-section="active"]) > [data-character-section="active"] { display:none; }
+ .character-popup:not([data-desktop-section="notifications"]) > [data-character-section="notifications"] { display:none; }
+ .character-popup:not([data-desktop-section="operations"]) > [data-character-section="operations"] { display:none; }
  .game-scroll.character-popup { inset:0 auto 0 0; width:var(--desktop-info-width); max-width:none; margin:0; border:0; border-right:1px solid #83d9d033; border-radius:0; box-shadow:none; }
  .character-popup.game-panel-enter-from,.character-popup.game-panel-leave-to { transform:translateX(-100%); opacity:0; }
 }
