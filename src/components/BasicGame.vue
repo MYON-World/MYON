@@ -1,5 +1,6 @@
 <script setup>
 import {gameDeviceId} from '../game-device.js'
+import {transportFieldsForRegion} from '../transport-fields.js'
 import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue'
 import StartRegionPicker from './StartRegionPicker.vue'
 import {adminSeason} from '../admin-season.js'
@@ -37,6 +38,10 @@ let gameViewport=null
 const desktopMedia=typeof window!=='undefined'&&typeof window.matchMedia==='function'?window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)'):null
 const desktopLayout=ref(!!desktopMedia?.matches)
 const desktopSection=ref(initialTab==='missions'?'missions':'character')
+const transportField=ref('')
+const transportFields=computed(()=>transportFieldsForRegion(character.value?.startRegionCode))
+function chooseTransportField(id){if(transportFields.value.some(field=>field.id===id))transportField.value=id}
+async function returnTransportFields(){if(bankService.value==='missions'&&!await changeBankWork(false))return;clearBankWork();bankService.value='';transportField.value=''}
 const desktopSectionLabels={home:'원룸',transport:'교통',bank:'은행 업무',administration:'행정 업무',property:'부동산',character:'캐릭터 정보',missions:'서버 임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
 function onDesktopLayout(event){desktopLayout.value=event.matches}
 watch(()=>props.loginBusy,busy=>{if(!busy)gameViewport?.refresh()})
@@ -693,13 +698,13 @@ async function visitRegionFacility(id){
   bankStaff.value=id==='bank'&&validBankStaff(data.npc,regionCode)?data.npc:null
   if(id==='property'){propertyReception.value=null;propertyRoster.value=[];propertyReceptionError.value='';applyPropertyRoster(data,regionCode)}
   await nextTick()
-  if(!disposed&&sequence===locationSequence&&arrivedFacility.value?.id===id){await toggleFacilityMenu();if(gameTab.value==='facility'&&entryId==='transport')desktopSection.value='transport'}
+  if(!disposed&&sequence===locationSequence&&arrivedFacility.value?.id===id){await toggleFacilityMenu();if(gameTab.value==='facility'&&entryId==='transport'){desktopSection.value='transport';transportField.value=''}}
  }catch{if(!disposed&&sequence===locationSequence&&account===props.account)locationError.value='시설 정보를 확인하지 못했습니다. 다시 시도해 주세요.'}
  finally{if(!disposed&&sequence===locationSequence&&account===props.account){locationBusy.value=false;void loadWorldLocation()}}
 }
 
 function captureGameView(){
- return {account:props.account,accountRequired:!!props.account,regionCode:character.value?.startRegionCode||'',worldPage:worldPage.value,gameTab:gameTab.value,panelTab:panelTab.value,desktopSection:desktopSection.value,regionGroup:regionGroup.value,adminIntro:adminIntroOpen.value,adminSeasonId:adminSeason.id,adminArea:adminArea.value,adminCounterNpcId:adminCounterNpcId.value,adminRenameOpen:adminRenameOpen.value,adminSelectedNpcId:adminSelectedNpcId.value,propertyService:propertyService.value,propertyConsultRoleId:propertyConsultRoleId.value,propertyWorkRoleId:propertyWorkRoleId.value,bankService:bankService.value,bankStaff:bankStaff.value?{...bankStaff.value}:null,bankWorkSelected:bankWorkSelected.value}
+ return {account:props.account,accountRequired:!!props.account,regionCode:character.value?.startRegionCode||'',worldPage:worldPage.value,gameTab:gameTab.value,panelTab:panelTab.value,desktopSection:desktopSection.value,transportField:transportField.value,regionGroup:regionGroup.value,adminIntro:adminIntroOpen.value,adminSeasonId:adminSeason.id,adminArea:adminArea.value,adminCounterNpcId:adminCounterNpcId.value,adminRenameOpen:adminRenameOpen.value,adminSelectedNpcId:adminSelectedNpcId.value,propertyService:propertyService.value,propertyConsultRoleId:propertyConsultRoleId.value,propertyWorkRoleId:propertyWorkRoleId.value,bankService:bankService.value,bankStaff:bankStaff.value?{...bankStaff.value}:null,bankWorkSelected:bankWorkSelected.value}
 }
 defineExpose({captureGameView})
 function saveGameView(){if(!gameViewRestoring.value){try{sessionStorage.setItem('myon-game-view-v1',JSON.stringify(captureGameView()))}catch{}}}
@@ -718,7 +723,8 @@ async function restoreGameView(location){
    // Only resume the saved screen if the server still confirms that location.
    if(location?.movement||location?.placeId!==view.panelTab||arrivedFacility.value?.id!==view.panelTab)return
    if(view.panelTab==='bank'){
-    bankService.value=view.bankService
+    bankService.value=view.desktopSection==='transport'&&!view.transportField?'':view.bankService
+    transportField.value=view.desktopSection==='transport'&&transportFields.value.some(field=>field.id===view.transportField)?view.transportField:''
     if(validBankStaff(view.bankStaff,location.regionCode))bankStaff.value=view.bankStaff
     else if(view.bankName&&view.bankImage){
      const art=BANK_STAFF_VARIANTS.find(x=>x.desktop===view.bankImage||x.mobile===view.bankImage||(x.imageKey==='bank-female-pony'&&['bank-female-pony-hd.png','bank-female-pony.webp'].includes(view.bankImage)))
@@ -981,6 +987,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       <template v-else-if="bankService!=='missions'"><strong class="bank-speaker">{{bankStaff?.name||'은행 직원'}}</strong>
        <button type="button" class="bank-dialogue-copy" :aria-label="bankDialogue" @click="finishBankDialogue"><span aria-hidden="true">{{bankDialogueVisible}}</span></button></template>
       <Teleport defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget">
+      <div v-if="desktopSection==='transport'&&!transportField" class="bank-service-choices" aria-label="교통 분야 선택"><button v-for="field in transportFields" :key="field.id" type="button" @click="chooseTransportField(field.id)">{{field.name}}</button></div>
+      <template v-else>
+      <div v-if="desktopSection==='transport'" class="bank-service-choices"><button type="button" :disabled="bankPresenceBusy" @click="returnTransportFields">← 교통 분야</button></div>
       <template v-if="bankReady&&!bankAccount">
        <button type="button" class="mission-login" :disabled="bankBusy" @click="openBankAccount">{{bankBusy?'신설 중…':'계좌 신설'}}</button>
       </template>
@@ -990,6 +999,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
         <button type="button" :aria-expanded="bankService==='account'" @click="toggleBankService('account')">계좌 확인</button>
         <button type="button" :aria-expanded="bankService==='missions'" @click="toggleBankService('missions')" :disabled="bankPresenceBusy">직원 업무 공간</button>
        </div>
+      </template>
       </template>
       </Teleport>
       <p v-if="bankPresenceError" class="game-notice" role="alert">{{bankPresenceError}}</p>

@@ -227,7 +227,10 @@ test('studio lease opens an explicit signed contract and uses server receipt',()
 test('rental display uses human-readable unit number without changing property identity',()=>{assert.ok(ui.includes("label+' '+home.number+'호'"));assert.ok(ui.includes('원룸 {{propertyLeaseState.lease.unitNumber}}호'));assert.ok(!ui.includes("String(propertyLeaseState.lease.unitNumber).padStart(6,'0')"))})
 
 
-test('transport is a named regional entry for the unchanged bank template, with no new facility transactions',()=>{assert.ok(ui.includes("id:'transport',label:'교통',place:'transport'"));assert.ok(ui.includes("if(id==='transport')id='bank'"));assert.ok(ui.includes("entryId==='transport')desktopSection.value='transport'"));assert.ok(ui.includes('class="dev-tag region-facility-tag">개발 중'));assert.ok(ui.includes('class="dev-tag region-facility-tag">베타 서비스'));assert.ok(ui.includes("panelTab==='bank'&&arrivedFacility?.id==='bank'"))})
+test('transport is a named regional entry for the unchanged bank template, with no new facility transactions',()=>{assert.ok(ui.includes("id:'transport',label:'교통',place:'transport'"));assert.ok(ui.includes("if(id==='transport')id='bank'"));assert.ok(ui.includes("entryId==='transport'){desktopSection.value='transport'"));assert.ok(ui.includes('class="dev-tag region-facility-tag">개발 중'));assert.ok(ui.includes('class="dev-tag region-facility-tag">베타 서비스'));assert.ok(ui.includes("panelTab==='bank'&&arrivedFacility?.id==='bank'"))})
 
 
 test('transport entry changes only its facility sidebar title, leaving the bank title intact',()=>{assert.ok(ui.includes("desktopSection.value==='transport'?'교통':panelTab.value==='administration'"));assert.ok(ui.includes("transport:'교통',bank:'은행 업무'"))})
+
+
+test('transport category layer opens the same bank template without modifying the bank entry',()=>{assert.ok(ui.includes("desktopSection==='transport'&&!transportField"));assert.ok(ui.includes('v-for="field in transportFields"'));assert.ok(ui.includes('@click="chooseTransportField(field.id)"'));assert.ok(ui.includes('@click="returnTransportFields"'));assert.ok(ui.includes('@click="toggleBankService(\'account\')">계좌 확인'));assert.ok(ui.includes('@click="toggleBankService(\'missions\')"'))})

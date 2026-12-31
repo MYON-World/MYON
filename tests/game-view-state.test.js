@@ -12,3 +12,6 @@ test('restores exact current facility subviews and protects against invalid menu
  assert.equal(personal.desktopSection,'notifications');assert.equal(personal.regionGroup,'personal')
  assert.equal(normalizeGameView({gameTab:'facility',panelTab:'invalid'}),null)
 })
+
+import {transportFieldsForRegion} from '../src/transport-fields.js'
+test('transport categories remain region-configurable and restore their selected template',()=>{assert.deepEqual(transportFieldsForRegion('4111710700').map(x=>x.name),['도로','철도','항공','해운']);const view=normalizeGameView({worldPage:'region',gameTab:'facility',panelTab:'bank',desktopSection:'transport',transportField:'rail'});assert.equal(view.desktopSection,'transport');assert.equal(view.transportField,'rail');assert.equal(normalizeGameView({...view,transportField:'invalid'}).transportField,'')})
