@@ -36,5 +36,7 @@ test('each bank NPC variant has both desktop and mobile image files',()=>{
   const mobile=readFileSync(new URL('../public/assets/scenes/'+variant.mobile,import.meta.url))
   assert.equal(hd.toString('hex',0,8),'89504e470d0a1a0a')
   assert.equal(mobile.toString('ascii',8,12),'WEBP')
+  const profile=readFileSync(new URL('../public/assets/profiles/'+variant.profile,import.meta.url))
+  assert.equal(profile.toString('ascii',8,12),'WEBP')
  }
 })
