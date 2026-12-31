@@ -1094,6 +1094,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       <p v-if="adminSeasonSaveError" class="game-empty" role="status">{{adminSeasonSaveError}}</p>
       <Teleport defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget"><div class="bank-service-choices" aria-label="행정센터 구역 선택">
        <button v-for="area in adminAreas" :key="area.id" type="button" :disabled="adminPresenceBusy" @click="chooseAdminArea(area)">{{area.name}}</button>
+       <button type="button" class="admin-poster-button" @click="adminIntroOpen=true">시즌 포스터</button>
       </div></Teleport>
      </div>
     </div>
@@ -1141,7 +1142,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
        </button>
       </div>
      </template>
-     <button v-if="adminArea==='civil'" type="button" class="admin-lobby-back" @click="adminIntroOpen=true">시즌 안내 다시 보기</button>
+
      </div>
     </article>
    </section>
@@ -1373,6 +1374,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .bank-service-choices { display:flex; flex-wrap:wrap; gap:8px; }
 .bank-service-choices button { flex:1 1 100px; border:1px solid #83d9d055; border-radius:7px; background:#ffffff08; color:#e2f5f4; font:inherit; font-size:13px; min-height:42px; padding:8px; cursor:pointer; }
 .bank-service-choices button[aria-expanded="true"] { border-color:#83d9d0; color:#83d9d0; background:#83d9d019; }
+.bank-service-choices .admin-poster-button { flex:1 1 100%; }
 .bank-account-card { display:grid; gap:10px; padding:14px; border:1px solid #83d9d055; border-radius:10px; background:#ffffff06; }
 .bank-balance { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .bank-balance strong { font-size:20px; color:#83d9d0; }

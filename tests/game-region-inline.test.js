@@ -32,7 +32,7 @@ test('administration guide has two distinct destinations and can return',()=>{
  assert.match(ui,/@click="chooseAdminArea\(area\)"/)
  assert.match(ui,/@click="returnAdminLobby">← 로비/)
  assert.doesNotMatch(ui,/id:'(?:information|registration|wiki)'/)
- assert.match(ui,/v-if="adminArea==='civil'"[^>]*@click="adminIntroOpen=true"/)
+ assert.match(ui,/class="admin-poster-button" @click="adminIntroOpen=true">시즌 포스터/)
  assert.match(ui,/watch\(adminSceneActive,open=>\{if\(open\)adminArea\.value=''\}\)/)
 })
 
@@ -114,4 +114,14 @@ test('PC civil counter places the existing role cards in the same sidebar form, 
  assert.doesNotMatch(menu,/<img/)
  assert.match(ui,/v-else-if="adminArea==='civil'&&!desktopFacilitySidebarActive"\s*>\s*<div class="admin-staff-roster"/)
  assert.match(ui,/v-else-if="adminArea==='civil'&&adminCounterPerson"/)
+})
+
+test('season poster is a single lobby choice below the two facility areas, not a civil counter action',()=>{
+ const start=ui.indexOf('v-else-if="adminLobbySceneActive&&')
+ const lobby=ui.slice(start,ui.indexOf('</section>',start))
+ assert.match(lobby,/chooseAdminArea\(area\)[\s\S]*?class="admin-poster-button" @click="adminIntroOpen=true">시즌 포스터/)
+ assert.equal((ui.match(/class="admin-poster-button"/g)||[]).length,1)
+ assert.doesNotMatch(ui,/시즌 안내 다시 보기/)
+ assert.match(ui,/\.bank-service-choices \.admin-poster-button \{ flex:1 1 100%;/)
+ assert.match(ui,/if\(adminSeasonSeen.value\)\{adminIntroOpen.value=false;return\}/)
 })
