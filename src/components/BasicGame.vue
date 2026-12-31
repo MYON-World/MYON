@@ -275,6 +275,7 @@ const propertyProfilePerson=computed(()=>propertyStaffForRole(propertySpeakingRo
 const propertyWorkProfile=role=>role?import.meta.env.BASE_URL+'assets/profiles/'+role.profile:''
 const propertyProfileUrl=computed(()=>propertyWorkProfile(propertySpeakingRole.value))
 const propertyStaffOfficeLayers=Object.freeze({'property-reception':'property-reception-waist-layer.webp','property-housing':'property-housing-waist-layer.webp','property-commercial':'property-commercial-waist-layer.webp','property-office':'property-office-waist-layer.webp','property-industry':'property-industry-waist-layer.webp','property-land':'property-land-waist-layer.webp'})
+const propertyConsultLayerUrl=computed(()=>{if(!desktopLayout.value||propertyService.value!=='consult'||!selectedPropertyConsult.value)return '';const filename=propertyStaffOfficeLayers[selectedPropertyConsult.value.imageKey];return filename?import.meta.env.BASE_URL+'assets/scenes/'+filename:''})
 const propertyStaffLayerUrl=computed(()=>{if(!desktopLayout.value||propertyService.value!=='staff')return '';const work=propertyFacilityWork.value[0]||propertyWorkReceipt.value;const key=work?.npcImageKey||propertyRoleForMission(work)?.imageKey||(selectedPropertyMission.value?selectedPropertyWork.value?.imageKey:'');const filename=key&&propertyStaffOfficeLayers[key];return filename?import.meta.env.BASE_URL+'assets/scenes/'+filename:''})
 const propertyDialogue=computed(()=>{
  if(propertyService.value==='staff')return propertyWorkReceipt.value?'업무를 맡아주셔서 감사합니다. 완료되면 결과를 확인해 드리겠습니다.':propertyFacilityWork.value.length?'맡으신 업무가 진행 중입니다. 완료까지 이어서 진행해 주세요.':selectedPropertyMission.value?.intro||''
@@ -986,10 +987,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     </div>
    </section>
    <section v-else-if="panelTab==='property'&&arrivedFacility?.id==='property'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="부동산">
-     <div class="bank-encounter"  :class="{'bank-work-list':propertyService==='consult'||propertyService==='staff'&&!propertyFacilityWork.length&&!selectedPropertyMission&&!propertyWorkReceipt}" :style="{'--bank-scene-image':'url('+propertySceneUrl+')'}">
+     <div class="bank-encounter"  :class="{'bank-work-list':propertyService==='consult'||propertyService==='staff'&&!propertyFacilityWork.length&&!selectedPropertyMission&&!propertyWorkReceipt,'property-consult-desktop':desktopLayout&&propertyService==='consult'&&!!selectedPropertyConsult}" :style="{'--bank-scene-image':'url('+propertySceneUrl+')'}">
       <div class="desktop-staff-scene"><div class="desktop-staff-scene-frame">
       <img class="bank-encounter-art" :src="propertySceneUrl"  :alt="propertyService==='staff'?'부동산 직원 업무 공간':propertyReception&&!selectedPropertyConsult?'부동산 종합 상담사 '+propertyReception.name:'부동산 상담 로비'" width="1536" height="1024" />
       <img v-if="propertyStaffLayerUrl" class="desktop-staff-character-layer" :src="propertyStaffLayerUrl" :alt="propertyProfilePerson?.name||'부동산 직원'" width="1536" height="1024" />
+      <img v-if="propertyConsultLayerUrl" class="desktop-staff-character-layer property-consult-character" :src="propertyConsultLayerUrl" :alt="propertyProfilePerson?.name||'부동산 상담사'" width="1536" height="1024" />
        </div>
       </div>
       <div class="bank-encounter-dialog">
@@ -1005,11 +1007,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
        <p v-if="propertyReceptionError" class="game-notice" role="alert">{{propertyReceptionError}} <button type="button" @click="loadPropertyReception">다시 확인</button></p>
        <template v-if="propertyService==='consult'">
         <Teleport defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget"><div class="bank-service-choices"><button v-if="selectedPropertyConsult" type="button" @click="clearPropertyConsult">← 상담 분야</button><button v-else type="button" @click="togglePropertyConsult">← 부동산 로비</button></div></Teleport>
-        <div class="property-consult-region"><span>현재 지역</span><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
+        <div v-if="!desktopLayout||!selectedPropertyConsult" class="property-consult-region"><span>현재 지역</span><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
         <Teleport v-if="!selectedPropertyConsult" defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget"><div class="property-consult-roles" aria-label="매물 상담 분야">
          <button v-for="role in propertyConsultRoles" :key="role.id" type="button" @click="selectPropertyConsult(role)">{{role.name}} 상담 <small v-if="propertyStaffForRole(role)">{{propertyStaffForRole(role).name}}</small></button>
         </div></Teleport>
-        <div v-else class="property-consult-roles" aria-label="상담 가능한 매물 유형">
+        <div v-else-if="!desktopLayout" class="property-consult-roles" aria-label="상담 가능한 매물 유형">
          <strong>{{selectedPropertyConsult.name}} 매물 유형</strong>
          <button v-for="type in selectedPropertyConsult.types" :key="type" type="button" disabled>{{type}} <span class="dev-tag">매물 준비 중</span></button>
         </div>
@@ -1061,6 +1063,13 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
         <button type="button" @click="togglePropertyWork" :disabled="propertyPresenceBusy">직원 업무 공간</button>
        </div></Teleport>
       </div>
+       <aside v-if="desktopLayout&&propertyService==='consult'&&selectedPropertyConsult" class="property-listings-panel" aria-label="지역 매물 목록">
+        <header class="property-listings-heading"><div><small>지역 매물 상담</small><h2>{{selectedPropertyConsult.name}} 매물</h2></div><span class="dev-tag">매물 준비 중</span></header>
+        <div class="property-consult-region"><span>현재 지역</span><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
+        <section class="property-listings-types" aria-label="상담 가능한 매물 유형"><strong>매물 유형</strong><div class="property-type-tags"><span v-for="type in selectedPropertyConsult.types" :key="type">{{type}}</span></div></section>
+        <section class="property-listings-empty" aria-label="매물 등록 대기"><h3>등록된 매물 없음</h3><p>이 지역의 {{selectedPropertyConsult.name}} 매물 정보는 준비 중입니다.</p></section>
+        <section class="property-listings-detail" aria-label="매물 상세 정보"><h3>매물 상세</h3><p>매물을 선택하면 위치, 면적, 가격 및 거래 조건을 확인할 수 있습니다.</p><dl><div><dt>위치</dt><dd>–</dd></div><div><dt>면적</dt><dd>–</dd></div><div><dt>가격</dt><dd>–</dd></div><div><dt>거래 조건</dt><dd>–</dd></div></dl></section>
+       </aside>
      </div>
    </section>
       <section v-else-if="adminWorkSceneActive&&arrivedFacility?.id==='administration'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="행정 직원 업무">
@@ -1745,5 +1754,32 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .desktop-staff-active .bank-work-speaker { align-items:flex-start; text-align:left; }
  .desktop-staff-active .bank-dialogue-copy { font-size:14px; line-height:1.65; min-height:0; }
  .desktop-staff-active .bank-service-detail { max-height:none; overflow:visible; }
+}
+
+/* PC customer property consultation: independent scene and listing workspace, not staff duty. */
+.property-listings-panel { display:none; }
+@media (min-width:1024px) and (hover:hover) and (pointer:fine) {
+ .bank-encounter.property-consult-desktop { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr); grid-template-rows:minmax(0,1fr); gap:0; padding:0; }
+ .property-consult-desktop .desktop-staff-scene { display:block; position:relative; min-width:0; min-height:0; grid-area:1/1; overflow:hidden; }
+ .property-consult-desktop .desktop-staff-scene-frame { display:block; position:absolute; inset:0; }
+ .property-consult-desktop .bank-encounter-art,.property-consult-desktop .property-consult-character { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; }
+ .property-consult-desktop .bank-encounter-dialog { grid-area:1/1; align-self:end; justify-self:center; width:calc(100% - 24px); max-height:42%; margin:0 12px 12px; padding:12px 14px; border-radius:10px; overflow:auto; }
+ .property-consult-desktop .bank-work-conversation { display:flex; flex-direction:column; align-items:stretch; gap:6px; }
+ .property-consult-desktop .bank-work-speaker { align-items:flex-start; text-align:left; }
+ .property-consult-desktop .bank-duty-avatar { display:none; }
+ .property-listings-panel { grid-area:1/2; z-index:2; display:flex; flex-direction:column; min-width:0; min-height:0; overflow:auto; scrollbar-width:thin; gap:14px; padding:20px clamp(14px,2vw,24px); background:#101b29; border-left:1px solid #83d9d033; }
+ .property-listings-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+ .property-listings-heading h2,.property-listings-empty h3,.property-listings-detail h3 { margin:0; }
+ .property-listings-heading h2 { font-size:20px; }
+ .property-listings-heading small,.property-listings-empty p,.property-listings-detail p { color:#b7c9d6; font-size:12px; line-height:1.5; }
+ .property-listings-types,.property-listings-detail { border:1px solid #83d9d033; background:#ffffff05; padding:12px; border-radius:9px; display:grid; gap:8px; }
+ .property-type-tags { display:flex; gap:6px; flex-wrap:wrap; }
+ .property-type-tags span { padding:6px 9px; border:1px solid #83d9d044; border-radius:6px; font-size:12px; color:#dcecee; }
+ .property-listings-empty { flex:1; min-height:116px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:8px; border:1px dashed #83d9d044; border-radius:9px; padding:16px; }
+ .property-listings-empty h3,.property-listings-detail h3 { font-size:15px; }
+ .property-listings-detail p,.property-listings-empty p { margin:0; }
+ .property-listings-detail dl { margin:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+ .property-listings-detail dl div { display:flex; justify-content:space-between; gap:6px; font-size:12px; color:#b7c9d6; }
+ .property-listings-detail dd { margin:0; color:#e2f5f4; }
 }
 </style>

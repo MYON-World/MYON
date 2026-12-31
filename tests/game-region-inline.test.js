@@ -208,3 +208,5 @@ test('background staff board refresh keeps existing cards visually stable and st
  assert.doesNotMatch(ui,/:disabled="desktopStaffMenu.locked[^"]*desktopStaffMenu.loading"/)
  assert.match(ui,/adminStaffLoading.value&&!adminStaff.value.length/)
 })
+
+test('desktop property customer consultation provides its own split listing workspace without fake listings or modifying facility work',()=>{assert.ok(ui.includes("'property-consult-desktop':desktopLayout&&propertyService==='consult'&&!!selectedPropertyConsult"));assert.ok(ui.includes('const propertyConsultLayerUrl=computed'));assert.ok(ui.includes('class="property-listings-panel" aria-label="지역 매물 목록"'));assert.ok(ui.includes('등록된 매물 없음'));assert.ok(ui.includes('v-else-if="!desktopLayout" class="property-consult-roles"'));assert.ok(ui.includes('.bank-encounter.property-consult-desktop { display:grid;'));assert.ok(ui.includes('propertyStaffLayerUrl'))})
