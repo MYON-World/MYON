@@ -94,7 +94,7 @@ const activeUpgrade=computed(()=>props.account?state.value?.activeUpgrade:null)
 const deviceLimit=computed(()=>Math.max(1,state.value?.deviceLimit||1))
 const activeDeviceUpgrade=computed(()=>props.account?state.value?.activeDeviceUpgrade:null)
 const nextDeviceUpgrade=computed(()=>props.account?state.value?.nextDeviceUpgrade:null)
-const workingDevices=computed(()=>new Set(activeMissions.value.filter(m=>m.pausedAtMs==null||!['a','b','p'].some(prefix=>m.id.startsWith(prefix+m.regionCode+':'))).map(m=>m.deviceId||'legacy')))
+const workingDevices=computed(()=>new Set(activeMissions.value.filter(m=>m.pausedAtMs==null&&['a','b','p'].some(prefix=>m.id.startsWith(prefix+m.regionCode+':'))).map(m=>m.deviceId||'legacy')))
 const deviceLimitReached=computed(()=>Number.isInteger(state.value?.deviceLimit)&&!workingDevices.value.has(gameDeviceId)&&workingDevices.value.size>=deviceLimit.value)
 const deviceLimitMessage=()=> '동시 업무 기기 한도에 도달했습니다. ('+workingDevices.value.size+'/'+deviceLimit.value+'대)'
 const activeWork=computed(()=>orderActiveWork(activeMissions.value,activeUpgrade.value,activeDeviceUpgrade.value))
@@ -730,7 +730,7 @@ async function accept(missionId){
  if(propertyMission&&(arrivedFacility.value?.id!=='property'||propertyService.value!=='staff'||propertyPresenceBusy.value))return
  if(mission?.regionCode!==character.value.startRegionCode){void loadBoard(true);return}
  if(occupiedMissionSlots.value>=missionLimit.value||error.value||goalStatus(mission?.fieldId))return
- if(deviceLimitReached.value){acceptError.value=deviceLimitMessage();return}
+ if((bankMission||adminMission||propertyMission)&&deviceLimitReached.value){acceptError.value=deviceLimitMessage();return}
  const account=props.account
  acceptBusy.value=true;acceptError.value='';pendingId.value=missionId
  try{

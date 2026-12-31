@@ -33,3 +33,5 @@ test('device capacity is a separate personal upgrade and does not restrict login
  assert.ok(ui.includes("work.kind==='device-upgrade'"))
  assert.ok(ui.includes("notice.kind==='device-upgrade'"))
 })
+
+test('ordinary server missions do not use working-device capacity',()=>{assert.ok(ui.includes("if((bankMission||adminMission||propertyMission)&&deviceLimitReached.value)"));assert.ok(ui.includes("m.pausedAtMs==null&&['a','b','p'].some"))})

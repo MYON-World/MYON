@@ -140,15 +140,15 @@ export async function acceptGameMission(db,sub,body,json,now=Date.now(),regionCo
  const existing=()=>db.prepare('SELECT * FROM game_mission_claims WHERE google_sub=? AND request_id=?').bind(sub,requestId).first()
  let row=await existing()
  if(row)return row.mission_id===missionId?json({mission:receipt(row)}):json({error:'잘못된 임무 요청입니다.'},400)
- const bank=missionId.startsWith('b'+regionCode+':'),admin=missionId.startsWith('a'+regionCode+':'),property=missionId.startsWith('p'+regionCode+':')
+ const bank=missionId.startsWith('b'+regionCode+':'),admin=missionId.startsWith('a'+regionCode+':'),property=missionId.startsWith('p'+regionCode+':'),directWork=bank||admin||property
  const conflicts=await db.prepare(`SELECT 1 FROM game_mission_claims WHERE google_sub=? AND device_id=? AND mission_id LIKE 'b'||region_code||':%' AND ((?=1 AND region_code=? AND paused_at_ms IS NOT NULL) OR (paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?))`).bind(sub,deviceId,bank?1:0,regionCode,now).first()
- if(conflicts)return json({error:'진행 중인 은행 업무를 먼저 완료하거나 중단해 주세요.',code:'BANK_WORK_ACTIVE'},409)
+ if(directWork&&conflicts)return json({error:'진행 중인 은행 업무를 먼저 완료하거나 중단해 주세요.',code:'BANK_WORK_ACTIVE'},409)
  if(bank&&!await db.prepare('SELECT 1 FROM game_bank_work_presence WHERE google_sub=? AND device_id=? AND region_code=? AND is_present=1').bind(sub,deviceId,regionCode).first())return json({error:'은행 직원 업무 공간에 들어가 주세요.',code:'BANK_WORKSPACE_REQUIRED'},409)
  const adminConflict=await db.prepare(`SELECT 1 FROM game_mission_claims WHERE google_sub=? AND device_id=? AND mission_id LIKE 'a'||region_code||':%' AND ((?=1 AND region_code=? AND paused_at_ms IS NOT NULL) OR (paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?))`).bind(sub,deviceId,admin?1:0,regionCode,now).first()
- if(adminConflict)return json({error:'진행 중인 행정 업무를 먼저 완료하거나 중단해 주세요.',code:'ADMIN_WORK_ACTIVE'},409)
+ if(directWork&&adminConflict)return json({error:'진행 중인 행정 업무를 먼저 완료하거나 중단해 주세요.',code:'ADMIN_WORK_ACTIVE'},409)
  if(admin&&!await db.prepare('SELECT 1 FROM game_admin_work_presence WHERE google_sub=? AND device_id=? AND region_code=? AND is_present=1').bind(sub,deviceId,regionCode).first())return json({error:'행정센터 직원 업무 공간에 들어가 주세요.',code:'ADMIN_WORKSPACE_REQUIRED'},409)
  const propertyConflict=await db.prepare(`SELECT 1 FROM game_mission_claims WHERE google_sub=? AND device_id=? AND mission_id LIKE 'p'||region_code||':%' AND ((?=1 AND region_code=? AND paused_at_ms IS NOT NULL) OR (paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?))`).bind(sub,deviceId,property?1:0,regionCode,now).first()
- if(propertyConflict)return json({error:'진행 중인 부동산 업무를 먼저 완료하거나 중단해 주세요.',code:'PROPERTY_WORK_ACTIVE'},409)
+ if(directWork&&propertyConflict)return json({error:'진행 중인 부동산 업무를 먼저 완료하거나 중단해 주세요.',code:'PROPERTY_WORK_ACTIVE'},409)
  if(property&&!await db.prepare('SELECT 1 FROM game_property_work_presence WHERE google_sub=? AND device_id=? AND region_code=? AND is_present=1').bind(sub,deviceId,regionCode).first())return json({error:'부동산 직원 업무 공간에 들어가 주세요.',code:'PROPERTY_WORKSPACE_REQUIRED'},409)
  const current=await board(db,now,regionCode,bank?'bank':admin?'administration':property?'property':'')
  const mission=current.missions.find(m=>m.id===missionId)
@@ -160,13 +160,13 @@ export async function acceptGameMission(db,sub,body,json,now=Date.now(),regionCo
  if(bank&&!assigned)return json({error:'담당 직원을 확인할 수 없습니다.',code:'BANK_STAFF_UNAVAILABLE'},409)
  await db.prepare(`INSERT INTO game_mission_claims (mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at,reward_amount,region_code,assigned_npc_id,assigned_npc_name,assigned_npc_image_key,device_id)
  SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND ((paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?) OR (paused_at_ms IS NOT NULL AND NOT (mission_id LIKE 'b'||COALESCE(region_code,'')||':%' OR mission_id LIKE 'a'||COALESCE(region_code,'')||':%' OR mission_id LIKE 'p'||COALESCE(region_code,'')||':%')))) < 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?)
- AND ${deviceCapacitySql}
+ AND (?=0 OR ${deviceCapacitySql})
  AND (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND field_id=?) + COALESCE((SELECT legacy_count FROM game_legacy_counts WHERE google_sub=? AND field_id=?),0) < ?
- AND NOT EXISTS(SELECT 1 FROM game_mission_claims WHERE google_sub=? AND device_id=? AND mission_id LIKE 'b'||region_code||':%' AND ((?=1 AND region_code=? AND paused_at_ms IS NOT NULL) OR (paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?)))
- AND NOT EXISTS(SELECT 1 FROM game_mission_claims WHERE google_sub=? AND device_id=? AND mission_id LIKE 'a'||region_code||':%' AND ((?=1 AND region_code=? AND paused_at_ms IS NOT NULL) OR (paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?)))
- AND NOT EXISTS(SELECT 1 FROM game_mission_claims WHERE google_sub=? AND device_id=? AND mission_id LIKE 'p'||region_code||':%' AND ((?=1 AND region_code=? AND paused_at_ms IS NOT NULL) OR (paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?)))
+ AND (?=0 OR NOT EXISTS(SELECT 1 FROM game_mission_claims WHERE google_sub=? AND device_id=? AND mission_id LIKE 'b'||region_code||':%' AND ((?=1 AND region_code=? AND paused_at_ms IS NOT NULL) OR (paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?))))
+ AND (?=0 OR NOT EXISTS(SELECT 1 FROM game_mission_claims WHERE google_sub=? AND device_id=? AND mission_id LIKE 'a'||region_code||':%' AND ((?=1 AND region_code=? AND paused_at_ms IS NOT NULL) OR (paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?))))
+ AND (?=0 OR NOT EXISTS(SELECT 1 FROM game_mission_claims WHERE google_sub=? AND device_id=? AND mission_id LIKE 'p'||region_code||':%' AND ((?=1 AND region_code=? AND paused_at_ms IS NOT NULL) OR (paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?))))
  ${bank?"AND EXISTS (SELECT 1 FROM game_local_locations WHERE google_sub=? AND device_id=? AND region_code=? AND ((target_id IS NULL AND place_id='bank') OR (target_id='bank' AND arrives_at_ms<=?))) AND EXISTS (SELECT 1 FROM game_bank_work_presence WHERE google_sub=? AND device_id=? AND region_code=? AND is_present=1)":admin?"AND EXISTS (SELECT 1 FROM game_local_locations WHERE google_sub=? AND device_id=? AND region_code=? AND ((target_id IS NULL AND place_id='administration') OR (target_id='administration' AND arrives_at_ms<=?))) AND EXISTS (SELECT 1 FROM game_admin_work_presence WHERE google_sub=? AND device_id=? AND region_code=? AND is_present=1)":property?"AND EXISTS (SELECT 1 FROM game_local_locations WHERE google_sub=? AND device_id=? AND region_code=? AND ((target_id IS NULL AND place_id='property') OR (target_id='property' AND arrives_at_ms<=?))) AND EXISTS (SELECT 1 FROM game_property_work_presence WHERE google_sub=? AND device_id=? AND region_code=? AND is_present=1)":""}
- ON CONFLICT DO NOTHING`).bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now,mission.rewardAmount,regionCode||null,assigned?.npcId||null,assigned?.name||null,assigned?.imageKey||null,deviceId,sub,now,sub,now,...deviceCapacityArgs(sub,deviceId,now),sub,mission.fieldId,sub,mission.fieldId,LEVEL_ZERO_FIELD_GOAL,sub,deviceId,bank?1:0,regionCode,now,sub,deviceId,admin?1:0,regionCode,now,sub,deviceId,property?1:0,regionCode,now,...(bank||admin||property?[sub,deviceId,regionCode,now,sub,deviceId,regionCode]:[])).run()
+ ON CONFLICT DO NOTHING`).bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now,mission.rewardAmount,regionCode||null,assigned?.npcId||null,assigned?.name||null,assigned?.imageKey||null,deviceId,sub,now,sub,now,directWork?1:0,...deviceCapacityArgs(sub,deviceId,now),sub,mission.fieldId,sub,mission.fieldId,LEVEL_ZERO_FIELD_GOAL,directWork?1:0,sub,deviceId,bank?1:0,regionCode,now,directWork?1:0,sub,deviceId,admin?1:0,regionCode,now,directWork?1:0,sub,deviceId,property?1:0,regionCode,now,...(bank||admin||property?[sub,deviceId,regionCode,now,sub,deviceId,regionCode]:[])).run()
  row=await existing()
  if(!row||row.mission_id!==missionId){
   const field=await db.prepare(`SELECT COUNT(*) AS reserved,COALESCE(SUM(CASE WHEN paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms<=? THEN 1 ELSE 0 END),0) AS completed,
@@ -176,8 +176,9 @@ export async function acceptGameMission(db,sub,body,json,now=Date.now(),regionCo
   if(field.reserved+field.legacy>=LEVEL_ZERO_FIELD_GOAL)return json({error:'해당 분야 100건 완료 대기 중',code:'FIELD_GOAL_RESERVED'},409)
   const full=await db.prepare(`SELECT (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND ((paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?) OR (paused_at_ms IS NOT NULL AND NOT (mission_id LIKE 'b'||COALESCE(region_code,'')||':%' OR mission_id LIKE 'a'||COALESCE(region_code,'')||':%' OR mission_id LIKE 'p'||COALESCE(region_code,'')||':%')))) >= 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?) AS full`).bind(sub,now,sub,now).first()
   if(full?.full)return json({error:'동시 임무 수락 한도에 도달했습니다.',code:'ACTIVE_MISSION'},409)
-  if(!await canAcceptOnDevice(db,sub,deviceId,now))return json({error:'동시 업무 기기 한도에 도달했습니다.',code:'DEVICE_LIMIT'},409)
+  if(directWork&&!await canAcceptOnDevice(db,sub,deviceId,now))return json({error:'동시 업무 기기 한도에 도달했습니다.',code:'DEVICE_LIMIT'},409)
   return json({error:'이미 수락된 임무입니다.'},409)
  }
+ if(!directWork){await reconcileBankExclusiveWork(db,sub,now);await reconcileAdminExclusiveWork(db,sub,now);await reconcilePropertyExclusiveWork(db,sub,now);row=await existing()}
  return json({mission:receipt(row)})
 }

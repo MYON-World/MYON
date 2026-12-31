@@ -380,7 +380,7 @@ test('one bank duty blocks other concurrent work, pausing and resuming existing 
   const accepted=await accept(work[0]);assert.equal(accepted.status,200);const bank=(await accepted.json()).mission
   const held=(await read()).activeMissions.find(m=>m.id===general[0].id);assert.equal(held.pausedAtMs,now)
   const denied=await accept(work[1]);assert.equal(denied.status,409);assert.equal((await denied.json()).code,'BANK_WORK_ACTIVE')
-  const deniedGeneral=await accept(general[1]);assert.equal(deniedGeneral.status,409);assert.equal((await deniedGeneral.json()).code,'BANK_WORK_ACTIVE')
+  const generalDuringWork=await accept(general[1]);assert.equal(generalDuringWork.status,200);assert.equal((await generalDuringWork.json()).mission.pausedAtMs,now)
   now+=1000;await req('/api/game-bank-work',{action:'leave'})
   const outside=(await read()).activeMissions;assert.equal(outside.find(m=>m.id===bank.id).pausedAtMs,now);assert.equal(outside.find(m=>m.id===general[0].id).pausedAtMs,null)
   now+=1000;await req('/api/game-bank-work',{action:'enter'})
@@ -536,11 +536,13 @@ test('working-device capacity is separate from mission quota; tiers take 24, 48 
   const req=(n,path,body)=>worker.fetch(new Request('https://worker.invalid'+path,{method:body?'POST':'GET',headers:{Origin:origin,Authorization:'Bearer '+tokA,'X-MYON-Device':ids[n],...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})}),env)
   const read=async n=>(await (await req(n,'/api/game-state')).json()).state
   const start=(n,targetLimit)=>req(n,'/api/game-device-upgrades/start',{targetLimit})
-  const accept=async n=>{const offer=(await (await req(n,regionalBoard)).json()).missions[0];return req(n,'/api/game-missions/accept',{missionId:offer.id,requestId:crypto.randomUUID()})}
+  const accept=async(n,path=regionalBoard)=>{const offer=(await (await req(n,path)).json()).missions[0];return req(n,'/api/game-missions/accept',{missionId:offer.id,requestId:crypto.randomUUID()})}
+  const enter=async(n,place,facility)=>{assert.equal((await req(n,'/api/game-location',{targetId:place,action:'visit'})).status,200);assert.equal((await req(n,'/api/game-'+facility+'-work',{action:'enter'})).status,200)}
   assert.equal((await read(0)).deviceLimit,1);assert.equal((await read(4)).missionLimit,5)
-  assert.equal((await accept(0)).status,200)
-  assert.equal((await accept(0)).status,200) // same device can use another ordinary mission slot
-  const blocked=await accept(1);assert.equal(blocked.status,409);assert.equal((await blocked.json()).code,'DEVICE_LIMIT')
+  await enter(0,'bank','bank');assert.equal((await accept(0,'/api/game-bank-missions')).status,200)
+  assert.equal((await accept(1)).status,200) // general board works from another device even at the first tier
+  assert.equal((await accept(2)).status,200)
+  await enter(1,'administration','admin');const blocked=await accept(1,'/api/game-admin-missions');assert.equal(blocked.status,409);assert.equal((await blocked.json()).code,'DEVICE_LIMIT')
   assert.equal((await start(1,3)).status,409);assert.equal((await start(1,5)).status,400)
   const pair=await Promise.all([start(0,2),start(1,2)])
   assert.deepEqual(pair.map(res=>res.status),[200,200])
@@ -552,8 +554,10 @@ test('working-device capacity is separate from mission quota; tiers take 24, 48 
   assert.ok((await read(1)).notifications.some(n=>n.kind==='device-upgrade'&&n.targetLimit===2))
   // Make the previous general jobs complete before testing the next working-device tier.
   sqlite.prepare('UPDATE game_mission_claims SET started_at=? WHERE google_sub=?').run(now-10*86400000,'a')
-  assert.equal((await accept(0)).status,200);assert.equal((await accept(1)).status,200)
-  const third=await accept(2);assert.equal(third.status,409);assert.equal((await third.json()).code,'DEVICE_LIMIT')
+  await enter(0,'bank','bank');assert.equal((await accept(0,'/api/game-bank-missions')).status,200)
+  await enter(1,'administration','admin');assert.equal((await accept(1,'/api/game-admin-missions')).status,200)
+  await enter(2,'property','property');const third=await accept(2,'/api/game-property-missions');assert.equal(third.status,409);assert.equal((await third.json()).code,'DEVICE_LIMIT')
+  assert.equal((await accept(3)).status,200)
   for(const target of [3,4]){
    const resp=await start(2,target);assert.equal(resp.status,200)
    const {upgrade}=await resp.json();assert.equal(upgrade.durationMs,(target-1)*86400000)

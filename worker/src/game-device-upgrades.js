@@ -17,8 +17,8 @@ export async function startDeviceUpgrade(db,sub,body,json,now=Date.now()){
  const row=await db.prepare('SELECT * FROM game_device_upgrades WHERE google_sub=? AND target_limit=?').bind(sub,target).first()
  return row?json({upgrade:receipt(row)}):json({error:'현재 진행 중인 업그레이드를 확인해 주세요.',code:'UPGRADE_UNAVAILABLE'},409)
 }
-// A device already holding work can use more general mission slots; another working device requires its own slot.
-export const reservedWorkSql=`((paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?) OR (paused_at_ms IS NOT NULL AND NOT (mission_id LIKE 'b'||COALESCE(region_code,'')||':%' OR mission_id LIKE 'a'||COALESCE(region_code,'')||':%' OR mission_id LIKE 'p'||COALESCE(region_code,'')||':%')))`
+// Only location-bound employee work uses a working-device slot. General board work uses the account mission quota.
+export const reservedWorkSql=`(paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>? AND (mission_id LIKE 'b'||COALESCE(region_code,'')||':%' OR mission_id LIKE 'a'||COALESCE(region_code,'')||':%' OR mission_id LIKE 'p'||COALESCE(region_code,'')||':%'))`
 export const deviceCapacitySql=`(EXISTS(SELECT 1 FROM game_mission_claims WHERE google_sub=? AND device_id=? AND ${reservedWorkSql}) OR (SELECT COUNT(DISTINCT device_id) FROM game_mission_claims WHERE google_sub=? AND ${reservedWorkSql}) < 1+(SELECT COUNT(*) FROM game_device_upgrades WHERE google_sub=? AND started_at+duration_ms<=?))`
 export const deviceCapacityArgs=(sub,deviceId,now)=>[sub,deviceId,now,sub,now,sub,now]
 export async function canAcceptOnDevice(db,sub,deviceId,now){
