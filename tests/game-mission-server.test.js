@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { readFile } from 'node:fs/promises'
 import worker from '../worker/src/index.js'
+import {gameFields} from '../worker/src/game-fields.js'
+import {BANK_FIELD_ID} from '../worker/src/content/economy/0/user-actions/rules.js'
 import {availableMissions,npcPickupAt,BOARD_INTERVAL_MS,BOARD_SIZE,REGIONAL_BOARD_SIZE} from '../worker/src/game-missions.js'
 const migration=await readFile(new URL('../worker/migrations/0004_game_missions.sql',import.meta.url),'utf8')
 const auth=await readFile(new URL('../worker/migrations/0002_auth.sql',import.meta.url),'utf8')
@@ -401,4 +403,18 @@ test('administration duties use fixed staff and pause on exit; a paused bank job
   now=resumed.endsAtMs
   const finished=await read();assert.equal(finished.lastCompleted.id,admin.id);assert.equal(finished.lastCompleted.npcId,admin.npcId);assert.ok(finished.activeMissions.find(m=>m.id===bank.id)?.pausedAtMs!=null)
  }finally{sqlite.close()}
+})
+
+test('shared boards exclude bank and administration work without removing dedicated facility offers',()=>{
+ const excluded=new Set([BANK_FIELD_ID,...gameFields.filter(f=>f.categoryId==='administration').map(f=>f.id)])
+ for(let i=0;i<60;i++)for(const code of ['',region,'3611010100']){
+  const now=123*BOARD_INTERVAL_MS+i*BOARD_INTERVAL_MS
+  const board=availableMissions(now,[],code)
+  assert.equal(board.length,code?REGIONAL_BOARD_SIZE:BOARD_SIZE)
+  assert.ok(board.every(m=>!excluded.has(m.fieldId)))
+ }
+ const now=123*BOARD_INTERVAL_MS
+ assert.equal(availableMissions(now,[],region,'bank').length,6)
+ assert.equal(availableMissions(now,[],region,'administration').length,4)
+ assert.ok(availableMissions(now,[],region,'administration').every(m=>excluded.has(m.fieldId)))
 })

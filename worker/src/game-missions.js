@@ -16,6 +16,7 @@ export const REGIONAL_BOARD_SIZE=5
 export const capacityUpgradeDuration=target=>30*60000*(target-1)
 export const missionEpoch=now=>Math.floor(now/BOARD_INTERVAL_MS)
 function score(value){let h=2166136261;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619)}h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;return h>>>0}
+const facilityOnlyFields=new Set([BANK_FIELD_ID,...gameFields.filter(f=>f.categoryId==='administration').map(f=>f.id)])
 const templates=gameFields.flatMap(f=>f.missions.map((m,i)=>({key:f.id+':'+i,fieldId:f.id,title:m.title,durationMs:m.durationMs})))
 // A slot receives one NPC pickup at a separately randomized point in each five-minute window.
 // A pickup replaces only that slot, not the entire board; previous offers cannot reappear.
@@ -36,7 +37,7 @@ export function availableMissions(now,claimed=[],regionCode='',facility=''){
  const source=bank?[...templates.filter(m=>m.fieldId===BANK_FIELD_ID),...BANK_DUTIES.slice(2).map(duty=>({key:BANK_FIELD_ID+':'+duty.slot,fieldId:BANK_FIELD_ID,title:duty.title,durationMs:duty.minutes*60000}))]:admin?ADMIN_DUTIES.map(duty=>({key:duty.fieldId+':admin:'+duty.slot,fieldId:duty.fieldId,title:duty.title,durationMs:duty.minutes*60000})):templates
  return Array.from({length:size},(_,slot)=>{
   const generation=slotGeneration(slot,now,locationSeed)
-  const pool=source.filter((_,i)=>i%size===slot).sort((a,b)=>score(seed+slot+':'+generation+':'+a.key)-score(seed+slot+':'+generation+':'+b.key)||a.key.localeCompare(b.key))
+  const pool=source.filter((mission,i)=>i%size===slot&&(bank||admin||!facilityOnlyFields.has(mission.fieldId))).sort((a,b)=>score(seed+slot+':'+generation+':'+a.key)-score(seed+slot+':'+generation+':'+b.key)||a.key.localeCompare(b.key))
   if(!pool.length)return null
   let i=0,sequence
   do{sequence=(bank?'b'+regionCode:admin?'a'+regionCode:regionCode?'r'+regionCode:'npc')+':'+slot+':'+generation+':'+i;i++}while(taken.has(sequence))
