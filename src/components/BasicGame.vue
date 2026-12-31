@@ -1,6 +1,7 @@
 <script setup>
 import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue'
 import StartRegionPicker from './StartRegionPicker.vue'
+import {bankStaffVariant} from '../../worker/src/content/economy/0/user-actions/bank-staff.js'
 import { bindGameViewport } from '../game-viewport.js'
 import { missionProgress,fieldGrowthRanking,fieldGoalStatus,LEVEL_ZERO_FIELD_GOAL,externalPickupMissions,missionSlot,overlayPickupCards,isLiveBoardRefresh,orderActiveWork } from '../game-basic.js'
 import { getGameField,fieldCategories } from '../game-fields.js'
@@ -236,8 +237,8 @@ async function toggleFacilityMenu(){
 const bankAccount=ref(null),bankReady=ref(false),bankBusy=ref(false),bankError=ref('')
 const bankService=ref('')
 const bankStaff=ref(null)
-function validBankStaff(npc,regionCode){return !!npc&&npc.regionCode===regionCode&&npc.facilityId==='bank'&&typeof npc.npcId==='string'&&/^[가-힣]{3}$/.test(npc.name)&&((npc.gender==='female'&&npc.imageKey==='bank-female')||(npc.gender==='male'&&npc.imageKey==='bank-male'))}
-const bankSceneUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(bankStaff.value?.imageKey==='bank-male'?(desktopLayout.value?'bank-male-hd.png':'bank-male.webp'):(desktopLayout.value?'bank-counter-hd.png':'bank-counter.webp'))+'?v=3')
+function validBankStaff(npc,regionCode){return !!npc&&npc.regionCode===regionCode&&npc.facilityId==='bank'&&typeof npc.npcId==='string'&&/^[가-힣]{3}$/.test(npc.name)&&!!bankStaffVariant(npc.imageKey)&&bankStaffVariant(npc.imageKey).gender===npc.gender}
+const bankSceneUrl=computed(()=>{const art=bankStaffVariant(bankStaff.value?.imageKey)||bankStaffVariant('bank-female');return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?art.desktop:art.mobile)+'?v=3'})
 const bankDialogue=computed(()=>!bankReady.value?'어서 오세요. 계좌 정보를 확인하고 있습니다.':bankAccount.value?'어서 오세요. 어떤 업무를 도와드릴까요?':'어서 오세요. 아직 개인 계좌가 없으시네요. 계좌를 개설하시면 임무 보상을 받으실 수 있습니다.')
 const bankDialogueVisible=ref('')
 let bankDialogueTimer=0
