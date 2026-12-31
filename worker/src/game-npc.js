@@ -1,4 +1,5 @@
 import {makeKoreanNpcName} from './content/world/0/user-actions/npc-names.js'
+import {bankDutyForTitle} from './content/economy/0/server-missions/catalog.js'
 import {BANK_STAFF_VARIANTS as staffTemplates} from './content/economy/0/user-actions/bank-staff.js'
 const readStaff=(db,regionCode,slot)=>db.prepare(`SELECT npc_id AS npcId,region_code AS regionCode,facility_id AS facilityId,slot,name,gender,image_key AS imageKey FROM game_npcs WHERE region_code=? AND facility_id='bank' AND slot=?`).bind(regionCode,slot).first()
 async function ensureStaff(db,regionCode,template,random){
@@ -22,9 +23,9 @@ export async function selectBankStaff(db,regionCode,random=Math.random){
  return await readStaff(db,regionCode,picked.slot)
 }
 
-// The two existing bank job types have designated staff; counter visits remain random.
+// The six fixed bank job types have designated staff; counter visits remain random.
 export async function bankMissionStaff(db,regionCode,mission){
- const dutySlot=mission.title==='거래 자료 대사'?1:0
+ const dutySlot=bankDutyForTitle(mission.title)?.slot
  const template=staffTemplates.find(t=>t.slot===dutySlot)
  return template?ensureStaff(db,regionCode,template,Math.random):null
 }

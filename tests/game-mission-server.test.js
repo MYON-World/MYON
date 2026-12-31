@@ -314,7 +314,7 @@ test('bank staff explains assigned work and completion retains the same NPC iden
   assert.equal((await req('/api/game-location',{targetId:'bank',action:'visit'})).status,200)
   assert.equal((await req('/api/game-bank-work',{action:'enter'})).status,200)
   const work=(await (await req('/api/game-bank-missions')).json()).missions
-  assert.equal(work.length,2);assert.ok(work.every(m=>m.npc?.npcId&&m.npc.regionCode===region));assert.notEqual(work[0].npc.npcId,work[1].npc.npcId)
+  assert.equal(work.length,6);assert.ok(work.every(m=>m.npc?.npcId&&m.npc.regionCode===region&&m.intro));assert.equal(new Set(work.map(m=>m.npc.npcId)).size,6);assert.deepEqual(work.map(m=>m.npc.slot),[0,1,2,3,4,5])
   const chosen=work[0],body={missionId:chosen.id,requestId:crypto.randomUUID()}
   const res=await req('/api/game-missions/accept',body);assert.equal(res.status,200)
   const {mission}=await res.json();assert.equal(mission.npcId,chosen.npc.npcId);assert.equal(mission.npcName,chosen.npc.name);assert.equal(mission.rewardAmount,chosen.rewardAmount)

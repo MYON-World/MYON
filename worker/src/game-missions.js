@@ -4,6 +4,7 @@ import { gameFields } from './game-fields.js'
 import {LEVEL_ZERO_FIELD_GOAL} from './game-progression.js'
 import {stageZeroReward} from './game-rewards.js'
 import {BANK_FIELD_ID} from './content/economy/0/user-actions/rules.js'
+import {BANK_DUTIES,bankDutyForTitle} from './content/economy/0/server-missions/catalog.js'
 import {bankMissionStaff} from './game-npc.js'
 import {reconcileBankExclusiveWork} from './game-bank-work.js'
 export const BOARD_INTERVAL_MS = 5*60*1000
@@ -26,10 +27,10 @@ export function availableMissions(now,claimed=[],regionCode='',facility=''){
  // Old and new offer IDs reserve the same stable slot sequence. A catalog edit must
  // never change an already claimed slot or silently accept a stale title/duration.
  const taken=new Set(claimed.map(id=>id.split(':').slice(0,4).join(':')))
- const bank=facility==='bank',size=bank?2:regionCode?REGIONAL_BOARD_SIZE:BOARD_SIZE
+ const bank=facility==='bank',size=bank?BANK_DUTIES.length:regionCode?REGIONAL_BOARD_SIZE:BOARD_SIZE
  const locationSeed=bank?'bank:'+regionCode:regionCode
  const seed=locationSeed?locationSeed+':':''
- const source=bank?templates.filter(m=>m.fieldId===BANK_FIELD_ID):templates
+ const source=bank?[...templates.filter(m=>m.fieldId===BANK_FIELD_ID),...BANK_DUTIES.slice(2).map(duty=>({key:BANK_FIELD_ID+':'+duty.slot,fieldId:BANK_FIELD_ID,title:duty.title,durationMs:duty.minutes*60000}))]:templates
  return Array.from({length:size},(_,slot)=>{
   const generation=slotGeneration(slot,now,locationSeed)
   const pool=source.filter((_,i)=>i%size===slot).sort((a,b)=>score(seed+slot+':'+generation+':'+a.key)-score(seed+slot+':'+generation+':'+b.key)||a.key.localeCompare(b.key))
@@ -44,7 +45,7 @@ export function availableMissions(now,claimed=[],regionCode='',facility=''){
 }
 async function board(db,now,regionCode='',facility=''){
  const bank=facility==='bank',locationSeed=bank?'bank:'+regionCode:regionCode
- const epoch=missionEpoch(now),size=bank?2:regionCode?REGIONAL_BOARD_SIZE:BOARD_SIZE
+ const epoch=missionEpoch(now),size=bank?BANK_DUTIES.length:regionCode?REGIONAL_BOARD_SIZE:BOARD_SIZE
  const rows=await db.prepare('SELECT mission_id FROM game_mission_claims WHERE region_code IS ? AND epoch BETWEEN ? AND ?').bind(regionCode||null,epoch-1,epoch).all()
  const next=Math.min(...Array.from({length:size},(_,slot)=>npcPickupAt(slot,slotGeneration(slot,now,locationSeed)+1,locationSeed)))
  return {missions:availableMissions(now,rows.results.map(r=>r.mission_id),regionCode,facility),regionCode:regionCode||null,refreshAtMs:Math.min(next,now+30000)}
@@ -114,7 +115,7 @@ export async function startCapacityUpgrade(db,sub,body,json,now=Date.now()){
  return row?json({upgrade:upgradeReceipt(row)}):json({error:'현재 진행 중인 업그레이드를 확인해 주세요.',code:'UPGRADE_UNAVAILABLE'},409)
 }
 export async function publicGameMissions(db,json,now=Date.now(),regionCode=''){return json(await board(db,now,regionCode))}
-export async function publicBankMissions(db,json,now,regionCode){const data=await board(db,now,regionCode,'bank');return json({...data,missions:await Promise.all(data.missions.map(async mission=>({...mission,npc:await bankMissionStaff(db,regionCode,mission)})))})}
+export async function publicBankMissions(db,json,now,regionCode){const data=await board(db,now,regionCode,'bank');return json({...data,missions:await Promise.all(data.missions.map(async mission=>({...mission,intro:bankDutyForTitle(mission.title)?.intro||'',npc:await bankMissionStaff(db,regionCode,mission)})))})}
 export async function acceptGameMission(db,sub,body,json,now=Date.now(),regionCode=''){
  const requestId=body?.requestId,missionId=body?.missionId
  if(typeof requestId!=='string'||!/^[a-f0-9-]{36}$/.test(requestId)||typeof missionId!=='string'||missionId.length>120)return json({error:'잘못된 임무 요청입니다.'},400)
