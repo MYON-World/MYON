@@ -183,6 +183,11 @@ watch([worldPlayer,()=>worldLocation.value?.movement?.startedAtMs,()=>worldLocat
 
 const selectedFacility=computed(()=>localWorldPlace(selectedPlace.value))
 const currentFacility=computed(()=>localWorldPlace(displayLocation.value?.placeId))
+const facilityMenuOpen=ref(false)
+const arrivedFacility=computed(()=>!displayLocation.value?.movement&&['bank','administration'].includes(currentFacility.value?.id)?currentFacility.value:null)
+watch(()=>arrivedFacility.value?.id,()=>{facilityMenuOpen.value=false})
+function toggleFacilityMenu(){if(arrivedFacility.value)facilityMenuOpen.value=!facilityMenuOpen.value}
+
 const destinationFacility=computed(()=>localWorldPlace(displayLocation.value?.movement?.targetId))
 const positionStyle=position=>({left:position.x+'%',top:position.y+'%'})
 const moveRemaining=computed(()=>displayLocation.value?.movement&&props.clockReady?Math.max(0,displayLocation.value.movement.arrivesAtMs-props.nowMs):null)
@@ -366,6 +371,14 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
        </div>
       </Transition>
      </div>
+     <div v-if="arrivedFacility" class="world-facility-context" @keydown.esc.stop="facilityMenuOpen=false">
+      <button type="button" class="world-facility-action" :aria-expanded="facilityMenuOpen" aria-controls="facility-action-menu" @click="toggleFacilityMenu">{{arrivedFacility.id==='bank'?'은행 업무':'행정 업무'}}</button>
+      <div v-if="facilityMenuOpen" id="facility-action-menu" class="world-facility-actions" :aria-label="arrivedFacility.name+' 업무'">
+       <strong>{{arrivedFacility.name}}</strong>
+       <span>{{arrivedFacility.id==='bank'?'계좌 개설 준비 중':'행정 업무 준비 중'}}</span>
+       <button type="button" aria-label="시설 메뉴 닫기" @click="facilityMenuOpen=false">×</button>
+      </div>
+     </div>
      </div>
     </div>
     <div v-if="selectedFacility&&!displayLocation?.movement" class="world-move-card">
@@ -530,6 +543,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .world-heading h2 { margin:0; font-size:15px; }
 .world-location { flex:1; position:relative; min-height:0; text-align:center; }
 .world-player { position:absolute; display:grid; place-items:center; transform:translate(-50%,-50%); z-index:3; }
+.world-facility-context { position:absolute; top:calc(100% + 20px); left:50%; transform:translateX(-50%); display:grid; justify-items:center; gap:6px; z-index:2; }
+.world-facility-action { white-space:nowrap; border:1px solid #83d9d066; background:#152632; color:#e2f5f4; border-radius:9px; padding:7px 12px; min-height:36px; font-size:12px; font-weight:600; cursor:pointer; }
+.world-facility-action:hover { background:#25404a; }
+.world-facility-actions { position:relative; display:grid; gap:6px; background:#152632; border:1px solid #83d9d055; padding:10px 24px 10px 10px; border-radius:8px; white-space:nowrap; font-size:12px; color:#c5d6e0; }
+.world-facility-actions button { position:absolute; top:3px; right:3px; background:transparent; border:0; color:inherit; font-size:18px; cursor:pointer; }
 .world-facility { position:absolute; transform:translate(-50%,-50%); display:grid; justify-items:center; align-content:center; gap:0; border:0; background:transparent; color:#e2f5f4; padding:0; width:58px; height:48px; cursor:pointer; }
 .world-facility:disabled { cursor:default; }
 .world-facility-symbol { font-size:19px; color:#c5d6e0; line-height:1; }
