@@ -826,6 +826,12 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <small v-if="mission.npc">담당: {{mission.npc.name}}</small>
     </button>
    </div>
+   <div v-if="desktopFacilitySidebarActive&&adminSceneActive&&adminArea==='civil'&&!adminIntroOpen&&!adminSeasonLoading" class="desktop-staff-work-list" aria-label="민원 업무 선택">
+    <button v-for="person in adminStaffDisplay" :key="person.npc.npcId" type="button" class="desktop-staff-work-card" :aria-pressed="adminCounterNpcId===person.npc.npcId" :disabled="adminRenameBusy||adminStaffLoading" @click="selectAdminCounter(person)">
+     <strong>{{person.variant.role}}</strong>
+     <small>담당: {{person.npc.name}}</small>
+    </button>
+   </div>
    <p v-if="locationError" class="game-notice" role="alert">{{locationError}} <button type="button" :disabled="locationBusy" @click="loadWorldLocation">다시 확인</button></p>
   </aside>
   <div class="game-view" :class="{'desktop-panel-open':gameTab!=='world'}">
@@ -1126,7 +1132,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
         <button type="button" class="admin-lobby-back" :disabled="adminRenameBusy" @click="adminRenameOpen=false">닫기</button>
        </form>
       </template>
-      <button type="button" class="admin-lobby-back" :disabled="adminRenameBusy" @click="adminCounterNpcId=''">← 민원 업무 선택</button>
+      <button v-if="!desktopFacilitySidebarActive" type="button" class="admin-lobby-back" :disabled="adminRenameBusy" @click="adminCounterNpcId=''">← 민원 업무 선택</button>
      </template>
      <template v-else-if="adminArea==='civil'">
       <div class="admin-staff-roster" aria-label="민원 업무 선택">

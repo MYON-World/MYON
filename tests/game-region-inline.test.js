@@ -101,3 +101,17 @@ test('active PC facility work keeps other staff cards visible but locked; reopen
   assert.ok(ui.includes('(desktopLayout.value||!'+prefix+'FacilityWork.value.length))await load'))
  }
 })
+
+test('PC civil counter places the existing role cards in the same sidebar form, without portraits or duplicate mobile list',()=>{
+ const start=ui.indexOf('class="desktop-staff-work-list" aria-label="민원 업무 선택"')
+ assert.ok(start>0)
+ const menu=ui.slice(start,ui.indexOf('</div>',start))
+ assert.match(menu,/class="desktop-staff-work-card"/)
+ assert.match(menu,/person.variant.role/)
+ assert.match(menu,/person.npc.name/)
+ assert.match(menu,/@click="selectAdminCounter\(person\)"/)
+ assert.match(menu,/:disabled="adminRenameBusy\|\|adminStaffLoading"/)
+ assert.doesNotMatch(menu,/<img/)
+ assert.match(ui,/v-else-if="adminArea==='civil'&&!desktopFacilitySidebarActive"\s*>\s*<div class="admin-staff-roster"/)
+ assert.match(ui,/v-else-if="adminArea==='civil'&&adminCounterPerson"/)
+})
