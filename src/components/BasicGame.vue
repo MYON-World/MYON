@@ -2,7 +2,7 @@
 import {gameDeviceId} from '../game-device.js'
 import {transportFieldsForRegion} from '../transport-fields.js'
 import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue'
-import StartRegionPicker from './StartRegionPicker.vue'
+import {DEVICE_ACCOUNT,WORLD_ID} from '../device-game-engine.js'
 import {adminSeason} from '../admin-season.js'
 import {propertyListingsForRegion} from '../../worker/src/content/property/0/user-actions/listings.js'
 import {PROPERTY_CONSULT_ROLES,PROPERTY_WORK_ROLES} from '../../worker/src/content/property/0/user-actions/staff-roles.js'
@@ -42,7 +42,7 @@ const transportField=ref('')
 const transportFields=computed(()=>transportFieldsForRegion(character.value?.startRegionCode))
 function chooseTransportField(id){if(transportFields.value.some(field=>field.id===id))transportField.value=id}
 async function returnTransportFields(){if(bankService.value==='missions'&&!await changeBankWork(false))return;clearBankWork();bankService.value='';transportField.value=''}
-const desktopSectionLabels={home:'원룸',transport:'교통',bank:'은행 업무',administration:'행정 업무',property:'부동산',character:'캐릭터 정보',missions:'서버 임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
+const desktopSectionLabels={home:'원룸',transport:'교통',bank:'은행 업무',administration:'행정 업무',property:'부동산',character:'캐릭터 정보',missions:'임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
 function onDesktopLayout(event){desktopLayout.value=event.matches}
 watch(()=>props.loginBusy,busy=>{if(!busy)gameViewport?.refresh()})
 function selectGameTab(tab){
@@ -102,7 +102,7 @@ const deviceLimit=computed(()=>Math.max(1,state.value?.deviceLimit||1))
 const activeDeviceUpgrade=computed(()=>props.account?state.value?.activeDeviceUpgrade:null)
 const nextDeviceUpgrade=computed(()=>props.account?state.value?.nextDeviceUpgrade:null)
 const workingDevices=computed(()=>new Set(activeMissions.value.filter(m=>m.pausedAtMs==null&&['a','b','p'].some(prefix=>m.id.startsWith(prefix+m.regionCode+':'))).map(m=>m.deviceId||'legacy')))
-const deviceLimitReached=computed(()=>Number.isInteger(state.value?.deviceLimit)&&!workingDevices.value.has(gameDeviceId)&&workingDevices.value.size>=deviceLimit.value)
+const deviceLimitReached=computed(()=>props.account!==DEVICE_ACCOUNT&&Number.isInteger(state.value?.deviceLimit)&&!workingDevices.value.has(gameDeviceId)&&workingDevices.value.size>=deviceLimit.value)
 const deviceLimitMessage=()=> '동시 업무 기기 한도에 도달했습니다. ('+workingDevices.value.size+'/'+deviceLimit.value+'대)'
 const activeWork=computed(()=>orderActiveWork(activeMissions.value,activeUpgrade.value,activeDeviceUpgrade.value))
 const upgradeServerReady=computed(()=>!props.account||Number.isInteger(state.value?.missionLimit))
@@ -151,7 +151,7 @@ async function syncProgress(force=false){
  syncing.value=true;progressFetchedAt=Date.now()
  try{
   let data
-  if(migratedAccount!==account){
+  if(account!==DEVICE_ACCOUNT&&migratedAccount!==account){
    const saved=await transactGame({type:'legacy-import',account,nowMs:now()})
    if(disposed||props.account!==account||progressSequence!==sequence)return
    const fieldCounts=saved.legacyImportAccount===account?saved.fieldCounts:{}
@@ -164,7 +164,7 @@ async function syncProgress(force=false){
   if(!disposed&&props.account===account&&progressSequence===sequence){
    accountState.value=data.state;loadedAccount.value=account;error.value='';void loadBankAccount()
   }
- }catch{if(!disposed&&props.account===account&&progressSequence===sequence)error.value='계정 진행 상황을 동기화하지 못했습니다. 다시 시도해 주세요.'}
+ }catch{if(!disposed&&props.account===account&&progressSequence===sequence)error.value='기기 진행 상황을 확인하지 못했습니다. 다시 시도해 주세요.'}
  finally{if(!disposed&&progressSequence===sequence)syncing.value=false}
 }
 async function update(){
@@ -197,12 +197,12 @@ async function loadBoard(force=false){
     offers.value=data.missions;refreshAt.value=data.refreshAtMs
     boardLastSuccessAt=Date.now();boardSnapshotPending.value=false
   }
- }catch{if(!disposed&&generation===boardGeneration&&!document.hidden){boardError.value='서버 임무를 불러오지 못했습니다. 다시 확인해 주세요.';offers.value=[];refreshAt.value=0;boardSnapshotPending.value=true;clearPickups()}}
+ }catch{if(!disposed&&generation===boardGeneration&&!document.hidden){boardError.value='임무를 불러오지 못했습니다. 다시 확인해 주세요.';offers.value=[];refreshAt.value=0;boardSnapshotPending.value=true;clearPickups()}}
  finally{if(!disposed){boardBusy.value=false;if(refreshAfterBusy&&!document.hidden)void loadBoard(true)}}
 }
 
 const character=ref(null),characterReady=ref(false),characterBusy=ref(false),characterError=ref('')
-const characterName=ref(''),characterGender=ref(''),characterRegion=ref('')
+const characterName=ref(''),characterGender=ref(''),characterRegion=ref(WORLD_ID)
 const characterComplete=computed(()=>!!character.value?.startRegionCode)
 const isRegionPage=computed(()=>worldPage.value==='region'&&characterComplete.value)
 const inlineRegionPanel=computed(()=>isRegionPage.value&&!desktopLayout.value)
@@ -242,7 +242,7 @@ const propertyFacilityWork=computed(()=>activeMissions.value.filter(m=>m.regionC
 const selectedPropertyWork=computed(()=>propertyWorkRoles.find(role=>role.id===propertyWorkRoleId.value)||null)
 const propertyRoleForMission=mission=>mission?propertyWorkRoles.find(role=>role.slot===mission.npc?.slot||role.imageKey===mission.npcImageKey)||null:null
 const selectedPropertyMission=computed(()=>propertyWorkOffers.value.find(m=>m.npc?.slot===selectedPropertyWork.value?.slot)||null)
-const propertyAcceptBlock=computed(()=>{const m=selectedPropertyMission.value;if(!m)return '업무를 확인 중입니다.';if(propertyPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(deviceLimitReached.value)return deviceLimitMessage();return ''})
+const propertyAcceptBlock=computed(()=>{const m=selectedPropertyMission.value;if(!m)return '업무를 확인 중입니다.';if(propertyPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '기기 저장 상태를 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(deviceLimitReached.value)return deviceLimitMessage();return ''})
 function selectPropertyWork(role){if(!role||propertyFacilityWork.value.length)return;propertyWorkReceipt.value=null;propertyWorkRoleId.value=role.id;acceptError.value=''}
 function clearPropertyWork(){propertyWorkRoleId.value='';propertyWorkReceipt.value=null;acceptError.value=''}
 async function changePropertyWork(present){
@@ -361,7 +361,7 @@ let adminWorkSequence=0
 const adminFacilityWork=computed(()=>activeMissions.value.filter(m=>m.regionCode===character.value?.startRegionCode&&m.id.startsWith('a'+m.regionCode+':')))
 const adminActivePerson=computed(()=>adminStaffDisplay.value.find(x=>x.npc.npcId===adminFacilityWork.value[0]?.npcId)||null)
 const selectedAdminMission=computed(()=>adminWorkOffers.value.find(m=>m.npc?.npcId===adminSelectedNpcId.value)||null)
-const adminAcceptBlock=computed(()=>{const m=selectedAdminMission.value;if(!m)return '업무를 확인 중입니다.';if(adminPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(deviceLimitReached.value)return deviceLimitMessage();return ''})
+const adminAcceptBlock=computed(()=>{const m=selectedAdminMission.value;if(!m)return '업무를 확인 중입니다.';if(adminPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '기기 저장 상태를 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(deviceLimitReached.value)return deviceLimitMessage();return ''})
 async function changeAdminWork(present){
  if(adminPresenceBusy.value||!props.account)return false
  const account=props.account;adminPresenceBusy.value=true;adminPresenceError.value=''
@@ -573,7 +573,7 @@ const bankStaffOfficeLayers=Object.freeze({'bank-female':'bank-female-waist-laye
 const bankStaffLayerUrl=computed(()=>{if(!desktopLayout.value||bankService.value!=='missions')return '';const work=bankFacilityWork.value[0]||bankWorkReceipt.value;const art=bankStaffVariant(work?.npcImageKey||selectedBankMission.value?.npc?.imageKey);const filename=art&&bankStaffOfficeLayers[art.imageKey];return filename?import.meta.env.BASE_URL+'assets/scenes/'+filename:''})
 const bankSceneUrl=computed(()=>{if(bankService.value==='missions')return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?'bank-workroom-hd.png':'bank-workroom.webp');const art=bankStaffVariant(bankStaff.value?.imageKey)||bankStaffVariant('bank-female');return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?art.desktop:art.mobile)+'?v=3'})
 const selectedBankMission=computed(()=>bankOffers.value.find(m=>m.id===bankWorkSelected.value)||null)
-const bankAcceptBlock=computed(()=>{const m=selectedBankMission.value;if(!m)return '';if(bankPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!m.npc)return '담당 직원을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(deviceLimitReached.value)return deviceLimitMessage();return ''})
+const bankAcceptBlock=computed(()=>{const m=selectedBankMission.value;if(!m)return '';if(bankPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!m.npc)return '담당 직원을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '기기 저장 상태를 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(deviceLimitReached.value)return deviceLimitMessage();return ''})
 const bankDutySpeaker=computed(()=>{const work=bankFacilityWork.value[0]||bankWorkReceipt.value;return work?{name:work.npcName,imageKey:work.npcImageKey}:selectedBankMission.value?.npc||null})
 const bankWorkProfile=npc=>{const art=bankStaffVariant(npc?.imageKey);return art?import.meta.env.BASE_URL+'assets/profiles/'+art.profile:''}
 const adminWorkProfile=npc=>{const art=adminStaffVariant(npc?.imageKey);return art?import.meta.env.BASE_URL+'assets/profiles/'+art.profile:''}
@@ -775,13 +775,13 @@ async function loadCharacter(openIfMissing=false){
  }catch{if(!disposed&&props.account===account&&sequence===characterSequence)characterError.value='캐릭터 정보를 불러오지 못했습니다. 다시 시도해 주세요.'}
 }
 async function registerCharacter(){
- if(!props.account||!characterReady.value||characterComplete.value||characterBusy.value||!characterName.value.trim()||!characterGender.value||!characterRegion.value)return
+ if(!props.account||!characterReady.value||characterComplete.value||characterBusy.value||!characterName.value.trim()||!characterGender.value )return
  const account=props.account
  characterBusy.value=true;characterError.value=''
  try{
-  const data=await props.api('/api/game-character',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:characterName.value,gender:characterGender.value,startRegionCode:characterRegion.value})})
-  if(!disposed&&props.account===account){character.value=data.character;characterReady.value=true;characterName.value='';characterGender.value='';characterRegion.value=''}
- }catch(e){if(!disposed&&props.account===account){await loadCharacter();if(!characterComplete.value)characterError.value=e.status===400?'이름, 성별과 시작 지역을 확인해 주세요.':'캐릭터 등록을 확인하지 못했습니다. 다시 시도해 주세요.'}}
+  const data=await props.api('/api/game-character',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:characterName.value,gender:characterGender.value,startRegionCode:WORLD_ID})})
+  if(!disposed&&props.account===account){character.value=data.character;characterReady.value=true;characterName.value='';characterGender.value='';characterRegion.value=WORLD_ID}
+ }catch(e){if(!disposed&&props.account===account){await loadCharacter();if(!characterComplete.value)characterError.value=e.status===400?'이름과 성별을 확인해 주세요.':'캐릭터 등록을 확인하지 못했습니다. 다시 시도해 주세요.'}}
  finally{if(!disposed&&props.account===account)characterBusy.value=false}
 }
 function requireCharacter(){
@@ -865,7 +865,7 @@ function onPageShow(event){if(event.persisted){requireBoardSnapshot();onVisible(
 onMounted(async()=>{window.addEventListener('pagehide',saveGameView);if(pendingGameView&&!pendingGameView.accountRequired&&!props.account)void restoreGameView(null);desktopMedia?.addEventListener('change',onDesktopLayout);gameViewport=bindGameViewport(gameRoot.value?.closest('.myon-game-screen'));if(props.account){void loadCharacter(true);void loadBankAccount()}await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account){void syncProgress();void loadWorldLocation()}},15000)})
 onUnmounted(()=>{window.removeEventListener('pagehide',saveGameView);stopMovementAnimation();desktopMedia?.removeEventListener('change',onDesktopLayout);gameViewport?.dispose();disposed=true;clearTimeout(homeRetryTimer);clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
 watch(()=>props.account,async account=>{
- clearTimeout(homeRetryTimer);homeRetryAttempted=false;++characterSequence;character.value=null;characterReady.value=false;characterBusy.value=false;characterError.value='';characterName.value='';characterGender.value='';characterRegion.value=''
+ clearTimeout(homeRetryTimer);homeRetryAttempted=false;++characterSequence;character.value=null;characterReady.value=false;characterBusy.value=false;characterError.value='';characterName.value='';characterGender.value='';characterRegion.value=WORLD_ID
  ++progressSequence;migratedAccount='';accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value='';upgradeError.value='';deviceUpgradeError.value=''
  if(!account){afterLogin=null;void update();return}
  await Promise.all([syncProgress(true),loadCharacter(true)])
@@ -897,7 +897,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <button v-else type="button" class="world-region-back" :disabled="desktopRegionNavigationBusy" @click="leaveRegion">← 월드</button>
     <h2>{{desktopFacilitySidebarActive?desktopFacilityName:'지역 활동'}}</h2>
    </div>
-   <div v-if="desktopLayout&&isRegionPage&&!desktopFacilitySidebarActive" class="region-current-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
+   
    <div v-show="!desktopFacilitySidebarActive" ref="desktopRegionMenuTarget" class="desktop-region-menu"></div>
    <div v-show="desktopFacilitySidebarActive" ref="desktopFacilityMenuTarget" class="desktop-facility-menu"></div>
    <div v-if="desktopStaffMenu" class="desktop-staff-work-list" aria-label="직원 업무 목록">
@@ -919,7 +919,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
   <div class="game-view" :class="{'desktop-panel-open':gameTab!=='world'}">
    <section class="world-view" aria-label="월드"  :inert="bankSceneActive||adminSceneActive||propertySceneActive||(!desktopLayout&&!inlineRegionPanel&&gameTab!=='world')">
     <div class="world-heading">
-     <template v-if="isRegionPage"><button type="button" class="world-region-back" @click="leaveRegion">← 월드</button><h2>지역 활동</h2><div class="region-current-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div></template>
+     <template v-if="isRegionPage"><button type="button" class="world-region-back" @click="leaveRegion">← 월드</button><h2>지역 활동</h2></template>
      <template v-else><h2>월드</h2><span class="dev-tag">개발 중</span></template>
     </div>
     <Teleport defer :to="desktopRegionMenuTarget||'body'" :disabled="!desktopLayout||!isRegionPage||!desktopRegionMenuTarget">
@@ -957,7 +957,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      </div>
      <div v-if="!isRegionPage&&characterComplete" class="world-region-entry">
       <button type="button" class="world-facility-action" @click="enterRegion">지역 활동</button>
-      <div class="world-region-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
+      
      </div>
      </div>
     </div>
@@ -1073,7 +1073,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
        <p v-if="propertyReceptionError" class="game-notice" role="alert">{{propertyReceptionError}} <button type="button" @click="loadPropertyReception">다시 확인</button></p>
        <template v-if="propertyService==='consult'">
         <Teleport defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget"><div class="bank-service-choices"><button v-if="selectedPropertyConsult" type="button" @click="clearPropertyConsult">← 상담 분야</button><button v-else type="button" @click="togglePropertyConsult">← 부동산 로비</button></div></Teleport>
-        <div v-if="!desktopLayout||!selectedPropertyConsult" class="property-consult-region"><span>현재 지역</span><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
+        
         <Teleport v-if="!selectedPropertyConsult" defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget"><div class="property-consult-roles" aria-label="매물 상담 분야">
          <button v-for="role in propertyConsultRoles" :key="role.id" type="button" :disabled="role.id!=='housing'" @click="selectPropertyConsult(role)">{{role.name}} 상담 <small v-if="role.id!=='housing'">잠김</small><small v-else-if="propertyStaffForRole(role)">{{propertyStaffForRole(role).name}}</small></button>
         </div></Teleport>
@@ -1131,7 +1131,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       </div>
        <aside v-if="desktopLayout&&propertyService==='consult'&&selectedPropertyConsult" class="property-listings-panel" aria-label="지역 매물 목록">
         <header class="property-listings-heading"><div><small>지역 매물 상담</small><h2>{{selectedPropertyConsult.name}} 매물</h2></div><span class="dev-tag">{{currentPropertySamples.length?(propertyHousingTypeMenu?'매물 ':'샘플 ')+currentPropertySamples.length+'건':propertyHousingTypeMenu?'유형 선택':'매물 준비 중'}}</span></header>
-        <div class="property-consult-region"><span>현재 지역</span><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
+        
         <section class="property-listings-types" aria-label="상담 가능한 매물 유형"><strong>매물 유형</strong><div class="property-type-tags"><template v-if="propertyHousingTypeMenu"><button v-for="type in selectedPropertyConsult.types" :key="type" type="button" :disabled="type!=='원룸'" :aria-pressed="propertyTypeSelection===type" @click="selectPropertyType(type)">{{type}}<small v-if="type!=='원룸'">잠김</small></button></template><template v-else><span v-for="type in selectedPropertyConsult.types" :key="type">{{type}}</span></template></div></section>
         <section v-if="currentPropertySamples.length&&!selectedPropertySample" class="property-sample-list" aria-label="샘플 매물">
          <button v-for="sample in currentPropertySamples" :key="sample.id" type="button" class="property-sample-card" :disabled="!!propertyListingOccupied(sample)" :aria-pressed="propertySampleSelection===sample.id" @click="propertySampleSelection=sample.id">
@@ -1247,7 +1247,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
         <p v-if="adminRenameBusy&&!adminRenameStatus" class="game-empty">이름 변경 정보 확인 중…</p>
         <template v-if="adminRenameStatus">
          <label>현재 이름 <strong>{{adminRenameStatus.name}}</strong></label>
-         <p v-if="adminNameRemaining===null" class="mission-info">서버 시간 확인 중…</p>
+         <p v-if="adminNameRemaining===null" class="mission-info">시간 확인 중…</p>
          <p v-else-if="adminNameRemaining>0" class="mission-info">이름 변경까지 {{duration(adminNameRemaining)}} 남았습니다.</p>
          <template v-else><label for="admin-new-name">새 이름</label><input id="admin-new-name" v-model="adminRenameName" maxlength="24" autocomplete="off" required placeholder="변경할 이름"></template>
          <button type="submit" class="mission-login" :disabled="adminRenameBusy||adminNameRemaining!==0||!adminNameValid">{{adminRenameBusy?'처리 중…':'변경 신청'}}</button>
@@ -1278,7 +1278,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <dl v-else-if="characterComplete" class="character-stats">
      <div><dt>이름</dt><dd>{{character.name}}</dd></div>
      <div><dt>성별</dt><dd>{{character.gender==='male'?'남성':'여성'}}</dd></div>
-     <div><dt>등록 주소</dt><dd><StartRegionPicker v-if="panelTab==='character'" :model-value="character.startRegionCode" readonly /></dd></div>
+     
      <div v-if="character.residence" class="home-info"><dt>거주지</dt><dd><strong>{{residenceName}}</strong><small>{{character.residence.areaM2}}㎡</small></dd></div>
      <div v-else><dt>거주지</dt><dd class="mission-info">{{characterError||'기본 원룸 배정 확인 중'}} <button type="button" class="home-retry" @click="loadCharacter()">다시 확인</button></dd></div>
      <div><dt>자금</dt><dd class="mission-info">{{bankAccount?number.format(bankAccount.balanceM)+' M':bankReady?'은행 계좌 개설 필요':'계좌 확인 중'}}</dd></div>
@@ -1290,18 +1290,12 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       <label><input v-model="characterGender" type="radio" name="character-gender" value="male" required> 남성</label>
       <label><input v-model="characterGender" type="radio" name="character-gender" value="female"> 여성</label>
      </fieldset>
-     <label>등록 주소 (시작 지역)</label>
-     <StartRegionPicker v-if="panelTab==='character'" v-model="characterRegion" :disabled="characterBusy" />
-     <p class="game-empty">등록 주소에 16㎡ 기본 원룸이 무료로 배정됩니다. 성별은 최초 등록 후 변경할 수 없습니다. 이름 변경과 주소 이전은 추후 행정센터에서 지원합니다.</p>
+     
+     <p class="game-empty">16㎡ 기본 원룸이 무료로 배정됩니다. 성별은 최초 등록 후 변경할 수 없습니다. 이름은 행정센터에서 변경할 수 있습니다.</p>
      <p v-if="characterError" class="game-notice" role="alert">{{characterError}}</p>
-     <button type="submit" class="mission-login" :disabled="characterBusy||!characterName.trim()||!characterGender||!characterRegion">{{characterBusy?'등록 중…':'캐릭터 등록'}}</button>
+     <button type="submit" class="mission-login" :disabled="characterBusy||!characterName.trim()||!characterGender">{{characterBusy?'등록 중…':'캐릭터 등록'}}</button>
     </form>
-    <div class="character-account" v-if="account">
-     <strong>로그인 계정</strong>
-     <span>{{account}}</span>
-     <button type="button" class="character-logout" @click="logout">로그아웃</button>
-     <p v-if="loginError" class="game-notice" role="alert">{{loginError}}</p>
-    </div>
+    
    </section>
   <template v-if="state">
    <section class="game-section" aria-label="개인 업그레이드" v-show="panelTab==='character'" data-character-section="upgrades">
@@ -1315,26 +1309,16 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <div><strong>임무 수락 한도 {{missionLimit}} → {{nextUpgrade.targetLimit}}건</strong><div class="mission-info">소요 시간 {{duration(nextUpgrade.durationMs)}}</div></div>
      <button type="button" :disabled="upgradeBusy||loginBusy||!clockReady||!!(account&&error)" @click="startUpgrade">{{account?'업그레이드':'로그인'}}</button>
     </article>
-    <p v-else class="game-empty">{{upgradeServerReady?'현재 최고 임무 수락 한도에 도달했습니다.':'업그레이드 서버 연결 확인 중…'}}</p>
-    <p v-if="deviceUpgradeError" class="game-notice" role="alert">{{deviceUpgradeError}}</p>
-    <article v-if="activeDeviceUpgrade" class="mission-card">
-     <div><strong>동시 업무 기기 한도 {{deviceLimit}} → {{activeDeviceUpgrade.targetLimit}}대</strong><div class="mission-info">아래 진행 중인 임무에서 확인할 수 있습니다.</div></div>
-     <span class="mission-running" role="status">진행 중</span>
-    </article>
-    <article v-else-if="nextDeviceUpgrade" class="mission-card">
-     <div><strong>동시 업무 기기 한도 {{deviceLimit}} → {{nextDeviceUpgrade.targetLimit}}대</strong><div class="mission-info">소요 시간 {{nextDeviceUpgrade.durationMs/3600000}}시간</div></div>
-     <button type="button" :disabled="deviceUpgradeBusy||loginBusy||!clockReady||!!(account&&error)" @click="startDeviceUpgrade">업그레이드</button>
-    </article>
-    <article v-else-if="deviceLimit===4" class="mission-card"><strong>동시 업무 기기 한도 4대</strong><span class="mission-running">최고 단계</span></article>
+    <p v-else class="game-empty">{{upgradeServerReady?'현재 최고 임무 수락 한도에 도달했습니다.':'업그레이드 상태 확인 중…'}}</p>
    </section>
    <section class="game-section" aria-label="진행 중인 임무" v-show="panelTab==='character'" data-character-section="active">
     <div class="status-heading"><h2>진행 중인 임무</h2><span class="mission-info">일반 임무 {{occupiedMissionSlots}} / {{missionLimit}}건</span></div>
-    <article v-for="work in activeWork" :key="work.key" class="active-mission" :aria-label="work.kind!=='mission'?'진행 중인 개인 업그레이드':'진행 중인 서버 임무'">
+    <article v-for="work in activeWork" :key="work.key" class="active-mission" :aria-label="work.kind!=='mission'?'진행 중인 개인 업그레이드':'진행 중인 임무'">
      <div class="mission-line"><strong>{{work.kind==='upgrade'?'임무 수락 한도 '+missionLimit+' → '+work.task.targetLimit+'건':work.kind==='device-upgrade'?'동시 업무 기기 한도 '+deviceLimit+' → '+work.task.targetLimit+'대':work.task.title}}</strong><span class="mission-running">{{work.task.pausedAtMs!=null?'일시 중단':'진행 중'}}</span></div>
      <div class="mission-info">{{work.kind!=='mission'?'개인 업그레이드 · 소요 시간 '+duration(work.task.durationMs):(getGameField(work.task.fieldId)?.label||'임무')+' · '+info(work.task)}}</div>
      <div v-if="work.kind==='mission'&&Number.isSafeInteger(work.task.rewardAmount)" class="mission-reward active-mission-reward">예상 보상 {{number.format(work.task.rewardAmount)}} M</div>
      <progress :value="progress(work.task).percent" max="100" :aria-label="work.kind!=='mission'?'업그레이드 진행률':'임무 진행률'"></progress>
-     <div class="mission-line mission-info"><span>{{clockReady?duration(progress(work.task).remainingMs)+' 남음':'서버 시간 확인 중'}}</span><span>{{progress(work.task).percent}}%</span></div>
+     <div class="mission-line mission-info"><span>{{clockReady?duration(progress(work.task).remainingMs)+' 남음':'시간 확인 중'}}</span><span>{{progress(work.task).percent}}%</span></div>
     </article>
     <p v-if="!activeMissions.length&&!activeUpgrade&&!activeDeviceUpgrade" class="game-empty">{{ state.lastCompleted?state.lastCompleted.title+' 완료':'진행 중인 임무 없음' }}</p>
    </section>
@@ -1364,16 +1348,16 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 
   </template>
    <p v-show="panelTab==='missions'" class="mission-movement-notice">지역 이동으로 임무판이 개선될 예정입니다.</p>
-   <section class="game-section" aria-label="서버 임무판" v-show="panelTab==='missions'">
+   <section class="game-section" aria-label="임무판" v-show="panelTab==='missions'">
     <div class="status-heading mission-board-heading">
-     <h2>서버 임무판 <small>0단계</small></h2>
+     <h2>임무판 <small>0단계</small></h2>
     </div>
-    <div v-if="characterComplete" class="mission-region"><span>현재 지역</span><StartRegionPicker v-if="panelTab==='missions'" :model-value="character.startRegionCode" readonly /></div>
+    
     <small v-else class="mission-auth-hint">캐릭터 주소를 등록하면 지역 임무판이 열립니다.</small>
     <p v-if="boardError" class="game-notice" role="alert">{{boardError}} <button type="button" :disabled="boardBusy" @click="loadBoard(true)">다시 시도</button></p>
     <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
     <p v-if="error" class="game-notice" role="alert">{{ error }} <button type="button" @click="update()">다시 시도</button></p>
-    <p v-if="boardBusy&&!offers.length" class="game-empty">서버 임무 확인 중…</p>
+    <p v-if="boardBusy&&!offers.length" class="game-empty">임무 확인 중…</p>
     <p v-else-if="!offers.length&&!boardError" class="game-empty">현재 제공되는 임무가 없습니다.</p>
     <article v-for="mission in sortedOffers" :key="mission.id" class="mission-card shared-mission-card" :class="{'npc-picked-card':mission.npcPicked}">
       <div class="mission-field">

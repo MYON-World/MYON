@@ -1,7 +1,9 @@
 <script setup>
 import {gameDeviceId} from './game-device.js'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { sampleClock, formatClock, requestServerClock, serverClockNow } from './game-clock.js'
+import { sampleClock, formatClock } from './game-clock.js'
+import {deviceGameApi} from './game-storage.js'
+import {DEVICE_ACCOUNT} from './device-game-engine.js'
 import {
   checkRevision, runEntryChecks, revisionRequestUrl, updateAttempts,
   cleanUpdateUrl, nextUpdateUrl, entryDecision
@@ -21,99 +23,17 @@ if (resumePage === 'test-game') resumePage = 'roadmap'
 if (!['home','schedule','game','roadmap'].includes(resumePage)) resumePage='home'
 const page = ref(props.initialPage||resumePage)
 watch(page, value => { try { sessionStorage.setItem('myon-active-page', value) } catch {} }, {flush:'sync'})
-const user = ref(null)
-const authReady = ref(false)
-const authError = ref('')
-const googleReady = ref(false)
-const loginBusy = ref(false)
-let googleClient
-let googleLoadTimer
-const API = 'https://myon-api.evepoi.workers.dev'
-const CLIENT = '180344237319-187jaj1muse3u94u1soqjhljb1pcihaf.apps.googleusercontent.com'
-let token = ''
-try { token = sessionStorage.getItem('myon-session') || '' } catch {}
-async function api(path, options = {}) {
-  const response = await fetch(API + path, {...options, headers: {...options.headers, ...(token ? {Authorization: 'Bearer '+token} : {}), ...(path.startsWith('/api/game')?{'X-MYON-Device':gameDeviceId}:{})}})
-  if (!response.ok) {
-    if (response.status === 401 && (path.startsWith('/api/schedule-sync') || path.startsWith('/api/game-missions/accept') || path==='/api/game-state' || path==='/api/game-character' || path==='/api/game-upgrades/start')) {
-      token = ''; try { sessionStorage.removeItem('myon-session') } catch {}
-      user.value = null
-    }
-    const details=path.startsWith('/api/game-')?await response.json().catch(()=>({})):{}
-    throw Object.assign(new Error('인증 요청 실패'), {status: response.status,code:details.code})
-  }
-  return response.json()
-}
-async function googleLogin(result) {
-  authError.value = ''
-  try {
-    const data = await api('/api/auth/google', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({access_token:result.access_token})})
-    token = data.token
-    try { sessionStorage.setItem('myon-session',token) } catch {}
-    user.value = data.user
-  } catch { authError.value = '로그인에 실패했습니다. 다시 시도해 주세요.' } finally { loginBusy.value = false }
-}
-async function initAuth() {
-  if(token) {
-    try { user.value = (await api('/api/auth/me')).user }
-    catch(e) { if(e.status===401){token='';try{sessionStorage.removeItem('myon-session')}catch{}}else authError.value='서버 연결을 확인해 주세요.' }
-  }
-  authReady.value = true
-}
-function mountGoogle() {
-  if(googleReady.value || user.value) return
-  const ready = () => {
-    clearTimeout(googleLoadTimer)
-    if(!window.google?.accounts?.oauth2){authError.value=page.value==='game'?'Google 로그인 준비 실패. 로그인 버튼을 다시 눌러 주세요.':'Google 로그인 준비 실패. 동기화를 다시 눌러 주세요.';document.getElementById('myon-google-gis')?.remove();return}
-    googleClient = window.google.accounts.oauth2.initTokenClient({
-      client_id: CLIENT, scope:'openid email profile',
-      callback: result => { if(result.error || !result.access_token){loginBusy.value=false;authError.value='Google 로그인에 실패했습니다.';return} void googleLogin(result) },
-      error_callback: () => {loginBusy.value=false;authError.value='Google 로그인 창이 닫혔거나 열리지 않았습니다.'}
-    })
-    googleReady.value = true
-    if(authError.value.startsWith('Google 로그인 준비') || authError.value.startsWith('Google 로그인 로딩')) authError.value=''
-  }
-  if(window.google?.accounts?.oauth2){ready();return}
-  let script=document.getElementById('myon-google-gis')
-  if(script) return
-  script=document.createElement('script');script.id='myon-google-gis';script.src='https://accounts.google.com/gsi/client';script.async=true
-  script.addEventListener('load',ready,{once:true})
-  const failed = () => {clearTimeout(googleLoadTimer);authError.value=page.value==='game'?'Google 로그인 로딩 실패. 로그인 버튼을 다시 눌러 주세요.':'Google 로그인 로딩 실패. 동기화를 다시 눌러 주세요.';script.remove()}
-  script.addEventListener('error',failed,{once:true})
-  googleLoadTimer=setTimeout(failed,15000)
-  document.head.append(script)
-}
-function startGoogleLogin() {
-  if(loginBusy.value) return
-  if(!googleClient){
-    mountGoogle()
-    if(!googleClient){authError.value=page.value==='game'?'Google 로그인 준비 중입니다. 잠시 후 다시 눌러 주세요.':'Google 로그인 준비 중입니다. 준비가 끝나면 동기화를 다시 눌러 주세요.';return}
-  }
-  authError.value=''
-  loginBusy.value=true
-  try {googleClient.requestAccessToken({prompt:'select_account'})} catch {loginBusy.value=false;authError.value='Google 로그인 창을 열 수 없습니다.'}
-}
-async function logout() {
-  try { await api('/api/auth/logout',{method:'POST'}) } catch {authError.value='로그아웃 실패. 다시 시도해 주세요.';return}
-  token='';try{sessionStorage.removeItem('myon-session')}catch{}
-  user.value=null;window.google?.accounts?.id?.disableAutoSelect()
-}
-watch([page,user], () => { if(['schedule','game'].includes(page.value) && !user.value) mountGoogle() }, {immediate:true})
+// No account or backend dependency: the game runs on this browser.
+const authReady=ref(true),loginBusy=ref(false)
+const noAccountAction=()=>{}
 const checking = ref(false)
 const updateBlocked = ref(false)
 const status = ref('업데이트 확인 중…')
 const clock = ref(sampleClock())
 const clockLabel = computed(() => formatClock(clock.value.nowMs))
-function readMovementTime(){return serverAnchor?serverClockNow(serverAnchor,performance.now()):null}
-const clockSource = ref('서버 시간 확인 중')
-const serverClockReady = ref(false)
-let serverAnchor = null
-let clockSyncTimer
-let clockSyncBusy = false
-let lastClockAttempt = -Infinity
-let lastClockSuccess = -Infinity
-let clockDisposed = false
-
+function readMovementTime(){return Date.now()}
+const clockSource=ref('기기 표준시간')
+const serverClockReady=ref(true)
 let clockTimer
 let revisionTimer
 let revisionChecking = false
@@ -137,31 +57,10 @@ async function checkLiveRevision() {
 }
 function onVisible() {
   refreshClock()
-  if (!document.hidden) { void syncServerClock(); void checkLiveRevision() }
+  if (!document.hidden) void checkLiveRevision()
 }
 
-function refreshClock() {
-  const nowMs = serverAnchor ? serverClockNow(serverAnchor, performance.now()) : Date.now()
-  clock.value = sampleClock(clock.value, nowMs)
-}
-
-async function syncServerClock(periodic = false) {
-  const now = performance.now()
-  if (clockDisposed || document.hidden || clockSyncBusy || now - lastClockAttempt < 60000 || (periodic && now - lastClockSuccess < 300000)) return
-  clockSyncBusy = true
-  lastClockAttempt = now
-  try {
-    const anchor = await requestServerClock(fetch, API + '/api/time', () => performance.now())
-    if (clockDisposed) return
-    serverAnchor = anchor
-    lastClockSuccess = performance.now()
-    serverClockReady.value = true
-    clockSource.value = '서버 표준시간'
-    refreshClock()
-  } catch {
-    if (!clockDisposed) clockSource.value = serverAnchor ? '서버 시간 · 마지막 동기화' : '기기 기준 · 서버 연결 실패'
-  } finally { clockSyncBusy = false }
-}
+function refreshClock(){clock.value=sampleClock(clock.value,Date.now())}
 
 async function openRion() {
   if (checking.value || appOpened.value) return
@@ -196,7 +95,6 @@ async function openRion() {
     if (updateAttempts(href) > 0) {
       try { window.history.replaceState(window.history.state, '', cleanUpdateUrl(href)) } catch { /* optional */ }
     }
-    await initAuth()
     appOpened.value = true
     try { sessionStorage.removeItem('myon-update-page') } catch {}
   } catch {
@@ -215,19 +113,15 @@ function retryUpdate() {
 onMounted(() => {
   refreshClock()
   clockTimer = setInterval(refreshClock, 1000)
-  void syncServerClock()
-  clockSyncTimer = setInterval(() => syncServerClock(true), 60000)
   document.addEventListener('visibilitychange', onVisible)
   window.addEventListener('focus', checkLiveRevision)
   revisionTimer = setInterval(checkLiveRevision, 30000)
-  if(props.staged){void initAuth().then(()=>{appOpened.value=true;try{sessionStorage.removeItem('myon-update-page')}catch{}})}
+  if(props.staged){appOpened.value=true;try{sessionStorage.removeItem('myon-update-page')}catch{}}
   else void openRion()
 })
 
 onUnmounted(() => {
-  clockDisposed = true
   clearInterval(clockTimer)
-  clearInterval(clockSyncTimer)
   document.removeEventListener('visibilitychange', onVisible)
   window.removeEventListener('focus', checkLiveRevision)
   clearInterval(revisionTimer)
@@ -235,37 +129,37 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="entry-screen" :data-myon-ready="String(appOpened&&authReady&&(page!=='game'||serverClockReady))" :data-myon-signed-in="String(!!user)">
+  <main class="entry-screen" :data-myon-ready="String(appOpened&&authReady&&(page!=='game'||serverClockReady))" data-myon-signed-in="false">
     <section v-if="page === 'home'" class="rion-screen myon-home-screen" aria-label="마이온 시작 페이지">
       <header class="rion-header">
         <div class="rion-header-brand"><RionSymbol /><span>MYON</span></div>
-        <time v-if="serverClockReady" class="standard-clock" :datetime="new Date(clock.nowMs).toISOString()" aria-label="서버 표준시간" :title="clockSource">
+        <time v-if="serverClockReady" class="standard-clock" :datetime="new Date(clock.nowMs).toISOString()" aria-label="기기 표준시간" :title="clockSource">
           <span class="standard-clock-time">{{ clockLabel.time }}</span>
           <span class="standard-clock-date">{{ clockLabel.date }}</span>
         </time>
-        <div v-else class="standard-clock" role="status" aria-label="서버 표준시간 확인 중">
+        <div v-else class="standard-clock" role="status" aria-label="기기 표준시간 확인 중">
           <span class="standard-clock-time">--:--</span>
-          <span class="standard-clock-date">{{ clockSource === '서버 시간 확인 중' ? '시간 확인 중' : '서버 연결 실패' }}</span>
+          <span class="standard-clock-date">{{ clockSource === '기기 시간 확인 중' ? '시간 확인 중' : '시간 확인 실패' }}</span>
         </div>
       </header>
       <section class="rion-content myon-home">
         <div class="myon-launch"><div class="myon-launch-brand"><RionSymbol /><span v-if="liveUpdating || !appOpened" class="myon-launch-update" role="status">{{ updateBlocked ? status : liveUpdating || checking ? '새 버전 적용 중…' : status }}</span></div>
         <button v-if="updateBlocked" class="myon-back" type="button" @click="retryUpdate">다시 시도</button>
-        <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'schedule'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3m3 0h3"/></svg></span><span class="myon-service-copy"><strong>개인 일정 관리</strong><small>동기화 시 로그인 필요</small></span><span aria-hidden="true">›</span></button>
-        <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'game'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h10c3 0 4 3 5 8s-2 6-5 3l-2-2H9l-2 2c-3 3-6 2-5-3s2-8 5-8Z"/><path d="M7 10v5m-2.5-2.5h5m6.5-1h2m0 3h2"/></svg></span><span class="myon-service-copy"><strong>게임 시작</strong><small>로그인 필요</small></span><span aria-hidden="true">›</span></button>
+        <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'schedule'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3m3 0h3"/></svg></span><span class="myon-service-copy"><strong>개인 일정 관리</strong><small>이 기기에 일정 저장</small></span><span aria-hidden="true">›</span></button>
+        <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'game'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h10c3 0 4 3 5 8s-2 6-5 3l-2-2H9l-2 2c-3 3-6 2-5-3s2-8 5-8Z"/><path d="M7 10v5m-2.5-2.5h5m6.5-1h2m0 3h2"/></svg></span><span class="myon-service-copy"><strong>게임 시작</strong><small>이 기기에서 플레이</small></span><span aria-hidden="true">›</span></button>
         <button class="myon-menu-button myon-test-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'roadmap'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 3h6M10 3v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8"/></svg></span><span class="myon-service-copy"><strong>개발 로드맵</strong><small>개발 현황 및 예정 기능</small></span><span aria-hidden="true">›</span></button>
         </div>
       </section>
     </section>
     <section v-else-if="page === 'roadmap'" class="rion-screen" aria-label="개발 로드맵">
       <header class="rion-header myon-clock-header"><div class="rion-header-brand"><button class="myon-back" type="button" aria-label="뒤로 가기" @click="page = 'home'">←</button><RionSymbol /><span>MYON · 개발 로드맵</span></div>
-        <time v-if="serverClockReady" class="standard-clock" :datetime="new Date(clock.nowMs).toISOString()" aria-label="서버 표준시간" :title="clockSource">
+        <time v-if="serverClockReady" class="standard-clock" :datetime="new Date(clock.nowMs).toISOString()" aria-label="기기 표준시간" :title="clockSource">
           <span class="standard-clock-time">{{ clockLabel.time }}</span>
           <span class="standard-clock-date">{{ clockLabel.date }}</span>
         </time>
-        <div v-else class="standard-clock" role="status" aria-label="서버 표준시간 확인 중">
+        <div v-else class="standard-clock" role="status" aria-label="기기 표준시간 확인 중">
           <span class="standard-clock-time">--:--</span>
-          <span class="standard-clock-date">{{ clockSource === '서버 시간 확인 중' ? '시간 확인 중' : '서버 연결 실패' }}</span>
+          <span class="standard-clock-date">{{ clockSource === '기기 시간 확인 중' ? '시간 확인 중' : '시간 확인 실패' }}</span>
         </div>
         <Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
       <section class="rion-content test-character-screen">
@@ -284,27 +178,16 @@ onUnmounted(() => {
     </section>
     <section v-else-if="page === 'game'" class="rion-screen myon-game-screen" aria-label="게임">
       <header class="rion-header myon-clock-header"><div class="rion-header-brand"><button class="myon-back" type="button" @click="page = 'home'">←</button><RionSymbol /><span>MYON</span></div>
-        <time v-if="serverClockReady" class="standard-clock" :datetime="new Date(clock.nowMs).toISOString()" aria-label="서버 표준시간" :title="clockSource">
+        <time v-if="serverClockReady" class="standard-clock" :datetime="new Date(clock.nowMs).toISOString()" aria-label="기기 표준시간" :title="clockSource">
           <span class="standard-clock-time">{{ clockLabel.time }}</span>
           <span class="standard-clock-date">{{ clockLabel.date }}</span>
         </time>
-        <div v-else class="standard-clock" role="status" aria-label="서버 표준시간 확인 중">
+        <div v-else class="standard-clock" role="status" aria-label="기기 표준시간 확인 중">
           <span class="standard-clock-time">--:--</span>
-          <span class="standard-clock-date">{{ clockSource === '서버 시간 확인 중' ? '시간 확인 중' : '서버 연결 실패' }}</span>
+          <span class="standard-clock-date">{{ clockSource === '기기 시간 확인 중' ? '시간 확인 중' : '시간 확인 실패' }}</span>
         </div>
         <Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
-      <section class="rion-content" aria-label="게임 콘텐츠"><BasicGame v-if="authReady&&user?.email" :now-ms="clock.nowMs" :clock-ready="serverClockReady" :api="api" ref="basicGameView" :initial-view="props.initialGameView" :staged="props.staged" :read-movement-time="readMovementTime" :account="user?.email || ''" :login="startGoogleLogin" :logout="logout" :login-busy="loginBusy" :login-error="authError" />
-        <section v-else class="game-auth-world" aria-label="게임 로그인" :data-game-ready="String(authReady&&!user)" :data-game-busy="String(loginBusy)">
-          <div class="game-auth-card">
-            <p v-if="!authReady" role="status">계정 확인 중…</p>
-            <template v-else>
-              <h2>마이온에 오신 것을 환영합니다</h2>
-              <p>로그인하면 기존 캐릭터와 진행 기록을 불러옵니다.</p>
-              <button type="button" class="game-auth-button" :disabled="loginBusy" @click="startGoogleLogin">{{loginBusy?'로그인 중…':'Google 로그인'}}</button>
-              <p v-if="authError" class="game-auth-error" role="alert">{{authError}}</p>
-            </template>
-          </div>
-        </section>
+      <section class="rion-content" aria-label="게임 콘텐츠"><BasicGame v-if="authReady" :now-ms="clock.nowMs" :clock-ready="serverClockReady" :api="deviceGameApi" ref="basicGameView" :initial-view="props.initialGameView" :staged="props.staged" :read-movement-time="readMovementTime" :account="DEVICE_ACCOUNT" :login="noAccountAction" :logout="noAccountAction" />
       </section>
     </section>
     <section v-else-if="page === 'schedule'" class="rion-screen" aria-label="MYON">
@@ -316,7 +199,7 @@ onUnmounted(() => {
         </time>
       <Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
       <section class="rion-content" aria-label="콘텐츠 영역">
-        <ScheduleBoard :now-ms="clock.nowMs" :sync-api="api" :account="user?.email || ''" :login="startGoogleLogin" :logout="logout" :login-ready="googleReady" :login-busy="loginBusy" :login-error="authError" />
+        <ScheduleBoard :now-ms="clock.nowMs" />
       </section>
     </section>
   </main>

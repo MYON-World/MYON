@@ -6,8 +6,7 @@ import MonthCalendar from './MonthCalendar.vue'
 import HolidayCountdown from './HolidayCountdown.vue'
 import { dateKey, maxScheduleDate, normalizeSchedule, REPEAT_LABELS, expiresAt, nextLifecycleAt, nextUpcoming, scheduleChanges } from '../holiday-countdown.mjs'
 import { maintainSchedules } from '../schedule-storage.mjs'
-import { makeScheduleBackup, parseScheduleBackup } from '../schedule-backup.mjs'
-const props = defineProps({ nowMs: { type: Number, required: true }, syncApi: {type: Function, required: true}, account: {type: String, required: true}, login: {type: Function, required: true}, logout: {type: Function, required: true}, loginReady: Boolean, loginBusy: Boolean, loginError: String })
+const props = defineProps({ nowMs: { type: Number, required: true } })
 const mobileQuery = window.matchMedia('(max-width: 767px)')
 const mobile = ref(mobileQuery.matches)
 const calendarSheet = ref(null)
@@ -47,34 +46,6 @@ const formOpen = ref(false)
 const formSection = ref(null)
 const addDialog = ref(null)
 const addingInSheet = computed(() => mobile.value && formOpen.value && !editing.value)
-const syncState = ref('unknown')
-let device
-try { device=localStorage.getItem('myon-sync-device'); if(!device){device=crypto.randomUUID();localStorage.setItem('myon-sync-device',device)} } catch {device=crypto.randomUUID()}
-const syncPath='/api/schedule-sync?device='+encodeURIComponent(device)
-let syncTimer
-const syncChecking = ref(false)
-const transferAction = ref('')
-const syncLabel = computed(() => transferAction.value || (props.loginBusy ? '로그인 중…' : !props.account ? '동기화' : ({unknown:'동기화 확인', idle:'동기화 보내기', sent:'수신 대기 중', receive:'동기화 자료 받기'}[syncState.value])))
-const syncDisabled = computed(() => Boolean(!ready.value || busy.value || formOpen.value || props.loginBusy || syncChecking.value || (props.account && syncState.value==='sent')))
-async function refreshSync(){
-  if(!props.account || syncChecking.value || busy.value || document.hidden)return
-  const account = props.account
-  syncChecking.value=true
-  try{
-    const data=await props.syncApi(syncPath)
-    if(props.account===account) syncState.value=data.state
-  }catch{if(props.account===account)syncState.value='unknown'}
-  finally{syncChecking.value=false}
-}
-watch(() => props.account, () => { syncState.value='unknown'; void refreshSync() })
-onMounted(()=>{void refreshSync();syncTimer=setInterval(refreshSync,15000);document.addEventListener('visibilitychange',refreshSync)})
-onUnmounted(()=>{clearInterval(syncTimer);document.removeEventListener('visibilitychange',refreshSync)})
-function syncClick(){
-  if(syncDisabled.value)return
-  if(!props.account){props.login();return}
-  if(syncState.value==='unknown'){void refreshSync();return}
-  void syncSchedules()
-}
 const backupMessage = ref('')
 const editingRule = computed(() => original.value?.kind === 'repeat-rule')
 const repeatChoices = computed(() => Object.fromEntries(Object.entries(REPEAT_LABELS).filter(([value]) => (!editingRule.value || value !== 'none') && (calendarMode.value !== 'lunar' || value === 'none' || value === 'yearly'))))
@@ -137,28 +108,6 @@ watch(() => props.nowMs, async now => {
   finally { busy.value = false }
 })
 
-async function syncSchedules(){
-  if(!props.account || !ready.value || busy.value || formOpen.value || syncChecking.value || !['idle','receive'].includes(syncState.value))return
-  if(syncState.value==='receive'&&!window.confirm('이 기기의 기존 일정을 모두 덮어쓸까요?'))return
-  busy.value=true;error.value='';backupMessage.value=''
-  transferAction.value=syncState.value==='receive'?'자료 받는 중…':'동기화 보내는 중…'
-  const post=body=>props.syncApi(syncPath,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-  try{
-    if(syncState.value==='receive'){
-      const data=await post({action:'receive'})
-      const records=parseScheduleBackup(data.payload)
-      applyResult(await maintainSchedules(props.nowMs,{type:'replace-sync',records}))
-      await post({action:'ack',id:data.id})
-      backupMessage.value='동기화 완료'
-    }else{
-      const result=await maintainSchedules(props.nowMs)
-      applyResult(result)
-      await post({action:'send',payload:makeScheduleBackup([...result.schedules,...result.rules],props.nowMs)})
-      backupMessage.value='다른 기기에서 1시간 이내에 동기화 받기를 눌러 주세요.'
-    }
-  }catch{error.value='동기화를 완료하지 못했습니다. 다시 시도해 주세요.'}
-  finally{transferAction.value='';busy.value=false;await refreshSync()}
-}
 watch(addingInSheet, open => {
   if (open) addDialog.value.showModal()
   else addDialog.value.close()
@@ -301,7 +250,6 @@ async function stopRepeat(rule) {
     <button v-if="!ready" type="button" class="schedule-button" :disabled="busy" @click="load">{{ busy ? '일정 불러오는 중…' : '일정 다시 불러오기' }}</button>
     <div v-else-if="!formOpen" v-show="!mobile" class="schedule-tools">
       <button type="button" class="schedule-button" :disabled="busy" @click="startNew">+ 일정 추가</button>
-      <button type="button" class="schedule-button" :disabled="syncDisabled" @click="syncClick">{{ syncLabel }}</button>
     </div>
     <Teleport v-else to="#schedule-add-sheet" :disabled="!addingInSheet">
     <form @submit.prevent="submit">
@@ -343,8 +291,6 @@ async function stopRepeat(rule) {
       </div>
     </form>
     </Teleport>
-    <div v-if="account && !formOpen" class="sync-account"><span>{{ account }}</span><button type="button" :disabled="busy || loginBusy" @click="logout">로그아웃</button></div>
-    <p v-if="loginError && !formOpen" role="alert">{{ loginError }}</p>
     <p v-if="error && !addingInSheet" role="alert">{{ error }}</p>
     <p v-else-if="backupMessage && !formOpen" class="backup-message" role="status">{{ backupMessage }}</p>
   </section>
@@ -376,10 +322,6 @@ async function stopRepeat(rule) {
       <button type="button" aria-haspopup="dialog" :disabled="!ready || busy || formOpen" @click="startNew">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg>
         일정추가
-      </button>
-      <button type="button" :disabled="syncDisabled" @click="syncClick">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7H4m4-4L4 7l4 4M4 17h16m-4-4 4 4-4 4"/></svg>
-        {{ syncLabel }}
       </button>
     </nav>
     <dialog ref="calendarSheet" class="calendar-sheet" aria-label="월간 일정" @click.self="calendarSheet.close()" @close="calendarOpen = false">
