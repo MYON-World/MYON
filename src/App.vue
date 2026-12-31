@@ -325,4 +325,19 @@ onUnmounted(() => {
 .test-roster-item { display:flex; justify-content:space-between; align-items:center; padding:12px; border-bottom:1px solid #8daebc33; }
 .test-roster-item small { display:block; opacity:.7; margin-top:4px; }
 .test-roster-item button { background:transparent; color:inherit; border:1px solid #8daebc55; border-radius:8px; padding:8px; cursor:pointer; }
+/* Compact mobile launch: keep the reset notice and all three entries visible. */
+@media (max-width:767px) {
+ .myon-home-screen .myon-home { padding:12px 16px; }
+ .myon-launch { gap:8px; padding:8px 0; }
+ .myon-launch-brand { min-height:112px; margin-bottom:6px; gap:4px; }
+ .myon-launch-brand :deep(.rion-symbol) { width:92px; height:92px; }
+ .myon-home-screen .myon-menu-button { min-height:72px; padding:12px 14px; border-radius:18px; gap:10px; }
+ .myon-home-screen .myon-menu-button strong { font-size:16px; }
+ .myon-menu-button small { margin-top:3px; font-size:12px; line-height:1.35; }
+ .myon-service-icon { flex-basis:40px; height:40px; border-radius:13px; }
+ .myon-service-icon svg { width:21px; height:21px; }
+ .myon-reset-notice { padding:9px 11px; gap:8px; border-radius:12px; }
+ .myon-reset-notice strong { font-size:14px; }
+ .myon-reset-notice small { margin-top:3px; font-size:11px; line-height:1.35; }
+}
 </style>
