@@ -1,0 +1,31 @@
+import {readCharacter} from './game-character.js'
+import {LOCAL_WORLD_MOVE_MS,localWorldPlace,localWorldLocation} from './content/world/0/user-actions/rules.js'
+
+async function readRow(db,sub){
+ return await db.prepare('SELECT region_code AS regionCode,place_id AS placeId,target_id AS targetId,started_at_ms AS startedAtMs,arrives_at_ms AS arrivesAtMs,version FROM game_local_locations WHERE google_sub=?').bind(sub).first()
+}
+export async function readGameLocation(db,sub,json,nowMs){
+ const character=await readCharacter(db,sub)
+ if(!character?.startRegionCode)return json({error:'캐릭터를 먼저 등록해 주세요.',code:'CHARACTER_REQUIRED'},409)
+ return json({location:localWorldLocation(await readRow(db,sub),character.startRegionCode,nowMs)})
+}
+export async function startGameMovement(db,sub,body,json,nowMs){
+ const character=await readCharacter(db,sub)
+ if(!character?.startRegionCode)return json({error:'캐릭터를 먼저 등록해 주세요.',code:'CHARACTER_REQUIRED'},409)
+ if(!localWorldPlace(body?.targetId))return json({error:'잘못된 이동 목적지입니다.',code:'INVALID_DESTINATION'},400)
+ const regionCode=character.startRegionCode
+ const row=await readRow(db,sub)
+ const current=localWorldLocation(row,regionCode,nowMs)
+ if(current.movement)return json({location:current,error:'이미 이동 중입니다.',code:'MOVEMENT_IN_PROGRESS'},409)
+ if(current.placeId===body.targetId)return json({location:current})
+ // Compare the saved revision: simultaneous requests cannot begin two movements.
+ const expected=row?.version??0
+ await db.prepare(`INSERT INTO game_local_locations (google_sub,region_code,place_id,target_id,started_at_ms,arrives_at_ms,version)
+ VALUES (?,?,?,?,?,?,1) ON CONFLICT(google_sub) DO UPDATE SET region_code=excluded.region_code,
+ place_id=excluded.place_id,target_id=excluded.target_id,started_at_ms=excluded.started_at_ms,
+ arrives_at_ms=excluded.arrives_at_ms,version=game_local_locations.version+1
+ WHERE game_local_locations.version=?`).bind(sub,regionCode,current.placeId,body.targetId,nowMs,nowMs+LOCAL_WORLD_MOVE_MS,expected).run()
+ const latest=localWorldLocation(await readRow(db,sub),regionCode,nowMs)
+ if(latest.movement?.targetId!==body.targetId)return json({location:latest,error:'다른 기기의 위치 변경을 확인해 주세요.',code:'MOVEMENT_CONFLICT'},409)
+ return json({location:latest})
+}

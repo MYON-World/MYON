@@ -9,6 +9,7 @@ const categoryLabel=fieldId=>categoryLabels.get(getGameField(fieldId)?.categoryI
 const groupLabels=new Map(fieldCategories.flatMap(category=>category.groups.map(group=>[category.id+':'+group.id,group.label])))
 const groupLabel=fieldId=>{const field=getGameField(fieldId);return field?groupLabels.get(field.categoryId+':'+field.groupId)||'':''}
 import { transactGame } from '../game-storage.js'
+import {LOCAL_WORLD_PLACES,LOCAL_WORLD_MOVE_MS,localWorldPlace,localWorldDisplay,localWorldPosition} from '../../worker/src/content/world/0/user-actions/rules.js'
 const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
 let initialTab='world'
 try{const savedTab=sessionStorage.getItem('myon-game-panel');if(['world','character','missions'].includes(savedTab))initialTab=savedTab}catch{}
@@ -157,6 +158,47 @@ async function loadBoard(force=false){
 const character=ref(null),characterReady=ref(false),characterBusy=ref(false),characterError=ref('')
 const characterName=ref(''),characterGender=ref(''),characterRegion=ref('')
 const characterComplete=computed(()=>!!character.value?.startRegionCode)
+const worldLocation=ref(null),locationBusy=ref(false),locationError=ref(''),selectedPlace=ref('')
+let locationSequence=0
+const displayLocation=computed(()=>localWorldDisplay(worldLocation.value,props.clockReady?props.nowMs:null))
+const playerPosition=computed(()=>localWorldPosition(displayLocation.value,props.clockReady?props.nowMs:null))
+const selectedFacility=computed(()=>localWorldPlace(selectedPlace.value))
+const currentFacility=computed(()=>localWorldPlace(displayLocation.value?.placeId))
+const destinationFacility=computed(()=>localWorldPlace(displayLocation.value?.movement?.targetId))
+const positionStyle=position=>({left:position.x+'%',top:position.y+'%'})
+const moveRemaining=computed(()=>displayLocation.value?.movement&&props.clockReady?Math.max(0,displayLocation.value.movement.arrivesAtMs-props.nowMs):null)
+watch([()=>props.account,()=>character.value?.startRegionCode||''],()=>{
+ ++locationSequence;worldLocation.value=null;selectedPlace.value='';locationError.value='';locationBusy.value=false
+ if(props.account&&characterComplete.value)void loadWorldLocation()
+})
+async function loadWorldLocation(){
+ if(!props.account||!characterComplete.value||locationBusy.value||disposed)return
+ const account=props.account,regionCode=character.value.startRegionCode,sequence=++locationSequence
+ try{
+  const data=await props.api('/api/game-location')
+  if(disposed||sequence!==locationSequence||account!==props.account||regionCode!==character.value?.startRegionCode)return
+  if(data.location?.regionCode!==regionCode||!localWorldPlace(data.location.placeId))throw Error('invalid')
+  worldLocation.value=data.location;locationError.value=''
+ }catch{if(!disposed&&sequence===locationSequence&&account===props.account)locationError.value='위치 정보를 확인하지 못했습니다.'}
+}
+function selectWorldPlace(id){
+ if(!characterComplete.value||!worldLocation.value||displayLocation.value?.movement||!localWorldPlace(id))return
+ if(currentFacility.value?.id===id){selectedPlace.value='';return}
+ selectedPlace.value=id;locationError.value=''
+}
+async function startWorldMove(){
+ if(!props.account||!characterComplete.value||!worldLocation.value||!props.clockReady||locationBusy.value||displayLocation.value?.movement||!selectedFacility.value)return
+ const account=props.account,regionCode=character.value.startRegionCode,targetId=selectedPlace.value,sequence=++locationSequence
+ locationBusy.value=true;locationError.value=''
+ try{
+  const data=await props.api('/api/game-location',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({targetId})})
+  if(disposed||sequence!==locationSequence||account!==props.account||regionCode!==character.value?.startRegionCode)return
+  if(data.location?.regionCode!==regionCode)throw Error('invalid')
+  worldLocation.value=data.location;selectedPlace.value='';worldMenuOpen.value=false
+ }catch{if(!disposed&&sequence===locationSequence&&account===props.account)locationError.value='이동 결과를 다시 확인해 주세요.'}
+ finally{if(!disposed&&sequence===locationSequence&&account===props.account){locationBusy.value=false;void loadWorldLocation()}}
+}
+
 const residenceTypeLabels={studio:'원룸',officetel:'오피스텔',apartment:'아파트',house:'단독주택'}
 const residenceName=computed(()=>residenceTypeLabels[character.value?.residence?.type]||'주거 공간')
 watch(()=>character.value?.startRegionCode||'',()=>{requireBoardSnapshot();offers.value=[];refreshAt.value=0;void loadBoard(true)})
@@ -247,10 +289,10 @@ function onVisible(){
  if(document.hidden){requireBoardSnapshot();return}
  if(props.account&&characterReady.value&&characterComplete.value&&!character.value?.residence&&!characterBusy.value)void loadCharacter()
  if(!boardSnapshotPending.value&&!isLiveBoardRefresh(boardLastSuccessAt,Date.now()))requireBoardSnapshot()
- void update();void loadBoard(true)
+ void update();void loadBoard(true);void loadWorldLocation()
 }
 function onPageShow(event){if(event.persisted){requireBoardSnapshot();onVisible()}}
-onMounted(async()=>{desktopMedia?.addEventListener('change',onDesktopLayout);gameViewport=bindGameViewport(gameRoot.value?.closest('.myon-game-screen'));if(props.account)void loadCharacter(true);await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account)void syncProgress()},15000)})
+onMounted(async()=>{desktopMedia?.addEventListener('change',onDesktopLayout);gameViewport=bindGameViewport(gameRoot.value?.closest('.myon-game-screen'));if(props.account)void loadCharacter(true);await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account){void syncProgress();void loadWorldLocation()}},15000)})
 onUnmounted(()=>{desktopMedia?.removeEventListener('change',onDesktopLayout);gameViewport?.dispose();disposed=true;clearTimeout(homeRetryTimer);clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
 watch(()=>props.account,async account=>{
  clearTimeout(homeRetryTimer);homeRetryAttempted=false;++characterSequence;character.value=null;characterReady.value=false;characterBusy.value=false;characterError.value='';characterName.value='';characterGender.value='';characterRegion.value=''
@@ -288,7 +330,13 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <section class="world-view" aria-label="월드" :inert="!desktopLayout&&gameTab!=='world'">
     <div class="world-heading"><h2>월드</h2><span class="dev-tag">개발 중</span></div>
     <div class="world-location">
-     <div class="world-desktop-marker" aria-label="내 위치"><span class="world-location-dot" aria-hidden="true"></span></div>
+     <template v-if="characterComplete">
+      <button v-for="place in LOCAL_WORLD_PLACES" :key="place.id" type="button" class="world-facility" :data-place="place.id" :style="positionStyle(place)" :aria-label="place.name" :disabled="!worldLocation||!!displayLocation?.movement||locationBusy" @click="selectWorldPlace(place.id)">
+       <span class="world-facility-symbol" aria-hidden="true">{{place.symbol}}</span><span class="world-facility-label">{{place.name}}</span>
+      </button>
+     </template>
+     <div class="world-player" :style="positionStyle(playerPosition)">
+      <div class="world-desktop-marker" aria-label="내 위치"><span class="world-location-dot" aria-hidden="true"></span></div>
      <div class="world-marker-wrap" @keydown.esc.stop="closeWorldMenu">
       <button ref="worldMarker" type="button" class="world-character-marker" aria-label="내 위치 메뉴" :aria-expanded="worldMenuOpen" aria-controls="world-location-menu" @click="toggleWorldMenu"><span class="world-location-dot" aria-hidden="true"></span></button>
       <Transition name="world-menu">
@@ -299,8 +347,18 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
        </div>
       </Transition>
      </div>
+     </div>
     </div>
-    <aside class="world-legend" aria-label="월드 범례"><span class="world-legend-dot" aria-hidden="true"></span><span>내 위치</span></aside>
+    <div v-if="selectedFacility&&!displayLocation?.movement" class="world-move-card">
+     <strong>{{selectedFacility.name}}</strong><span>예상 이동 {{duration(LOCAL_WORLD_MOVE_MS)}}</span>
+     <button type="button" :disabled="!clockReady||locationBusy" @click="startWorldMove">{{locationBusy?'이동 확인 중…':'이동'}}</button>
+     <button type="button" aria-label="목적지 선택 닫기" @click="selectedPlace=''">×</button>
+    </div>
+    <div v-else-if="displayLocation?.movement" class="world-move-card" role="status">
+     <strong>{{destinationFacility?.name}} 이동 중</strong><span>{{moveRemaining===null?'시간 확인 중…':duration(moveRemaining)}}</span>
+    </div>
+    <div v-if="locationError" class="world-location-error" role="alert">{{locationError}} <button type="button" :disabled="locationBusy" @click="loadWorldLocation">다시 확인</button></div>
+    <aside class="world-legend" aria-label="월드 범례"><span class="world-legend-dot" aria-hidden="true"></span><span>내 위치</span><template v-if="characterComplete"><span class="world-legend-facilities"><span v-for="place in LOCAL_WORLD_PLACES" :key="place.id"><span class="world-legend-symbol" aria-hidden="true">{{place.symbol}}</span> {{place.name}}</span></span></template></aside>
    </section>
    <Transition name="game-panel">
    <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" role="dialog" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(panelTab==='character'?'캐릭터 정보':'서버 임무판')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
@@ -448,7 +506,22 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .world-view { position:absolute; inset:0; padding:20px 16px; display:flex; flex-direction:column; background-color:#111e2b; background-image:linear-gradient(#83d9d019 1px,transparent 1px),linear-gradient(90deg,#83d9d019 1px,transparent 1px),linear-gradient(#83d9d009 1px,transparent 1px),linear-gradient(90deg,#83d9d009 1px,transparent 1px); background-size:128px 128px,128px 128px,32px 32px,32px 32px; background-position:center; }
 .world-heading { display:flex; align-items:center; justify-content:space-between; }
 .world-heading h2 { margin:0; font-size:15px; }
-.world-location { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; text-align:center; }
+.world-location { flex:1; position:relative; min-height:0; text-align:center; }
+.world-player { position:absolute; display:grid; place-items:center; transform:translate(-50%,-50%); z-index:3; transition:left .8s linear,top .8s linear; }
+.world-facility { position:absolute; transform:translate(-50%,-50%); display:grid; justify-items:center; align-content:center; gap:0; border:0; background:transparent; color:#e2f5f4; padding:0; width:58px; height:48px; cursor:pointer; }
+.world-facility:disabled { cursor:default; }
+.world-facility-symbol { font-size:19px; color:#c5d6e0; line-height:1; }
+.world-facility[data-place="administration"] .world-facility-symbol { color:#aabdf4; }
+.world-facility[data-place="bank"] .world-facility-symbol { color:#ebc37b; }
+.world-facility-label { position:absolute; top:calc(50% + 19px); font-size:11px; white-space:nowrap; text-shadow:0 1px 4px #071018; }
+.world-facility:not(:disabled):hover .world-facility-symbol { color:#fff; }
+.world-move-card { position:absolute; z-index:4; right:12px; bottom:16px; display:flex; flex-wrap:wrap; align-items:center; gap:7px; max-width:min(80%,320px); padding:10px; background:#152632; border:1px solid #83d9d055; border-radius:9px; font-size:12px; }
+.world-move-card button,.world-location-error button { border:1px solid #83d9d055; border-radius:5px; color:#e2f5f4; background:#ffffff0c; cursor:pointer; padding:6px 9px; }
+.world-move-card button:disabled { opacity:.5; cursor:wait; }
+.world-location-error { position:absolute; right:12px; top:56px; color:#f3b8af; max-width:80%; padding:8px; background:#152632; font-size:12px; z-index:4; }
+.world-legend-facilities { display:grid; gap:3px; }
+.world-legend-symbol { color:#b7c9d6; margin-left:5px; }
+@media (prefers-reduced-motion:reduce){.world-player{transition:none;}}
 .world-marker-wrap { position:relative; z-index:1; }
 .world-location-menu { position:absolute; bottom:calc(100% + 9px); left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:5px; width:max-content; padding:6px; background:#152632; border:1px solid #83d9d066; border-radius:10px; box-shadow:0 6px 22px #0006; }
 .world-location-menu::after { content:''; position:absolute; width:10px; height:10px; left:calc(50% - 5px); bottom:-6px; transform:rotate(45deg); background:#152632; border-right:1px solid #83d9d066; border-bottom:1px solid #83d9d066; }
