@@ -179,8 +179,15 @@ test('desktop bank consultation uses a fixed office background and transparent s
  assert.match(ui,/v-if="adminStaffLayerUrl" class="desktop-staff-character-layer" :src="adminStaffLayerUrl"/)
  assert.match(ui,/desktopLayout.value&&!adminFacilityWork.value.length\?adminStaffVariant/)
  assert.match(ui,/:src="adminStaffSceneUrl"/)
- assert.match(ui,/desktopLayout.value&&!propertyFacilityWork.value.length&&!propertyWorkReceipt.value&&selectedPropertyMission.value&&selectedPropertyWork.value\?\.slot===0\?'property-reception-hd.webp'/)
- assert.match(ui,/v-if="propertyLargeStaffProfile" class="desktop-staff-large-art"/)
+ assert.match(ui,/propertyService.value==='staff'\?\(desktopLayout.value\?'property-workroom-hd.webp':'property-workroom.webp'\)/)
+ assert.match(ui,/const propertyStaffLayerUrl=computed/)
+ assert.match(ui,/v-if="propertyStaffLayerUrl" class="desktop-staff-character-layer" :src="propertyStaffLayerUrl"/)
+ assert.doesNotMatch(ui,/propertyLargeStaffProfile/)
+ for(const key of ['property-reception','property-housing','property-commercial','property-office','property-industry','property-land']){
+  const filename=key+'-waist-layer.webp';assert.ok(ui.includes("'"+key+"':'"+filename+"'"))
+  const art=await readFile(new URL('../public/assets/scenes/'+filename,import.meta.url))
+  assert.equal(art.toString('ascii',8,12),'WEBP');assert.equal(art.toString('ascii',12,16),'VP8X');assert.ok(art[20]&0x10,'transparent alpha flag')
+ }
  assert.match(ui,/const desktopStaffConsulting=computed\(\(\)=>!!desktopStaffMenu.value\?\.selectedId&&!desktopStaffMenu.value.locked\)/)
  assert.match(ui,/\.desktop-staff-consulting \.bank-work-conversation \.bank-duty-avatar \{ display:none;/)
 })

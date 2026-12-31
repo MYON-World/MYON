@@ -204,7 +204,7 @@ const adminSceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facilit
 const propertySceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facility'&&panelTab.value==='property')
 const propertyReception=ref(null),propertyRoster=ref([]),propertyReceptionLoading=ref(false),propertyReceptionError=ref('')
 let propertyReceptionSequence=0
-const propertySceneUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(propertyService.value==='staff'?(desktopLayout.value&&!propertyFacilityWork.value.length&&!propertyWorkReceipt.value&&selectedPropertyMission.value&&selectedPropertyWork.value?.slot===0?'property-reception-hd.webp':desktopLayout.value?'property-workroom-hd.webp':'property-workroom.webp'):propertyReception.value&&!selectedPropertyConsult.value?(desktopLayout.value?'property-reception-hd.webp':'property-reception.webp'):(desktopLayout.value?'property-lobby-hd.webp':'property-lobby.webp')))
+const propertySceneUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(propertyService.value==='staff'?(desktopLayout.value?'property-workroom-hd.webp':'property-workroom.webp'):propertyReception.value&&!selectedPropertyConsult.value?(desktopLayout.value?'property-reception-hd.webp':'property-reception.webp'):(desktopLayout.value?'property-lobby-hd.webp':'property-lobby.webp')))
 function applyPropertyRoster(data,regionCode){
  const npc=data.staff
  if(npc?.regionCode!==regionCode||npc.facilityId!=='property'||npc.slot!==0||npc.imageKey!=='property-reception'||npc.gender!=='female'||!(/^[가-힣]{3}$/).test(npc.name))return false
@@ -274,7 +274,8 @@ const propertySpeakingRole=computed(()=>propertyService.value==='staff'?(propert
 const propertyProfilePerson=computed(()=>propertyStaffForRole(propertySpeakingRole.value))
 const propertyWorkProfile=role=>role?import.meta.env.BASE_URL+'assets/profiles/'+role.profile:''
 const propertyProfileUrl=computed(()=>propertyWorkProfile(propertySpeakingRole.value))
-const propertyLargeStaffProfile=computed(()=>desktopLayout.value&&propertyService.value==='staff'&&!propertyFacilityWork.value.length&&!propertyWorkReceipt.value&&selectedPropertyMission.value&&selectedPropertyWork.value?.slot!==0?propertyWorkProfile(selectedPropertyWork.value):'')
+const propertyStaffOfficeLayers=Object.freeze({'property-reception':'property-reception-waist-layer.webp','property-housing':'property-housing-waist-layer.webp','property-commercial':'property-commercial-waist-layer.webp','property-office':'property-office-waist-layer.webp','property-industry':'property-industry-waist-layer.webp','property-land':'property-land-waist-layer.webp'})
+const propertyStaffLayerUrl=computed(()=>{if(!desktopLayout.value||propertyService.value!=='staff'||propertyFacilityWork.value.length||propertyWorkReceipt.value||!selectedPropertyMission.value)return '';const key=selectedPropertyWork.value?.imageKey;const filename=key&&propertyStaffOfficeLayers[key];return filename?import.meta.env.BASE_URL+'assets/scenes/'+filename:''})
 const propertyDialogue=computed(()=>{
  if(propertyService.value==='staff')return propertyWorkReceipt.value?'업무를 맡아주셔서 감사합니다. 완료되면 결과를 확인해 드리겠습니다.':propertyFacilityWork.value.length?'맡으신 업무가 진행 중입니다. 완료까지 이어서 진행해 주세요.':selectedPropertyMission.value?.intro||''
  if(selectedPropertyConsult.value)return propertyProfilePerson.value?selectedPropertyConsult.value.greeting:''
@@ -987,7 +988,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <div class="bank-encounter"  :class="{'bank-work-list':propertyService==='consult'||propertyService==='staff'&&!propertyFacilityWork.length&&!selectedPropertyMission&&!propertyWorkReceipt}" :style="{'--bank-scene-image':'url('+propertySceneUrl+')'}">
       <div class="desktop-staff-scene"><div class="desktop-staff-scene-frame">
       <img class="bank-encounter-art" :src="propertySceneUrl"  :alt="propertyService==='staff'?'부동산 직원 업무 공간':propertyReception&&!selectedPropertyConsult?'부동산 종합 상담사 '+propertyReception.name:'부동산 상담 로비'" width="1536" height="1024" />
-      <div v-if="propertyLargeStaffProfile" class="desktop-staff-large-art"><img :src="propertyLargeStaffProfile" :alt="propertyProfilePerson?.name||''" /></div>
+      <img v-if="propertyStaffLayerUrl" class="desktop-staff-character-layer" :src="propertyStaffLayerUrl" :alt="propertyProfilePerson?.name||'부동산 직원'" width="1536" height="1024" />
        </div>
       </div>
       <div class="bank-encounter-dialog">
