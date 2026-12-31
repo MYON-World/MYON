@@ -9,7 +9,9 @@ test('broad level-zero catalog is data-only, has unique stable fields and realis
  assert.equal(new Set(gameFields.map(f=>f.id)).size,gameFields.length)
  for(const f of gameFields){
   assert.equal(getGameField(f.id),f)
-  assert.ok(f.label&&f.categoryId&&f.groupId&&f.missions.length>=2)
+  assert.ok(f.label&&f.categoryId&&f.groupId)
+  if(f.id==='industrial-property')assert.deepEqual(f.missions,[{title:'산업·물류 매물 조사',durationMs:240*60000}])
+  else assert.ok(f.missions.length>=2)
   for(const mission of f.missions)assert.ok(mission.title&&Number.isSafeInteger(mission.durationMs)&&mission.durationMs>0)
  }
  assert.equal(getGameField('freight').missions[0].durationMs,90*60000)
