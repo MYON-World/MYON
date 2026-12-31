@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {normalizeGameView} from '../src/game-view-state.js'
 test('restores exact current facility subviews and protects against invalid menus',()=>{
  const admin=normalizeGameView({worldPage:'region',gameTab:'facility',panelTab:'administration',adminArea:'wiki',adminIntro:false})
- assert.equal(admin.adminArea,'wiki');assert.equal(admin.adminIntro,false);assert.equal(admin.desktopSection,'administration')
+ assert.equal(admin.adminArea,'civil');assert.equal(admin.adminIntro,false);assert.equal(admin.desktopSection,'administration')
  const bank=normalizeGameView({worldPage:'region',gameTab:'facility',panelTab:'bank',bankService:'missions'})
  assert.equal(bank.bankService,'missions');assert.equal(bank.desktopSection,'bank')
  const personal=normalizeGameView({worldPage:'region',gameTab:'character',desktopSection:'notifications',regionGroup:'personal'})

@@ -8,7 +8,7 @@ export function normalizeGameView(view){
  const gameTab=['world','character','missions','facility'].includes(view.gameTab)?view.gameTab:'world'
  const panelTab=gameTab==='facility'&&facilityIds.includes(view.panelTab)?view.panelTab:gameTab==='missions'?'missions':'character'
  if(gameTab==='facility'&&!facilityIds.includes(view.panelTab))return null
- return {...view,worldPage,gameTab,panelTab,desktopSection:(gameTab==='facility'?panelTab:personalIds.includes(view.desktopSection)?view.desktopSection:panelTab),regionGroup:groupIds.includes(view.regionGroup)?view.regionGroup:'',adminArea:Object.values(adminAreaNames).includes(view.adminArea)?view.adminArea:'',bankService:['account','missions'].includes(view.bankService)?view.bankService:''}
+ return {...view,worldPage,gameTab,panelTab,desktopSection:(gameTab==='facility'?panelTab:personalIds.includes(view.desktopSection)?view.desktopSection:panelTab),regionGroup:groupIds.includes(view.regionGroup)?view.regionGroup:'',adminArea:['information','registration','wiki'].includes(view.adminArea)?'civil':['civil','staff'].includes(view.adminArea)?view.adminArea:'',bankService:['account','missions'].includes(view.bankService)?view.bankService:''}
 }
 export function readLegacyGameView(host){
  const root=host?.querySelector('.basic-game')

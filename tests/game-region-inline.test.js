@@ -26,11 +26,13 @@ test('administration arrival reads the account season record and can revisit the
  assert.match(ui,/@click="adminIntroOpen=true">시즌 안내 다시 보기/)
 })
 
-test('administration guide has five independent lobby destinations and can return',()=>{
- for(const id of ['information','civil','registration','wiki','staff'])assert.match(ui,new RegExp("id:'"+id+"'"))
+test('administration guide has two distinct destinations and can return',()=>{
+ for(const id of ['civil','staff'])assert.match(ui,new RegExp("id:'"+id+"'"))
  assert.match(ui,/:src="adminLobbyUrl"/)
  assert.match(ui,/@click="adminArea=area.id"/)
- assert.match(ui,/@click="adminArea=''">← 종합 로비/)
+ assert.match(ui,/@click="adminArea=''">← 로비/)
+ assert.doesNotMatch(ui,/id:'(?:information|registration|wiki)'/)
+ assert.match(ui,/v-if="adminArea==='civil'"[^>]*@click="adminIntroOpen=true"/)
  assert.match(ui,/watch\(adminSceneActive,open=>\{if\(open\)adminArea\.value=''\}\)/)
 })
 

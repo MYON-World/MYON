@@ -190,10 +190,7 @@ const adminSceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facilit
 const adminIntroOpen=ref(true)
 const adminArea=ref('')
 const adminAreas=Object.freeze([
- {id:'information',name:'종합 안내',description:'시즌과 지역 안내'},
- {id:'civil',name:'민원 창구',description:'개인 정보 및 행정 서비스'},
- {id:'registration',name:'분야 등록',description:'새로운 분야와 시설 안내'},
- {id:'wiki',name:'위키 자료실',description:'마이온의 세계와 이용 방법'},
+ {id:'civil',name:'민원 창구',description:'개인 행정 및 각종 안내'},
  {id:'staff',name:'직원 업무 공간',description:'담당자와 행정 업무 진행'}
 ])
 const selectedAdminArea=computed(()=>adminAreas.find(area=>area.id===adminArea.value)||null)
@@ -698,9 +695,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <div class="admin-area-menu" aria-label="행정센터 구역 선택">
       <button v-for="area in adminAreas" :key="area.id" type="button" class="admin-area-button" :data-area="area.id" @click="adminArea=area.id"><strong>{{area.name}}</strong><small>{{area.description}}</small><span aria-hidden="true">›</span></button>
      </div>
-     <button type="button" class="admin-lobby-back" @click="adminIntroOpen=true">시즌 안내 다시 보기</button>
     </article>
-    <article v-else class="admin-season-card admin-guide-placeholder"><h2>{{selectedAdminArea.name}}</h2><p>{{selectedAdminArea.description}}</p><p>업무 및 안내 콘텐츠 준비 중</p><button type="button" class="admin-season-next" @click="adminArea=''">← 종합 로비</button></article>
+    <article v-else class="admin-season-card admin-guide-placeholder"><h2>{{selectedAdminArea.name}}</h2><p>{{selectedAdminArea.description}}</p><p>업무 및 안내 콘텐츠 준비 중</p><button v-if="adminArea==='civil'" type="button" class="admin-lobby-back" @click="adminIntroOpen=true">시즌 안내 다시 보기</button><button type="button" class="admin-season-next" @click="adminArea=''">← 로비</button></article>
    </section>
    <section v-else-if="panelTab==='home'&&arrivedFacility?.id==='home'" id="facility-action-menu" class="game-section" aria-label="원룸"><h2>원룸</h2><div v-if="character?.residence" class="bank-account-card"><strong>{{residenceName}}</strong><small>{{character.residence.areaM2}}㎡</small></div><p v-else class="game-empty">거주지 정보 확인 중…</p></section>
   <p v-if="!state&&panelTab==='character'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
@@ -1078,7 +1074,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .admin-lobby-art { display:block; width:100%; height:auto; max-height:min(42vh,370px); object-fit:contain; background:#10222c; border:1px solid #9db6b658; border-radius:6px; }
 .admin-area-menu { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .admin-area-button { position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:3px; text-align:left; min-height:60px; padding:10px 25px 10px 13px; font:inherit; color:#f3f2eb; background:#ffffff09; border:1px solid #a9c6ca42; border-radius:6px; cursor:pointer; }
-.admin-area-button[data-area="information"] { grid-column:1/-1; background:#d7e0da; color:#152a31; border-color:#c1d2ce; }
 .admin-area-button strong { font-size:15px; line-height:1.3; }
 .admin-area-button small { color:inherit; opacity:.77; font-size:11px; line-height:1.4; }
 .admin-area-button span { position:absolute; right:12px; top:50%; transform:translateY(-50%); font-size:19px; opacity:.7; }
