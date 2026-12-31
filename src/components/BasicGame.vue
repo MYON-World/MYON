@@ -510,7 +510,7 @@ const bankWorkSelected=ref(''),bankWorkReceipt=ref(null)
 watch(bankFacilityWork,(next,previous)=>{if(bankService.value==='missions'&&previous?.length&&!next.length){bankWorkReceipt.value=null;bankWorkSelected.value='';void loadBankMissions()}})
 const bankStaff=ref(null)
 function validBankStaff(npc,regionCode){return !!npc&&npc.regionCode===regionCode&&npc.facilityId==='bank'&&typeof npc.npcId==='string'&&/^[가-힣]{3}$/.test(npc.name)&&!!bankStaffVariant(npc.imageKey)&&bankStaffVariant(npc.imageKey).gender===npc.gender}
-const bankStaffOfficeScenes=Object.freeze({'bank-female-pony':'bank-female-pony-workroom-waist-v3.webp'})
+const bankStaffOfficeScenes=Object.freeze({'bank-female':'bank-female-workroom-waist.webp','bank-female-bob':'bank-female-bob-workroom-waist.webp','bank-male':'bank-male-workroom-waist.webp','bank-male-glasses':'bank-male-glasses-workroom-waist.webp','bank-male-crop':'bank-male-crop-workroom-waist.webp','bank-female-pony':'bank-female-pony-workroom-waist-v3.webp'})
 const bankSceneUrl=computed(()=>{if(bankService.value==='missions'){
  const art=desktopLayout.value&&!bankFacilityWork.value.length&&!bankWorkReceipt.value?bankStaffVariant(selectedBankMission.value?.npc?.imageKey):null
  return import.meta.env.BASE_URL+'assets/scenes/'+(art?(bankStaffOfficeScenes[art.imageKey]||art.desktop+'?v=3'):desktopLayout.value?'bank-workroom-hd.png':'bank-workroom.webp')

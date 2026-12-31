@@ -156,7 +156,13 @@ test('PC staff workspace keeps the scene clear until a conversation or active wo
 })
 
 test('desktop staff consultation uses integrated scene artwork before acceptance and returns to the workroom during progress',async()=>{
- assert.match(ui,/const bankStaffOfficeScenes=Object.freeze\(\{'bank-female-pony':'bank-female-pony-workroom-waist-v3.webp'\}\)/)
+ assert.match(ui,/const bankStaffOfficeScenes=Object.freeze\(\{/)
+ for(const key of ['bank-female','bank-female-bob','bank-male','bank-male-glasses','bank-male-crop','bank-female-pony']){
+  const filename=key==='bank-female-pony'?'bank-female-pony-workroom-waist-v3.webp':key+'-workroom-waist.webp'
+  assert.ok(ui.includes("'"+key+"':'"+filename+"'"))
+  const art=await readFile(new URL('../public/assets/scenes/'+filename,import.meta.url))
+  assert.equal(art.toString('ascii',0,4),'RIFF');assert.equal(art.toString('ascii',8,12),'WEBP')
+ }
  assert.match(ui,/desktopLayout.value&&!bankFacilityWork.value.length&&!bankWorkReceipt.value\?bankStaffVariant/)
  assert.match(ui,/bankStaffOfficeScenes\[art.imageKey\]\|\|art.desktop/)
  assert.doesNotMatch(ui,/bankStandingProfile|desktop-bank-standing/)
