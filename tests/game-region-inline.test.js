@@ -33,3 +33,8 @@ test('administration guide has five independent lobby destinations and can retur
  assert.match(ui,/@click="adminArea=''">← 종합 로비/)
  assert.match(ui,/watch\(adminSceneActive,open=>\{if\(open\)adminArea\.value=''\}\)/)
 })
+
+test('single-facility regions are direct entries without redundant category toggles',()=>{
+ assert.match(ui,/<div class="region-submenu region-facility-direct">\s*<button[^>]*@click="visitRegionFacility\(group\.place\)"/)
+ assert.doesNotMatch(ui,/@click="toggleRegionGroup\(group\.id\)"/)
+})

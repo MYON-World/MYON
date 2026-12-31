@@ -580,9 +580,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       </div>
      </div>
      <section v-for="group in regionGroups" :key="group.id" class="region-menu-group">
-      <button v-if="!desktopLayout" type="button" class="region-group-toggle" :aria-expanded="regionGroup===group.id" :disabled="locationBusy" @click="toggleRegionGroup(group.id)">{{group.label}} <span>{{regionGroup===group.id?'▴':'▾'}}</span></button>
-      <h3 v-else>{{group.label}}</h3>
-      <div v-show="desktopLayout||regionGroup===group.id" class="region-submenu">
+      <div class="region-submenu region-facility-direct">
        <button type="button" class="region-facility-button" :data-place="group.place" :disabled="locationBusy" @click="visitRegionFacility(group.place)" :aria-expanded="gameTab==='facility'&&panelTab===group.place">{{localWorldPlace(group.place).name}}</button>
        <div :id="'region-inline-'+group.place" v-show="gameTab==='facility'&&panelTab===group.place" class="region-inline-anchor"></div>
       </div>
@@ -862,7 +860,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .region-inline-anchor:empty { display:none; }
 .region-inline-anchor { min-width:0; }
 .region-submenu > button[aria-expanded="true"] { border-color:#83d9d066; color:#83d9d0; }
-.region-menu-group h3 { margin:12px 14px; font-size:14px; font-weight:600; }
+.region-facility-direct { padding:0; gap:0; }
+.region-facility-direct > button { min-height:48px; border:0; background:transparent; border-radius:8px; padding:13px 14px; font-size:14px; font-weight:500; }
+.region-facility-direct > .region-inline-anchor { padding:0 10px; }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
  .region-mobile-controls { display:none; }
  .region-activity-menu { max-width:620px; }
