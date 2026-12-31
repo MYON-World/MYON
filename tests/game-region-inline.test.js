@@ -23,7 +23,7 @@ test('administration arrival reads the account season record and can revisit the
  assert.match(ui,/<article v-else-if="adminIntroOpen" class="admin-season-card">/)
  assert.match(ui,/:src="adminPosterUrl"/)
  assert.match(ui,/@click="continueAdminSeason" :disabled="adminSeasonSaving"/)
- assert.match(ui,/@click="adminIntroOpen=true">시즌 안내 다시 보기/)
+ assert.match(ui,/@click="adminIntroOpen=true">시즌 포스터/)
 })
 
 test('administration guide has two distinct destinations and can return',()=>{
