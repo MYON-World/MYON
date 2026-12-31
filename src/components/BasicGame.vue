@@ -241,6 +241,7 @@ const bankStaff=ref(null)
 function validBankStaff(npc,regionCode){return !!npc&&npc.regionCode===regionCode&&npc.facilityId==='bank'&&typeof npc.npcId==='string'&&/^[가-힣]{3}$/.test(npc.name)&&!!bankStaffVariant(npc.imageKey)&&bankStaffVariant(npc.imageKey).gender===npc.gender}
 const bankSceneUrl=computed(()=>{if(bankService.value==='missions')return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?'bank-workroom-hd.png':'bank-workroom.webp');const art=bankStaffVariant(bankStaff.value?.imageKey)||bankStaffVariant('bank-female');return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?art.desktop:art.mobile)+'?v=3'})
 const selectedBankMission=computed(()=>bankOffers.value.find(m=>m.id===bankWorkSelected.value)||null)
+const bankAcceptBlock=computed(()=>{const m=selectedBankMission.value;if(!m)return '';if(!m.npc)return '담당 직원을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(activeMissions.value.length>=missionLimit.value)return '동시 임무 수락 한도에 도달했습니다. ('+activeMissions.value.length+'/'+missionLimit.value+'건)';return ''})
 const bankDutySpeaker=computed(()=>bankWorkReceipt.value?{name:bankWorkReceipt.value.npcName,imageKey:bankWorkReceipt.value.npcImageKey}:selectedBankMission.value?.npc||null)
 const bankDutyProfile=computed(()=>{const art=bankStaffVariant(bankDutySpeaker.value?.imageKey);return art?import.meta.env.BASE_URL+'assets/profiles/'+art.profile:''})
 function selectBankWork(mission){bankWorkReceipt.value=null;bankWorkSelected.value=mission.id;acceptError.value=''}
@@ -391,7 +392,8 @@ async function startUpgrade(){
  finally{if(!disposed)upgradeBusy.value=false}
 }
 async function accept(missionId){
- if(disposed||busy.value||acceptBusy.value||boardSnapshotPending.value||!state.value||!props.clockReady)return
+ if(disposed||busy.value||acceptBusy.value||!state.value||!props.clockReady)return
+ if(boardSnapshotPending.value&&!bankOffers.value.some(m=>m.id===missionId))return
  if(!props.account){afterLogin=missionId;props.login();return}
  if(!requireCharacter())return
  const bankMission=bankOffers.value.find(m=>m.id===missionId)
@@ -552,8 +554,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <strong>{{selectedBankMission.title}}</strong>
      <small>{{duration(selectedBankMission.durationMs)}} · 예상 보상 {{number.format(selectedBankMission.rewardAmount)}} M</small>
      <span v-if="goalStatus(selectedBankMission.fieldId)" class="npc-picked-label field-stage-label">{{goalStatus(selectedBankMission.fieldId)==='complete'?'다음 단계 미개발':'100건 완료 대기'}}</span>
-     <button v-else type="button" class="mission-login" :disabled="acceptBusy||busy||!state||boardSnapshotPending||activeMissions.length>=missionLimit||!!error||!clockReady||!selectedBankMission.npc" @click="accept(selectedBankMission.id)">임무 수락</button>
-     <button type="button" class="bank-work-back" @click="clearBankWork">다른 업무 보기</button>
+     <small v-if="bankAcceptBlock" class="mission-info">{{bankAcceptBlock}}</small>
     </article>
     <template v-else><article v-for="mission in bankOffers" :key="mission.id" class="mission-card shared-mission-card bank-mission-card">
      <strong>{{mission.title}}</strong>
@@ -562,6 +563,10 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <button type="button" class="mission-login" :disabled="!mission.npc||acceptBusy" @click="selectBankWork(mission)">업무 상담</button>
     </article></template>
     </template>
+     </div>
+     <div v-if="bankService==='missions'&&selectedBankMission" class="bank-work-actions">
+      <button type="button" class="mission-login" :disabled="acceptBusy||!!bankAcceptBlock" @click="accept(selectedBankMission.id)">{{acceptBusy?'수락 중…':'임무 수락'}}</button>
+      <button type="button" class="bank-work-back" @click="clearBankWork">다른 업무 보기</button>
      </div>
      </div>
     </div>
@@ -769,6 +774,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 }
 .bank-work-speaker { display:flex; align-items:center; gap:12px; }
 .bank-duty-avatar { width:58px; height:58px; object-fit:cover; border-radius:8px; border:1px solid #83d9d055; }
+.bank-work-actions { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; }
+.bank-work-actions .mission-login { min-height:44px; width:100%; }
 .bank-work-back { border:0; background:transparent; color:#accad3; font:inherit; font-size:12px; cursor:pointer; padding:8px; }
 .bank-speaker { color:#83d9d0; font-size:13px; }
 .bank-encounter-dialog p { margin:0; font-size:14px; line-height:1.65; }
