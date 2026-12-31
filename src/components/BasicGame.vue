@@ -510,7 +510,7 @@ const bankWorkSelected=ref(''),bankWorkReceipt=ref(null)
 watch(bankFacilityWork,(next,previous)=>{if(bankService.value==='missions'&&previous?.length&&!next.length){bankWorkReceipt.value=null;bankWorkSelected.value='';void loadBankMissions()}})
 const bankStaff=ref(null)
 function validBankStaff(npc,regionCode){return !!npc&&npc.regionCode===regionCode&&npc.facilityId==='bank'&&typeof npc.npcId==='string'&&/^[가-힣]{3}$/.test(npc.name)&&!!bankStaffVariant(npc.imageKey)&&bankStaffVariant(npc.imageKey).gender===npc.gender}
-const bankStaffOfficeScenes=Object.freeze({'bank-female-pony':'bank-female-pony-workroom-waist-v2.webp'})
+const bankStaffOfficeScenes=Object.freeze({'bank-female-pony':'bank-female-pony-workroom-waist-v3.webp'})
 const bankSceneUrl=computed(()=>{if(bankService.value==='missions'){
  const art=desktopLayout.value&&!bankFacilityWork.value.length&&!bankWorkReceipt.value?bankStaffVariant(selectedBankMission.value?.npc?.imageKey):null
  return import.meta.env.BASE_URL+'assets/scenes/'+(art?(bankStaffOfficeScenes[art.imageKey]||art.desktop+'?v=3'):desktopLayout.value?'bank-workroom-hd.png':'bank-workroom.webp')
@@ -666,7 +666,7 @@ async function restoreGameView(location){
     bankService.value=view.bankService
     if(validBankStaff(view.bankStaff,location.regionCode))bankStaff.value=view.bankStaff
     else if(view.bankName&&view.bankImage){
-     const art=BANK_STAFF_VARIANTS.find(x=>x.desktop===view.bankImage||x.mobile===view.bankImage)
+     const art=BANK_STAFF_VARIANTS.find(x=>x.desktop===view.bankImage||x.mobile===view.bankImage||(x.imageKey==='bank-female-pony'&&['bank-female-pony-hd.png','bank-female-pony.webp'].includes(view.bankImage)))
      if(art){const candidate={npcId:'npc:'+location.regionCode+':bank:'+art.slot,regionCode:location.regionCode,facilityId:'bank',slot:art.slot,name:view.bankName,gender:art.gender,imageKey:art.imageKey};if(validBankStaff(candidate,location.regionCode))bankStaff.value=candidate}
     }
     bankWorkSelected.value=view.bankWorkSelected||''
