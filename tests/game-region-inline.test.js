@@ -222,3 +222,6 @@ test('five reusable studio images support distinct empty and full-option sample 
 test('desktop samples open details only after clicking an item and return to the compact list',()=>{assert.ok(ui.includes('currentPropertySamples.length&&!selectedPropertySample'));assert.ok(ui.includes('v-if="selectedPropertySample" class="property-listings-detail"'));assert.ok(ui.includes('@click="propertySampleSelection=sample.id"'));assert.ok(ui.includes(`@click="propertySampleSelection=''"`));assert.ok(!ui.includes('propertySampleSelection.value=propertySampleListings.housing[0].id'));assert.ok(!ui.includes('max-height:min(42vh,360px)'));assert.ok(ui.includes('.property-detail-image'))})
 
 test('studio lease opens an explicit signed contract and uses server receipt',()=>{assert.ok(ui.includes("propertyLeaseStep.value='contract'"));assert.ok(ui.includes('서명 및 계약 확정'));assert.ok(ui.includes("props.api('/api/game-property-lease',{method:'POST'"));assert.ok(ui.includes('await Promise.all([loadCharacter(),loadBankAccount()])'));assert.ok(ui.includes('계약 완료'))})
+
+
+test('rental display uses human-readable unit number without changing property identity',()=>{assert.ok(ui.includes("label+' '+home.number+'호'"));assert.ok(ui.includes('원룸 {{propertyLeaseState.lease.unitNumber}}호'));assert.ok(!ui.includes("String(propertyLeaseState.lease.unitNumber).padStart(6,'0')"))})
