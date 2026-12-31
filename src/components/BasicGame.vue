@@ -14,6 +14,9 @@ let initialTab='world'
 try{const savedTab=sessionStorage.getItem('myon-game-panel');if(['world','character','missions'].includes(savedTab))initialTab=savedTab}catch{}
 const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':initialTab),scrollArea=ref(null),gameRoot=ref(null),worldMenuOpen=ref(true),worldMarker=ref(null),popupClose=ref(null)
 let gameViewport=null
+const desktopMedia=typeof window!=='undefined'&&typeof window.matchMedia==='function'?window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)'):null
+const desktopLayout=ref(!!desktopMedia?.matches)
+function onDesktopLayout(event){desktopLayout.value=event.matches}
 watch(()=>props.loginBusy,busy=>{if(!busy)gameViewport?.refresh()})
 function selectGameTab(tab){
  if(!['character','missions'].includes(tab)||gameTab.value===tab)return
@@ -31,6 +34,7 @@ async function openWorldPanel(tab){
  selectGameTab(tab)
  await nextTick();popupClose.value?.focus({preventScroll:true})
 }
+function toggleDesktopPanel(tab){if(gameTab.value===tab)void closeWorldPanel();else void openWorldPanel(tab)}
 async function closeWorldPanel(){
  closeGamePanel()
  await nextTick()
@@ -236,8 +240,8 @@ function onVisible(){
  void update();void loadBoard(true)
 }
 function onPageShow(event){if(event.persisted){requireBoardSnapshot();onVisible()}}
-onMounted(async()=>{gameViewport=bindGameViewport(gameRoot.value?.closest('.myon-game-screen'));if(props.account)void loadCharacter(true);await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account)void syncProgress()},15000)})
-onUnmounted(()=>{gameViewport?.dispose();disposed=true;clearTimeout(homeRetryTimer);clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
+onMounted(async()=>{desktopMedia?.addEventListener('change',onDesktopLayout);gameViewport=bindGameViewport(gameRoot.value?.closest('.myon-game-screen'));if(props.account)void loadCharacter(true);await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account)void syncProgress()},15000)})
+onUnmounted(()=>{desktopMedia?.removeEventListener('change',onDesktopLayout);gameViewport?.dispose();disposed=true;clearTimeout(homeRetryTimer);clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
 watch(()=>props.account,async account=>{
  clearTimeout(homeRetryTimer);homeRetryAttempted=false;++characterSequence;character.value=null;characterReady.value=false;characterBusy.value=false;characterError.value='';characterName.value='';characterGender.value='';characterRegion.value=''
  ++progressSequence;migratedAccount='';accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value='';upgradeError.value=''
@@ -261,11 +265,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <span v-else class="desktop-login-status" role="status">로그인 완료</span>
     <p v-if="loginError&&!account" class="desktop-login-error" role="alert">{{loginError}}</p>
    </div>
-   <button type="button" data-panel="character" :aria-pressed="gameTab==='character'" @click="openWorldPanel('character')">캐릭터</button>
-   <button type="button" data-panel="missions" :aria-pressed="gameTab==='missions'" @click="openWorldPanel('missions')">임무판</button>
+   <button type="button" data-panel="character" :aria-pressed="gameTab==='character'" @click="toggleDesktopPanel('character')">캐릭터</button>
+   <button type="button" data-panel="missions" :aria-pressed="gameTab==='missions'" @click="toggleDesktopPanel('missions')">임무판</button>
   </nav>
-  <div class="game-view">
-   <section class="world-view" aria-label="월드" :inert="gameTab!=='world'">
+  <div class="game-view" :class="{'desktop-panel-open':gameTab!=='world'}">
+   <section class="world-view" aria-label="월드" :inert="!desktopLayout&&gameTab!=='world'">
     <div class="world-heading"><h2>월드</h2><span class="dev-tag">개발 중</span></div>
     <div class="world-location">
      <div class="world-desktop-marker" aria-label="내 위치"><span class="world-location-dot" aria-hidden="true"></span><span class="world-marker-label">내 위치</span></div>
@@ -447,6 +451,14 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .game-panel-enter-active,.game-panel-leave-active { transition:transform .24s ease,opacity .2s ease; }
 .character-popup.game-panel-enter-from,.character-popup.game-panel-leave-to { transform:scale(.97); opacity:0; }
 .game-panel-enter-from,.game-panel-leave-to { transform:translateY(100%); }
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+ .game-view { --desktop-info-width:min(440px,45%); }
+ .game-view .world-view { left:0; transition:left .24s ease; }
+ .game-view.desktop-panel-open .world-view { left:var(--desktop-info-width); }
+ .game-scroll.character-popup { inset:0 auto 0 0; width:var(--desktop-info-width); max-width:none; margin:0; border:0; border-right:1px solid #83d9d033; border-radius:0; box-shadow:none; }
+ .character-popup.game-panel-enter-from,.character-popup.game-panel-leave-to { transform:translateX(-100%); opacity:0; }
+}
+@media (prefers-reduced-motion:reduce) { .game-view .world-view { transition:none; } }
 @media (prefers-reduced-motion:reduce) { .game-panel-enter-active,.game-panel-leave-active,.world-menu-enter-active,.world-menu-leave-active { transition:none; } }
 .game-scroll::-webkit-scrollbar { display:none; }
 .game-scroll > * { flex-shrink:0; }
