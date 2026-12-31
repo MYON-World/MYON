@@ -36,3 +36,16 @@ test('mobile bank task list uses a single full-scene scroll rather than a small 
  assert.match(ui,/\.bank-work-list \.bank-encounter-dialog \{[^}]*max-height:none; overflow:visible/)
  assert.match(ui,/\.bank-work-list \.bank-service-detail \{[^}]*max-height:none; overflow:visible/)
 })
+
+test('every employee work list shows its assigned portrait using the same card row',()=>{
+ for(const [loop,profile] of [['mission in bankOffers','bankWorkProfile(mission.npc)'],['mission in adminWorkOffers','adminWorkProfile(mission.npc)'],['role in propertyWorkRoles','propertyWorkProfile(role)']]){
+  const start=ui.indexOf('v-for="'+loop+'"')
+  assert.ok(start>=0,loop)
+  const card=ui.slice(start,ui.indexOf('</article>',start))
+  assert.ok(card.includes('class="bank-work-card-person"'),loop)
+  assert.ok(card.includes(':src="'+profile+'"'),loop)
+  assert.ok(card.includes('class="bank-duty-avatar" width="58" height="58"'),loop)
+  assert.ok(card.includes('class="bank-work-card-details"'),loop)
+  assert.ok(card.includes('업무 상담'),loop)
+ }
+})

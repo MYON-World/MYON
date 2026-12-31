@@ -233,7 +233,8 @@ function propertyStaffForRole(role){return role?propertyRoster.value.find(person
 function propertyNameForRole(role){return propertyStaffForRole(role)?.name||role.name+' 상담사'}
 const propertySpeakingRole=computed(()=>propertyService.value==='staff'?selectedPropertyWork.value:selectedPropertyConsult.value)
 const propertyProfilePerson=computed(()=>propertyStaffForRole(propertySpeakingRole.value))
-const propertyProfileUrl=computed(()=>propertySpeakingRole.value?import.meta.env.BASE_URL+'assets/profiles/'+propertySpeakingRole.value.profile:'')
+const propertyWorkProfile=role=>role?import.meta.env.BASE_URL+'assets/profiles/'+role.profile:''
+const propertyProfileUrl=computed(()=>propertyWorkProfile(propertySpeakingRole.value))
 const propertyDialogue=computed(()=>{
  if(propertyService.value==='staff')return propertyProfilePerson.value?propertySpeakingRole.value.intro:''
  if(selectedPropertyConsult.value)return propertyProfilePerson.value?selectedPropertyConsult.value.greeting:''
@@ -461,7 +462,9 @@ const bankSceneUrl=computed(()=>{if(bankService.value==='missions')return import
 const selectedBankMission=computed(()=>bankOffers.value.find(m=>m.id===bankWorkSelected.value)||null)
 const bankAcceptBlock=computed(()=>{const m=selectedBankMission.value;if(!m)return '';if(bankPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!m.npc)return '담당 직원을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(occupiedMissionSlots.value>=missionLimit.value)return '동시 임무 수락 한도에 도달했습니다. ('+occupiedMissionSlots.value+'/'+missionLimit.value+'건)';return ''})
 const bankDutySpeaker=computed(()=>{const work=activeBankWork.value[0]||bankWorkReceipt.value;return work?{name:work.npcName,imageKey:work.npcImageKey}:selectedBankMission.value?.npc||null})
-const bankDutyProfile=computed(()=>{const art=bankStaffVariant(bankDutySpeaker.value?.imageKey);return art?import.meta.env.BASE_URL+'assets/profiles/'+art.profile:''})
+const bankWorkProfile=npc=>{const art=bankStaffVariant(npc?.imageKey);return art?import.meta.env.BASE_URL+'assets/profiles/'+art.profile:''}
+const adminWorkProfile=npc=>{const art=adminStaffVariant(npc?.imageKey);return art?import.meta.env.BASE_URL+'assets/profiles/'+art.profile:''}
+const bankDutyProfile=computed(()=>bankWorkProfile(bankDutySpeaker.value))
 function selectBankWork(mission){if(activeBankWork.value.length)return;bankWorkReceipt.value=null;bankWorkSelected.value=mission.id;acceptError.value=''}
 function clearBankWork(){bankWorkSelected.value='';bankWorkReceipt.value=null;acceptError.value=''}
 const bankDialogue=computed(()=>bankService.value==='missions'?(bankWorkReceipt.value?'업무를 맡아주셔서 감사합니다. 완료되면 결과를 확인해 드리겠습니다.':activeBankWork.value.length?'맡으신 업무가 진행 중입니다. 완료까지 이어서 진행해 주세요.':selectedBankMission.value?(selectedBankMission.value.intro||'담당 업무를 확인해 주세요.'):'') : !bankReady.value?'어서 오세요. 계좌 정보를 확인하고 있습니다.':bankAccount.value?'어서 오세요. 어떤 업무를 도와드릴까요?':'어서 오세요. 아직 개인 계좌가 없으시네요. 계좌를 개설하시면 임무 보상을 받으실 수 있습니다.')
@@ -823,9 +826,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <span v-if="goalStatus(selectedBankMission.fieldId)" class="npc-picked-label field-stage-label">{{goalStatus(selectedBankMission.fieldId)==='complete'?'다음 단계 미개발':'100건 완료 대기'}}</span>
     </article>
     <template v-else><article v-for="mission in bankOffers" :key="mission.id" class="mission-card shared-mission-card bank-mission-card">
+     <div class="bank-work-card-person"><img v-if="bankWorkProfile(mission.npc)" :src="bankWorkProfile(mission.npc)" :alt="mission.npc?.name||''" class="bank-duty-avatar" width="58" height="58" /><div class="bank-work-card-details">
      <strong>{{mission.title}}</strong>
      <small>{{duration(mission.durationMs)}} · 예상 보상 {{number.format(mission.rewardAmount)}} M</small>
      <small v-if="mission.npc">담당: {{mission.npc.name}}</small>
+     </div></div>
      <button type="button" class="mission-login" :disabled="!mission.npc||acceptBusy" @click="selectBankWork(mission)">업무 상담</button>
     </article></template>
     </template>
@@ -874,9 +879,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
           <small>{{duration(selectedPropertyWork.duty.minutes*60000)}} · 예상 보상 {{number.format(propertyPreviewReward(selectedPropertyWork))}} M</small>
          </article>
          <template v-else><article v-for="role in propertyWorkRoles" :key="role.id" class="mission-card shared-mission-card bank-mission-card">
+          <div class="bank-work-card-person"><img :src="propertyWorkProfile(role)" :alt="propertyNameForRole(role)||''" class="bank-duty-avatar" width="58" height="58" /><div class="bank-work-card-details">
           <strong>{{role.duty.title}}</strong>
           <small>{{duration(role.duty.minutes*60000)}} · 예상 보상 {{number.format(propertyPreviewReward(role))}} M</small>
           <small>담당: {{propertyNameForRole(role)}}</small>
+          </div></div>
           <button type="button" class="mission-login" @click="selectPropertyWork(role)">업무 상담</button>
          </article></template>
         </div>
@@ -927,9 +934,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
          <span v-if="goalStatus(selectedAdminMission.fieldId)" class="npc-picked-label field-stage-label">{{goalStatus(selectedAdminMission.fieldId)==='complete'?'다음 단계 미개발':'100건 완료 대기'}}</span>
         </article>
         <template v-else><article v-for="mission in adminWorkOffers" :key="mission.id" class="mission-card shared-mission-card bank-mission-card">
+         <div class="bank-work-card-person"><img v-if="adminWorkProfile(mission.npc)" :src="adminWorkProfile(mission.npc)" :alt="mission.npc?.name||''" class="bank-duty-avatar" width="58" height="58" /><div class="bank-work-card-details">
          <strong>{{mission.title}}</strong>
          <small>{{duration(mission.durationMs)}} · 예상 보상 {{number.format(mission.rewardAmount)}} M</small>
          <small v-if="mission.npc">담당: {{mission.npc.name}}</small>
+         </div></div>
          <button type="button" class="mission-login" :disabled="!mission.npc||acceptBusy||adminStaffLoading" @click="adminSelectedNpcId=mission.npc.npcId">업무 상담</button>
         </article></template>
        </template>
@@ -1223,6 +1232,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .bank-work-heading { font-size:15px; margin:6px 0 0; }
 .bank-mission-card { display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
 .bank-mission-card small { color:#adc2d0; }
+.bank-work-card-person { grid-area:classification; width:100%; display:flex; align-items:center; gap:10px; min-width:0; }
+.bank-work-card-person .bank-duty-avatar { flex:none; }
+.bank-work-card-details { display:flex; flex-direction:column; align-items:flex-start; gap:5px; min-width:0; overflow-wrap:anywhere; }
 .bank-mission-card .mission-login { align-self:flex-end; }
 .world-facility { position:absolute; transform:translate(-50%,-50%); display:grid; justify-items:center; align-content:center; gap:0; border:0; background:transparent; color:#e2f5f4; padding:0; width:58px; height:48px; cursor:pointer; }
 .world-facility:disabled { cursor:default; }
