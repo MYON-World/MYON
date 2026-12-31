@@ -14,3 +14,12 @@ test('bank visit opens a visual-novel encounter, offering account creation only 
  assert.match(ui,/@click="finishBankDialogue"/)
  assert.match(ui,/if\(arrivedFacility.value.id==='bank'\)\{bankService.value=''/)
 })
+
+test('bank scene replaces the region view and returns to it from a visible back button',()=>{
+ assert.match(ui,/bankSceneActive=computed\(\(\)=>isRegionPage\.value&&gameTab\.value==='facility'&&panelTab\.value==='bank'\)/)
+ assert.match(ui,/class="bank-scene-toolbar"[\s\S]*?aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel"/)
+ assert.match(ui,/\.bank-scene-active \.world-view \{ visibility:hidden/)
+ assert.match(ui,/\.game-scroll\.character-popup\.bank-scene-panel \{ position:absolute; inset:0; width:100%/)
+ assert.match(ui,/\.bank-encounter-art \{ position:absolute; inset:0;/)
+ assert.match(ui,/\.bank-encounter-dialog \{ position:relative;/)
+})

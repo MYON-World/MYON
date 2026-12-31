@@ -176,6 +176,8 @@ const characterName=ref(''),characterGender=ref(''),characterRegion=ref('')
 const characterComplete=computed(()=>!!character.value?.startRegionCode)
 const isRegionPage=computed(()=>worldPage.value==='region'&&characterComplete.value)
 const inlineRegionPanel=computed(()=>isRegionPage.value&&!desktopLayout.value)
+const bankSceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facility'&&panelTab.value==='bank')
+const inlineActivityPanel=computed(()=>inlineRegionPanel.value&&!bankSceneActive.value)
 const regionPanelTarget=computed(()=>inlineRegionPanel.value?'#region-inline-'+panelTab.value:'.game-view')
 watch(inlineRegionPanel,inline=>{if(inline&&gameTab.value!=='world')regionGroup.value=gameTab.value==='facility'?(regionGroups.find(group=>group.place===panelTab.value)?.id||''):'personal'})
 function toggleRegionGroup(id){if(locationBusy.value)return;if(gameTab.value!=='world')closeGamePanel();regionGroup.value=regionGroup.value===id?'':id}
@@ -433,7 +435,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section ref="gameRoot" class="basic-game" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy)">
+ <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy)">
   <nav class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
    <div class="desktop-game-auth">
     <button v-if="!account" type="button" class="desktop-google-login" :disabled="loginBusy" @click="loginOnly">{{loginBusy?'로그인 중…':'Google 로그인'}}</button>
@@ -450,7 +452,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </div>
   </nav>
   <div class="game-view" :class="{'desktop-panel-open':gameTab!=='world'}">
-   <section class="world-view" aria-label="월드" :inert="!desktopLayout&&!inlineRegionPanel&&gameTab!=='world'">
+   <section class="world-view" aria-label="월드" :inert="bankSceneActive||(!desktopLayout&&!inlineRegionPanel&&gameTab!=='world')">
     <div class="world-heading">
      <template v-if="isRegionPage"><button type="button" class="world-region-back" @click="leaveRegion">← 월드</button><h2>지역 활동</h2><div class="region-current-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div></template>
      <template v-else><h2>월드</h2><span class="dev-tag">개발 중</span></template>
@@ -499,12 +501,13 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <span class="world-legend-row"><span class="world-legend-dot" aria-hidden="true"></span><span>{{isRegionPage?'내 위치':'현재 지역'}}</span></span>
     </aside>
    </section>
-   <Teleport defer :to="regionPanelTarget" :disabled="!inlineRegionPanel">
+   <Teleport defer :to="regionPanelTarget" :disabled="!inlineActivityPanel">
    <Transition :name="inlineRegionPanel?'region-inline':'game-panel'">
-   <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" :class="{'region-inline-panel':inlineRegionPanel}" :role="inlineRegionPanel?'region':'dialog'" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(desktopSectionLabels[panelTab]||'게임 정보')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
-   <div class="character-popup-toolbar"><button ref="popupClose" type="button" aria-label="팝업 닫기" @click="closeWorldPanel">×</button></div>
-   <section v-if="panelTab==='bank'&&arrivedFacility?.id==='bank'" id="facility-action-menu" class="game-section" aria-label="은행 업무">
-    <div class="bank-encounter">
+   <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" :class="{'region-inline-panel':inlineActivityPanel,'bank-scene-panel':bankSceneActive}" :role="inlineActivityPanel||bankSceneActive?'region':'dialog'" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(desktopSectionLabels[panelTab]||'게임 정보')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
+   <div v-if="!bankSceneActive" class="character-popup-toolbar"><button ref="popupClose" type="button" aria-label="팝업 닫기" @click="closeWorldPanel">×</button></div>
+   <div v-else class="bank-scene-toolbar"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel">← 지역 활동</button><span>은행</span></div>
+   <section v-if="panelTab==='bank'&&arrivedFacility?.id==='bank'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="은행 업무">
+    <div class="bank-encounter" :style="{'--bank-scene-image':'url('+bankSceneUrl+')'}">
      <img class="bank-encounter-art" :src="bankSceneUrl" alt="은행 창구에서 맞이하는 직원" loading="lazy" width="1200" height="800" />
      <div class="bank-encounter-dialog">
       <strong class="bank-speaker">은행 직원</strong>
@@ -519,8 +522,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
        </div>
       </template>
       <p v-if="bankError" class="game-notice" role="alert">{{bankError}} <button type="button" :disabled="bankBusy" @click="loadBankAccount">다시 확인</button></p>
-     </div>
-    </div>
+     <div v-if="bankAccount&&bankService" class="bank-service-detail">
     <div v-if="bankAccount&&bankService==='account'" class="bank-account-card">
      <strong>개인 계좌</strong>
      <div class="bank-balance"><span>잔액</span><strong>{{number.format(bankAccount.balanceM)}} M</strong></div>
@@ -539,6 +541,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <button v-else type="button" class="mission-login" :disabled="acceptBusy||busy||!state||boardSnapshotPending||activeMissions.length>=missionLimit||!!error||!clockReady" @click="accept(mission.id)">수락</button>
     </article>
     </template>
+     </div>
+     </div>
+    </div>
    </section>
    <section v-else-if="panelTab==='administration'&&arrivedFacility?.id==='administration'" id="facility-action-menu" class="game-section" aria-label="행정 업무"><h2>행정 업무</h2><p class="game-empty">행정 업무 준비 중</p></section>
    <section v-else-if="panelTab==='home'&&arrivedFacility?.id==='home'" id="facility-action-menu" class="game-section" aria-label="원룸"><h2>원룸</h2><div v-if="character?.residence" class="bank-account-card"><strong>{{residenceName}}</strong><small>{{character.residence.areaM2}}㎡</small></div><p v-else class="game-empty">거주지 정보 확인 중…</p></section>
@@ -718,9 +723,29 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .world-facility-action { white-space:nowrap; border:1px solid #83d9d066; background:#152632; color:#e2f5f4; border-radius:9px; padding:7px 12px; min-height:36px; font-size:12px; font-weight:600; cursor:pointer; }
 .world-facility-action:hover { background:#25404a; }
 .world-facility-actions { position:relative; display:grid; gap:6px; background:#152632; border:1px solid #83d9d055; padding:10px 24px 10px 10px; border-radius:8px; white-space:nowrap; font-size:12px; color:#c5d6e0; }
-.bank-encounter { border:1px solid #83d9d044; border-radius:12px; overflow:hidden; background:#101b29; box-shadow:0 8px 24px #0004; }
-.bank-encounter-art { display:block; width:100%; aspect-ratio:3/2; object-fit:cover; background:#243b45; }
-.bank-encounter-dialog { position:relative; margin-top:-25px; display:grid; gap:10px; padding:14px; border-top:1px solid #83d9d044; background:linear-gradient(150deg,#1d3340f5,#101b29); }
+.bank-encounter { position:relative; flex:1; min-height:0; isolation:isolate; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end; background:#101b29; }
+.bank-encounter::before { content:''; position:absolute; inset:-20px; z-index:-1; background:var(--bank-scene-image) center/cover; filter:blur(20px) brightness(.57); }
+.bank-encounter-art { position:absolute; inset:0; width:100%; height:100%; display:block; object-fit:cover; object-position:center 35%; }
+.bank-encounter-dialog { position:relative; z-index:1; width:min(780px,100%); max-height:100%; align-self:center; display:grid; gap:10px; padding:16px 18px max(16px,env(safe-area-inset-bottom)); border:1px solid #83d9d044; border-radius:12px 12px 0 0; background:linear-gradient(150deg,#1d3340ed,#101b29f5); box-shadow:0 -8px 36px #0004; }
+.bank-service-detail { display:grid; gap:10px; max-height:min(30vh,300px); overflow:auto; scrollbar-width:none; }
+.bank-service-detail::-webkit-scrollbar { display:none; }
+.bank-scene-toolbar { position:absolute; z-index:3; top:12px; left:12px; right:12px; display:flex; align-items:center; justify-content:space-between; pointer-events:none; }
+.bank-scene-toolbar button,.bank-scene-toolbar span { pointer-events:auto; border:1px solid #ffffff38; border-radius:7px; padding:9px 13px; background:#101b29df; color:#fff; font:inherit; font-size:13px; }
+.bank-scene-toolbar button { cursor:pointer; min-height:40px; }
+.bank-scene-active { grid-template-columns:minmax(0,1fr); max-width:none; }
+.bank-scene-active .desktop-game-sidebar { display:none; }
+.bank-scene-active .world-view { visibility:hidden; pointer-events:none; }
+.game-scroll.character-popup.bank-scene-panel { position:absolute; inset:0; width:100%; max-width:none; height:100%; min-height:0; margin:0; padding:0; border:0; border-radius:0; box-shadow:none; overflow:hidden; background:#101b29; gap:0; }
+.game-section.bank-scene-body { display:flex; flex-direction:column; flex:1; min-height:0; padding:0; border:0; border-radius:0; background:transparent; }
+@media (max-width:1023px), (hover:none), (pointer:coarse) {
+ .bank-encounter-art { height:min(66%,75vw); object-fit:cover; object-position:center 37%; }
+ .bank-encounter-dialog { padding:13px 14px max(14px,env(safe-area-inset-bottom)); }
+}
+@media (orientation:landscape) and (max-height:480px) {
+ .bank-encounter-dialog { max-height:calc(100% - 50px); overflow:auto; scrollbar-width:none; }
+ .bank-encounter-art { height:100%; }
+ .bank-service-detail { max-height:30vh; }
+}
 .bank-speaker { color:#83d9d0; font-size:13px; }
 .bank-encounter-dialog p { margin:0; font-size:14px; line-height:1.65; }
 .bank-dialogue-copy { display:block; width:100%; min-height:3.3em; padding:0; border:0; background:transparent; color:#e2f5f4; text-align:left; font:inherit; font-size:14px; line-height:1.65; cursor:pointer; }
