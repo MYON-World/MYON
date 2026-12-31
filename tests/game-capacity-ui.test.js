@@ -8,7 +8,7 @@ test('personal upgrade and shared missions have independent controls and server 
  assert.ok(ui.includes('progress(work.task).percent'))
  assert.ok(ui.includes('occupiedMissionSlots.value>=missionLimit.value'))
  assert.ok(ui.includes('{{occupiedMissionSlots}} / {{missionLimit}}건'))
- assert.ok(ui.includes("activeMissions.value.filter(m=>m.pausedAtMs==null||!['a','b','p'].some"))
+ assert.ok(ui.includes("activeMissions.value.filter(m=>!['a','b','p'].some"))
  assert.ok(ui.includes('upgradeBusy||loginBusy||!clockReady'))
 })
 
@@ -35,3 +35,5 @@ test('device capacity is a separate personal upgrade and does not restrict login
 })
 
 test('ordinary server missions do not use working-device capacity',()=>{assert.ok(ui.includes("if((bankMission||adminMission||propertyMission)&&deviceLimitReached.value)"));assert.ok(ui.includes("m.pausedAtMs==null&&['a','b','p'].some"))})
+
+test('facility duty acceptance bypasses general quota, but retains its device and workspace conditions',()=>{assert.ok(ui.includes('!bankMission&&!adminMission&&!propertyMission&&occupiedMissionSlots.value>=missionLimit.value'));for(const key of ['bankAcceptBlock','adminAcceptBlock','propertyAcceptBlock']){const line=ui.split('\n').find(x=>x.startsWith('const '+key+'='));assert.ok(line);assert.ok(!line.includes('occupiedMissionSlots.value'));assert.ok(line.includes('deviceLimitReached.value'))}})

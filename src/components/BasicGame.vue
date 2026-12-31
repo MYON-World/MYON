@@ -89,7 +89,7 @@ const localState=ref(null),accountState=ref(null),loadedAccount=ref(''),busy=ref
 const state=computed(()=>props.account?(loadedAccount.value===props.account?accountState.value:null):localState.value)
 const activeMissions=computed(()=>props.account?(state.value?.activeMissions||[]):state.value?.active?[state.value.active]:[])
 const missionLimit=computed(()=>Math.max(1,state.value?.missionLimit||1))
-const occupiedMissionSlots=computed(()=>activeMissions.value.filter(m=>m.pausedAtMs==null||!['a','b','p'].some(prefix=>m.id.startsWith(prefix+m.regionCode+':'))).length)
+const occupiedMissionSlots=computed(()=>activeMissions.value.filter(m=>!['a','b','p'].some(prefix=>m.id.startsWith(prefix+m.regionCode+':'))).length)
 const activeUpgrade=computed(()=>props.account?state.value?.activeUpgrade:null)
 const deviceLimit=computed(()=>Math.max(1,state.value?.deviceLimit||1))
 const activeDeviceUpgrade=computed(()=>props.account?state.value?.activeDeviceUpgrade:null)
@@ -235,7 +235,7 @@ const propertyFacilityWork=computed(()=>activeMissions.value.filter(m=>m.regionC
 const selectedPropertyWork=computed(()=>propertyWorkRoles.find(role=>role.id===propertyWorkRoleId.value)||null)
 const propertyRoleForMission=mission=>mission?propertyWorkRoles.find(role=>role.slot===mission.npc?.slot||role.imageKey===mission.npcImageKey)||null:null
 const selectedPropertyMission=computed(()=>propertyWorkOffers.value.find(m=>m.npc?.slot===selectedPropertyWork.value?.slot)||null)
-const propertyAcceptBlock=computed(()=>{const m=selectedPropertyMission.value;if(!m)return '업무를 확인 중입니다.';if(propertyPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(occupiedMissionSlots.value>=missionLimit.value)return '동시 임무 수락 한도에 도달했습니다.';if(deviceLimitReached.value)return deviceLimitMessage();return ''})
+const propertyAcceptBlock=computed(()=>{const m=selectedPropertyMission.value;if(!m)return '업무를 확인 중입니다.';if(propertyPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(deviceLimitReached.value)return deviceLimitMessage();return ''})
 function selectPropertyWork(role){if(!role||propertyFacilityWork.value.length)return;propertyWorkReceipt.value=null;propertyWorkRoleId.value=role.id;acceptError.value=''}
 function clearPropertyWork(){propertyWorkRoleId.value='';propertyWorkReceipt.value=null;acceptError.value=''}
 async function changePropertyWork(present){
@@ -301,7 +301,7 @@ let adminWorkSequence=0
 const adminFacilityWork=computed(()=>activeMissions.value.filter(m=>m.regionCode===character.value?.startRegionCode&&m.id.startsWith('a'+m.regionCode+':')))
 const adminActivePerson=computed(()=>adminStaffDisplay.value.find(x=>x.npc.npcId===adminFacilityWork.value[0]?.npcId)||null)
 const selectedAdminMission=computed(()=>adminWorkOffers.value.find(m=>m.npc?.npcId===adminSelectedNpcId.value)||null)
-const adminAcceptBlock=computed(()=>{const m=selectedAdminMission.value;if(!m)return '업무를 확인 중입니다.';if(adminPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(occupiedMissionSlots.value>=missionLimit.value)return '동시 임무 수락 한도에 도달했습니다.';if(deviceLimitReached.value)return deviceLimitMessage();return ''})
+const adminAcceptBlock=computed(()=>{const m=selectedAdminMission.value;if(!m)return '업무를 확인 중입니다.';if(adminPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(deviceLimitReached.value)return deviceLimitMessage();return ''})
 async function changeAdminWork(present){
  if(adminPresenceBusy.value||!props.account)return false
  const account=props.account;adminPresenceBusy.value=true;adminPresenceError.value=''
@@ -513,7 +513,7 @@ const bankStaffOfficeLayers=Object.freeze({'bank-female':'bank-female-waist-laye
 const bankStaffLayerUrl=computed(()=>{if(!desktopLayout.value||bankService.value!=='missions'||bankFacilityWork.value.length||bankWorkReceipt.value)return '';const art=bankStaffVariant(selectedBankMission.value?.npc?.imageKey);const filename=art&&bankStaffOfficeLayers[art.imageKey];return filename?import.meta.env.BASE_URL+'assets/scenes/'+filename:''})
 const bankSceneUrl=computed(()=>{if(bankService.value==='missions')return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?'bank-workroom-hd.png':'bank-workroom.webp');const art=bankStaffVariant(bankStaff.value?.imageKey)||bankStaffVariant('bank-female');return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?art.desktop:art.mobile)+'?v=3'})
 const selectedBankMission=computed(()=>bankOffers.value.find(m=>m.id===bankWorkSelected.value)||null)
-const bankAcceptBlock=computed(()=>{const m=selectedBankMission.value;if(!m)return '';if(bankPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!m.npc)return '담당 직원을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(occupiedMissionSlots.value>=missionLimit.value)return '동시 임무 수락 한도에 도달했습니다. ('+occupiedMissionSlots.value+'/'+missionLimit.value+'건)';if(deviceLimitReached.value)return deviceLimitMessage();return ''})
+const bankAcceptBlock=computed(()=>{const m=selectedBankMission.value;if(!m)return '';if(bankPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!m.npc)return '담당 직원을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(deviceLimitReached.value)return deviceLimitMessage();return ''})
 const bankDutySpeaker=computed(()=>{const work=bankFacilityWork.value[0]||bankWorkReceipt.value;return work?{name:work.npcName,imageKey:work.npcImageKey}:selectedBankMission.value?.npc||null})
 const bankWorkProfile=npc=>{const art=bankStaffVariant(npc?.imageKey);return art?import.meta.env.BASE_URL+'assets/profiles/'+art.profile:''}
 const adminWorkProfile=npc=>{const art=adminStaffVariant(npc?.imageKey);return art?import.meta.env.BASE_URL+'assets/profiles/'+art.profile:''}
@@ -765,7 +765,7 @@ async function accept(missionId){
  if(bankMission&&(arrivedFacility.value?.id!=='bank'||bankPresenceBusy.value))return
  if(propertyMission&&(arrivedFacility.value?.id!=='property'||propertyService.value!=='staff'||propertyPresenceBusy.value))return
  if(mission?.regionCode!==character.value.startRegionCode){void loadBoard(true);return}
- if(occupiedMissionSlots.value>=missionLimit.value||error.value||goalStatus(mission?.fieldId))return
+ if((!bankMission&&!adminMission&&!propertyMission&&occupiedMissionSlots.value>=missionLimit.value)||error.value||goalStatus(mission?.fieldId))return
  if((bankMission||adminMission||propertyMission)&&deviceLimitReached.value){acceptError.value=deviceLimitMessage();return}
  const account=props.account
  acceptBusy.value=true;acceptError.value='';pendingId.value=missionId
@@ -1239,7 +1239,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <article v-else-if="deviceLimit===4" class="mission-card"><strong>동시 업무 기기 한도 4대</strong><span class="mission-running">최고 단계</span></article>
    </section>
    <section class="game-section" aria-label="진행 중인 임무" v-show="panelTab==='character'" data-character-section="active">
-    <div class="status-heading"><h2>진행 중인 임무</h2><span class="mission-info">{{occupiedMissionSlots}} / {{missionLimit}}건</span></div>
+    <div class="status-heading"><h2>진행 중인 임무</h2><span class="mission-info">일반 임무 {{occupiedMissionSlots}} / {{missionLimit}}건</span></div>
     <article v-for="work in activeWork" :key="work.key" class="active-mission" :aria-label="work.kind!=='mission'?'진행 중인 개인 업그레이드':'진행 중인 서버 임무'">
      <div class="mission-line"><strong>{{work.kind==='upgrade'?'임무 수락 한도 '+missionLimit+' → '+work.task.targetLimit+'건':work.kind==='device-upgrade'?'동시 업무 기기 한도 '+deviceLimit+' → '+work.task.targetLimit+'대':work.task.title}}</strong><span class="mission-running">{{work.task.pausedAtMs!=null?'일시 중단':'진행 중'}}</span></div>
      <div class="mission-info">{{work.kind!=='mission'?'개인 업그레이드 · 소요 시간 '+duration(work.task.durationMs):(getGameField(work.task.fieldId)?.label||'임무')+' · '+info(work.task)}}</div>

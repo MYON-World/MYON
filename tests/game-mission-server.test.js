@@ -390,6 +390,36 @@ test('one bank duty blocks other concurrent work, pausing and resuming existing 
  }finally{sqlite.close()}
 })
 
+test('a full general mission quota does not block facility duties and facility work does not consume general slots',async(t)=>{
+ let now=123*BOARD_INTERVAL_MS+1000;t.mock.method(Date,'now',()=>now)
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration);sqlite.exec(pauseMigration);sqlite.exec(exclusiveMigration);sqlite.exec(adminWorkMigration)
+ for(const name of ['0010_game_mission_reward_quotes.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql','0017_game_local_locations.sql','0020_game_npcs.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+name,import.meta.url),'utf8'))
+ sqlite.exec(deviceLocationMigration);sqlite.exec(deviceWorkMigration);sqlite.exec(deviceUpgradeMigration);sqlite.exec(handoffMigration);sqlite.exec(propertyWorkMigration)
+ try{
+  sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run('a','a@example.invalid','a',now)
+  sqlite.prepare('INSERT INTO game_characters (google_sub,name,gender,start_region_code) VALUES (?,?,?,?)').run('a','테스트','male',region)
+  sqlite.prepare('INSERT INTO myon_sessions VALUES (?,?,?)').run(await digest(tokA),'a',now+48*3600000)
+  const env={DB:adapter(sqlite)},req=(path,body)=>worker.fetch(new Request('https://worker.invalid'+path,{method:body?'POST':'GET',headers:{Origin:origin,Authorization:'Bearer '+tokA,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})}),env)
+  const read=async()=> (await (await req('/api/game-state')).json()).state
+  const general=(await (await req(regionalBoard)).json()).missions
+  const accept=m=>req('/api/game-missions/accept',{missionId:m.id,requestId:crypto.randomUUID()})
+  assert.equal((await accept(general[0])).status,200)
+  now+=1000
+  await req('/api/game-location',{targetId:'bank',action:'visit'});await req('/api/game-bank-work',{action:'enter'})
+  const work=(await (await req('/api/game-bank-missions')).json()).missions
+  const accepted=await accept(work[0]);assert.equal(accepted.status,200);const bank=(await accepted.json()).mission
+  const held=(await read()).activeMissions.find(m=>m.id===general[0].id);assert.equal(held.pausedAtMs,now)
+  const denied=await accept(work[1]);assert.equal(denied.status,409);assert.equal((await denied.json()).code,'BANK_WORK_ACTIVE')
+  const generalDuringWork=await accept(general[1]);assert.equal(generalDuringWork.status,409);assert.equal((await generalDuringWork.json()).code,'ACTIVE_MISSION');assert.equal((await read()).missionLimit,1)
+  now+=1000;await req('/api/game-bank-work',{action:'leave'})
+  const outside=(await read()).activeMissions;assert.equal(outside.find(m=>m.id===bank.id).pausedAtMs,now);assert.equal(outside.find(m=>m.id===general[0].id).pausedAtMs,null)
+  now+=1000;await req('/api/game-bank-work',{action:'enter'})
+  const resumed=(await read()).activeMissions;assert.equal(resumed.find(m=>m.id===bank.id).pausedAtMs,null);assert.equal(resumed.find(m=>m.id===general[0].id).pausedAtMs,now)
+  const end=resumed.find(m=>m.id===bank.id).endsAtMs;now=end+1000
+  const after=await read();assert.equal(after.activeMissions.find(m=>m.id===general[0].id)?.pausedAtMs,null);assert.equal(after.lastCompleted.id,bank.id)
+ }finally{sqlite.close()}
+})
+
 test('administration duties use fixed staff and pause on exit; a paused bank job does not prevent a single admin duty',async(t)=>{
  let now=123*BOARD_INTERVAL_MS+1000;t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration);sqlite.exec(pauseMigration);sqlite.exec(exclusiveMigration);sqlite.exec(adminWorkMigration)
@@ -470,6 +500,9 @@ test('three devices under one account run bank, administration and general work 
   assert.equal((await get(1,'/api/game-location')).location.placeId,'administration')
   assert.equal((await get(2,'/api/game-location')).location.placeId,'property')
   assert.equal((await req(1,'/api/game-bank-missions')).status,409)
+  const extra1=await accept(3,(await get(3,regionalBoard)).missions[0])
+  const extra2=await accept(2,(await get(2,regionalBoard)).missions[0])
+  assert.equal((await get(2,'/api/game-state')).state.activeMissions.filter(m=>!['a','b','p'].some(prefix=>m.id.startsWith(prefix+m.regionCode+':'))).length,3)
   const extra=(await get(3,regionalBoard)).missions[0]
   const blocked=await req(3,'/api/game-missions/accept',{missionId:extra.id,requestId:crypto.randomUUID()})
   assert.equal(blocked.status,409);assert.equal((await blocked.json()).code,'ACTIVE_MISSION')
