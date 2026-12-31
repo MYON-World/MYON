@@ -358,10 +358,9 @@ async function submitAdminRename(){
 }
 const adminCounterArt=computed(()=>adminCounterPerson.value?import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?adminCounterPerson.value.variant.desktop:adminCounterPerson.value.variant.mobile):'')
 const adminWorkroomUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?'administration-workroom-hd.webp':'administration-workroom.webp'))
-const adminStaffSceneUrl=computed(()=>{
- const art=desktopLayout.value&&!adminFacilityWork.value.length?adminStaffVariant(selectedAdminMission.value?.npc?.imageKey):null
- return art?import.meta.env.BASE_URL+'assets/scenes/'+art.desktop:adminWorkroomUrl.value
-})
+const adminStaffOfficeLayers=Object.freeze({'admin-registration':'admin-registration-waist-layer.webp','admin-civil':'admin-civil-waist-layer.webp','admin-regional':'admin-regional-waist-layer.webp','admin-records':'admin-records-waist-layer.webp'})
+const adminStaffSceneUrl=computed(()=>adminWorkroomUrl.value)
+const adminStaffLayerUrl=computed(()=>{const art=desktopLayout.value&&!adminFacilityWork.value.length?adminStaffVariant(selectedAdminMission.value?.npc?.imageKey):null;const filename=art&&adminStaffOfficeLayers[art.imageKey];return filename?import.meta.env.BASE_URL+'assets/scenes/'+filename:''})
 const adminSceneArt=computed(()=>adminArea.value==='staff'?adminWorkroomUrl.value:adminArea.value==='civil'&&adminCounterPerson.value?adminCounterArt.value:adminLobbyUrl.value)
 const adminDialogue=computed(()=>adminArea.value==='civil'?adminCounterPerson.value?.variant.greeting||'':adminArea.value==='staff'?(adminFacilityWork.value.length?'맡으신 업무가 진행 중입니다. 완료까지 이어서 진행해 주세요.':adminSelectedPerson.value?(selectedAdminMission.value?.intro||adminSelectedPerson.value.variant.description):''):'')
 const adminDialogueVisible=ref('')
@@ -434,7 +433,7 @@ async function continueAdminSeason(){
 const adminPosterUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?adminSeason.desktopArt:adminSeason.mobileArt))
 const desktopRegionMenuTarget=ref(null),desktopFacilityMenuTarget=ref(null),desktopFacilityBack=ref(null)
 const desktopFacilitySidebarActive=computed(()=>desktopLayout.value&&isRegionPage.value&&gameTab.value==='facility'&&['bank','administration','property'].includes(panelTab.value))
-const desktopFacilityName=computed(()=>panelTab.value==='administration'?'행정복지센터':localWorldPlace(panelTab.value)?.name||'지역 활동')
+const desktopFacilityName=computed(()=>panelTab.value==='administration'?'행정센터':localWorldPlace(panelTab.value)?.name||'지역 활동')
 const inlineActivityPanel=computed(()=>inlineRegionPanel.value&&!bankSceneActive.value&&!adminSceneActive.value&&!propertySceneActive.value)
 const desktopRegionNavigationBusy=computed(()=>desktopLayout.value&&isRegionPage.value&&(locationBusy.value||bankPresenceBusy.value||adminPresenceBusy.value||propertyPresenceBusy.value||acceptBusy.value||adminRenameBusy.value||adminSeasonSaving.value))
 const regionPanelTarget=computed(()=>inlineRegionPanel.value?'#region-inline-'+panelTab.value:'.game-view')
@@ -906,8 +905,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <Transition :name="inlineRegionPanel?'region-inline':'game-panel'">
    <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" :class="{'region-inline-panel':inlineActivityPanel,'bank-scene-panel':bankSceneActive||propertySceneActive||adminWorkSceneActive||adminLobbySceneActive,'admin-scene-panel':adminSceneActive&&!adminWorkSceneActive&&!adminLobbySceneActive}" :role="inlineActivityPanel||bankSceneActive||adminSceneActive||propertySceneActive?'region':'dialog'" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(desktopSectionLabels[panelTab]||'게임 정보')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
    <div v-if="!bankSceneActive&&!adminSceneActive&&!propertySceneActive" class="character-popup-toolbar"><button ref="popupClose" type="button" aria-label="팝업 닫기" @click="closeWorldPanel">×</button></div>
-   <div v-else-if="bankSceneActive||propertySceneActive||adminWorkSceneActive||adminLobbySceneActive" class="bank-scene-toolbar"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel" :disabled="bankPresenceBusy||propertyPresenceBusy||adminPresenceBusy">← 지역 활동</button><span>{{adminWorkSceneActive?'직원 업무 공간':adminLobbySceneActive?'행정복지센터':propertySceneActive?(propertyService==='staff'?'직원 업무 공간':propertyService==='consult'?(selectedPropertyConsult?selectedPropertyConsult.name+' 상담':'매물 상담'):'부동산'):bankService==='missions'?'직원 업무 공간':'은행 창구'}}</span></div>
-   <div v-else class="admin-scene-toolbar" :class="{'admin-overlay-toolbar':!adminIntroOpen&&!adminSeasonLoading}"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel">← 지역 활동</button><span>행정복지센터</span></div>
+   <div v-else-if="bankSceneActive||propertySceneActive||adminWorkSceneActive||adminLobbySceneActive" class="bank-scene-toolbar"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel" :disabled="bankPresenceBusy||propertyPresenceBusy||adminPresenceBusy">← 지역 활동</button><span>{{adminWorkSceneActive?'직원 업무 공간':adminLobbySceneActive?'행정센터':propertySceneActive?(propertyService==='staff'?'직원 업무 공간':propertyService==='consult'?(selectedPropertyConsult?selectedPropertyConsult.name+' 상담':'매물 상담'):'부동산'):bankService==='missions'?'직원 업무 공간':'은행 창구'}}</span></div>
+   <div v-else class="admin-scene-toolbar" :class="{'admin-overlay-toolbar':!adminIntroOpen&&!adminSeasonLoading}"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel">← 지역 활동</button><span>행정센터</span></div>
    <section v-if="panelTab==='bank'&&arrivedFacility?.id==='bank'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="은행 업무">
     <div class="bank-encounter" :class="{'bank-work-list':bankService==='missions'&&!bankDutySpeaker}" :style="{'--bank-scene-image':'url('+bankSceneUrl+')'}">
      <div class="desktop-staff-scene"><div class="desktop-staff-scene-frame">
@@ -1066,6 +1065,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <div class="bank-encounter" :class="{'bank-work-list':!adminFacilityWork.length&&!selectedAdminMission}" :style="{'--bank-scene-image':'url('+adminStaffSceneUrl+')'}">
      <div class="desktop-staff-scene"><div class="desktop-staff-scene-frame">
      <img class="bank-encounter-art" :src="adminStaffSceneUrl" alt="행정센터 직원 업무 공간" loading="lazy" width="1536" height="1024" />
+      <img v-if="adminStaffLayerUrl" class="desktop-staff-character-layer" :src="adminStaffLayerUrl" :alt="adminSelectedPerson?.npc?.name||'행정센터 직원'" width="1536" height="1024" />
       </div>
      </div>
      <div class="bank-encounter-dialog">
@@ -1117,9 +1117,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      </div>
     </div>
    </section>
-   <section v-else-if="adminLobbySceneActive&&arrivedFacility?.id==='administration'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="행정복지센터">
+   <section v-else-if="adminLobbySceneActive&&arrivedFacility?.id==='administration'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="행정센터">
     <div class="bank-encounter" :style="{'--bank-scene-image':'url('+adminLobbyUrl+')'}">
-     <img class="bank-encounter-art" :src="adminLobbyUrl" alt="행정복지센터 로비" loading="lazy" width="1536" height="1024" />
+     <img class="bank-encounter-art" :src="adminLobbyUrl" alt="행정센터 로비" loading="lazy" width="1536" height="1024" />
      <div class="bank-encounter-dialog">
       <p v-if="adminSeasonSaveError" class="game-empty" role="status">{{adminSeasonSaveError}}</p>
       <Teleport defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget"><div class="bank-service-choices" aria-label="행정센터 구역 선택">
@@ -1129,7 +1129,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      </div>
     </div>
    </section>
-<section v-else-if="panelTab==='administration'&&arrivedFacility?.id==='administration'" id="facility-action-menu" class="admin-scene-body" :class="{'admin-facility-view':!adminIntroOpen&&!adminSeasonLoading,'admin-poster-view':adminIntroOpen&&!adminSeasonLoading}" aria-label="행정복지센터">
+<section v-else-if="panelTab==='administration'&&arrivedFacility?.id==='administration'" id="facility-action-menu" class="admin-scene-body" :class="{'admin-facility-view':!adminIntroOpen&&!adminSeasonLoading,'admin-poster-view':adminIntroOpen&&!adminSeasonLoading}" aria-label="행정센터">
     <p v-if="adminSeasonLoading" class="game-empty" role="status">시즌 안내 확인 중…</p>
     <article v-else-if="adminIntroOpen" class="admin-season-card">
      <div class="admin-poster-sheet">
@@ -1142,7 +1142,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      </Teleport>
     </article>
     <article v-else class="admin-staff-space admin-counter-scene" :class="{'admin-choice-list':!adminDialogue}" :style="{'--admin-scene-image':'url('+adminSceneArt+')'}">
-     <img class="admin-counter-art" :src="adminSceneArt" alt="행정복지센터 업무 공간" width="1536" height="1024" />
+     <img class="admin-counter-art" :src="adminSceneArt" alt="행정센터 업무 공간" width="1536" height="1024" />
      <div class="admin-encounter-content bank-encounter-dialog">
      <Teleport defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget"><header class="admin-staff-heading"><button type="button" class="admin-lobby-back" :disabled="adminPresenceBusy" @click="returnAdminLobby">← 로비</button><h2>{{selectedAdminArea.name}}</h2></header></Teleport>
      <p v-if="adminPresenceError" class="game-notice" role="alert">{{adminPresenceError}}</p>

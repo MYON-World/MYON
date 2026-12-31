@@ -168,7 +168,15 @@ test('desktop bank consultation uses a fixed office background and transparent s
  assert.match(ui,/!desktopLayout.value\|\|bankService.value!=='missions'\|\|bankFacilityWork.value.length\|\|bankWorkReceipt.value/)
  assert.match(ui,/if\(bankService.value==='missions'\)return import.meta.env.BASE_URL\+'assets\/scenes\/'\+\(desktopLayout.value\?'bank-workroom-hd.png':'bank-workroom.webp'\)/)
  assert.match(ui,/v-if="bankStaffLayerUrl" class="desktop-staff-character-layer" :src="bankStaffLayerUrl"/)
- assert.match(ui,/const adminStaffSceneUrl=computed/)
+ assert.match(ui,/const adminStaffSceneUrl=computed\(\(\)=>adminWorkroomUrl.value\)/)
+ assert.match(ui,/const adminStaffLayerUrl=computed/)
+ for(const key of ['admin-registration','admin-civil','admin-regional','admin-records']){
+  const filename=key+'-waist-layer.webp'
+  assert.ok(ui.includes("'"+key+"':'"+filename+"'"))
+  const art=await readFile(new URL('../public/assets/scenes/'+filename,import.meta.url))
+  assert.equal(art.toString('ascii',8,12),'WEBP');assert.equal(art.toString('ascii',12,16),'VP8X');assert.ok(art[20]&0x10,'transparent alpha flag')
+ }
+ assert.match(ui,/v-if="adminStaffLayerUrl" class="desktop-staff-character-layer" :src="adminStaffLayerUrl"/)
  assert.match(ui,/desktopLayout.value&&!adminFacilityWork.value.length\?adminStaffVariant/)
  assert.match(ui,/:src="adminStaffSceneUrl"/)
  assert.match(ui,/desktopLayout.value&&!propertyFacilityWork.value.length&&!propertyWorkReceipt.value&&selectedPropertyMission.value&&selectedPropertyWork.value\?\.slot===0\?'property-reception-hd.webp'/)
