@@ -342,6 +342,14 @@ onUnmounted(() => {
   background-position: center;
   background-repeat: no-repeat;
 }
+/* Desktop home artwork; mobile, game and schedule screens retain their existing backgrounds. */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .myon-home-screen {
+    background-image: linear-gradient(180deg, rgba(8, 18, 33, .12), rgba(8, 18, 33, .18)), url('/myon-bg-pc.png');
+    background-size: cover;
+    background-position: center;
+  }
+}
 .myon-home-screen .rion-header { background: #111e2b99; }
 .myon-home-screen .myon-menu-button { background: #111e2bb3; }
 .myon-login-inner, .rion-check-content { text-shadow: 0 2px 12px #000; }
