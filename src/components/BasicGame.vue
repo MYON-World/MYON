@@ -71,6 +71,7 @@ async function toggleDesktopPanel(tab){
 async function closeWorldPanel(){
  const wasFacility=gameTab.value==='facility'
  if(bankSceneActive.value&&bankService.value==='missions'&&!await changeBankWork(false))return
+ if(adminSceneActive.value&&adminArea.value==='staff'&&!await changeAdminWork(false))return
  closeGamePanel()
  await nextTick()
  if(inlineRegionPanel.value&&!wasFacility){gameRoot.value?.querySelector('.region-personal-button[data-panel="'+panelTab.value+'"]')?.focus({preventScroll:true});return}
@@ -83,6 +84,7 @@ const localState=ref(null),accountState=ref(null),loadedAccount=ref(''),busy=ref
 const state=computed(()=>props.account?(loadedAccount.value===props.account?accountState.value:null):localState.value)
 const activeMissions=computed(()=>props.account?(state.value?.activeMissions||[]):state.value?.active?[state.value.active]:[])
 const missionLimit=computed(()=>Math.max(1,state.value?.missionLimit||1))
+const occupiedMissionSlots=computed(()=>activeMissions.value.filter(m=>m.pausedAtMs==null||!['a','b'].some(prefix=>m.id.startsWith(prefix+m.regionCode+':'))).length)
 const activeUpgrade=computed(()=>props.account?state.value?.activeUpgrade:null)
 const activeWork=computed(()=>orderActiveWork(activeMissions.value,activeUpgrade.value))
 const upgradeServerReady=computed(()=>!props.account||Number.isInteger(state.value?.missionLimit))
@@ -190,6 +192,33 @@ const bankSceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facility
 const adminSceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facility'&&panelTab.value==='administration')
 const adminIntroOpen=ref(true)
 const adminArea=ref('')
+const adminWorkOffers=ref([]),adminWorkLoading=ref(false),adminWorkError=ref(''),adminPresenceBusy=ref(false),adminPresenceError=ref(''),adminWorkCompleted=ref(null)
+let adminWorkSequence=0
+const activeAdminWork=computed(()=>activeMissions.value.filter(m=>m.regionCode===character.value?.startRegionCode&&m.id.startsWith('a'+m.regionCode+':')))
+const adminActivePerson=computed(()=>adminStaffDisplay.value.find(x=>x.npc.npcId===activeAdminWork.value[0]?.npcId)||null)
+const selectedAdminMission=computed(()=>adminWorkOffers.value.find(m=>m.npc?.npcId===adminSelectedNpcId.value)||null)
+const adminAcceptBlock=computed(()=>{const m=selectedAdminMission.value;if(!m)return '업무를 확인 중입니다.';if(adminPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(occupiedMissionSlots.value>=missionLimit.value)return '동시 임무 수락 한도에 도달했습니다.';return ''})
+async function changeAdminWork(present){
+ if(adminPresenceBusy.value||!props.account)return false
+ const account=props.account;adminPresenceBusy.value=true;adminPresenceError.value=''
+ try{const result=await props.api('/api/game-admin-work',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:present?'enter':'leave'})});if(result.present!==present||disposed||props.account!==account)throw Error('invalid');await syncProgress(true);return true}
+ catch{if(props.account===account&&!disposed)adminPresenceError.value='업무 진행 상태를 확인하지 못했습니다. 다시 시도해 주세요.';return false}
+ finally{if(props.account===account)adminPresenceBusy.value=false}
+}
+async function loadAdminMissions(){
+ if(!props.account||!adminSceneActive.value||adminArea.value!=='staff'||arrivedFacility.value?.id!=='administration'||adminWorkLoading.value||disposed)return
+ const account=props.account,seq=++adminWorkSequence;adminWorkLoading.value=true;adminWorkError.value=''
+ try{const data=await props.api('/api/game-admin-missions');if(disposed||seq!==adminWorkSequence||props.account!==account||adminArea.value!=='staff')return;adminWorkOffers.value=Array.isArray(data.missions)?data.missions:[]}
+ catch{if(!disposed&&seq===adminWorkSequence&&props.account===account)adminWorkError.value='행정 업무를 불러오지 못했습니다.'}
+ finally{if(!disposed&&seq===adminWorkSequence&&props.account===account)adminWorkLoading.value=false}
+}
+async function chooseAdminArea(area){
+ if(adminPresenceBusy.value)return
+ if(area.id==='staff'&&!await changeAdminWork(true))return
+ adminArea.value=area.id
+ if(area.id==='staff'){adminWorkCompleted.value=null;if(!activeAdminWork.value.length)void loadAdminMissions()}
+}
+watch(activeAdminWork,(next,previous)=>{if(adminArea.value==='staff'&&previous?.length&&!next.length){const finished=state.value?.lastCompleted;adminWorkCompleted.value=previous.find(m=>m.id===finished?.id)||null;adminSelectedNpcId.value='';void loadAdminMissions()}})
 const adminStaff=ref([]),adminStaffLoading=ref(false),adminStaffError=ref(''),adminCounterNpcId=ref(''),adminSelectedNpcId=ref('')
 let adminStaffSequence=0
 const adminStaffDisplay=computed(()=>adminStaff.value.map(npc=>({npc,variant:adminStaffVariant(npc.imageKey)})).filter(x=>x.variant))
@@ -212,9 +241,9 @@ async function loadAdminStaff(){
  }catch{if(seq===adminStaffSequence&&account===props.account)adminStaffError.value='직원 정보를 확인하지 못했습니다.'}
  finally{if(seq===adminStaffSequence&&account===props.account)adminStaffLoading.value=false}
 }
-watch(adminSceneActive,open=>{if(!open){++adminStaffSequence;adminStaff.value=[];adminStaffLoading.value=false;adminStaffError.value='';adminCounterNpcId.value='';adminSelectedNpcId.value=''}})
+watch(adminSceneActive,open=>{if(!open){++adminStaffSequence;adminStaff.value=[];adminStaffLoading.value=false;adminStaffError.value='';adminCounterNpcId.value='';adminSelectedNpcId.value='';++adminWorkSequence;adminWorkLoading.value=false;adminWorkOffers.value=[]}})
 watch(adminArea,area=>{if(area==='civil'||area==='staff')void loadAdminStaff()})
-function returnAdminLobby(){adminSelectedNpcId.value='';adminArea.value='';adminCounterNpcId.value=''}
+async function returnAdminLobby(){if(adminArea.value==='staff'&&!await changeAdminWork(false))return;adminSelectedNpcId.value='';adminArea.value='';adminCounterNpcId.value='';++adminWorkSequence;adminWorkLoading.value=false;adminWorkOffers.value=[]}
 
 const adminAreas=Object.freeze([
  {id:'civil',name:'민원 창구',description:'개인 행정 및 각종 안내'},
@@ -326,7 +355,7 @@ const bankStaff=ref(null)
 function validBankStaff(npc,regionCode){return !!npc&&npc.regionCode===regionCode&&npc.facilityId==='bank'&&typeof npc.npcId==='string'&&/^[가-힣]{3}$/.test(npc.name)&&!!bankStaffVariant(npc.imageKey)&&bankStaffVariant(npc.imageKey).gender===npc.gender}
 const bankSceneUrl=computed(()=>{if(bankService.value==='missions')return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?'bank-workroom-hd.png':'bank-workroom.webp');const art=bankStaffVariant(bankStaff.value?.imageKey)||bankStaffVariant('bank-female');return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?art.desktop:art.mobile)+'?v=3'})
 const selectedBankMission=computed(()=>bankOffers.value.find(m=>m.id===bankWorkSelected.value)||null)
-const bankAcceptBlock=computed(()=>{const m=selectedBankMission.value;if(!m)return '';if(bankPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!m.npc)return '담당 직원을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(activeMissions.value.length>=missionLimit.value)return '동시 임무 수락 한도에 도달했습니다. ('+activeMissions.value.length+'/'+missionLimit.value+'건)';return ''})
+const bankAcceptBlock=computed(()=>{const m=selectedBankMission.value;if(!m)return '';if(bankPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!m.npc)return '담당 직원을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(occupiedMissionSlots.value>=missionLimit.value)return '동시 임무 수락 한도에 도달했습니다. ('+occupiedMissionSlots.value+'/'+missionLimit.value+'건)';return ''})
 const bankDutySpeaker=computed(()=>{const work=activeBankWork.value[0]||bankWorkReceipt.value||bankWorkCompleted.value;return work?{name:work.npcName,imageKey:work.npcImageKey}:selectedBankMission.value?.npc||null})
 const bankDutyProfile=computed(()=>{const art=bankStaffVariant(bankDutySpeaker.value?.imageKey);return art?import.meta.env.BASE_URL+'assets/profiles/'+art.profile:''})
 function selectBankWork(mission){if(activeBankWork.value.length)return;bankWorkReceipt.value=null;bankWorkCompleted.value=null;bankWorkSelected.value=mission.id;acceptError.value=''}
@@ -395,7 +424,7 @@ async function loadWorldLocation(){
   const data=await props.api('/api/game-location')
   if(disposed||sequence!==locationSequence||account!==props.account||regionCode!==character.value?.startRegionCode)return
   if(data.location?.regionCode!==regionCode||!localWorldPlace(data.location.placeId))throw Error('invalid')
-  worldLocation.value=data.location;locationError.value='';await nextTick();await restoreGameView(data.location);void loadBankAccount();if(gameTab.value==='facility'&&arrivedFacility.value?.id==='bank'&&bankService.value==='missions'&&!activeBankWork.value.length)void loadBankMissions()
+  worldLocation.value=data.location;locationError.value='';await nextTick();await restoreGameView(data.location);void loadBankAccount();if(gameTab.value==='facility'&&arrivedFacility.value?.id==='bank'&&bankService.value==='missions'&&!activeBankWork.value.length)void loadBankMissions();if(adminSceneActive.value&&adminArea.value==='staff'&&!activeAdminWork.value.length)void loadAdminMissions()
  }catch{if(!disposed&&sequence===locationSequence&&account===props.account)locationError.value='위치 정보를 확인하지 못했습니다.'}
 }
 async function visitRegionFacility(id){
@@ -450,7 +479,7 @@ async function restoreGameView(location){
   }
   panelTab.value=view.panelTab;desktopSection.value=view.desktopSection;gameTab.value=view.gameTab;regionGroup.value=view.regionGroup
   await nextTick()
-  if(view.panelTab==='administration'&&view.gameTab==='facility'){adminCounterNpcId.value=view.adminCounterNpcId||'';adminSelectedNpcId.value=view.adminSelectedNpcId||'';adminArea.value=view.adminArea}
+  if(view.panelTab==='administration'&&view.gameTab==='facility'){adminCounterNpcId.value=view.adminCounterNpcId||'';adminSelectedNpcId.value=view.adminSelectedNpcId||'';adminArea.value=view.adminArea;await nextTick();if(view.adminArea==='staff'&&!activeAdminWork.value.length)await loadAdminMissions()}
   if(view.panelTab==='bank'&&view.gameTab==='facility'&&view.bankService==='missions'&&!activeBankWork.value.length)await loadBankMissions()
  }finally{gameViewRestoring.value=false}
 }
@@ -516,14 +545,16 @@ async function startUpgrade(){
 }
 async function accept(missionId){
  if(disposed||busy.value||acceptBusy.value||!state.value||!props.clockReady)return
- if(boardSnapshotPending.value&&!bankOffers.value.some(m=>m.id===missionId))return
+ if(boardSnapshotPending.value&&!bankOffers.value.some(m=>m.id===missionId)&&!adminWorkOffers.value.some(m=>m.id===missionId))return
  if(!props.account){afterLogin=missionId;props.login();return}
  if(!requireCharacter())return
  const bankMission=bankOffers.value.find(m=>m.id===missionId)
- const mission=bankMission||offers.value.find(m=>m.id===missionId)
+ const adminMission=adminWorkOffers.value.find(m=>m.id===missionId)
+ const mission=bankMission||adminMission||offers.value.find(m=>m.id===missionId)
+ if(adminMission&&(arrivedFacility.value?.id!=='administration'||adminArea.value!=='staff'||adminPresenceBusy.value))return
  if(bankMission&&(arrivedFacility.value?.id!=='bank'||bankPresenceBusy.value))return
  if(mission?.regionCode!==character.value.startRegionCode){void loadBoard(true);return}
- if(activeMissions.value.length>=missionLimit.value||error.value||goalStatus(mission?.fieldId))return
+ if(occupiedMissionSlots.value>=missionLimit.value||error.value||goalStatus(mission?.fieldId))return
  const account=props.account
  acceptBusy.value=true;acceptError.value='';pendingId.value=missionId
  try{
@@ -533,13 +564,13 @@ async function accept(missionId){
   if(props.account!==account||disposed)return
   if(bankMission&&gameTab.value==='facility'&&panelTab.value==='bank'&&bankService.value==='missions'){bankWorkReceipt.value=data.mission;bankWorkSelected.value=''}
   await syncProgress(true)
-  await loadBoard(true);if(bankMission)await loadBankMissions()
+  await loadBoard(true);if(bankMission)await loadBankMissions();if(adminMission)await loadAdminMissions()
  }catch(e){
   if(disposed||props.account!==account)return
   if(e.code==='CHARACTER_REQUIRED'){await loadCharacter(true);return}
   if(e.status===409){
-   acceptError.value=e.code==='FIELD_STAGE_UNAVAILABLE'?'다음 단계 미개발':e.code==='FIELD_GOAL_RESERVED'?'해당 분야 100건 완료 대기 중':e.code==='ACTIVE_MISSION'?'동시 임무 수락 한도에 도달했습니다.':e.code==='BANK_WORKSPACE_REQUIRED'?'은행 직원 업무 공간에 다시 들어가 주세요.':e.code==='BANK_WORK_ACTIVE'?'진행 중인 은행 업무를 먼저 완료하거나 중단해 주세요.':'NPC가 해당 임무를 이미 수령했습니다. 다른 임무를 선택해 주세요.'
-   await syncProgress(true);await loadBoard(true);if(bankMission)await loadBankMissions()
+   acceptError.value=e.code==='FIELD_STAGE_UNAVAILABLE'?'다음 단계 미개발':e.code==='FIELD_GOAL_RESERVED'?'해당 분야 100건 완료 대기 중':e.code==='ACTIVE_MISSION'?'동시 임무 수락 한도에 도달했습니다.':e.code==='BANK_WORKSPACE_REQUIRED'?'은행 직원 업무 공간에 다시 들어가 주세요.':e.code==='BANK_WORK_ACTIVE'?'진행 중인 은행 업무를 먼저 완료하거나 중단해 주세요.':e.code==='ADMIN_WORKSPACE_REQUIRED'?'행정센터 직원 업무 공간에 다시 들어가 주세요.':e.code==='ADMIN_WORK_ACTIVE'?'진행 중인 행정 업무를 먼저 완료하거나 중단해 주세요.':'NPC가 해당 임무를 이미 수령했습니다. 다른 임무를 선택해 주세요.'
+   await syncProgress(true);await loadBoard(true);if(bankMission)await loadBankMissions();if(adminMission)await loadAdminMissions()
   }else if(e.status===400)acceptError.value='임무 요청을 확인하지 못했습니다. 다른 임무를 선택해 주세요.'
   else if(e.status===401)acceptError.value='로그인이 만료되었습니다. 다시 로그인해 주세요.'
   else{acceptError.value='수락 결과를 다시 확인하고 있어요.';await syncProgress(true)}
@@ -571,7 +602,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive,'admin-scene-active':adminSceneActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||adminSeasonSaving)">
+ <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive,'admin-scene-active':adminSceneActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||adminSeasonSaving||adminPresenceBusy)">
   <nav class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
    <div class="desktop-game-auth">
     <button v-if="!account" type="button" class="desktop-google-login" :disabled="loginBusy" @click="loginOnly">{{loginBusy?'로그인 중…':'Google 로그인'}}</button>
@@ -720,11 +751,12 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <img :src="adminLobbyUrl" class="admin-lobby-art" alt="중앙 안내 데스크와 민원 창구가 있는 행정복지센터 로비" width="1536" height="1024" />
      <p v-if="adminSeasonSaveError" class="game-empty" role="status">{{adminSeasonSaveError}}</p>
      <div class="admin-area-menu" aria-label="행정센터 구역 선택">
-      <button v-for="area in adminAreas" :key="area.id" type="button" class="admin-area-button" :data-area="area.id" @click="adminArea=area.id"><strong>{{area.name}}</strong><small>{{area.description}}</small><span aria-hidden="true">›</span></button>
+      <button v-for="area in adminAreas" :key="area.id" type="button" class="admin-area-button" :data-area="area.id" @click="chooseAdminArea(area)" :disabled="adminPresenceBusy"><strong>{{area.name}}</strong><small>{{area.description}}</small><span aria-hidden="true">›</span></button>
      </div>
     </article>
     <article v-else class="admin-staff-space">
-     <header class="admin-staff-heading"><button type="button" class="admin-lobby-back" @click="returnAdminLobby">← 로비</button><h2>{{selectedAdminArea.name}}</h2></header>
+     <header class="admin-staff-heading"><button type="button" class="admin-lobby-back" :disabled="adminPresenceBusy" @click="returnAdminLobby">← 로비</button><h2>{{selectedAdminArea.name}}</h2></header>
+     <p v-if="adminPresenceError" class="game-notice" role="alert">{{adminPresenceError}}</p>
      <p v-if="adminStaffLoading" class="game-empty" role="status">직원 확인 중…</p>
      <p v-else-if="adminStaffError" class="game-notice" role="alert">{{adminStaffError}} <button type="button" @click="loadAdminStaff">다시 시도</button></p>
      <template v-else-if="adminArea==='civil'&&adminCounterPerson">
@@ -740,12 +772,24 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       </div>
      </template>
      <template v-else-if="adminArea==='staff'">
-      <article v-if="adminSelectedPerson" class="admin-person-detail">
+      <article v-if="activeAdminWork.length" class="admin-person-detail">
+       <img v-if="adminActivePerson" :src="adminProfile(adminActivePerson)" :alt="activeAdminWork[0].npcName" width="512" height="512" />
+       <div><strong>{{activeAdminWork[0].npcName}}</strong><small>{{adminActivePerson?.variant.role||'행정 업무 담당'}}</small><p>맡으신 업무가 진행 중입니다. 완료까지 이어서 진행해 주세요.</p></div>
+       <section class="admin-work-progress"><div class="mission-line"><strong>{{activeAdminWork[0].title}}</strong><span class="mission-running">{{activeAdminWork[0].pausedAtMs!=null?'일시 중단':'진행 중'}}</span></div><progress :value="progress(activeAdminWork[0]).percent" max="100" aria-label="행정 업무 진행률"></progress><div class="mission-line mission-info"><span>{{duration(progress(activeAdminWork[0]).remainingMs)}} 남음</span><span>{{progress(activeAdminWork[0]).percent}}%</span></div><small>예상 보상 {{number.format(activeAdminWork[0].rewardAmount||0)}} M</small></section>
+      </article>
+      <article v-else-if="adminSelectedPerson" class="admin-person-detail">
        <img :src="adminProfile(adminSelectedPerson)" :alt="adminSelectedPerson.npc.name" width="512" height="512" />
-       <div><strong>{{adminSelectedPerson.npc.name}}</strong><small>{{adminSelectedPerson.variant.role}}</small><p>{{adminSelectedPerson.variant.description}}</p><p>담당 업무 준비 중</p></div>
+       <div><strong>{{adminSelectedPerson.npc.name}}</strong><small>{{adminSelectedPerson.variant.role}}</small><p>{{selectedAdminMission?.intro||adminSelectedPerson.variant.description}}</p></div>
+       <section class="admin-work-progress">
+        <p v-if="adminWorkError" class="game-notice">{{adminWorkError}} <button @click="loadAdminMissions">다시 확인</button></p>
+        <p v-if="acceptError" class="game-notice">{{acceptError}}</p>
+        <template v-if="selectedAdminMission"><strong>{{selectedAdminMission.title}}</strong><small>{{duration(selectedAdminMission.durationMs)}} · 예상 보상 {{number.format(selectedAdminMission.rewardAmount)}} M</small><p v-if="adminAcceptBlock" class="mission-info">{{adminAcceptBlock}}</p><button type="button" class="mission-login" :disabled="acceptBusy||!!adminAcceptBlock" @click="accept(selectedAdminMission.id)">{{acceptBusy?'수락 중…':'임무 수락'}}</button></template>
+        <button v-if="adminSelectedPerson.variant.slot===0" type="button" class="admin-staff-card" disabled>신규 분야 해금 · 준비 중</button>
+       </section>
        <button type="button" class="admin-lobby-back" @click="adminSelectedNpcId=''">← 직원 목록</button>
       </article>
       <div v-else class="admin-staff-roster">
+       <p v-if="adminWorkCompleted" class="game-notice">{{adminWorkCompleted.npcName}}: 수고하셨습니다. 다음 업무를 선택하실 수 있어요.</p>
        <button v-for="person in adminStaffDisplay" :key="person.npc.npcId" type="button" class="admin-staff-card" @click="adminSelectedNpcId=person.npc.npcId">
         <img :src="adminProfile(person)" :alt="person.npc.name" width="512" height="512" /><div><strong>{{person.npc.name}}</strong><small>{{person.variant.role}}</small><p>{{person.variant.description}}</p></div><span aria-hidden="true">›</span>
        </button>
@@ -802,7 +846,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <p v-else class="game-empty">{{upgradeServerReady?'현재 최고 임무 수락 한도에 도달했습니다.':'업그레이드 서버 연결 확인 중…'}}</p>
    </section>
    <section class="game-section" aria-label="진행 중인 임무" v-show="panelTab==='character'" data-character-section="active">
-    <div class="status-heading"><h2>진행 중인 임무</h2><span class="mission-info">{{activeMissions.length}} / {{missionLimit}}건</span></div>
+    <div class="status-heading"><h2>진행 중인 임무</h2><span class="mission-info">{{occupiedMissionSlots}} / {{missionLimit}}건</span></div>
     <article v-for="work in activeWork" :key="work.key" class="active-mission" :aria-label="work.kind==='upgrade'?'진행 중인 개인 업그레이드':'진행 중인 서버 임무'">
      <div class="mission-line"><strong>{{work.kind==='upgrade'?'임무 수락 한도 '+missionLimit+' → '+work.task.targetLimit+'건':work.task.title}}</strong><span class="mission-running">{{work.task.pausedAtMs!=null?'일시 중단':'진행 중'}}</span></div>
      <div class="mission-info">{{work.kind==='upgrade'?'개인 업그레이드 · 소요 시간 '+duration(work.task.durationMs):(getGameField(work.task.fieldId)?.label||'임무')+' · '+info(work.task)}}</div>
@@ -862,7 +906,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       <div class="mission-details"><span class="mission-info">{{info(mission)}}</span><span v-if="Number.isSafeInteger(mission.rewardAmount)" class="mission-reward">예상 보상 {{number.format(mission.rewardAmount)}} M</span></div>
       <span v-if="mission.npcPicked" class="npc-picked-label" role="status">NPC 수령</span>
       <span v-else-if="goalStatus(mission.fieldId)" class="npc-picked-label field-stage-label" role="status">{{goalStatus(mission.fieldId)==='complete'?'다음 단계 미개발':'100건 완료 대기'}}</span>
-      <button v-else type="button" :disabled="acceptBusy||loginBusy||busy||!state||boardSnapshotPending||!!(account&&activeMissions.length>=missionLimit)||!!(account&&error)||!clockReady" @click="accept(mission.id)">수락</button>
+      <button v-else type="button" :disabled="acceptBusy||loginBusy||busy||!state||boardSnapshotPending||!!(account&&occupiedMissionSlots>=missionLimit)||!!(account&&error)||!clockReady" @click="accept(mission.id)">수락</button>
     </article>
    </section>
 
@@ -1156,4 +1200,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .admin-person-detail img { width:105px; height:105px; object-fit:cover; border-radius:6px; }
 .admin-person-detail button { grid-column:1/-1; }
 @media(max-width:1023px),(hover:none),(pointer:coarse){.admin-staff-roster{grid-template-columns:1fr}.admin-counter-art{max-height:none}.admin-staff-space{margin:0}}
+.admin-work-progress { grid-column:1/-1; display:grid; gap:8px; padding:10px; border:1px solid #a9c6ca42; border-radius:7px; }
+.admin-work-progress progress { width:100%; }
+.admin-work-progress .admin-staff-card:disabled { opacity:.55; cursor:not-allowed; }
 </style>

@@ -1,8 +1,9 @@
-import { publicGameMissions, acceptGameMission, accountGameProgress, importLegacyGameCounts, startCapacityUpgrade, publicBankMissions } from './game-missions.js'
+import { publicGameMissions, acceptGameMission, accountGameProgress, importLegacyGameCounts, startCapacityUpgrade, publicBankMissions, publicAdminMissions } from './game-missions.js'
 import {readCharacter,readCharacterWithResidence,createCharacter} from './game-character.js'
 import {validStartRegionCodes} from './game-region-codes.js'
 import {readGameLocation,startGameMovement,visitGameFacility} from './game-location.js'
 import {changeGameBankWork} from './game-bank-work.js'
+import {changeGameAdminWork} from './game-admin-work.js'
 import {getGameBank,openGameBank} from './game-bank.js'
 import {readAdminSeason,acknowledgeAdminSeason} from './game-admin-season.js'
 import {administrationStaff} from './game-admin-staff.js'
@@ -104,6 +105,21 @@ export default {
     if(request.method==='GET')return readAdminSeason(env.DB,session.google_sub,json)
     let body;try{body=await request.json()}catch{return json({error:'잘못된 요청입니다.'},400)}
     return acknowledgeAdminSeason(env.DB,session.google_sub,body,json,Date.now())
+   }
+   if(path==='/api/game-admin-work'&&request.method==='POST'){
+    const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
+    if(!session)return json({error:'Unauthorized'},401)
+    let body;try{body=await request.json()}catch{return json({error:'잘못된 업무 공간 요청입니다.'},400)}
+    return changeGameAdminWork(env.DB,session.google_sub,body,json,Date.now())
+   }
+   if(path==='/api/game-admin-missions'&&request.method==='GET'){
+    const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
+    if(!session)return json({error:'Unauthorized'},401)
+    const character=await readCharacter(env.DB,session.google_sub)
+    if(!character?.startRegionCode)return json({error:'캐릭터를 먼저 등록해 주세요.',code:'CHARACTER_REQUIRED'},409)
+    const arrived=await env.DB.prepare("SELECT 1 FROM game_local_locations WHERE google_sub=? AND region_code=? AND ((target_id IS NULL AND place_id='administration') OR (target_id='administration' AND arrives_at_ms<=?))").bind(session.google_sub,character.startRegionCode,Date.now()).first()
+    if(!arrived)return json({error:'행정센터에 도착한 뒤 이용해 주세요.',code:'ADMIN_ARRIVAL_REQUIRED'},409)
+    return publicAdminMissions(env.DB,json,Date.now(),character.startRegionCode)
    }
    if(path==='/api/game-bank-work'&&request.method==='POST'){
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()

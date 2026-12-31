@@ -29,7 +29,7 @@ test('administration arrival reads the account season record and can revisit the
 test('administration guide has two distinct destinations and can return',()=>{
  for(const id of ['civil','staff'])assert.match(ui,new RegExp("id:'"+id+"'"))
  assert.match(ui,/:src="adminLobbyUrl"/)
- assert.match(ui,/@click="adminArea=area.id"/)
+ assert.match(ui,/@click="chooseAdminArea\(area\)"/)
  assert.match(ui,/@click="returnAdminLobby">← 로비/)
  assert.doesNotMatch(ui,/id:'(?:information|registration|wiki)'/)
  assert.match(ui,/v-if="adminArea==='civil'"[^>]*@click="adminIntroOpen=true"/)

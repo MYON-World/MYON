@@ -7,6 +7,9 @@ import {BANK_FIELD_ID} from './content/economy/0/user-actions/rules.js'
 import {BANK_DUTIES,bankDutyForTitle} from './content/economy/0/server-missions/catalog.js'
 import {bankMissionStaff} from './game-npc.js'
 import {reconcileBankExclusiveWork} from './game-bank-work.js'
+import {reconcileAdminExclusiveWork} from './game-admin-work.js'
+import {ADMIN_DUTIES,adminDutyForTitle} from './content/administration/0/server-missions/catalog.js'
+import {administrationStaff} from './game-admin-staff.js'
 export const BOARD_INTERVAL_MS = 5*60*1000
 export const BOARD_SIZE=6
 export const REGIONAL_BOARD_SIZE=5
@@ -27,16 +30,16 @@ export function availableMissions(now,claimed=[],regionCode='',facility=''){
  // Old and new offer IDs reserve the same stable slot sequence. A catalog edit must
  // never change an already claimed slot or silently accept a stale title/duration.
  const taken=new Set(claimed.map(id=>id.split(':').slice(0,4).join(':')))
- const bank=facility==='bank',size=bank?BANK_DUTIES.length:regionCode?REGIONAL_BOARD_SIZE:BOARD_SIZE
- const locationSeed=bank?'bank:'+regionCode:regionCode
+ const bank=facility==='bank',admin=facility==='administration',size=bank?BANK_DUTIES.length:admin?ADMIN_DUTIES.length:regionCode?REGIONAL_BOARD_SIZE:BOARD_SIZE
+ const locationSeed=bank?'bank:'+regionCode:admin?'administration:'+regionCode:regionCode
  const seed=locationSeed?locationSeed+':':''
- const source=bank?[...templates.filter(m=>m.fieldId===BANK_FIELD_ID),...BANK_DUTIES.slice(2).map(duty=>({key:BANK_FIELD_ID+':'+duty.slot,fieldId:BANK_FIELD_ID,title:duty.title,durationMs:duty.minutes*60000}))]:templates
+ const source=bank?[...templates.filter(m=>m.fieldId===BANK_FIELD_ID),...BANK_DUTIES.slice(2).map(duty=>({key:BANK_FIELD_ID+':'+duty.slot,fieldId:BANK_FIELD_ID,title:duty.title,durationMs:duty.minutes*60000}))]:admin?ADMIN_DUTIES.map(duty=>({key:duty.fieldId+':admin:'+duty.slot,fieldId:duty.fieldId,title:duty.title,durationMs:duty.minutes*60000})):templates
  return Array.from({length:size},(_,slot)=>{
   const generation=slotGeneration(slot,now,locationSeed)
   const pool=source.filter((_,i)=>i%size===slot).sort((a,b)=>score(seed+slot+':'+generation+':'+a.key)-score(seed+slot+':'+generation+':'+b.key)||a.key.localeCompare(b.key))
   if(!pool.length)return null
   let i=0,sequence
-  do{sequence=(bank?'b'+regionCode:regionCode?'r'+regionCode:'npc')+':'+slot+':'+generation+':'+i;i++}while(taken.has(sequence))
+  do{sequence=(bank?'b'+regionCode:admin?'a'+regionCode:regionCode?'r'+regionCode:'npc')+':'+slot+':'+generation+':'+i;i++}while(taken.has(sequence))
   const m=pool[(i-1)%pool.length]
   const rewardAmount=stageZeroReward(m.fieldId,m.durationMs)
   const id=sequence+':'+m.key+':'+score(m.key+':'+m.title+':'+m.durationMs+':'+rewardAmount)
@@ -44,8 +47,8 @@ export function availableMissions(now,claimed=[],regionCode='',facility=''){
  }).filter(Boolean)
 }
 async function board(db,now,regionCode='',facility=''){
- const bank=facility==='bank',locationSeed=bank?'bank:'+regionCode:regionCode
- const epoch=missionEpoch(now),size=bank?BANK_DUTIES.length:regionCode?REGIONAL_BOARD_SIZE:BOARD_SIZE
+ const bank=facility==='bank',admin=facility==='administration',locationSeed=bank?'bank:'+regionCode:admin?'administration:'+regionCode:regionCode
+ const epoch=missionEpoch(now),size=bank?BANK_DUTIES.length:admin?ADMIN_DUTIES.length:regionCode?REGIONAL_BOARD_SIZE:BOARD_SIZE
  const rows=await db.prepare('SELECT mission_id FROM game_mission_claims WHERE region_code IS ? AND epoch BETWEEN ? AND ?').bind(regionCode||null,epoch-1,epoch).all()
  const next=Math.min(...Array.from({length:size},(_,slot)=>npcPickupAt(slot,slotGeneration(slot,now,locationSeed)+1,locationSeed)))
  return {missions:availableMissions(now,rows.results.map(r=>r.mission_id),regionCode,facility),regionCode:regionCode||null,refreshAtMs:Math.min(next,now+30000)}
@@ -54,6 +57,7 @@ const receipt=row=>({id:row.mission_id,requestId:row.request_id,fieldId:row.fiel
 // One read snapshot derives progress directly from durable server receipts.
 export async function accountGameProgress(db,sub,json,now=Date.now()){
  await reconcileBankExclusiveWork(db,sub,now)
+ await reconcileAdminExclusiveWork(db,sub,now)
  const row=await db.prepare(`SELECT
   (SELECT json_group_object(field_id,n) FROM (
     SELECT field_id,SUM(n) AS n FROM (SELECT field_id,COUNT(*) AS n FROM game_mission_claims WHERE google_sub=? AND paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms<=? GROUP BY field_id UNION ALL SELECT field_id,legacy_count AS n FROM game_legacy_counts WHERE google_sub=? AND legacy_count>0) GROUP BY field_id
@@ -116,29 +120,36 @@ export async function startCapacityUpgrade(db,sub,body,json,now=Date.now()){
 }
 export async function publicGameMissions(db,json,now=Date.now(),regionCode=''){return json(await board(db,now,regionCode))}
 export async function publicBankMissions(db,json,now,regionCode){const data=await board(db,now,regionCode,'bank');return json({...data,missions:await Promise.all(data.missions.map(async mission=>({...mission,intro:bankDutyForTitle(mission.title)?.intro||'',npc:await bankMissionStaff(db,regionCode,mission)})))})}
+export async function publicAdminMissions(db,json,now,regionCode){const data=await board(db,now,regionCode,'administration'),staff=await administrationStaff(db,regionCode);return json({...data,missions:data.missions.map(mission=>{const duty=adminDutyForTitle(mission.title);return {...mission,intro:duty?.intro||'',npc:staff.find(n=>n.slot===duty?.slot)||null}})})}
 export async function acceptGameMission(db,sub,body,json,now=Date.now(),regionCode=''){
  const requestId=body?.requestId,missionId=body?.missionId
  if(typeof requestId!=='string'||!/^[a-f0-9-]{36}$/.test(requestId)||typeof missionId!=='string'||missionId.length>120)return json({error:'잘못된 임무 요청입니다.'},400)
  await reconcileBankExclusiveWork(db,sub,now)
+ await reconcileAdminExclusiveWork(db,sub,now)
  const existing=()=>db.prepare('SELECT * FROM game_mission_claims WHERE google_sub=? AND request_id=?').bind(sub,requestId).first()
  let row=await existing()
  if(row)return row.mission_id===missionId?json({mission:receipt(row)}):json({error:'잘못된 임무 요청입니다.'},400)
- const bank=missionId.startsWith('b'+regionCode+':')
+ const bank=missionId.startsWith('b'+regionCode+':'),admin=missionId.startsWith('a'+regionCode+':')
  const conflicts=await db.prepare(`SELECT 1 FROM game_mission_claims WHERE google_sub=? AND mission_id LIKE 'b'||region_code||':%' AND ((?=1 AND region_code=? AND paused_at_ms IS NOT NULL) OR (paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?))`).bind(sub,bank?1:0,regionCode,now).first()
  if(conflicts)return json({error:'진행 중인 은행 업무를 먼저 완료하거나 중단해 주세요.',code:'BANK_WORK_ACTIVE'},409)
  if(bank&&!await db.prepare('SELECT 1 FROM game_bank_work_presence WHERE google_sub=? AND region_code=? AND is_present=1').bind(sub,regionCode).first())return json({error:'은행 직원 업무 공간에 들어가 주세요.',code:'BANK_WORKSPACE_REQUIRED'},409)
- const current=await board(db,now,regionCode,bank?'bank':'')
+ const adminConflict=await db.prepare(`SELECT 1 FROM game_mission_claims WHERE google_sub=? AND mission_id LIKE 'a'||region_code||':%' AND ((?=1 AND region_code=? AND paused_at_ms IS NOT NULL) OR (paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?))`).bind(sub,admin?1:0,regionCode,now).first()
+ if(adminConflict)return json({error:'진행 중인 행정 업무를 먼저 완료하거나 중단해 주세요.',code:'ADMIN_WORK_ACTIVE'},409)
+ if(admin&&!await db.prepare('SELECT 1 FROM game_admin_work_presence WHERE google_sub=? AND region_code=? AND is_present=1').bind(sub,regionCode).first())return json({error:'행정센터 직원 업무 공간에 들어가 주세요.',code:'ADMIN_WORKSPACE_REQUIRED'},409)
+ const current=await board(db,now,regionCode,bank?'bank':admin?'administration':'')
  const mission=current.missions.find(m=>m.id===missionId)
  if(!mission)return json({error:'이미 수락되었거나 갱신된 임무입니다.'},409)
  const generation=Number(mission.id.split(':')[2])
- const assigned=bank?await bankMissionStaff(db,regionCode,mission):null
+ const assigned=bank?await bankMissionStaff(db,regionCode,mission):admin?(await administrationStaff(db,regionCode)).find(n=>n.slot===adminDutyForTitle(mission.title)?.slot):null
+ if(admin&&!assigned)return json({error:'담당 직원을 확인할 수 없습니다.',code:'ADMIN_STAFF_UNAVAILABLE'},409)
  if(bank&&!assigned)return json({error:'담당 직원을 확인할 수 없습니다.',code:'BANK_STAFF_UNAVAILABLE'},409)
  await db.prepare(`INSERT INTO game_mission_claims (mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at,reward_amount,region_code,assigned_npc_id,assigned_npc_name,assigned_npc_image_key)
- SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND (paused_at_ms IS NOT NULL OR started_at+duration_ms+paused_total_ms>?)) < 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?)
+ SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND ((paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?) OR (paused_at_ms IS NOT NULL AND NOT (mission_id LIKE 'b'||COALESCE(region_code,'')||':%' OR mission_id LIKE 'a'||COALESCE(region_code,'')||':%')))) < 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?)
  AND (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND field_id=?) + COALESCE((SELECT legacy_count FROM game_legacy_counts WHERE google_sub=? AND field_id=?),0) < ?
  AND NOT EXISTS(SELECT 1 FROM game_mission_claims WHERE google_sub=? AND mission_id LIKE 'b'||region_code||':%' AND ((?=1 AND region_code=? AND paused_at_ms IS NOT NULL) OR (paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?)))
- ${bank?"AND EXISTS (SELECT 1 FROM game_local_locations WHERE google_sub=? AND region_code=? AND ((target_id IS NULL AND place_id='bank') OR (target_id='bank' AND arrives_at_ms<=?))) AND EXISTS (SELECT 1 FROM game_bank_work_presence WHERE google_sub=? AND region_code=? AND is_present=1)":""}
- ON CONFLICT DO NOTHING`).bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now,mission.rewardAmount,regionCode||null,assigned?.npcId||null,assigned?.name||null,assigned?.imageKey||null,sub,now,sub,now,sub,mission.fieldId,sub,mission.fieldId,LEVEL_ZERO_FIELD_GOAL,sub,bank?1:0,regionCode,now,...(bank?[sub,regionCode,now,sub,regionCode]:[])).run()
+ AND NOT EXISTS(SELECT 1 FROM game_mission_claims WHERE google_sub=? AND mission_id LIKE 'a'||region_code||':%' AND ((?=1 AND region_code=? AND paused_at_ms IS NOT NULL) OR (paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?)))
+ ${bank?"AND EXISTS (SELECT 1 FROM game_local_locations WHERE google_sub=? AND region_code=? AND ((target_id IS NULL AND place_id='bank') OR (target_id='bank' AND arrives_at_ms<=?))) AND EXISTS (SELECT 1 FROM game_bank_work_presence WHERE google_sub=? AND region_code=? AND is_present=1)":admin?"AND EXISTS (SELECT 1 FROM game_local_locations WHERE google_sub=? AND region_code=? AND ((target_id IS NULL AND place_id='administration') OR (target_id='administration' AND arrives_at_ms<=?))) AND EXISTS (SELECT 1 FROM game_admin_work_presence WHERE google_sub=? AND region_code=? AND is_present=1)":""}
+ ON CONFLICT DO NOTHING`).bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now,mission.rewardAmount,regionCode||null,assigned?.npcId||null,assigned?.name||null,assigned?.imageKey||null,sub,now,sub,now,sub,mission.fieldId,sub,mission.fieldId,LEVEL_ZERO_FIELD_GOAL,sub,bank?1:0,regionCode,now,sub,admin?1:0,regionCode,now,...(bank||admin?[sub,regionCode,now,sub,regionCode]:[])).run()
  row=await existing()
  if(!row||row.mission_id!==missionId){
   const field=await db.prepare(`SELECT COUNT(*) AS reserved,COALESCE(SUM(CASE WHEN paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms<=? THEN 1 ELSE 0 END),0) AS completed,
@@ -146,7 +157,7 @@ export async function acceptGameMission(db,sub,body,json,now=Date.now(),regionCo
    FROM game_mission_claims WHERE google_sub=? AND field_id=?`).bind(now,sub,mission.fieldId,sub,mission.fieldId).first()
   if(field.completed+field.legacy>=LEVEL_ZERO_FIELD_GOAL)return json({error:'다음 단계 미개발',code:'FIELD_STAGE_UNAVAILABLE'},409)
   if(field.reserved+field.legacy>=LEVEL_ZERO_FIELD_GOAL)return json({error:'해당 분야 100건 완료 대기 중',code:'FIELD_GOAL_RESERVED'},409)
-  const full=await db.prepare('SELECT (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND (paused_at_ms IS NOT NULL OR started_at+duration_ms+paused_total_ms>?)) >= 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?) AS full').bind(sub,now,sub,now).first()
+  const full=await db.prepare(`SELECT (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND ((paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?) OR (paused_at_ms IS NOT NULL AND NOT (mission_id LIKE 'b'||COALESCE(region_code,'')||':%' OR mission_id LIKE 'a'||COALESCE(region_code,'')||':%')))) >= 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?) AS full`).bind(sub,now,sub,now).first()
   return full?.full?json({error:'동시 임무 수락 한도에 도달했습니다.',code:'ACTIVE_MISSION'},409):json({error:'이미 수락된 임무입니다.'},409)
  }
  return json({mission:receipt(row)})

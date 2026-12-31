@@ -61,3 +61,12 @@ export const administrationRows = [
     1440
   ]
 ]
+
+ // RION 0 workplace repeats. These refer to the existing catalog; shared mission IDs remain unchanged.
+export const ADMIN_DUTIES=Object.freeze([
+ {slot:0,fieldId:'business-registration-service',title:'사업 등록 자료 검토',minutes:120,intro:'접수된 사업 등록 자료를 검토하고 누락된 항목을 확인해 주세요.'},
+ {slot:1,fieldId:'civil-service',title:'일반 민원 검토',minutes:30,intro:'접수된 민원 내용을 확인하고 처리에 필요한 자료를 정리해 주세요.'},
+ {slot:2,fieldId:'urban-administration',title:'시설 현황 정리',minutes:480,intro:'지역 시설의 현황 자료를 확인하고 변경된 정보를 정리해 주세요.'},
+ {slot:3,fieldId:'records-administration',title:'기록 문서 분류',minutes:120,intro:'행정 기록을 유형별로 분류하고 누락된 문서가 있는지 확인해 주세요.'}
+])
+export const adminDutyForTitle=title=>ADMIN_DUTIES.find(d=>d.title===title)||null
