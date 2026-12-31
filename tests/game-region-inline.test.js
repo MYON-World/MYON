@@ -137,3 +137,12 @@ test('season poster groups title, original art and story into one responsive not
  assert.match(ui,/\.admin-scene-body.admin-poster-view \{ overflow:hidden; \}/)
  assert.match(ui,/\.admin-poster-view \.admin-season-card \{[^}]*flex:1 1 auto; min-height:0;/)
 })
+
+test('PC poster return navigation uses the sidebar while mobile retains the continue button and seen record',()=>{
+ const start=ui.indexOf('v-else-if="adminIntroOpen" class="admin-season-card"')
+ const poster=ui.slice(start,ui.indexOf('</article>',start))
+ assert.match(poster,/<Teleport defer :to="desktopFacilityMenuTarget\|\|'body'" :disabled="!desktopFacilitySidebarActive\|\|!desktopFacilityMenuTarget">/)
+ assert.match(poster,/:class="desktopFacilitySidebarActive\?'admin-lobby-back':'admin-season-next'" @click="continueAdminSeason"/)
+ assert.match(poster,/desktopFacilitySidebarActive\?'← 로비':'행정센터 둘러보기'/)
+ assert.match(ui,/if\(adminSeasonSeen.value\)\{adminIntroOpen.value=false;return\}/)
+})

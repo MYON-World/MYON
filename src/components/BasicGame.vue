@@ -1107,7 +1107,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       <header class="admin-season-heading"><span>{{adminSeason.label}}</span><h2>{{adminSeason.title}}</h2></header>
       <div class="admin-season-copy"><p v-for="paragraph in adminSeason.story" :key="paragraph">{{paragraph}}</p></div>
      </div>
-     <button type="button" class="admin-season-next" @click="continueAdminSeason" :disabled="adminSeasonSaving">{{adminSeasonSaving?'확인 중…':'행정센터 둘러보기'}} <span aria-hidden="true">›</span></button>
+     <Teleport defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget">
+      <button type="button" :class="desktopFacilitySidebarActive?'admin-lobby-back':'admin-season-next'" @click="continueAdminSeason" :disabled="adminSeasonSaving">{{adminSeasonSaving?'확인 중…':desktopFacilitySidebarActive?'← 로비':'행정센터 둘러보기'}} <span v-if="!desktopFacilitySidebarActive" aria-hidden="true">›</span></button>
+     </Teleport>
     </article>
     <article v-else class="admin-staff-space admin-counter-scene" :class="{'admin-choice-list':!adminDialogue}" :style="{'--admin-scene-image':'url('+adminSceneArt+')'}">
      <img class="admin-counter-art" :src="adminSceneArt" alt="행정복지센터 업무 공간" width="1536" height="1024" />
