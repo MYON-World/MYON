@@ -75,3 +75,19 @@ test('PC facility selection replaces the regional sidebar header and docks the o
  assert.match(ui,/:disabled="!desktopFacilitySidebarActive\|\|!desktopFacilityMenuTarget"/)
  assert.match(ui,/\.desktop-facility-menu-active \.bank-scene-toolbar,\.desktop-facility-menu-active \.admin-scene-toolbar \{ display:none;/)
 })
+
+test('all PC employee work uses one portrait-free sidebar card list; mobile retains its original cards',()=>{
+ assert.match(ui,/const desktopStaffMenu=computed\(\(\)=>\{\s*if\(!desktopFacilitySidebarActive.value\)return null/)
+ for(const [prefix,offers] of [['bank','bankOffers'],['admin','adminWorkOffers'],['property','propertyWorkOffers']]){
+  assert.match(ui,new RegExp("!"+prefix+"FacilityWork.value.length[^\\n]*offers:"+offers+"\\.value"))
+  assert.ok(ui.includes('<template v-else-if="!desktopFacilitySidebarActive"><article v-for="mission in '+offers+'"'))
+ }
+ const start=ui.indexOf('class="desktop-staff-work-list"')
+ const menu=ui.slice(start,ui.indexOf('</div>',start))
+ assert.match(menu,/v-for="mission in desktopStaffMenu.offers"/)
+ assert.match(menu,/@click="desktopStaffMenu.select\(mission\)"/)
+ assert.match(menu,/:aria-pressed="desktopStaffMenu.selectedId===mission.id"/)
+ assert.doesNotMatch(menu,/<img|bank-duty-avatar/)
+ assert.match(ui,/\.desktop-staff-work-card\[aria-pressed="true"\]/)
+ assert.equal((ui.match(/v-if="!desktopFacilitySidebarActive" type="button" class="bank-work-back"/g)||[]).length,3)
+})

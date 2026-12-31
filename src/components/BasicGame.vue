@@ -529,6 +529,14 @@ watch([gameTab,panelTab,bankDialogue],([tab,panel,line],_,onCleanup)=>{
 
 async function toggleBankService(service){if(!bankAccount.value||bankPresenceBusy.value)return;const next=bankService.value===service?'':service;if(bankService.value==='missions'&&next!=='missions'&&!await changeBankWork(false))return;if(next==='missions'&&!await changeBankWork(true))return;clearBankWork();bankService.value=next;if(next==='missions'&&!bankFacilityWork.value.length)void loadBankMissions();if(next==='account')void loadBankAccount()}
 const bankOffers=ref([]),bankBoardBusy=ref(false),bankBoardError=ref('')
+// All facilities share one PC staff menu; mobile keeps the original portrait cards.
+const desktopStaffMenu=computed(()=>{
+ if(!desktopFacilitySidebarActive.value)return null
+ if(bankSceneActive.value&&bankAccount.value&&bankService.value==='missions'&&!bankFacilityWork.value.length&&!bankWorkReceipt.value)return {offers:bankOffers.value,selectedId:selectedBankMission.value?.id,select:selectBankWork,loading:bankBoardBusy.value}
+ if(adminWorkSceneActive.value&&!adminFacilityWork.value.length)return {offers:adminWorkOffers.value,selectedId:selectedAdminMission.value?.id,select:mission=>{adminSelectedNpcId.value=mission.npc.npcId;acceptError.value=''},loading:adminStaffLoading.value||adminWorkLoading.value}
+ if(propertySceneActive.value&&propertyService.value==='staff'&&!propertyFacilityWork.value.length&&!propertyWorkReceipt.value)return {offers:propertyWorkOffers.value,selectedId:selectedPropertyMission.value?.id,select:mission=>selectPropertyWork(propertyRoleForMission(mission)),loading:propertyWorkLoading.value}
+ return null
+})
 let bankSequence=0,bankBoardSequence=0
 watch(()=>props.account,()=>{
  ++bankSequence;++bankBoardSequence;bankService.value='';bankPresenceBusy.value=false;bankPresenceError.value='';bankStaff.value=null;bankWorkSelected.value='';bankWorkReceipt.value=null;bankAccount.value=null;bankReady.value=false;bankBusy.value=false;bankError.value='';bankOffers.value=[];bankBoardBusy.value=false;bankBoardError.value=''
@@ -801,6 +809,13 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <div v-if="desktopLayout&&isRegionPage&&!desktopFacilitySidebarActive" class="region-current-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
    <div v-show="!desktopFacilitySidebarActive" ref="desktopRegionMenuTarget" class="desktop-region-menu"></div>
    <div v-show="desktopFacilitySidebarActive" ref="desktopFacilityMenuTarget" class="desktop-facility-menu"></div>
+   <div v-if="desktopStaffMenu" class="desktop-staff-work-list" aria-label="직원 업무 목록">
+    <button v-for="mission in desktopStaffMenu.offers" :key="mission.id" type="button" class="desktop-staff-work-card" :aria-pressed="desktopStaffMenu.selectedId===mission.id" :disabled="!mission.npc||acceptBusy||desktopStaffMenu.loading" @click="desktopStaffMenu.select(mission)">
+     <strong>{{mission.title}}</strong>
+     <small>{{duration(mission.durationMs)}} · {{number.format(mission.rewardAmount)}} M</small>
+     <small v-if="mission.npc">담당: {{mission.npc.name}}</small>
+    </button>
+   </div>
    <p v-if="locationError" class="game-notice" role="alert">{{locationError}} <button type="button" :disabled="locationBusy" @click="loadWorldLocation">다시 확인</button></p>
   </aside>
   <div class="game-view" :class="{'desktop-panel-open':gameTab!=='world'}">
@@ -899,8 +914,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      </article>
     </section>
     <template v-if="!bankFacilityWork.length">
-    <h3 v-if="!selectedBankMission&&!bankWorkReceipt" class="bank-work-heading">은행 임무</h3>
-    <small v-if="!selectedBankMission&&!bankWorkReceipt" class="mission-info">계좌 개설 후 완료한 임무 보상이 자동 입금됩니다.</small>
+    <h3 v-if="!desktopFacilitySidebarActive&&!selectedBankMission&&!bankWorkReceipt" class="bank-work-heading">은행 임무</h3>
+    <small v-if="!desktopFacilitySidebarActive&&!selectedBankMission&&!bankWorkReceipt" class="mission-info">계좌 개설 후 완료한 임무 보상이 자동 입금됩니다.</small>
     <p v-if="bankBoardError" class="game-notice" role="alert">{{bankBoardError}} <button type="button" @click="loadBankMissions">다시 시도</button></p>
     <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
     <p v-if="bankBoardBusy&&!bankOffers.length" class="game-empty">은행 임무 확인 중…</p>
@@ -911,7 +926,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <small>{{duration(selectedBankMission.durationMs)}} · 예상 보상 {{number.format(selectedBankMission.rewardAmount)}} M</small>
      <span v-if="goalStatus(selectedBankMission.fieldId)" class="npc-picked-label field-stage-label">{{goalStatus(selectedBankMission.fieldId)==='complete'?'다음 단계 미개발':'100건 완료 대기'}}</span>
     </article>
-    <template v-else><article v-for="mission in bankOffers" :key="mission.id" class="mission-card shared-mission-card bank-mission-card">
+    <template v-else-if="!desktopFacilitySidebarActive"><article v-for="mission in bankOffers" :key="mission.id" class="mission-card shared-mission-card bank-mission-card">
      <div class="bank-work-card-person"><img v-if="bankWorkProfile(mission.npc)" :src="bankWorkProfile(mission.npc)" :alt="mission.npc?.name||''" class="bank-duty-avatar" width="58" height="58" /><div class="bank-work-card-details">
      <strong>{{mission.title}}</strong>
      <small>{{duration(mission.durationMs)}} · 예상 보상 {{number.format(mission.rewardAmount)}} M</small>
@@ -925,7 +940,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <div v-if="bankService==='missions'&&!bankFacilityWork.length&&selectedBankMission" class="bank-work-actions">
       <small v-if="bankAcceptBlock" class="bank-accept-reason" role="status">{{bankAcceptBlock}}</small>
       <button type="button" class="mission-login" :disabled="acceptBusy||!!bankAcceptBlock" @click="accept(selectedBankMission.id)">{{acceptBusy?'수락 중…':'임무 수락'}}</button>
-      <button type="button" class="bank-work-back" @click="clearBankWork">다른 업무 보기</button>
+      <button v-if="!desktopFacilitySidebarActive" type="button" class="bank-work-back" @click="clearBankWork">다른 업무 보기</button>
      </div>
      </div>
     </div>
@@ -969,8 +984,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
           </article>
          </section>
          <template v-else>
-          <h3 v-if="!selectedPropertyMission&&!propertyWorkReceipt" class="bank-work-heading">부동산 임무</h3>
-          <small v-if="!selectedPropertyMission&&!propertyWorkReceipt" class="mission-info">계좌 개설 후 완료한 임무 보상이 자동 입금됩니다.</small>
+          <h3 v-if="!desktopFacilitySidebarActive&&!selectedPropertyMission&&!propertyWorkReceipt" class="bank-work-heading">부동산 임무</h3>
+          <small v-if="!desktopFacilitySidebarActive&&!selectedPropertyMission&&!propertyWorkReceipt" class="mission-info">계좌 개설 후 완료한 임무 보상이 자동 입금됩니다.</small>
           <p v-if="propertyWorkError" class="game-notice" role="alert">{{propertyWorkError}} <button type="button" @click="loadPropertyMissions">다시 시도</button></p>
           <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
           <p v-if="propertyWorkLoading&&!propertyWorkOffers.length" class="game-empty">부동산 임무 확인 중…</p>
@@ -981,7 +996,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
            <small>{{duration(selectedPropertyMission.durationMs)}} · 예상 보상 {{number.format(selectedPropertyMission.rewardAmount)}} M</small>
            <span v-if="goalStatus(selectedPropertyMission.fieldId)" class="npc-picked-label field-stage-label">{{goalStatus(selectedPropertyMission.fieldId)==='complete'?'다음 단계 미개발':'100건 완료 대기'}}</span>
           </article>
-          <template v-else><article v-for="mission in propertyWorkOffers" :key="mission.id" class="mission-card shared-mission-card bank-mission-card">
+          <template v-else-if="!desktopFacilitySidebarActive"><article v-for="mission in propertyWorkOffers" :key="mission.id" class="mission-card shared-mission-card bank-mission-card">
            <div class="bank-work-card-person"><img v-if="propertyRoleForMission(mission)" :src="propertyWorkProfile(propertyRoleForMission(mission))" :alt="mission.npc?.name||''" class="bank-duty-avatar" width="58" height="58" /><div class="bank-work-card-details">
            <strong>{{mission.title}}</strong>
            <small>{{duration(mission.durationMs)}} · 예상 보상 {{number.format(mission.rewardAmount)}} M</small>
@@ -994,7 +1009,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
         <div v-if="!propertyFacilityWork.length&&selectedPropertyMission" class="bank-work-actions">
          <small v-if="propertyAcceptBlock" class="bank-accept-reason" role="status">{{propertyAcceptBlock}}</small>
          <button type="button" class="mission-login" :disabled="acceptBusy||!!propertyAcceptBlock" @click="accept(selectedPropertyMission.id)">{{acceptBusy?'수락 중…':'임무 수락'}}</button>
-         <button type="button" class="bank-work-back" @click="clearPropertyWork">다른 업무 보기</button>
+         <button v-if="!desktopFacilitySidebarActive" type="button" class="bank-work-back" @click="clearPropertyWork">다른 업무 보기</button>
         </div>
        </template>
        <Teleport v-else defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget"><div class="bank-service-choices property-service-choices">
@@ -1025,8 +1040,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
         </article>
        </section>
        <template v-if="!adminFacilityWork.length">
-        <h3 v-if="!selectedAdminMission" class="bank-work-heading">행정 임무</h3>
-        <small v-if="!selectedAdminMission" class="mission-info">계좌 개설 후 완료한 임무 보상이 자동 입금됩니다.</small>
+        <h3 v-if="!desktopFacilitySidebarActive&&!selectedAdminMission" class="bank-work-heading">행정 임무</h3>
+        <small v-if="!desktopFacilitySidebarActive&&!selectedAdminMission" class="mission-info">계좌 개설 후 완료한 임무 보상이 자동 입금됩니다.</small>
         <p v-if="adminStaffError" class="game-notice" role="alert">{{adminStaffError}} <button type="button" @click="loadAdminStaff">다시 확인</button></p>
         <p v-if="adminWorkError" class="game-notice" role="alert">{{adminWorkError}} <button type="button" @click="loadAdminMissions">다시 시도</button></p>
         <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
@@ -1037,7 +1052,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
          <small>{{duration(selectedAdminMission.durationMs)}} · 예상 보상 {{number.format(selectedAdminMission.rewardAmount)}} M</small>
          <span v-if="goalStatus(selectedAdminMission.fieldId)" class="npc-picked-label field-stage-label">{{goalStatus(selectedAdminMission.fieldId)==='complete'?'다음 단계 미개발':'100건 완료 대기'}}</span>
         </article>
-        <template v-else><article v-for="mission in adminWorkOffers" :key="mission.id" class="mission-card shared-mission-card bank-mission-card">
+        <template v-else-if="!desktopFacilitySidebarActive"><article v-for="mission in adminWorkOffers" :key="mission.id" class="mission-card shared-mission-card bank-mission-card">
          <div class="bank-work-card-person"><img v-if="adminWorkProfile(mission.npc)" :src="adminWorkProfile(mission.npc)" :alt="mission.npc?.name||''" class="bank-duty-avatar" width="58" height="58" /><div class="bank-work-card-details">
          <strong>{{mission.title}}</strong>
          <small>{{duration(mission.durationMs)}} · 예상 보상 {{number.format(mission.rewardAmount)}} M</small>
@@ -1050,7 +1065,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       <div v-if="!adminFacilityWork.length&&selectedAdminMission" class="bank-work-actions">
        <small v-if="adminAcceptBlock" class="bank-accept-reason" role="status">{{adminAcceptBlock}}</small>
        <button type="button" class="mission-login" :disabled="acceptBusy||!!adminAcceptBlock" @click="accept(selectedAdminMission.id)">{{acceptBusy?'수락 중…':'임무 수락'}}</button>
-       <button type="button" class="bank-work-back" @click="adminSelectedNpcId=''">다른 업무 보기</button>
+       <button v-if="!desktopFacilitySidebarActive" type="button" class="bank-work-back" @click="adminSelectedNpcId=''">다른 업무 보기</button>
       </div>
       <button v-if="!adminFacilityWork.length&&adminSelectedPerson?.variant.slot===0" type="button" class="mission-login admin-unlock-placeholder" disabled>신규 분야 해금 · 준비 중</button>
      </div>
@@ -1616,5 +1631,12 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .desktop-facility-menu .admin-staff-heading { display:flex; flex-direction:column; align-items:stretch; gap:8px; }
  .desktop-facility-menu .admin-staff-heading h2 { font-size:13px; margin:0; }
  .desktop-facility-menu button:disabled { opacity:.5; cursor:not-allowed; }
+ .desktop-staff-work-list { display:grid; gap:8px; min-width:0; }
+ .desktop-staff-work-card { display:flex; flex-direction:column; align-items:flex-start; gap:5px; width:100%; min-width:0; padding:10px; border:1px solid #83d9d033; border-radius:8px; background:#ffffff08; color:#e2f5f4; font:inherit; text-align:left; cursor:pointer; overflow-wrap:anywhere; }
+ .desktop-staff-work-card strong { font-size:13px; line-height:1.35; }
+ .desktop-staff-work-card small { color:#adc2d0; font-size:11px; line-height:1.4; }
+ .desktop-staff-work-card[aria-pressed="true"] { border-color:#83d9d0; background:#83d9d019; }
+ .desktop-staff-work-card:disabled { opacity:.5; cursor:not-allowed; }
+ .desktop-facility-menu-active .bank-work-actions .mission-login:last-child { grid-column:1/-1; }
 }
 </style>
