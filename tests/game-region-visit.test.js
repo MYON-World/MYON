@@ -12,6 +12,7 @@ test('regional facility menu immediately sets an authenticated visitor location 
   sql.exec('CREATE TABLE game_mission_claims (mission_id TEXT PRIMARY KEY,google_sub TEXT,region_code TEXT,started_at INTEGER,duration_ms INTEGER)')
   sql.exec(readFileSync(new URL('../worker/migrations/0022_bank_work_pause.sql',import.meta.url),'utf8'))
   sql.exec(readFileSync(new URL('../worker/migrations/0023_bank_exclusive_work.sql',import.meta.url),'utf8'))
+  sql.exec(readFileSync(new URL('../worker/migrations/0025_game_admin_work.sql',import.meta.url),'utf8'))
   const db={prepare(query){const statement=sql.prepare(query);return{bind(...args){return{async run(){return statement.run(...args)},async first(){return statement.get(...args)}}}}}}
   const json=(body,status=200)=>({body,status})
   const a=await visitGameFacility(db,'a',{targetId:'bank'},json,100)
