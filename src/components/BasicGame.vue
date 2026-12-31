@@ -235,7 +235,7 @@ async function toggleFacilityMenu(){
 }
 const bankAccount=ref(null),bankReady=ref(false),bankBusy=ref(false),bankError=ref('')
 const bankService=ref('')
-const bankSceneUrl=import.meta.env.BASE_URL+'assets/scenes/bank-counter.webp'
+const bankSceneUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?'bank-counter-hd.png':'bank-counter.webp'))
 const bankDialogue=computed(()=>!bankReady.value?'어서 오세요. 계좌 정보를 확인하고 있습니다.':bankAccount.value?'어서 오세요. 어떤 업무를 도와드릴까요?':'어서 오세요. 아직 개인 계좌가 없으시네요. 계좌를 개설하시면 임무 보상을 받으실 수 있습니다.')
 const bankDialogueVisible=ref('')
 let bankDialogueTimer=0
@@ -508,7 +508,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <div v-else class="bank-scene-toolbar"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel">← 지역 활동</button><span>은행</span></div>
    <section v-if="panelTab==='bank'&&arrivedFacility?.id==='bank'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="은행 업무">
     <div class="bank-encounter" :style="{'--bank-scene-image':'url('+bankSceneUrl+')'}">
-     <img class="bank-encounter-art" :src="bankSceneUrl" alt="은행 창구에서 맞이하는 직원" loading="lazy" width="1200" height="800" />
+     <img class="bank-encounter-art" :src="bankSceneUrl" alt="은행 창구에서 맞이하는 직원" loading="lazy" width="1536" height="1024" />
      <div class="bank-encounter-dialog">
       <strong class="bank-speaker">은행 직원</strong>
       <button type="button" class="bank-dialogue-copy" :aria-label="bankDialogue" @click="finishBankDialogue"><span aria-hidden="true">{{bankDialogueVisible}}</span></button>
@@ -738,12 +738,12 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .game-scroll.character-popup.bank-scene-panel { position:absolute; inset:0; width:100%; max-width:none; height:100%; min-height:0; margin:0; padding:0; border:0; border-radius:0; box-shadow:none; overflow:hidden; background:#101b29; gap:0; }
 .game-section.bank-scene-body { display:flex; flex-direction:column; flex:1; min-height:0; padding:0; border:0; border-radius:0; background:transparent; }
 @media (max-width:1023px), (hover:none), (pointer:coarse) {
- .bank-encounter-art { height:min(66%,75vw); object-fit:cover; object-position:center 37%; }
+ .bank-encounter-art { top:clamp(40px,13%,112px); bottom:auto; height:min(66%,75vw); object-fit:cover; object-position:center 37%; }
  .bank-encounter-dialog { padding:13px 14px max(14px,env(safe-area-inset-bottom)); }
 }
 @media (orientation:landscape) and (max-height:480px) {
  .bank-encounter-dialog { max-height:calc(100% - 50px); overflow:auto; scrollbar-width:none; }
- .bank-encounter-art { height:100%; }
+ .bank-encounter-art { top:0; height:100%; }
  .bank-service-detail { max-height:30vh; }
 }
 .bank-speaker { color:#83d9d0; font-size:13px; }
