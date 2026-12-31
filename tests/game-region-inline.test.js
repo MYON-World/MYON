@@ -7,7 +7,7 @@ test('mobile regional activity renders ordinary activity panels inline, except d
  assert.match(ui,/inlineRegionPanel=computed\(\(\)=>isRegionPage\.value&&!desktopLayout\.value\)/)
  assert.match(ui,/<Teleport defer :to="regionPanelTarget" :disabled="!inlineActivityPanel">/)
  assert.match(ui,/regionPanelTarget=computed\(\(\)=>inlineRegionPanel\.value\?'#region-inline-'\+panelTab\.value/)
- assert.match(ui,/visitRegionFacility\(group\.place\)[^>]*>[^<]*(?:<span[^>]*>개발 중<\/span>)?<\/button>\s*<div :id="'region-inline-'\+group\.place"/)
+ assert.match(ui,/visitRegionFacility\(group\.place\)[^>]*>[^<]*(?:<span[^>]*>(?:개발 중|베타 서비스)<\/span>)*<\/button>\s*<div :id="'region-inline-'\+group\.place"/)
  assert.match(ui,/toggleRegionPersonal\('character'\)[^>]*>캐릭터<\/button>\s*<div id="region-inline-character"/)
  assert.match(ui,/:inert="bankSceneActive\|\|adminSceneActive\|\|propertySceneActive\|\|\(!desktopLayout&&!inlineRegionPanel&&gameTab!=='world'\)"/)
  assert.match(ui,/inlineActivityPanel=computed\(\(\)=>inlineRegionPanel\.value&&!bankSceneActive\.value&&!adminSceneActive\.value&&!propertySceneActive\.value\)/)
@@ -225,3 +225,6 @@ test('studio lease opens an explicit signed contract and uses server receipt',()
 
 
 test('rental display uses human-readable unit number without changing property identity',()=>{assert.ok(ui.includes("label+' '+home.number+'호'"));assert.ok(ui.includes('원룸 {{propertyLeaseState.lease.unitNumber}}호'));assert.ok(!ui.includes("String(propertyLeaseState.lease.unitNumber).padStart(6,'0')"))})
+
+
+test('transport is a named regional entry for the unchanged bank template, with no new facility transactions',()=>{assert.ok(ui.includes("id:'transport',label:'교통',place:'transport'"));assert.ok(ui.includes("if(id==='transport')id='bank'"));assert.ok(ui.includes("entryId==='transport')desktopSection.value='transport'"));assert.ok(ui.includes('class="dev-tag region-facility-tag">개발 중'));assert.ok(ui.includes('class="dev-tag region-facility-tag">베타 서비스'));assert.ok(ui.includes("panelTab==='bank'&&arrivedFacility?.id==='bank'"))})

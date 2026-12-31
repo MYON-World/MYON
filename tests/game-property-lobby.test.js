@@ -8,7 +8,7 @@ const ui=await readFile(new URL('../src/components/BasicGame.vue',import.meta.ur
 test('regional facility choices are sorted by Korean names and property is marked beta service',()=>{
  const names=LOCAL_WORLD_PLACES.map(p=>p.name).sort((a,b)=>a.localeCompare(b,'ko'))
  assert.deepEqual(names,['부동산','원룸','은행','행정센터'])
- assert.match(ui,/\.sort\(\(a,b\)=>localWorldPlace\(a.place\).name.localeCompare\(localWorldPlace\(b.place\).name,'ko'\)\)/)
+ assert.ok(ui.includes(".sort((a,b)=>regionFacilityName(a.place).localeCompare(regionFacilityName(b.place),'ko'))"))
  assert.match(ui,/v-if="group.place==='property'" class="dev-tag region-facility-tag">베타 서비스/)
 })
 test('property lobby reuses the bank scene and action form without opening undeveloped services',async()=>{

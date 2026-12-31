@@ -29,14 +29,15 @@ const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':init
 let initialWorldPage='world'
 try{if(sessionStorage.getItem('myon-world-page')==='region')initialWorldPage='region'}catch{}
 const worldPage=ref(initialWorldPage),regionGroup=ref('')
-const regionGroups=[{id:'living',label:'생활',place:'home'},{id:'administration',label:'행정',place:'administration'},{id:'finance',label:'금융',place:'bank'},{id:'property',label:'부동산',place:'property'}].sort((a,b)=>localWorldPlace(a.place).name.localeCompare(localWorldPlace(b.place).name,'ko'))
+const regionFacilityName=id=>id==='transport'?'교통':localWorldPlace(id)?.name||''
+const regionGroups=[{id:'transport',label:'교통',place:'transport'},{id:'living',label:'생활',place:'home'},{id:'administration',label:'행정',place:'administration'},{id:'finance',label:'금융',place:'bank'},{id:'property',label:'부동산',place:'property'}].sort((a,b)=>regionFacilityName(a.place).localeCompare(regionFacilityName(b.place),'ko'))
 watch(worldPage,value=>{try{sessionStorage.setItem('myon-world-page',value)}catch{}})
 
 let gameViewport=null
 const desktopMedia=typeof window!=='undefined'&&typeof window.matchMedia==='function'?window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)'):null
 const desktopLayout=ref(!!desktopMedia?.matches)
 const desktopSection=ref(initialTab==='missions'?'missions':'character')
-const desktopSectionLabels={home:'원룸',bank:'은행 업무',administration:'행정 업무',property:'부동산',character:'캐릭터 정보',missions:'서버 임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
+const desktopSectionLabels={home:'원룸',transport:'은행 업무',bank:'은행 업무',administration:'행정 업무',property:'부동산',character:'캐릭터 정보',missions:'서버 임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
 function onDesktopLayout(event){desktopLayout.value=event.matches}
 watch(()=>props.loginBusy,busy=>{if(!busy)gameViewport?.refresh()})
 function selectGameTab(tab){
@@ -671,6 +672,8 @@ async function loadWorldLocation(){
  }catch{if(!disposed&&sequence===locationSequence&&account===props.account)locationError.value='위치 정보를 확인하지 못했습니다.'}
 }
 async function visitRegionFacility(id){
+ const entryId=id
+ if(id==='transport')id='bank' // Template only: use the existing bank content and state.
  if(!isRegionPage.value||!props.account||!characterComplete.value||locationBusy.value||!localWorldPlace(id))return
  if(inlineRegionPanel.value&&gameTab.value==='facility'&&panelTab.value===id){closeGamePanel();return}
  if(desktopRegionNavigationBusy.value)return
@@ -679,7 +682,7 @@ async function visitRegionFacility(id){
   await closeWorldPanel();if(gameTab.value!=='world')return
  }
  if(gameTab.value!=='world')closeGamePanel()
- worldMenuOpen.value=false;facilityMenuOpen.value=false;selectedPlace.value='';locationError.value='';if(inlineRegionPanel.value)regionGroup.value=regionGroups.find(group=>group.place===id)?.id||'';else regionGroup.value=''
+ worldMenuOpen.value=false;facilityMenuOpen.value=false;selectedPlace.value='';locationError.value='';if(inlineRegionPanel.value)regionGroup.value=regionGroups.find(group=>group.place===entryId)?.id||'';else regionGroup.value=''
  const account=props.account,regionCode=character.value.startRegionCode,sequence=++locationSequence
  locationBusy.value=true
  try{
@@ -690,7 +693,7 @@ async function visitRegionFacility(id){
   bankStaff.value=id==='bank'&&validBankStaff(data.npc,regionCode)?data.npc:null
   if(id==='property'){propertyReception.value=null;propertyRoster.value=[];propertyReceptionError.value='';applyPropertyRoster(data,regionCode)}
   await nextTick()
-  if(!disposed&&sequence===locationSequence&&arrivedFacility.value?.id===id)await toggleFacilityMenu()
+  if(!disposed&&sequence===locationSequence&&arrivedFacility.value?.id===id){await toggleFacilityMenu();if(gameTab.value==='facility'&&entryId==='transport')desktopSection.value='transport'}
  }catch{if(!disposed&&sequence===locationSequence&&account===props.account)locationError.value='시설 정보를 확인하지 못했습니다. 다시 시도해 주세요.'}
  finally{if(!disposed&&sequence===locationSequence&&account===props.account){locationBusy.value=false;void loadWorldLocation()}}
 }
@@ -925,7 +928,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      </div>
      <section v-for="group in regionGroups" :key="group.id" class="region-menu-group">
       <div class="region-submenu region-facility-direct">
-       <button type="button" class="region-facility-button" :data-place="group.place" :disabled="locationBusy||desktopRegionNavigationBusy" @click="visitRegionFacility(group.place)" :aria-expanded="gameTab==='facility'&&panelTab===group.place">{{localWorldPlace(group.place).name}}<span v-if="group.place==='property'" class="dev-tag region-facility-tag">베타 서비스</span></button>
+       <button type="button" class="region-facility-button" :data-place="group.place" :disabled="locationBusy||desktopRegionNavigationBusy" @click="visitRegionFacility(group.place)" :aria-expanded="gameTab==='facility'&&(desktopSection===group.place||(desktopSection!=='transport'&&panelTab===group.place))">{{regionFacilityName(group.place)}}<span v-if="group.place==='property'" class="dev-tag region-facility-tag">베타 서비스</span><span v-else-if="group.place==='transport'" class="dev-tag region-facility-tag">개발 중</span></button>
        <div :id="'region-inline-'+group.place" v-show="gameTab==='facility'&&panelTab===group.place" class="region-inline-anchor"></div>
       </div>
      </section>
