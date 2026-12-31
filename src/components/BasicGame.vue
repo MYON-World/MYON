@@ -63,6 +63,7 @@ async function closeWorldPanel(){
  const wasFacility=gameTab.value==='facility'
  closeGamePanel()
  await nextTick()
+ if(inlineRegionPanel.value&&!wasFacility){gameRoot.value?.querySelector('.region-personal-button[data-panel="'+panelTab.value+'"]')?.focus({preventScroll:true});return}
  if(wasFacility){gameRoot.value?.querySelector('.region-facility-button[data-place="'+desktopSection.value+'"]')?.focus({preventScroll:true});return}
  const desktopButton=gameRoot.value?.querySelector('.desktop-game-sidebar button[data-panel="'+desktopSection.value+'"]')
  if(desktopButton?.getClientRects().length)desktopButton.focus({preventScroll:true})
@@ -174,6 +175,11 @@ const character=ref(null),characterReady=ref(false),characterBusy=ref(false),cha
 const characterName=ref(''),characterGender=ref(''),characterRegion=ref('')
 const characterComplete=computed(()=>!!character.value?.startRegionCode)
 const isRegionPage=computed(()=>worldPage.value==='region'&&characterComplete.value)
+const inlineRegionPanel=computed(()=>isRegionPage.value&&!desktopLayout.value)
+const regionPanelTarget=computed(()=>inlineRegionPanel.value?'#region-inline-'+panelTab.value:'.game-view')
+watch(inlineRegionPanel,inline=>{if(inline&&gameTab.value!=='world')regionGroup.value=gameTab.value==='facility'?(regionGroups.find(group=>group.place===panelTab.value)?.id||''):'personal'})
+function toggleRegionGroup(id){if(locationBusy.value)return;if(gameTab.value!=='world')closeGamePanel();regionGroup.value=regionGroup.value===id?'':id}
+function toggleRegionPersonal(tab){if(locationBusy.value)return;if(gameTab.value===tab){closeGamePanel();return}void openWorldPanel(tab)}
 function enterRegion(){
  if(!characterComplete.value)return
  if(gameTab.value!=='world')closeGamePanel()
@@ -281,8 +287,9 @@ async function loadWorldLocation(){
 }
 async function visitRegionFacility(id){
  if(!isRegionPage.value||!props.account||!characterComplete.value||locationBusy.value||!localWorldPlace(id))return
+ if(inlineRegionPanel.value&&gameTab.value==='facility'&&panelTab.value===id){closeGamePanel();return}
  if(gameTab.value!=='world')closeGamePanel()
- worldMenuOpen.value=false;facilityMenuOpen.value=false;selectedPlace.value='';locationError.value='';regionGroup.value=''
+ worldMenuOpen.value=false;facilityMenuOpen.value=false;selectedPlace.value='';locationError.value='';if(inlineRegionPanel.value)regionGroup.value=regionGroups.find(group=>group.place===id)?.id||'';else regionGroup.value=''
  const account=props.account,regionCode=character.value.startRegionCode,sequence=++locationSequence
  locationBusy.value=true
  try{
@@ -427,24 +434,27 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </div>
   </nav>
   <div class="game-view" :class="{'desktop-panel-open':gameTab!=='world'}">
-   <section class="world-view" aria-label="월드" :inert="!desktopLayout&&gameTab!=='world'">
+   <section class="world-view" aria-label="월드" :inert="!desktopLayout&&!inlineRegionPanel&&gameTab!=='world'">
     <div class="world-heading">
      <template v-if="isRegionPage"><button type="button" class="world-region-back" @click="leaveRegion">← 월드</button><h2>지역 활동</h2><div class="region-current-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div></template>
      <template v-else><h2>월드</h2><span class="dev-tag">개발 중</span></template>
     </div>
     <div v-if="isRegionPage" class="region-activity-menu" aria-label="지역 활동 메뉴">
      <div class="region-mobile-controls">
-      <button type="button" @click="regionGroup=regionGroup==='personal'?'':'personal'" :aria-expanded="regionGroup==='personal'">개인 메뉴 <span>{{regionGroup==='personal'?'▴':'▾'}}</span></button>
-      <div v-if="regionGroup==='personal'" class="region-submenu">
-       <button type="button" @click="regionGroup='';openWorldPanel('character')">캐릭터</button>
-       <button type="button" @click="regionGroup='';openWorldPanel('missions')">임무판</button>
+      <button type="button" :disabled="locationBusy" @click="toggleRegionGroup('personal')" :aria-expanded="regionGroup==='personal'">개인 메뉴 <span>{{regionGroup==='personal'?'▴':'▾'}}</span></button>
+      <div v-show="regionGroup==='personal'" class="region-submenu">
+       <button type="button" class="region-personal-button" data-panel="character" :disabled="locationBusy" :aria-expanded="gameTab==='character'" @click="toggleRegionPersonal('character')">캐릭터</button>
+       <div id="region-inline-character" v-show="gameTab==='character'" class="region-inline-anchor"></div>
+       <button type="button" class="region-personal-button" data-panel="missions" :disabled="locationBusy" :aria-expanded="gameTab==='missions'" @click="toggleRegionPersonal('missions')">임무판</button>
+       <div id="region-inline-missions" v-show="gameTab==='missions'" class="region-inline-anchor"></div>
       </div>
      </div>
      <section v-for="group in regionGroups" :key="group.id" class="region-menu-group">
-      <button v-if="!desktopLayout" type="button" class="region-group-toggle" :aria-expanded="regionGroup===group.id" @click="regionGroup=regionGroup===group.id?'':group.id">{{group.label}} <span>{{regionGroup===group.id?'▴':'▾'}}</span></button>
+      <button v-if="!desktopLayout" type="button" class="region-group-toggle" :aria-expanded="regionGroup===group.id" :disabled="locationBusy" @click="toggleRegionGroup(group.id)">{{group.label}} <span>{{regionGroup===group.id?'▴':'▾'}}</span></button>
       <h3 v-else>{{group.label}}</h3>
-      <div v-if="desktopLayout||regionGroup===group.id" class="region-submenu">
-       <button type="button" class="region-facility-button" :data-place="group.place" :disabled="locationBusy" @click="visitRegionFacility(group.place)">{{localWorldPlace(group.place).name}}</button>
+      <div v-show="desktopLayout||regionGroup===group.id" class="region-submenu">
+       <button type="button" class="region-facility-button" :data-place="group.place" :disabled="locationBusy" @click="visitRegionFacility(group.place)" :aria-expanded="gameTab==='facility'&&panelTab===group.place">{{localWorldPlace(group.place).name}}</button>
+       <div :id="'region-inline-'+group.place" v-show="gameTab==='facility'&&panelTab===group.place" class="region-inline-anchor"></div>
       </div>
      </section>
      <p v-if="locationBusy" class="game-notice" role="status">시설 확인 중…</p>
@@ -473,8 +483,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <span class="world-legend-row"><span class="world-legend-dot" aria-hidden="true"></span><span>{{isRegionPage?'내 위치':'현재 지역'}}</span></span>
     </aside>
    </section>
-   <Transition name="game-panel">
-   <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" role="dialog" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(desktopSectionLabels[panelTab]||'게임 정보')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
+   <Teleport defer :to="regionPanelTarget" :disabled="!inlineRegionPanel">
+   <Transition :name="inlineRegionPanel?'region-inline':'game-panel'">
+   <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" :class="{'region-inline-panel':inlineRegionPanel}" :role="inlineRegionPanel?'region':'dialog'" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(desktopSectionLabels[panelTab]||'게임 정보')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
    <div class="character-popup-toolbar"><button ref="popupClose" type="button" aria-label="팝업 닫기" @click="closeWorldPanel">×</button></div>
    <section v-if="panelTab==='bank'&&arrivedFacility?.id==='bank'" id="facility-action-menu" class="game-section" aria-label="은행 업무">
     <div class="status-heading"><h2>은행 업무</h2></div>
@@ -613,6 +624,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 
    </div>
    </Transition>
+   </Teleport>
   </div>
 
  </section>
@@ -648,8 +660,12 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .region-menu-group,.region-mobile-controls { border:1px solid #83d9d033; border-radius:9px; background:#152632; padding:0; }
 .region-group-toggle,.region-mobile-controls>button { display:flex; align-items:center; justify-content:space-between; width:100%; border:0; background:transparent; color:#e2f5f4; text-align:left; font:inherit; font-size:14px; padding:13px 14px; cursor:pointer; }
 .region-submenu { display:grid; gap:6px; padding:0 10px 10px; }
-.region-submenu button { border:1px solid #83d9d033; min-height:42px; background:#ffffff06; color:inherit; border-radius:6px; font:inherit; font-size:13px; text-align:left; padding:8px 12px; cursor:pointer; }
-.region-submenu button:disabled { opacity:.5; cursor:wait; }
+.region-submenu > button { border:1px solid #83d9d033; min-height:42px; background:#ffffff06; color:inherit; border-radius:6px; font:inherit; font-size:13px; text-align:left; padding:8px 12px; cursor:pointer; }
+.region-submenu > button:disabled { opacity:.5; cursor:wait; }
+.region-menu-group,.region-mobile-controls { flex-shrink:0; }
+.region-inline-anchor:empty { display:none; }
+.region-inline-anchor { min-width:0; }
+.region-submenu > button[aria-expanded="true"] { border-color:#83d9d066; color:#83d9d0; }
 .region-menu-group h3 { margin:12px 14px; font-size:14px; font-weight:600; }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
  .region-mobile-controls { display:none; }
@@ -709,6 +725,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .world-location small { color:#9fb8c5; font-size:12px; }
 .game-scroll { position:absolute; inset:0; z-index:1; background:#111e2b; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; display:flex; flex-direction:column; gap:14px; padding:20px 16px 24px; }
 .game-scroll.character-popup { inset: max(12px,6%) 10px; max-width:540px; margin:0 auto; border:1px solid #83d9d055; border-radius:15px; box-shadow:0 0 0 100vmax #07101899,0 16px 44px #0008; padding:0 12px 16px; background:#111e2b; }
+.game-scroll.character-popup.region-inline-panel { position:static; inset:auto; width:100%; max-width:none; margin:0; padding:10px 0 0; border:0; border-radius:0; box-shadow:none; overflow:visible; background:transparent; gap:10px; }
+.region-inline-panel .character-popup-toolbar { display:none; }
 .character-popup-toolbar { position:sticky; top:0; z-index:2; display:flex; justify-content:flex-end; background:#111e2b; padding:6px 0 0; }
 .character-popup-toolbar button { min-width:44px; min-height:44px; border:0; background:transparent; color:#e2f5f4; font-size:28px; cursor:pointer; border-radius:8px; }
 .game-panel-enter-active,.game-panel-leave-active { transition:transform .24s ease,opacity .2s ease; }
