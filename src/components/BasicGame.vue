@@ -3,7 +3,7 @@ import {gameDeviceId} from '../game-device.js'
 import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue'
 import StartRegionPicker from './StartRegionPicker.vue'
 import {adminSeason} from '../admin-season.js'
-import {propertySampleListings} from '../../worker/src/content/property/0/user-actions/listings.js'
+import {propertyListingsForRegion} from '../../worker/src/content/property/0/user-actions/listings.js'
 import {PROPERTY_CONSULT_ROLES,PROPERTY_WORK_ROLES} from '../../worker/src/content/property/0/user-actions/staff-roles.js'
 import {adminStaffVariant} from '../../worker/src/content/administration/0/user-actions/admin-staff.js'
 import {normalizeGameView,readLegacyGameView} from '../game-view-state.js'
@@ -269,7 +269,7 @@ const propertySampleSelection=ref('')
 const propertyTypeSelection=ref('')
 const propertyHousingTypeMenu=computed(()=>selectedPropertyConsult.value?.id==='housing')
 function selectPropertyType(type){if(!propertyHousingTypeMenu.value||type!=='원룸')return;propertyTypeSelection.value=type;propertySampleSelection.value=''}
-const currentPropertySamples=computed(()=>character.value?.startRegionCode&&(!propertyHousingTypeMenu.value||propertyTypeSelection.value==='원룸')?propertySampleListings[selectedPropertyConsult.value?.id]||[]:[])
+const currentPropertySamples=computed(()=>character.value?.startRegionCode&&(!propertyHousingTypeMenu.value||propertyTypeSelection.value==='원룸')?(propertyListingsForRegion(character.value.startRegionCode)[selectedPropertyConsult.value?.id]||[]).map(listing=>{const lease=propertyLeaseState.value?.lease;return lease?.listingId===listing.id?{...listing,depositM:lease.depositM,priceM:lease.rentM,areaM2:lease.areaM2}:listing}):[])
 const selectedPropertySample=computed(()=>currentPropertySamples.value.find(item=>item.id===propertySampleSelection.value)||null)
 const propertySampleImage=sample=>import.meta.env.BASE_URL+'assets/scenes/'+(propertyStudioImagePool[sample.imageKey]||sample.image)
 const propertyLeaseState=ref(null),propertyLeaseStep=ref(''),propertyLeaseSignature=ref(''),propertyLeaseBusy=ref(false),propertyLeaseError=ref('')

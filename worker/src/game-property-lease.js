@@ -1,4 +1,4 @@
-import {propertySampleListings} from './content/property/0/user-actions/listings.js'
+import {propertyListingsForRegion} from './content/property/0/user-actions/listings.js'
 import {readCharacter,readCharacterWithResidence} from './game-character.js'
 import {readBankAccount} from './game-bank.js'
 const KST=9*60*60*1000
@@ -29,14 +29,14 @@ export async function readPropertyLease(db,sub,json,now){
  return json({lease:leaseDto(await readLease(db,sub)),occupiedListingIds:(occupied.results||[]).map(r=>r.listingId),bankAccount:await readBankAccount(db,sub),serverTime:now})
 }
 export async function signPropertyLease(db,sub,body,json,now,deviceId='legacy'){
- const listing=propertySampleListings.housing.find(l=>l.id===body?.listingId)
- if(!listing||body?.depositM!==listing.depositM||body?.rentM!==listing.priceM||body?.areaM2!==listing.areaM2)return json({error:'계약 조건을 다시 확인해 주세요.',code:'LEASE_TERMS'},400)
  const character=await readCharacter(db,sub)
  if(!character?.startRegionCode)return json({error:'캐릭터를 먼저 등록해 주세요.',code:'CHARACTER_REQUIRED'},409)
- if(typeof body.signature!=='string'||body.signature.trim()!==character.name)return json({error:'계약자 이름을 정확히 서명해 주세요.',code:'LEASE_SIGNATURE'},400)
+ if(typeof body?.signature!=='string'||body.signature.trim()!==character.name)return json({error:'계약자 이름을 정확히 서명해 주세요.',code:'LEASE_SIGNATURE'},400)
  const receipt=async()=>json({lease:leaseDto(await readLease(db,sub)),character:await readCharacterWithResidence(db,sub),bankAccount:await readBankAccount(db,sub)})
  const before=await readLease(db,sub)
- if(before)return before.listingId===listing.id?receipt():json({error:'이미 임대 계약 중입니다. 해지 기능은 준비 중입니다.',code:'LEASE_ACTIVE'},409)
+ if(before)return before.listingId===body?.listingId?receipt():json({error:'이미 임대 계약 중입니다. 해지 기능은 준비 중입니다.',code:'LEASE_ACTIVE'},409)
+ const listing=propertyListingsForRegion(character.startRegionCode).housing.find(l=>l.id===body?.listingId)
+ if(!listing||body?.depositM!==listing.depositM||body?.rentM!==listing.priceM||body?.areaM2!==listing.areaM2)return json({error:'계약 조건을 다시 확인해 주세요.',code:'LEASE_TERMS'},400)
  const result=await db.prepare(`INSERT INTO game_property_leases(google_sub,region_code,listing_id,unit_number,area_m2,tenant_name,title,deposit_m,rent_m,signed_at_ms,next_due_at_ms)
  SELECT c.google_sub,c.start_region_code,?,(SELECT COALESCE(MAX(unit_number),0)+1 FROM game_properties WHERE region_code=c.start_region_code AND property_type='studio'),?,c.name,?,?,?,?,?
  FROM game_characters c JOIN game_bank_accounts a ON a.google_sub=c.google_sub
