@@ -275,7 +275,7 @@ const propertyProfilePerson=computed(()=>propertyStaffForRole(propertySpeakingRo
 const propertyWorkProfile=role=>role?import.meta.env.BASE_URL+'assets/profiles/'+role.profile:''
 const propertyProfileUrl=computed(()=>propertyWorkProfile(propertySpeakingRole.value))
 const propertyStaffOfficeLayers=Object.freeze({'property-reception':'property-reception-waist-layer.webp','property-housing':'property-housing-waist-layer.webp','property-commercial':'property-commercial-waist-layer.webp','property-office':'property-office-waist-layer.webp','property-industry':'property-industry-waist-layer.webp','property-land':'property-land-waist-layer.webp'})
-const propertyStaffLayerUrl=computed(()=>{if(!desktopLayout.value||propertyService.value!=='staff'||propertyFacilityWork.value.length||propertyWorkReceipt.value||!selectedPropertyMission.value)return '';const key=selectedPropertyWork.value?.imageKey;const filename=key&&propertyStaffOfficeLayers[key];return filename?import.meta.env.BASE_URL+'assets/scenes/'+filename:''})
+const propertyStaffLayerUrl=computed(()=>{if(!desktopLayout.value||propertyService.value!=='staff')return '';const work=propertyFacilityWork.value[0]||propertyWorkReceipt.value;const key=work?.npcImageKey||propertyRoleForMission(work)?.imageKey||(selectedPropertyMission.value?selectedPropertyWork.value?.imageKey:'');const filename=key&&propertyStaffOfficeLayers[key];return filename?import.meta.env.BASE_URL+'assets/scenes/'+filename:''})
 const propertyDialogue=computed(()=>{
  if(propertyService.value==='staff')return propertyWorkReceipt.value?'업무를 맡아주셔서 감사합니다. 완료되면 결과를 확인해 드리겠습니다.':propertyFacilityWork.value.length?'맡으신 업무가 진행 중입니다. 완료까지 이어서 진행해 주세요.':selectedPropertyMission.value?.intro||''
  if(selectedPropertyConsult.value)return propertyProfilePerson.value?selectedPropertyConsult.value.greeting:''
@@ -361,7 +361,7 @@ const adminCounterArt=computed(()=>adminCounterPerson.value?import.meta.env.BASE
 const adminWorkroomUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?'administration-workroom-hd.webp':'administration-workroom.webp'))
 const adminStaffOfficeLayers=Object.freeze({'admin-registration':'admin-registration-waist-layer.webp','admin-civil':'admin-civil-waist-layer.webp','admin-regional':'admin-regional-waist-layer.webp','admin-records':'admin-records-waist-layer.webp'})
 const adminStaffSceneUrl=computed(()=>adminWorkroomUrl.value)
-const adminStaffLayerUrl=computed(()=>{const art=desktopLayout.value&&!adminFacilityWork.value.length?adminStaffVariant(selectedAdminMission.value?.npc?.imageKey):null;const filename=art&&adminStaffOfficeLayers[art.imageKey];return filename?import.meta.env.BASE_URL+'assets/scenes/'+filename:''})
+const adminStaffLayerUrl=computed(()=>{const art=desktopLayout.value?adminStaffVariant(adminFacilityWork.value[0]?.npcImageKey||selectedAdminMission.value?.npc?.imageKey):null;const filename=art&&adminStaffOfficeLayers[art.imageKey];return filename?import.meta.env.BASE_URL+'assets/scenes/'+filename:''})
 const adminSceneArt=computed(()=>adminArea.value==='staff'?adminWorkroomUrl.value:adminArea.value==='civil'&&adminCounterPerson.value?adminCounterArt.value:adminLobbyUrl.value)
 const adminDialogue=computed(()=>adminArea.value==='civil'?adminCounterPerson.value?.variant.greeting||'':adminArea.value==='staff'?(adminFacilityWork.value.length?'맡으신 업무가 진행 중입니다. 완료까지 이어서 진행해 주세요.':adminSelectedPerson.value?(selectedAdminMission.value?.intro||adminSelectedPerson.value.variant.description):''):'')
 const adminDialogueVisible=ref('')
@@ -511,7 +511,7 @@ watch(bankFacilityWork,(next,previous)=>{if(bankService.value==='missions'&&prev
 const bankStaff=ref(null)
 function validBankStaff(npc,regionCode){return !!npc&&npc.regionCode===regionCode&&npc.facilityId==='bank'&&typeof npc.npcId==='string'&&/^[가-힣]{3}$/.test(npc.name)&&!!bankStaffVariant(npc.imageKey)&&bankStaffVariant(npc.imageKey).gender===npc.gender}
 const bankStaffOfficeLayers=Object.freeze({'bank-female':'bank-female-waist-layer.webp','bank-female-bob':'bank-female-bob-waist-layer.webp','bank-male':'bank-male-waist-layer.webp','bank-male-glasses':'bank-male-glasses-waist-layer.webp','bank-male-crop':'bank-male-crop-waist-layer.webp','bank-female-pony':'bank-female-pony-waist-layer.webp'})
-const bankStaffLayerUrl=computed(()=>{if(!desktopLayout.value||bankService.value!=='missions'||bankFacilityWork.value.length||bankWorkReceipt.value)return '';const art=bankStaffVariant(selectedBankMission.value?.npc?.imageKey);const filename=art&&bankStaffOfficeLayers[art.imageKey];return filename?import.meta.env.BASE_URL+'assets/scenes/'+filename:''})
+const bankStaffLayerUrl=computed(()=>{if(!desktopLayout.value||bankService.value!=='missions')return '';const work=bankFacilityWork.value[0]||bankWorkReceipt.value;const art=bankStaffVariant(work?.npcImageKey||selectedBankMission.value?.npc?.imageKey);const filename=art&&bankStaffOfficeLayers[art.imageKey];return filename?import.meta.env.BASE_URL+'assets/scenes/'+filename:''})
 const bankSceneUrl=computed(()=>{if(bankService.value==='missions')return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?'bank-workroom-hd.png':'bank-workroom.webp');const art=bankStaffVariant(bankStaff.value?.imageKey)||bankStaffVariant('bank-female');return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?art.desktop:art.mobile)+'?v=3'})
 const selectedBankMission=computed(()=>bankOffers.value.find(m=>m.id===bankWorkSelected.value)||null)
 const bankAcceptBlock=computed(()=>{const m=selectedBankMission.value;if(!m)return '';if(bankPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!m.npc)return '담당 직원을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(deviceLimitReached.value)return deviceLimitMessage();return ''})
@@ -550,6 +550,7 @@ const desktopStaffMenu=computed(()=>{
 })
 // A staff workspace with no open conversation has no desktop bottom panel.
 const desktopStaffConsulting=computed(()=>!!desktopStaffMenu.value?.selectedId&&!desktopStaffMenu.value.locked)
+const desktopStaffActive=computed(()=>!!desktopStaffMenu.value?.locked)
 const desktopStaffIdle=computed(()=>{
  const menu=desktopStaffMenu.value
  if(!menu||menu.selectedId||menu.locked||acceptError.value)return false
@@ -816,7 +817,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive,'desktop-region-active':desktopLayout&&isRegionPage,'desktop-facility-menu-active':desktopFacilitySidebarActive,'desktop-staff-idle':desktopStaffIdle,'desktop-staff-consulting':desktopStaffConsulting}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&!propertyReceptionLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||deviceUpgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||propertyPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
+ <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive,'desktop-region-active':desktopLayout&&isRegionPage,'desktop-facility-menu-active':desktopFacilitySidebarActive,'desktop-staff-idle':desktopStaffIdle,'desktop-staff-consulting':desktopStaffConsulting,'desktop-staff-active':desktopStaffActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&!propertyReceptionLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||deviceUpgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||propertyPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
   <nav class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
    <button type="button" data-panel="character" :aria-pressed="gameTab!=='world'&&desktopSection==='character'" @click="toggleDesktopPanel('character')">캐릭터</button>
    <button type="button" data-panel="missions" :aria-pressed="gameTab!=='world'&&desktopSection==='missions'" @click="toggleDesktopPanel('missions')">임무판</button>
@@ -1066,7 +1067,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <div class="bank-encounter" :class="{'bank-work-list':!adminFacilityWork.length&&!selectedAdminMission}" :style="{'--bank-scene-image':'url('+adminStaffSceneUrl+')'}">
      <div class="desktop-staff-scene"><div class="desktop-staff-scene-frame">
      <img class="bank-encounter-art" :src="adminStaffSceneUrl" alt="행정센터 직원 업무 공간" loading="lazy" width="1536" height="1024" />
-      <img v-if="adminStaffLayerUrl" class="desktop-staff-character-layer" :src="adminStaffLayerUrl" :alt="adminSelectedPerson?.npc?.name||'행정센터 직원'" width="1536" height="1024" />
+      <img v-if="adminStaffLayerUrl" class="desktop-staff-character-layer" :src="adminStaffLayerUrl" :alt="adminFacilityWork[0]?.npcName||adminSelectedPerson?.npc?.name||'행정센터 직원'" width="1536" height="1024" />
       </div>
      </div>
      <div class="bank-encounter-dialog">
@@ -1738,5 +1739,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .desktop-staff-consulting .bank-service-detail { max-height:none; overflow:visible; }
  .desktop-staff-consulting .bank-mission-card { margin-top:0; gap:6px; }
  .desktop-staff-consulting .bank-work-actions { grid-template-columns:1fr; }
+ .desktop-staff-active .bank-work-conversation .bank-duty-avatar { display:none; }
+ .desktop-staff-active .bank-scene-body .bank-encounter-dialog { position:relative; align-self:center; width:min(780px,calc(100% - 32px)); min-width:0; max-height:45%; margin:0 0 16px; overflow:auto; border-radius:12px; padding:12px 16px; gap:8px; word-break:keep-all; overflow-wrap:anywhere; }
+ .desktop-staff-active .bank-work-conversation { display:flex; flex-direction:column; align-items:stretch; gap:5px; }
+ .desktop-staff-active .bank-work-speaker { align-items:flex-start; text-align:left; }
+ .desktop-staff-active .bank-dialogue-copy { font-size:14px; line-height:1.65; min-height:0; }
+ .desktop-staff-active .bank-service-detail { max-height:none; overflow:visible; }
 }
 </style>

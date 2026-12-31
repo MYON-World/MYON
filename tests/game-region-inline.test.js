@@ -155,7 +155,7 @@ test('PC staff workspace keeps the scene clear until a conversation or active wo
  assert.match(ui,/v-if="desktopStaffIdle&&!desktopStaffMenu.offers.length" class="game-empty" role="status"/)
 })
 
-test('desktop bank consultation uses a fixed office background and transparent staff layers, then returns to the workroom during progress',async()=>{
+test('desktop bank consultation uses a fixed office background and retains the assigned transparent staff layer during progress',async()=>{
  assert.match(ui,/const bankStaffOfficeLayers=Object.freeze\(\{/)
  for(const key of ['bank-female','bank-female-bob','bank-male','bank-male-glasses','bank-male-crop','bank-female-pony']){
   const filename=key+'-waist-layer.webp'
@@ -165,7 +165,8 @@ test('desktop bank consultation uses a fixed office background and transparent s
   assert.equal(art.toString('ascii',12,16),'VP8X');assert.ok(art[20]&0x10,'transparent alpha flag')
  }
  assert.match(ui,/const bankStaffLayerUrl=computed/)
- assert.match(ui,/!desktopLayout.value\|\|bankService.value!=='missions'\|\|bankFacilityWork.value.length\|\|bankWorkReceipt.value/)
+ assert.match(ui,/!desktopLayout.value\|\|bankService.value!=='missions'/)
+ assert.match(ui,/const work=bankFacilityWork.value\[0\]\|\|bankWorkReceipt.value;const art=bankStaffVariant\(work\?\.npcImageKey\|\|selectedBankMission.value\?\.npc\?\.imageKey\)/)
  assert.match(ui,/if\(bankService.value==='missions'\)return import.meta.env.BASE_URL\+'assets\/scenes\/'\+\(desktopLayout.value\?'bank-workroom-hd.png':'bank-workroom.webp'\)/)
  assert.match(ui,/v-if="bankStaffLayerUrl" class="desktop-staff-character-layer" :src="bankStaffLayerUrl"/)
  assert.match(ui,/const adminStaffSceneUrl=computed\(\(\)=>adminWorkroomUrl.value\)/)
@@ -177,10 +178,11 @@ test('desktop bank consultation uses a fixed office background and transparent s
   assert.equal(art.toString('ascii',8,12),'WEBP');assert.equal(art.toString('ascii',12,16),'VP8X');assert.ok(art[20]&0x10,'transparent alpha flag')
  }
  assert.match(ui,/v-if="adminStaffLayerUrl" class="desktop-staff-character-layer" :src="adminStaffLayerUrl"/)
- assert.match(ui,/desktopLayout.value&&!adminFacilityWork.value.length\?adminStaffVariant/)
+ assert.match(ui,/desktopLayout.value\?adminStaffVariant\(adminFacilityWork.value\[0\]\?\.npcImageKey\|\|selectedAdminMission.value\?\.npc\?\.imageKey\)/)
  assert.match(ui,/:src="adminStaffSceneUrl"/)
  assert.match(ui,/propertyService.value==='staff'\?\(desktopLayout.value\?'property-workroom-hd.webp':'property-workroom.webp'\)/)
  assert.match(ui,/const propertyStaffLayerUrl=computed/)
+ assert.match(ui,/const work=propertyFacilityWork.value\[0\]\|\|propertyWorkReceipt.value;const key=work\?\.npcImageKey/)
  assert.match(ui,/v-if="propertyStaffLayerUrl" class="desktop-staff-character-layer" :src="propertyStaffLayerUrl"/)
  assert.doesNotMatch(ui,/propertyLargeStaffProfile/)
  for(const key of ['property-reception','property-housing','property-commercial','property-office','property-industry','property-land']){
@@ -190,6 +192,8 @@ test('desktop bank consultation uses a fixed office background and transparent s
  }
  assert.match(ui,/const desktopStaffConsulting=computed\(\(\)=>!!desktopStaffMenu.value\?\.selectedId&&!desktopStaffMenu.value.locked\)/)
  assert.match(ui,/\.desktop-staff-consulting \.bank-work-conversation \.bank-duty-avatar \{ display:none;/)
+ assert.match(ui,/\.desktop-staff-active \.bank-work-conversation \.bank-duty-avatar \{ display:none;/)
+ assert.match(ui,/const desktopStaffActive=computed\(\(\)=>!!desktopStaffMenu.value\?\.locked\)/)
 })
 test('PC staff consultation keeps the navigation sidebar intact and overlays the full scene at lower right',()=>{
  assert.doesNotMatch(ui,/desktopStaffConsultTarget/)
