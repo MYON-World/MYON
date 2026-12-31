@@ -925,7 +925,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      </div>
      <section v-for="group in regionGroups" :key="group.id" class="region-menu-group">
       <div class="region-submenu region-facility-direct">
-       <button type="button" class="region-facility-button" :data-place="group.place" :disabled="locationBusy||desktopRegionNavigationBusy" @click="visitRegionFacility(group.place)" :aria-expanded="gameTab==='facility'&&panelTab===group.place">{{localWorldPlace(group.place).name}}<span v-if="group.place==='property'" class="dev-tag region-facility-tag">개발 중</span></button>
+       <button type="button" class="region-facility-button" :data-place="group.place" :disabled="locationBusy||desktopRegionNavigationBusy" @click="visitRegionFacility(group.place)" :aria-expanded="gameTab==='facility'&&panelTab===group.place">{{localWorldPlace(group.place).name}}<span v-if="group.place==='property'" class="dev-tag region-facility-tag">베타 서비스</span></button>
        <div :id="'region-inline-'+group.place" v-show="gameTab==='facility'&&panelTab===group.place" class="region-inline-anchor"></div>
       </div>
      </section>

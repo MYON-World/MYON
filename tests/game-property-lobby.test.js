@@ -5,11 +5,11 @@ import {PROPERTY_CONSULT_ROLES,PROPERTY_WORK_ROLES} from '../worker/src/content/
 import {propertyBaseCategory,propertyExpansionRows} from '../worker/src/content/property/0/server-missions/catalog.js'
 import {LOCAL_WORLD_PLACES} from '../worker/src/content/world/0/user-actions/rules.js'
 const ui=await readFile(new URL('../src/components/BasicGame.vue',import.meta.url),'utf8')
-test('regional facility choices are sorted by Korean names and property is marked under development',()=>{
+test('regional facility choices are sorted by Korean names and property is marked beta service',()=>{
  const names=LOCAL_WORLD_PLACES.map(p=>p.name).sort((a,b)=>a.localeCompare(b,'ko'))
  assert.deepEqual(names,['부동산','원룸','은행','행정센터'])
  assert.match(ui,/\.sort\(\(a,b\)=>localWorldPlace\(a.place\).name.localeCompare\(localWorldPlace\(b.place\).name,'ko'\)\)/)
- assert.match(ui,/v-if="group.place==='property'" class="dev-tag region-facility-tag">개발 중/)
+ assert.match(ui,/v-if="group.place==='property'" class="dev-tag region-facility-tag">베타 서비스/)
 })
 test('property lobby reuses the bank scene and action form without opening undeveloped services',async()=>{
  const scene=ui.slice(ui.indexOf("v-else-if=\"panelTab==='property'"),ui.indexOf("v-else-if=\"adminWorkSceneActive"))
