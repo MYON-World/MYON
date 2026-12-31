@@ -22,8 +22,9 @@ test('property lobby reuses the bank scene and action form without opening undev
 })
 
 test('property consultation has a regional, read-only role selector and a way back',()=>{
- assert.match(ui,/const propertyConsultRoles=\['주거','상가','사무실','산업·물류','토지'\]/)
- assert.match(ui,/v-for="role in propertyConsultRoles"[^>]*disabled/)
+ for(const role of ['주거','상가','사무실','산업·물류','토지'])assert.ok(ui.includes("name:'"+role+"'"))
+ assert.match(ui,/v-for="role in propertyConsultRoles"[^>]*@click="selectPropertyConsult\(role\)"/)
+ assert.match(ui,/v-for="type in selectedPropertyConsult.types"[^>]*disabled/)
  assert.match(ui,/@click="togglePropertyConsult">← 부동산 로비/)
  assert.match(ui,/propertyService==='consult'/)
 })
