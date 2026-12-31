@@ -54,7 +54,7 @@ test('new character is account-scoped, one-time, immutable and required for new 
 test('the civil counter enforces the 24-hour name cooldown across sessions and preserves character identity',async(t)=>{
  let now=1900000000000;t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:')
- for(const f of ['0002_auth.sql','0011_game_characters.sql','0012_game_character_start_region.sql','0015_game_properties.sql','0017_game_local_locations.sql','0020_game_npcs.sql','0026_game_character_name_cooldown.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+f,import.meta.url),'utf8'))
+ for(const f of ['0002_auth.sql','0011_game_characters.sql','0012_game_character_start_region.sql','0015_game_properties.sql','0017_game_local_locations.sql','0020_game_npcs.sql','0026_game_character_name_cooldown.sql','0028_game_device_locations.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+f,import.meta.url),'utf8'))
  const env={DB:{prepare(sql){return {bind(...args){const p=sqlite.prepare(sql);return {first:async()=>p.get(...args)||null,run:async()=>({meta:p.run(...args)})}}}}}}
  const ta='a'.repeat(72),tb='b'.repeat(72),region='4111710700'
  sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run('a','a@example.invalid','a',now-100000)

@@ -1,4 +1,5 @@
 <script setup>
+import {gameDeviceId} from './game-device.js'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { sampleClock, formatClock, requestServerClock, serverClockNow } from './game-clock.js'
 import {
@@ -32,7 +33,7 @@ const CLIENT = '180344237319-187jaj1muse3u94u1soqjhljb1pcihaf.apps.googleusercon
 let token = ''
 try { token = sessionStorage.getItem('myon-session') || '' } catch {}
 async function api(path, options = {}) {
-  const response = await fetch(API + path, {...options, headers: {...options.headers, ...(token ? {Authorization: 'Bearer '+token} : {})}})
+  const response = await fetch(API + path, {...options, headers: {...options.headers, ...(token ? {Authorization: 'Bearer '+token} : {}), ...(path.startsWith('/api/game')?{'X-MYON-Device':gameDeviceId}:{})}})
   if (!response.ok) {
     if (response.status === 401 && (path.startsWith('/api/schedule-sync') || path.startsWith('/api/game-missions/accept') || path==='/api/game-state' || path==='/api/game-character' || path==='/api/game-upgrades/start')) {
       token = ''; try { sessionStorage.removeItem('myon-session') } catch {}

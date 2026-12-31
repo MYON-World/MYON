@@ -44,7 +44,7 @@ export default {
  async scheduled(event,env,ctx) { ctx.waitUntil(env.DB.prepare('DELETE FROM schedule_sync WHERE expires_at <= ?').bind(Date.now()).run()); },
  async fetch(request,env) {
   const path=new URL(request.url).pathname;
-  const headers={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization','Cache-Control':'no-store','Vary':'Origin'};
+  const headers={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization, X-MYON-Device','Cache-Control':'no-store','Vary':'Origin'};
   const json=(body,status=200)=>Response.json(body,{status,headers});
   if(request.method==='OPTIONS') return new Response(null,{status:204,headers});
   if(request.method==='GET'&&path==='/api/time') return json({serverTime:Date.now()});
@@ -71,6 +71,8 @@ export default {
    const token=request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9-]{72})$/)?.[1];
    if(!token)return json({error:'Unauthorized'},401);
    const digest=await hash(token);
+   const deviceId=request.headers.get('X-MYON-Device')||'legacy';
+   if(deviceId!=='legacy'&&!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(deviceId))return json({error:'잘못된 기기 식별자입니다.'},400);
    if(path==='/api/auth/logout'&&request.method==='POST'){await env.DB.prepare('DELETE FROM myon_sessions WHERE token_hash=?').bind(digest).run();return json({ok:true})}
    if(path==='/api/auth/me'&&request.method==='GET'){
     const user=await env.DB.prepare('SELECT u.name,u.email FROM myon_sessions s JOIN myon_users u ON u.google_sub=s.google_sub WHERE s.token_hash=? AND s.expires_at>?').bind(digest,Date.now()).first();
@@ -79,9 +81,9 @@ export default {
    if(path==='/api/game-character-name'&&['GET','POST'].includes(request.method)){
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
     if(!session)return json({error:'Unauthorized'},401)
-    if(request.method==='GET')return readNameChange(env.DB,session.google_sub,json,Date.now())
+    if(request.method==='GET')return readNameChange(env.DB,session.google_sub,json,Date.now(),deviceId)
     let body;try{body=await request.json()}catch{return json({error:'잘못된 변경 요청입니다.'},400)}
-    return changeCharacterName(env.DB,session.google_sub,body,json,Date.now())
+    return changeCharacterName(env.DB,session.google_sub,body,json,Date.now(),deviceId)
    }
    if(path==='/api/game-character'&&['GET','POST'].includes(request.method)){
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
@@ -93,17 +95,17 @@ export default {
    if(path==='/api/game-location'&&['GET','POST'].includes(request.method)){
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
     if(!session)return json({error:'Unauthorized'},401)
-    if(request.method==='GET')return readGameLocation(env.DB,session.google_sub,json,Date.now())
+    if(request.method==='GET')return readGameLocation(env.DB,session.google_sub,json,Date.now(),deviceId)
     let body;try{body=await request.json()}catch{return json({error:'잘못된 이동 요청입니다.'},400)}
-    if(body?.action==='visit')return visitGameFacility(env.DB,session.google_sub,body,json,Date.now())
-    return startGameMovement(env.DB,session.google_sub,body,json,Date.now())
+    if(body?.action==='visit')return visitGameFacility(env.DB,session.google_sub,body,json,Date.now(),deviceId)
+    return startGameMovement(env.DB,session.google_sub,body,json,Date.now(),deviceId)
    }
    if(path==='/api/game-property-staff'&&request.method==='GET'){
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
     if(!session)return json({error:'Unauthorized'},401)
     const character=await readCharacter(env.DB,session.google_sub)
     if(!character?.startRegionCode)return json({error:'캐릭터를 먼저 등록해 주세요.'},409)
-    const arrived=await env.DB.prepare("SELECT 1 FROM game_local_locations WHERE google_sub=? AND region_code=? AND ((target_id IS NULL AND place_id='property') OR (target_id='property' AND arrives_at_ms<=?))").bind(session.google_sub,character.startRegionCode,Date.now()).first()
+    const arrived=await env.DB.prepare("SELECT 1 FROM game_local_locations WHERE google_sub=? AND device_id=? AND region_code=? AND ((target_id IS NULL AND place_id='property') OR (target_id='property' AND arrives_at_ms<=?))").bind(session.google_sub,deviceId,character.startRegionCode,Date.now()).first()
     if(!arrived)return json({error:'부동산에 도착한 뒤 이용해 주세요.'},409)
     const roster=await propertyStaff(env.DB,character.startRegionCode)
     return json({staff:roster[0],roster})
@@ -113,7 +115,7 @@ export default {
     if(!session)return json({error:'Unauthorized'},401)
     const character=await readCharacter(env.DB,session.google_sub)
     if(!character?.startRegionCode)return json({error:'캐릭터를 먼저 등록해 주세요.'},409)
-    const arrived=await env.DB.prepare("SELECT 1 FROM game_local_locations WHERE google_sub=? AND region_code=? AND ((target_id IS NULL AND place_id='administration') OR (target_id='administration' AND arrives_at_ms<=?))").bind(session.google_sub,character.startRegionCode,Date.now()).first()
+    const arrived=await env.DB.prepare("SELECT 1 FROM game_local_locations WHERE google_sub=? AND device_id=? AND region_code=? AND ((target_id IS NULL AND place_id='administration') OR (target_id='administration' AND arrives_at_ms<=?))").bind(session.google_sub,deviceId,character.startRegionCode,Date.now()).first()
     if(!arrived)return json({error:'행정센터에 도착한 뒤 이용해 주세요.'},409)
     return json({staff:await administrationStaff(env.DB,character.startRegionCode)})
    }
@@ -128,14 +130,14 @@ export default {
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
     if(!session)return json({error:'Unauthorized'},401)
     let body;try{body=await request.json()}catch{return json({error:'잘못된 업무 공간 요청입니다.'},400)}
-    return changeGameAdminWork(env.DB,session.google_sub,body,json,Date.now())
+    return changeGameAdminWork(env.DB,session.google_sub,body,json,Date.now(),deviceId)
    }
    if(path==='/api/game-admin-missions'&&request.method==='GET'){
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
     if(!session)return json({error:'Unauthorized'},401)
     const character=await readCharacter(env.DB,session.google_sub)
     if(!character?.startRegionCode)return json({error:'캐릭터를 먼저 등록해 주세요.',code:'CHARACTER_REQUIRED'},409)
-    const arrived=await env.DB.prepare("SELECT 1 FROM game_local_locations WHERE google_sub=? AND region_code=? AND ((target_id IS NULL AND place_id='administration') OR (target_id='administration' AND arrives_at_ms<=?))").bind(session.google_sub,character.startRegionCode,Date.now()).first()
+    const arrived=await env.DB.prepare("SELECT 1 FROM game_local_locations WHERE google_sub=? AND device_id=? AND region_code=? AND ((target_id IS NULL AND place_id='administration') OR (target_id='administration' AND arrives_at_ms<=?))").bind(session.google_sub,deviceId,character.startRegionCode,Date.now()).first()
     if(!arrived)return json({error:'행정센터에 도착한 뒤 이용해 주세요.',code:'ADMIN_ARRIVAL_REQUIRED'},409)
     return publicAdminMissions(env.DB,json,Date.now(),character.startRegionCode)
    }
@@ -143,7 +145,7 @@ export default {
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
     if(!session)return json({error:'Unauthorized'},401)
     let body;try{body=await request.json()}catch{return json({error:'잘못된 요청입니다.'},400)}
-    return changeGameBankWork(env.DB,session.google_sub,body,json,Date.now())
+    return changeGameBankWork(env.DB,session.google_sub,body,json,Date.now(),deviceId)
    }
    if(path==='/api/game-bank-missions'&&request.method==='GET'){
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
@@ -151,7 +153,7 @@ export default {
     const character=await readCharacter(env.DB,session.google_sub)
     if(!character?.startRegionCode)return json({error:'캐릭터를 먼저 등록해 주세요.',code:'CHARACTER_REQUIRED'},409)
     const now=Date.now()
-    const arrived=await env.DB.prepare("SELECT 1 FROM game_local_locations WHERE google_sub=? AND region_code=? AND ((target_id IS NULL AND place_id='bank') OR (target_id='bank' AND arrives_at_ms<=?))").bind(session.google_sub,character.startRegionCode,now).first()
+    const arrived=await env.DB.prepare("SELECT 1 FROM game_local_locations WHERE google_sub=? AND device_id=? AND region_code=? AND ((target_id IS NULL AND place_id='bank') OR (target_id='bank' AND arrives_at_ms<=?))").bind(session.google_sub,deviceId,character.startRegionCode,now).first()
     if(!arrived)return json({error:'은행에 도착한 뒤 이용해 주세요.',code:'BANK_ARRIVAL_REQUIRED'},409)
     return publicBankMissions(env.DB,json,now,character.startRegionCode)
    }
@@ -159,7 +161,7 @@ export default {
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
     if(!session)return json({error:'Unauthorized'},401)
     if(request.method==='GET')return getGameBank(env.DB,session.google_sub,json,Date.now())
-    return openGameBank(env.DB,session.google_sub,json,Date.now())
+    return openGameBank(env.DB,session.google_sub,json,Date.now(),deviceId)
    }
    if(path==='/api/game-state'&&['GET','POST'].includes(request.method)){
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
@@ -183,7 +185,7 @@ export default {
     const character=await readCharacter(env.DB,session.google_sub)
     if(!character?.startRegionCode)return json({error:'캐릭터를 먼저 등록해 주세요.',code:'CHARACTER_REQUIRED'},409)
     let body;try{body=await request.json()}catch{return json({error:'잘못된 임무 요청입니다.'},400)}
-    return await acceptGameMission(env.DB,session.google_sub,body,json,Date.now(),character.startRegionCode);
+    return await acceptGameMission(env.DB,session.google_sub,body,json,Date.now(),character.startRegionCode,deviceId);
    }
    if(path==='/api/schedule-sync'){
     const now=Date.now();

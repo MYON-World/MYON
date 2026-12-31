@@ -1,4 +1,5 @@
 <script setup>
+import {gameDeviceId} from '../game-device.js'
 import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue'
 import StartRegionPicker from './StartRegionPicker.vue'
 import {adminSeason} from '../admin-season.js'
@@ -260,7 +261,7 @@ const adminWorkSceneActive=computed(()=>adminSceneActive.value&&adminArea.value=
 const adminLobbySceneActive=computed(()=>adminSceneActive.value&&!selectedAdminArea.value&&!adminIntroOpen.value&&!adminSeasonLoading.value)
 const adminWorkOffers=ref([]),adminWorkLoading=ref(false),adminWorkError=ref(''),adminPresenceBusy=ref(false),adminPresenceError=ref('')
 let adminWorkSequence=0
-const activeAdminWork=computed(()=>activeMissions.value.filter(m=>m.regionCode===character.value?.startRegionCode&&m.id.startsWith('a'+m.regionCode+':')))
+const activeAdminWork=computed(()=>activeMissions.value.filter(m=>(!m.deviceId||m.deviceId===gameDeviceId)&&m.regionCode===character.value?.startRegionCode&&m.id.startsWith('a'+m.regionCode+':')))
 const adminActivePerson=computed(()=>adminStaffDisplay.value.find(x=>x.npc.npcId===activeAdminWork.value[0]?.npcId)||null)
 const selectedAdminMission=computed(()=>adminWorkOffers.value.find(m=>m.npc?.npcId===adminSelectedNpcId.value)||null)
 const adminAcceptBlock=computed(()=>{const m=selectedAdminMission.value;if(!m)return '업무를 확인 중입니다.';if(adminPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(occupiedMissionSlots.value>=missionLimit.value)return '동시 임무 수락 한도에 도달했습니다.';return ''})
@@ -452,7 +453,7 @@ async function toggleFacilityMenu(){
 const bankAccount=ref(null),bankReady=ref(false),bankBusy=ref(false),bankError=ref('')
 const bankService=ref('')
 const bankPresenceBusy=ref(false),bankPresenceError=ref('')
-const activeBankWork=computed(()=>activeMissions.value.filter(m=>m.regionCode===character.value?.startRegionCode&&m.id.startsWith('b'+m.regionCode+':')))
+const activeBankWork=computed(()=>activeMissions.value.filter(m=>(!m.deviceId||m.deviceId===gameDeviceId)&&m.regionCode===character.value?.startRegionCode&&m.id.startsWith('b'+m.regionCode+':')))
 async function changeBankWork(present){
  if(bankPresenceBusy.value||!props.account)return false
  const account=props.account;bankPresenceBusy.value=true;bankPresenceError.value=''
