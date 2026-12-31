@@ -15,7 +15,7 @@ test('bank payouts are account-scoped, completion-gated, and idempotent',async()
   INSERT INTO game_mission_claims VALUES
    ('before','a',0,99,700),('complete','a',90,30,1200),('pending','a',140,60,500),
    ('no-quote','a',90,30,NULL),('other','b',110,10,800);`)
-  sql.exec('ALTER TABLE game_mission_claims ADD COLUMN paused_at_ms INTEGER; ALTER TABLE game_mission_claims ADD COLUMN paused_total_ms INTEGER NOT NULL DEFAULT 0;')
+  sql.exec('ALTER TABLE game_mission_claims ADD COLUMN paused_at_ms INTEGER; ALTER TABLE game_mission_claims ADD COLUMN paused_total_ms INTEGER NOT NULL DEFAULT 0; ALTER TABLE game_mission_claims ADD COLUMN paused_reason TEXT; ALTER TABLE game_mission_claims ADD COLUMN region_code TEXT;')
   const db={prepare(query){const statement=sql.prepare(query);return{bind(...args){return{async run(){return statement.run(...args)},async first(){return statement.get(...args)}}}}}}
   await settleBankRewards(db,'a',150)
   assert.equal((await readBankAccount(db,'a')).balanceM,1200)

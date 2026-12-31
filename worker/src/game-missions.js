@@ -5,6 +5,7 @@ import {LEVEL_ZERO_FIELD_GOAL} from './game-progression.js'
 import {stageZeroReward} from './game-rewards.js'
 import {BANK_FIELD_ID} from './content/economy/0/user-actions/rules.js'
 import {bankMissionStaff} from './game-npc.js'
+import {reconcileBankExclusiveWork} from './game-bank-work.js'
 export const BOARD_INTERVAL_MS = 5*60*1000
 export const BOARD_SIZE=6
 export const REGIONAL_BOARD_SIZE=5
@@ -51,6 +52,7 @@ async function board(db,now,regionCode='',facility=''){
 const receipt=row=>({id:row.mission_id,requestId:row.request_id,fieldId:row.field_id,title:row.title,durationMs:row.duration_ms,startedAtMs:row.started_at,endsAtMs:row.started_at+row.duration_ms+(row.paused_total_ms||0),...(row.paused_at_ms!=null||row.paused_total_ms>0?{pausedAtMs:row.paused_at_ms??null,pausedTotalMs:row.paused_total_ms||0}:{}),rewardAmount:row.reward_amount??null,regionCode:row.region_code??null,...(row.assigned_npc_id?{npcId:row.assigned_npc_id,npcName:row.assigned_npc_name,npcImageKey:row.assigned_npc_image_key}:{})})
 // One read snapshot derives progress directly from durable server receipts.
 export async function accountGameProgress(db,sub,json,now=Date.now()){
+ await reconcileBankExclusiveWork(db,sub,now)
  const row=await db.prepare(`SELECT
   (SELECT json_group_object(field_id,n) FROM (
     SELECT field_id,SUM(n) AS n FROM (SELECT field_id,COUNT(*) AS n FROM game_mission_claims WHERE google_sub=? AND paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms<=? GROUP BY field_id UNION ALL SELECT field_id,legacy_count AS n FROM game_legacy_counts WHERE google_sub=? AND legacy_count>0) GROUP BY field_id
@@ -116,10 +118,13 @@ export async function publicBankMissions(db,json,now,regionCode){const data=awai
 export async function acceptGameMission(db,sub,body,json,now=Date.now(),regionCode=''){
  const requestId=body?.requestId,missionId=body?.missionId
  if(typeof requestId!=='string'||!/^[a-f0-9-]{36}$/.test(requestId)||typeof missionId!=='string'||missionId.length>120)return json({error:'잘못된 임무 요청입니다.'},400)
+ await reconcileBankExclusiveWork(db,sub,now)
  const existing=()=>db.prepare('SELECT * FROM game_mission_claims WHERE google_sub=? AND request_id=?').bind(sub,requestId).first()
  let row=await existing()
  if(row)return row.mission_id===missionId?json({mission:receipt(row)}):json({error:'잘못된 임무 요청입니다.'},400)
  const bank=missionId.startsWith('b'+regionCode+':')
+ const conflicts=await db.prepare(`SELECT 1 FROM game_mission_claims WHERE google_sub=? AND mission_id LIKE 'b'||region_code||':%' AND ((?=1 AND region_code=? AND paused_at_ms IS NOT NULL) OR (paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?))`).bind(sub,bank?1:0,regionCode,now).first()
+ if(conflicts)return json({error:'진행 중인 은행 업무를 먼저 완료하거나 중단해 주세요.',code:'BANK_WORK_ACTIVE'},409)
  if(bank&&!await db.prepare('SELECT 1 FROM game_bank_work_presence WHERE google_sub=? AND region_code=? AND is_present=1').bind(sub,regionCode).first())return json({error:'은행 직원 업무 공간에 들어가 주세요.',code:'BANK_WORKSPACE_REQUIRED'},409)
  const current=await board(db,now,regionCode,bank?'bank':'')
  const mission=current.missions.find(m=>m.id===missionId)
@@ -130,8 +135,9 @@ export async function acceptGameMission(db,sub,body,json,now=Date.now(),regionCo
  await db.prepare(`INSERT INTO game_mission_claims (mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at,reward_amount,region_code,assigned_npc_id,assigned_npc_name,assigned_npc_image_key)
  SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND (paused_at_ms IS NOT NULL OR started_at+duration_ms+paused_total_ms>?)) < 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?)
  AND (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND field_id=?) + COALESCE((SELECT legacy_count FROM game_legacy_counts WHERE google_sub=? AND field_id=?),0) < ?
+ AND NOT EXISTS(SELECT 1 FROM game_mission_claims WHERE google_sub=? AND mission_id LIKE 'b'||region_code||':%' AND ((?=1 AND region_code=? AND paused_at_ms IS NOT NULL) OR (paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?)))
  ${bank?"AND EXISTS (SELECT 1 FROM game_local_locations WHERE google_sub=? AND region_code=? AND ((target_id IS NULL AND place_id='bank') OR (target_id='bank' AND arrives_at_ms<=?))) AND EXISTS (SELECT 1 FROM game_bank_work_presence WHERE google_sub=? AND region_code=? AND is_present=1)":""}
- ON CONFLICT DO NOTHING`).bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now,mission.rewardAmount,regionCode||null,assigned?.npcId||null,assigned?.name||null,assigned?.imageKey||null,sub,now,sub,now,sub,mission.fieldId,sub,mission.fieldId,LEVEL_ZERO_FIELD_GOAL,...(bank?[sub,regionCode,now,sub,regionCode]:[])).run()
+ ON CONFLICT DO NOTHING`).bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now,mission.rewardAmount,regionCode||null,assigned?.npcId||null,assigned?.name||null,assigned?.imageKey||null,sub,now,sub,now,sub,mission.fieldId,sub,mission.fieldId,LEVEL_ZERO_FIELD_GOAL,sub,bank?1:0,regionCode,now,...(bank?[sub,regionCode,now,sub,regionCode]:[])).run()
  row=await existing()
  if(!row||row.mission_id!==missionId){
   const field=await db.prepare(`SELECT COUNT(*) AS reserved,COALESCE(SUM(CASE WHEN paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms<=? THEN 1 ELSE 0 END),0) AS completed,

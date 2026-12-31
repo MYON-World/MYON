@@ -1,4 +1,5 @@
 import {readCharacter} from './game-character.js'
+import {reconcileBankExclusiveWork} from './game-bank-work.js'
 import {BANK_STAGE_ZERO} from './content/economy/0/user-actions/rules.js'
 export async function readBankAccount(db,sub){
  return await db.prepare('SELECT balance_m AS balanceM,opened_at_ms AS openedAtMs FROM game_bank_accounts WHERE google_sub=?').bind(sub).first()||null
@@ -6,6 +7,7 @@ export async function readBankAccount(db,sub){
 // Only completed, valid server receipts at or after account opening qualify.
 // The unique payout row and SQLite trigger make repeated/concurrent synchronization safe.
 export async function settleBankRewards(db,sub,nowMs){
+ await reconcileBankExclusiveWork(db,sub,nowMs)
  await db.prepare(`INSERT INTO game_bank_reward_payouts (mission_id,google_sub,amount_m,completed_at_ms,credited_at_ms)
  SELECT c.mission_id,c.google_sub,c.reward_amount,c.started_at+c.duration_ms+c.paused_total_ms,?
  FROM game_mission_claims c JOIN game_bank_accounts a ON a.google_sub=c.google_sub
