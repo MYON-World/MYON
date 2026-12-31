@@ -13,10 +13,9 @@ test('account connection errors and retry action appear only inside the mission 
  assert.ok(markup.includes("!state&&panelTab==='character'"))
 })
 
-test('mission board header switches login button to connected status; manual refresh is only an error retry',()=>{
- const header=ui.slice(ui.indexOf('class="status-heading mission-board-heading"'),ui.indexOf('<small v-if="!account" class="mission-auth-hint"'))
- assert.ok(header.includes('Google 로그인')&&header.includes('@click="loginOnly"'))
- assert.ok(header.includes('로그인 완료')&&header.includes('v-if="account"'))
+test('mission board no longer duplicates login; manual refresh is only an error retry',()=>{
+ const header=ui.slice(ui.indexOf('class="status-heading mission-board-heading"'),ui.indexOf('<div v-if="characterComplete" class="mission-region"'))
+ assert.doesNotMatch(header,/Google 로그인|로그인 완료|loginOnly/)
  assert.ok(!ui.includes('class="mission-refresh"'))
  assert.ok(ui.includes('v-if="boardError" class="game-notice" role="alert">{{boardError}} <button type="button" :disabled="boardBusy" @click="loadBoard(true)">다시 시도'))
  assert.ok(ui.includes('props.nowMs>=refreshAt.value)void loadBoard()'))

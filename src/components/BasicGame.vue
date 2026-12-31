@@ -14,7 +14,7 @@ const groupLabels=new Map(fieldCategories.flatMap(category=>category.groups.map(
 const groupLabel=fieldId=>{const field=getGameField(fieldId);return field?groupLabels.get(field.categoryId+':'+field.groupId)||'':''}
 import { transactGame } from '../game-storage.js'
 import {LOCAL_WORLD_PLACES,LOCAL_WORLD_MOVE_MS,localWorldPlace,localWorldDisplay,localWorldPosition} from '../../worker/src/content/world/0/user-actions/rules.js'
-const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,readMovementTime:{type:Function,default:null},api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String,initialView:Object,staged:Boolean})
+const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,readMovementTime:{type:Function,default:null},api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},logout:{type:Function,required:true},loginBusy:Boolean,loginError:String,initialView:Object,staged:Boolean})
 let pendingGameView=normalizeGameView(props.initialView)
 if(!pendingGameView&&props.staged&&typeof document!=='undefined')pendingGameView=readLegacyGameView(document.getElementById('app'))
 if(!pendingGameView&&!props.staged){try{pendingGameView=normalizeGameView(JSON.parse(sessionStorage.getItem('myon-game-view-v1')||'null'));sessionStorage.removeItem('myon-game-view-v1')}catch{}}
@@ -632,11 +632,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 <template>
  <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive,'admin-scene-active':adminSceneActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
   <nav class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
-   <div class="desktop-game-auth">
-    <button v-if="!account" type="button" class="desktop-google-login" :disabled="loginBusy" @click="loginOnly">{{loginBusy?'로그인 중…':'Google 로그인'}}</button>
-    <span v-else class="desktop-login-status" role="status">로그인 완료</span>
-    <p v-if="loginError&&!account" class="desktop-login-error" role="alert">{{loginError}}</p>
-   </div>
    <button type="button" data-panel="character" :aria-pressed="gameTab!=='world'&&desktopSection==='character'" @click="toggleDesktopPanel('character')">캐릭터</button>
    <button type="button" data-panel="missions" :aria-pressed="gameTab!=='world'&&desktopSection==='missions'" @click="toggleDesktopPanel('missions')">임무판</button>
    <div class="desktop-status-menu" aria-label="개인 현황 메뉴">
@@ -847,12 +842,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
   <p v-if="!state&&panelTab==='character'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
    <section class="game-section" aria-label="캐릭터 정보" v-show="panelTab==='character'" data-character-section="character">
     <div class="status-heading"><h2>캐릭터 정보</h2></div>
-    <div v-if="!account" class="character-form">
-     <p class="game-empty">로그인 후 게임 캐릭터를 등록할 수 있습니다.</p>
-     <button type="button" class="mission-login" :disabled="loginBusy" @click="loginOnly">{{loginBusy?'로그인 중…':'Google 로그인'}}</button>
-     <p v-if="loginError" class="game-notice" role="alert">{{loginError}}</p>
-    </div>
-    <p v-else-if="characterError&&!characterReady" class="game-notice" role="alert">{{characterError}} <button type="button" @click="loadCharacter()">다시 시도</button></p>
+    <p v-if="characterError&&!characterReady" class="game-notice" role="alert">{{characterError}} <button type="button" @click="loadCharacter()">다시 시도</button></p>
     <p v-else-if="!characterReady" class="game-empty" role="status">캐릭터 정보 확인 중…</p>
     <dl v-else-if="characterComplete" class="character-stats">
      <div><dt>이름</dt><dd>{{character.name}}</dd></div>
@@ -875,6 +865,12 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <p v-if="characterError" class="game-notice" role="alert">{{characterError}}</p>
      <button type="submit" class="mission-login" :disabled="characterBusy||!characterName.trim()||!characterGender||!characterRegion">{{characterBusy?'등록 중…':'캐릭터 등록'}}</button>
     </form>
+    <div class="character-account" v-if="account">
+     <strong>로그인 계정</strong>
+     <span>{{account}}</span>
+     <button type="button" class="character-logout" @click="logout">로그아웃</button>
+     <p v-if="loginError" class="game-notice" role="alert">{{loginError}}</p>
+    </div>
    </section>
   <template v-if="state">
    <section class="game-section" aria-label="개인 업그레이드" v-show="panelTab==='character'" data-character-section="upgrades">
@@ -930,12 +926,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <section class="game-section" aria-label="서버 임무판" v-show="panelTab==='missions'">
     <div class="status-heading mission-board-heading">
      <h2>서버 임무판 <small>0단계</small></h2>
-     <button v-if="!account" type="button" class="mission-login" :disabled="loginBusy" @click="loginOnly">{{loginBusy?'로그인 중…':'Google 로그인'}}</button>
-     <span v-if="account" class="mission-login-status" role="status">로그인 완료</span>
     </div>
     <div v-if="characterComplete" class="mission-region"><span>현재 지역</span><StartRegionPicker v-if="panelTab==='missions'" :model-value="character.startRegionCode" readonly /></div>
-    <small v-else class="mission-auth-hint">로그인하고 캐릭터 주소를 등록하면 지역 임무판이 열립니다. 아래는 공용 미리보기입니다.</small>
-    <p v-if="loginError&&!account" class="game-notice" role="alert">{{loginError}}</p>
+    <small v-else class="mission-auth-hint">캐릭터 주소를 등록하면 지역 임무판이 열립니다.</small>
     <p v-if="boardError" class="game-notice" role="alert">{{boardError}} <button type="button" :disabled="boardBusy" @click="loadBoard(true)">다시 시도</button></p>
     <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
     <p v-if="error" class="game-notice" role="alert">{{ error }} <button type="button" @click="update()">다시 시도</button></p>
@@ -976,12 +969,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .desktop-status-menu { display:flex; flex-direction:column; gap:8px; border-top:1px solid #83d9d022; padding-top:12px; margin-top:4px; }
  .desktop-status-menu button { min-height:42px; font-size:13px; display:flex; align-items:center; justify-content:space-between; gap:4px; }
  .desktop-status-count { font-size:11px; color:#83d9d0; }
- .desktop-game-auth { display:grid; gap:6px; padding-bottom:12px; border-bottom:1px solid #83d9d022; margin-bottom:4px; }
- .desktop-game-sidebar .desktop-google-login { color:#10232b; background:#83d9d0; border-color:#83d9d0; font-weight:650; text-align:center; }
- .desktop-game-sidebar .desktop-google-login:disabled { opacity:.6; cursor:wait; }
- .desktop-login-status { color:#83d9d0; font-size:13px; padding:8px 4px; }
- .desktop-login-error { color:#f3b8af; font-size:12px; margin:0; overflow-wrap:anywhere; }
- .character-form > button.mission-login[type="button"], .mission-board-heading > .mission-login, .mission-board-heading > .mission-login-status { display:none; }
  .world-marker-wrap { display:none; }
  .world-desktop-marker { display:grid; justify-items:center; gap:8px; min-width:56px; padding:8px; }
  .game-view { min-width:0; }
@@ -1144,6 +1131,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .character-stats div { display:flex; align-items:center; justify-content:space-between; padding:12px 0; border-bottom:1px solid #ffffff12; }
 .character-stats div:last-child { border:0; }
 .character-stats dt { font-size:13px; color:#b9c9d4; }
+.character-account { display:grid; gap:8px; margin-top:14px; padding-top:14px; border-top:1px solid #83d9d033; }
+.character-account span { font-size:13px; color:#b7c9d6; overflow-wrap:anywhere; }
+.character-logout { min-height:40px; border:1px solid #83d9d055; border-radius:7px; background:#ffffff08; color:#e2f5f4; font:inherit; cursor:pointer; }
 .character-stats dd { margin:0; font-weight:650; overflow-wrap:anywhere; text-align:right; }
 .home-info dd { display:flex; align-items:baseline; justify-content:flex-end; gap:6px; }
 .home-retry { margin-left:4px; border:1px solid #83d9d077; border-radius:5px; padding:5px 8px; background:transparent; color:#83d9d0; cursor:pointer; }

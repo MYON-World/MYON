@@ -63,7 +63,7 @@ function mountGoogle() {
   if(googleReady.value || user.value) return
   const ready = () => {
     clearTimeout(googleLoadTimer)
-    if(!window.google?.accounts?.oauth2){authError.value='Google 로그인 준비 실패. 동기화를 다시 눌러 주세요.';document.getElementById('myon-google-gis')?.remove();return}
+    if(!window.google?.accounts?.oauth2){authError.value=page.value==='game'?'Google 로그인 준비 실패. 로그인 버튼을 다시 눌러 주세요.':'Google 로그인 준비 실패. 동기화를 다시 눌러 주세요.';document.getElementById('myon-google-gis')?.remove();return}
     googleClient = window.google.accounts.oauth2.initTokenClient({
       client_id: CLIENT, scope:'openid email profile',
       callback: result => { if(result.error || !result.access_token){loginBusy.value=false;authError.value='Google 로그인에 실패했습니다.';return} void googleLogin(result) },
@@ -77,7 +77,7 @@ function mountGoogle() {
   if(script) return
   script=document.createElement('script');script.id='myon-google-gis';script.src='https://accounts.google.com/gsi/client';script.async=true
   script.addEventListener('load',ready,{once:true})
-  const failed = () => {clearTimeout(googleLoadTimer);authError.value='Google 로그인 로딩 실패. 동기화를 다시 눌러 주세요.';script.remove()}
+  const failed = () => {clearTimeout(googleLoadTimer);authError.value=page.value==='game'?'Google 로그인 로딩 실패. 로그인 버튼을 다시 눌러 주세요.':'Google 로그인 로딩 실패. 동기화를 다시 눌러 주세요.';script.remove()}
   script.addEventListener('error',failed,{once:true})
   googleLoadTimer=setTimeout(failed,15000)
   document.head.append(script)
@@ -86,7 +86,7 @@ function startGoogleLogin() {
   if(loginBusy.value) return
   if(!googleClient){
     mountGoogle()
-    if(!googleClient){authError.value='Google 로그인 준비 중입니다. 준비가 끝나면 동기화를 다시 눌러 주세요.';return}
+    if(!googleClient){authError.value=page.value==='game'?'Google 로그인 준비 중입니다. 잠시 후 다시 눌러 주세요.':'Google 로그인 준비 중입니다. 준비가 끝나면 동기화를 다시 눌러 주세요.';return}
   }
   authError.value=''
   loginBusy.value=true
@@ -97,7 +97,7 @@ async function logout() {
   token='';try{sessionStorage.removeItem('myon-session')}catch{}
   user.value=null;window.google?.accounts?.id?.disableAutoSelect()
 }
-watch([page,user], () => { if(page.value==='schedule' && !user.value) mountGoogle() }, {immediate:true})
+watch([page,user], () => { if(['schedule','game'].includes(page.value) && !user.value) mountGoogle() }, {immediate:true})
 const checking = ref(false)
 const updateBlocked = ref(false)
 const status = ref('업데이트 확인 중…')
@@ -251,7 +251,7 @@ onUnmounted(() => {
         <div class="myon-launch"><div class="myon-launch-brand"><RionSymbol /><span v-if="liveUpdating || !appOpened" class="myon-launch-update" role="status">{{ updateBlocked ? status : liveUpdating || checking ? '새 버전 적용 중…' : status }}</span></div>
         <button v-if="updateBlocked" class="myon-back" type="button" @click="retryUpdate">다시 시도</button>
         <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'schedule'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3m3 0h3"/></svg></span><span class="myon-service-copy"><strong>개인 일정 관리</strong><small>동기화 시 로그인 필요</small></span><span aria-hidden="true">›</span></button>
-        <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'game'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h10c3 0 4 3 5 8s-2 6-5 3l-2-2H9l-2 2c-3 3-6 2-5-3s2-8 5-8Z"/><path d="M7 10v5m-2.5-2.5h5m6.5-1h2m0 3h2"/></svg></span><span class="myon-service-copy"><strong>게임 시작</strong><small>로그인 없이 이용 가능</small></span><span aria-hidden="true">›</span></button>
+        <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'game'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h10c3 0 4 3 5 8s-2 6-5 3l-2-2H9l-2 2c-3 3-6 2-5-3s2-8 5-8Z"/><path d="M7 10v5m-2.5-2.5h5m6.5-1h2m0 3h2"/></svg></span><span class="myon-service-copy"><strong>게임 시작</strong><small>로그인 필요</small></span><span aria-hidden="true">›</span></button>
         <button class="myon-menu-button myon-test-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'roadmap'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 3h6M10 3v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8"/></svg></span><span class="myon-service-copy"><strong>개발 로드맵</strong><small>개발 현황 및 예정 기능</small></span><span aria-hidden="true">›</span></button>
         </div>
       </section>
@@ -292,7 +292,19 @@ onUnmounted(() => {
           <span class="standard-clock-date">{{ clockSource === '서버 시간 확인 중' ? '시간 확인 중' : '서버 연결 실패' }}</span>
         </div>
         <Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
-      <section class="rion-content" aria-label="게임 콘텐츠"><BasicGame :now-ms="clock.nowMs" :clock-ready="serverClockReady" :api="api" ref="basicGameView" :initial-view="props.initialGameView" :staged="props.staged" :read-movement-time="readMovementTime" :account="user?.email || ''" :login="startGoogleLogin" :login-busy="loginBusy" :login-error="authError" /></section>
+      <section class="rion-content" aria-label="게임 콘텐츠"><BasicGame v-if="authReady&&user?.email" :now-ms="clock.nowMs" :clock-ready="serverClockReady" :api="api" ref="basicGameView" :initial-view="props.initialGameView" :staged="props.staged" :read-movement-time="readMovementTime" :account="user?.email || ''" :login="startGoogleLogin" :logout="logout" :login-busy="loginBusy" :login-error="authError" />
+        <section v-else class="game-auth-world" aria-label="게임 로그인" :data-game-ready="String(authReady&&!user)" :data-game-busy="String(loginBusy)">
+          <div class="game-auth-card">
+            <p v-if="!authReady" role="status">계정 확인 중…</p>
+            <template v-else>
+              <h2>마이온에 오신 것을 환영합니다</h2>
+              <p>로그인하면 기존 캐릭터와 진행 기록을 불러옵니다.</p>
+              <button type="button" class="game-auth-button" :disabled="loginBusy" @click="startGoogleLogin">{{loginBusy?'로그인 중…':'Google 로그인'}}</button>
+              <p v-if="authError" class="game-auth-error" role="alert">{{authError}}</p>
+            </template>
+          </div>
+        </section>
+      </section>
     </section>
     <section v-else-if="page === 'schedule'" class="rion-screen" aria-label="MYON">
       <header class="rion-header">
@@ -311,6 +323,14 @@ onUnmounted(() => {
 
 
 <style scoped>
+.game-auth-world { height:100%; min-height:0; display:grid; place-items:center; padding:24px; color:#e2f5f4; background-color:#111e2b; background-image:linear-gradient(#83d9d009 1px,transparent 1px),linear-gradient(90deg,#83d9d009 1px,transparent 1px); background-size:32px 32px; overflow:auto; }
+.game-auth-card { width:min(100%,360px); display:grid; gap:14px; padding:24px; background:#192c39; border:1px solid #83d9d055; border-radius:12px; text-align:center; }
+.game-auth-card h2 { margin:0; font-size:20px; }
+.game-auth-card p { margin:0; font-size:14px; line-height:1.6; color:#b7c9d6; }
+.game-auth-button { min-height:48px; border:0; border-radius:8px; color:#10232b; background:#83d9d0; font:inherit; font-weight:650; cursor:pointer; }
+.game-auth-button:disabled { opacity:.6; cursor:wait; }
+.game-auth-card .game-auth-error { color:#f3b8af; overflow-wrap:anywhere; }
+
 /* The game owns its visible viewport; schedule and home keep their original layout. */
 .myon-game-screen { position:fixed; inset-inline:0; top:var(--game-viewport-top,0px); height:100vh; height:var(--game-viewport-height,100dvh); min-height:0; }
 .myon-game-screen > .rion-content { overflow:hidden; }

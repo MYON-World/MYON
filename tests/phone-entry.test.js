@@ -96,16 +96,18 @@ test('개발 로드맵은 게임 진입 없이 독립적으로 표시한다', ()
   assert.doesNotMatch(app, /testGameStarted|테스트 서버 접속|TestFreightGame/)
 })
 
-test('정식 게임은 로그인 없이 공통 경영 화면으로 진입한다', () => {
+test('정식 게임은 로그인 확인 후 공통 경영 화면을 연다', () => {
   assert.ok(app.includes(`:disabled="!appOpened || liveUpdating" @click="page = 'game'"`))
   assert.ok(!app.includes("if (page.value === 'game' && !user.value) page.value = 'home'"))
   const game = app.slice(app.indexOf(`v-else-if="page === 'game'"`), app.indexOf(`v-else-if="page === 'schedule'"`))
-  assert.ok(game.includes('<BasicGame :now-ms="clock.nowMs" :clock-ready="serverClockReady" :api="api"'))
+  assert.ok(game.includes('<BasicGame v-if="authReady&&user?.email" :now-ms="clock.nowMs" :clock-ready="serverClockReady" :api="api"'))
   assert.ok(game.includes(':login="startGoogleLogin"'))
-  assert.doesNotMatch(game, /authReady|캐릭터 생성|게임 시작|준비 중|<form|gameName|gameGender/)
+  assert.match(game,/v-else class="game-auth-world"/)
+  assert.match(game,/:data-game-ready="String\(authReady&&!user\)"/)
+  assert.doesNotMatch(game, /캐릭터 생성|게임 시작|<form|gameName|gameGender/)
 })
 
-test('일정 동기화에서만 로그인하고 송신·수신을 구분한다', async () => {
+test('일정 동기화는 기존 로그인과 송신·수신을 유지한다', async () => {
   const home = app.slice(app.indexOf(`v-if="page === 'home'"`), app.indexOf(`v-else-if="page === 'roadmap'"`))
   assert.doesNotMatch(home, /Google 로그인|googleButton|startGoogleLogin/)
   assert.ok(app.includes(':login="startGoogleLogin"'))
