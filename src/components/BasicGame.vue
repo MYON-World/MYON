@@ -723,8 +723,9 @@ async function restoreGameView(location){
    // Only resume the saved screen if the server still confirms that location.
    if(location?.movement||location?.placeId!==view.panelTab||arrivedFacility.value?.id!==view.panelTab)return
    if(view.panelTab==='bank'){
-    bankService.value=view.desktopSection==='transport'&&!view.transportField?'':view.bankService
+    bankService.value=view.bankService
     transportField.value=view.desktopSection==='transport'&&transportFields.value.some(field=>field.id===view.transportField)?view.transportField:''
+    if(view.desktopSection==='transport'&&!transportField.value)bankService.value=''
     if(validBankStaff(view.bankStaff,location.regionCode))bankStaff.value=view.bankStaff
     else if(view.bankName&&view.bankImage){
      const art=BANK_STAFF_VARIANTS.find(x=>x.desktop===view.bankImage||x.mobile===view.bankImage||(x.imageKey==='bank-female-pony'&&['bank-female-pony-hd.png','bank-female-pony.webp'].includes(view.bankImage)))
