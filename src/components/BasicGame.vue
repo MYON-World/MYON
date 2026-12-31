@@ -510,7 +510,7 @@ const bankWorkSelected=ref(''),bankWorkReceipt=ref(null)
 watch(bankFacilityWork,(next,previous)=>{if(bankService.value==='missions'&&previous?.length&&!next.length){bankWorkReceipt.value=null;bankWorkSelected.value='';void loadBankMissions()}})
 const bankStaff=ref(null)
 function validBankStaff(npc,regionCode){return !!npc&&npc.regionCode===regionCode&&npc.facilityId==='bank'&&typeof npc.npcId==='string'&&/^[가-힣]{3}$/.test(npc.name)&&!!bankStaffVariant(npc.imageKey)&&bankStaffVariant(npc.imageKey).gender===npc.gender}
-const bankStaffOfficeScenes=Object.freeze({'bank-female-pony':'bank-female-pony-workroom.webp'})
+const bankStaffOfficeScenes=Object.freeze({'bank-female-pony':'bank-female-pony-workroom-v2.webp'})
 const bankSceneUrl=computed(()=>{if(bankService.value==='missions'){
  const art=desktopLayout.value&&!bankFacilityWork.value.length&&!bankWorkReceipt.value?bankStaffVariant(selectedBankMission.value?.npc?.imageKey):null
  return import.meta.env.BASE_URL+'assets/scenes/'+(art?(bankStaffOfficeScenes[art.imageKey]||art.desktop+'?v=3'):desktopLayout.value?'bank-workroom-hd.png':'bank-workroom.webp')
@@ -539,14 +539,14 @@ watch([gameTab,panelTab,bankDialogue],([tab,panel,line],_,onCleanup)=>{
 async function toggleBankService(service){if(!bankAccount.value||bankPresenceBusy.value)return;const next=bankService.value===service?'':service;if(bankService.value==='missions'&&next!=='missions'&&!await changeBankWork(false))return;if(next==='missions'&&!await changeBankWork(true))return;clearBankWork();bankService.value=next;if(next==='missions'&&(desktopLayout.value||!bankFacilityWork.value.length))void loadBankMissions();if(next==='account')void loadBankAccount()}
 const bankOffers=ref([]),bankBoardBusy=ref(false),bankBoardError=ref('')
 // All facilities share one PC staff menu; mobile keeps the original portrait cards.
-function desktopWorkCards(offers,active,receipt,selected,select,loading){
+function desktopWorkCards(offers,active,receipt,selected,select,loading,waitingForStaff=false){
  const assigned=receipt?[...active,receipt]:active
- return {offers:offers.filter(m=>!assigned.some(work=>work.id===m.id||(work.npcId&&work.npcId===m.npc?.npcId)||work.title===m.title)),selectedId:assigned.length?null:selected?.id,select,loading,locked:assigned.length>0}
+ return {offers:offers.filter(m=>!assigned.some(work=>work.id===m.id||(work.npcId&&work.npcId===m.npc?.npcId)||work.title===m.title)),selectedId:assigned.length?null:selected?.id,select,loading,waitingForStaff,locked:assigned.length>0}
 }
 const desktopStaffMenu=computed(()=>{
  if(!desktopFacilitySidebarActive.value)return null
  if(bankSceneActive.value&&bankAccount.value&&bankService.value==='missions')return desktopWorkCards(bankOffers.value,bankFacilityWork.value,bankWorkReceipt.value,selectedBankMission.value,selectBankWork,bankBoardBusy.value)
- if(adminWorkSceneActive.value)return desktopWorkCards(adminWorkOffers.value,adminFacilityWork.value,null,selectedAdminMission.value,mission=>{adminSelectedNpcId.value=mission.npc.npcId;acceptError.value=''},adminStaffLoading.value||adminWorkLoading.value)
+ if(adminWorkSceneActive.value)return desktopWorkCards(adminWorkOffers.value,adminFacilityWork.value,null,selectedAdminMission.value,mission=>{adminSelectedNpcId.value=mission.npc.npcId;acceptError.value=''},adminStaffLoading.value||adminWorkLoading.value,adminStaffLoading.value&&!adminStaff.value.length)
  if(propertySceneActive.value&&propertyService.value==='staff')return desktopWorkCards(propertyWorkOffers.value,propertyFacilityWork.value,propertyWorkReceipt.value,selectedPropertyMission.value,mission=>selectPropertyWork(propertyRoleForMission(mission)),propertyWorkLoading.value)
  return null
 })
@@ -840,7 +840,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <div v-show="desktopFacilitySidebarActive" ref="desktopFacilityMenuTarget" class="desktop-facility-menu"></div>
    <div v-if="desktopStaffMenu" class="desktop-staff-work-list" aria-label="직원 업무 목록">
     <p v-if="desktopStaffIdle&&!desktopStaffMenu.offers.length" class="game-empty" role="status">{{desktopStaffMenu.loading?'업무 확인 중…':'현재 수락 가능한 업무가 없습니다.'}}</p>
-    <button v-for="mission in desktopStaffMenu.offers" :key="mission.id" type="button" class="desktop-staff-work-card" :aria-pressed="desktopStaffMenu.selectedId===mission.id" :disabled="desktopStaffMenu.locked||!mission.npc||acceptBusy||desktopStaffMenu.loading" @click="desktopStaffMenu.select(mission)">
+    <button v-for="mission in desktopStaffMenu.offers" :key="mission.npc?.npcId||mission.id" type="button" class="desktop-staff-work-card" :aria-pressed="desktopStaffMenu.selectedId===mission.id" :disabled="desktopStaffMenu.locked||!mission.npc||acceptBusy||desktopStaffMenu.waitingForStaff" @click="desktopStaffMenu.select(mission)">
      <strong>{{mission.title}}</strong>
      <small>{{duration(mission.durationMs)}} · {{number.format(mission.rewardAmount)}} M</small>
      <small v-if="mission.npc">담당: {{mission.npc.name}}</small>

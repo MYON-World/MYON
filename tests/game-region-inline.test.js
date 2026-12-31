@@ -156,11 +156,11 @@ test('PC staff workspace keeps the scene clear until a conversation or active wo
 })
 
 test('desktop staff consultation uses integrated scene artwork before acceptance and returns to the workroom during progress',async()=>{
- assert.match(ui,/const bankStaffOfficeScenes=Object.freeze\(\{'bank-female-pony':'bank-female-pony-workroom.webp'\}\)/)
+ assert.match(ui,/const bankStaffOfficeScenes=Object.freeze\(\{'bank-female-pony':'bank-female-pony-workroom-v2.webp'\}\)/)
  assert.match(ui,/desktopLayout.value&&!bankFacilityWork.value.length&&!bankWorkReceipt.value\?bankStaffVariant/)
  assert.match(ui,/bankStaffOfficeScenes\[art.imageKey\]\|\|art.desktop/)
  assert.doesNotMatch(ui,/bankStandingProfile|desktop-bank-standing/)
- const asset=await readFile(new URL('../public/assets/scenes/bank-female-pony-workroom.webp',import.meta.url))
+ const asset=await readFile(new URL('../public/assets/scenes/bank-female-pony-workroom-v2.webp',import.meta.url))
  assert.equal(asset.toString('ascii',8,12),'WEBP')
  assert.match(ui,/const adminStaffSceneUrl=computed/)
  assert.match(ui,/desktopLayout.value&&!adminFacilityWork.value.length\?adminStaffVariant/)
@@ -175,4 +175,11 @@ test('PC staff consultation keeps the navigation sidebar intact and overlays the
  assert.match(ui,/\.desktop-staff-consulting \.bank-scene-body \.bank-encounter-dialog \{ position:relative; align-self:flex-end; width:clamp\(266px,35%,440px\)/)
  assert.doesNotMatch(ui,/\.desktop-staff-consulting \.bank-scene-body \.bank-encounter \{ display:grid/)
  assert.match(ui,/\.desktop-staff-scene,\.desktop-staff-scene-frame \{ display:contents; \}/)
+})
+
+test('background staff board refresh keeps existing cards visually stable and still prevents overlapping work',()=>{
+ assert.match(ui,/v-for="mission in desktopStaffMenu.offers" :key="mission.npc\?\.npcId\|\|mission.id"/)
+ assert.match(ui,/:disabled="desktopStaffMenu.locked\|\|!mission.npc\|\|acceptBusy\|\|desktopStaffMenu.waitingForStaff"/)
+ assert.doesNotMatch(ui,/:disabled="desktopStaffMenu.locked[^"]*desktopStaffMenu.loading"/)
+ assert.match(ui,/adminStaffLoading.value&&!adminStaff.value.length/)
 })
