@@ -191,7 +191,22 @@ const inlineRegionPanel=computed(()=>isRegionPage.value&&!desktopLayout.value)
 const bankSceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facility'&&panelTab.value==='bank')
 const adminSceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facility'&&panelTab.value==='administration')
 const propertySceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facility'&&panelTab.value==='property')
-const propertySceneUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?'property-lobby-hd.webp':'property-lobby.webp'))
+const propertyReception=ref(null),propertyReceptionLoading=ref(false),propertyReceptionError=ref('')
+let propertyReceptionSequence=0
+const propertySceneUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(propertyReception.value?(desktopLayout.value?'property-reception-hd.webp':'property-reception.webp'):(desktopLayout.value?'property-lobby-hd.webp':'property-lobby.webp')))
+async function loadPropertyReception(){
+ if(!propertySceneActive.value||!props.account||propertyReceptionLoading.value)return
+ const account=props.account,regionCode=character.value?.startRegionCode,seq=++propertyReceptionSequence
+ propertyReceptionLoading.value=true;propertyReceptionError.value=''
+ try{
+  const data=await props.api('/api/game-property-staff')
+  if(disposed||seq!==propertyReceptionSequence||account!==props.account||!propertySceneActive.value)return
+  const npc=data.staff
+  if(npc?.regionCode!==regionCode||npc.facilityId!=='property'||npc.slot!==0||npc.imageKey!=='property-reception'||npc.gender!=='female'||!(/^[가-힣]{3}$/).test(npc.name))throw Error('invalid reception')
+  propertyReception.value=npc
+ }catch{if(!disposed&&seq===propertyReceptionSequence&&account===props.account)propertyReceptionError.value='상담사를 불러오지 못했습니다.'}
+ finally{if(!disposed&&seq===propertyReceptionSequence&&account===props.account)propertyReceptionLoading.value=false}
+}
 const propertyService=ref('')
 const propertyConsultRoles=Object.freeze([
  {id:'housing',name:'주거',types:['원룸','오피스텔','아파트','단독주택','다가구주택','빌라']},
@@ -204,7 +219,22 @@ const propertyConsultRoleId=ref('')
 const selectedPropertyConsult=computed(()=>propertyConsultRoles.find(role=>role.id===propertyConsultRoleId.value)||null)
 function selectPropertyConsult(role){propertyConsultRoleId.value=role.id}
 function clearPropertyConsult(){propertyConsultRoleId.value=''}
-watch(propertySceneActive,open=>{if(open){propertyService.value='';clearPropertyConsult()}})
+watch(propertySceneActive,open=>{
+ if(open){propertyService.value='';clearPropertyConsult();void loadPropertyReception()}
+ else{++propertyReceptionSequence;propertyReception.value=null;propertyReceptionLoading.value=false;propertyReceptionError.value=''}
+})
+const propertyDialogue=computed(()=>propertyReception.value?(selectedPropertyConsult.value?selectedPropertyConsult.value.name+' 매물 유형을 안내해 드릴게요.':propertyService.value==='consult'?'어떤 종류의 매물을 찾으세요?':'어서 오세요. 어떤 매물을 찾으세요?'):'')
+const propertyDialogueVisible=ref('')
+let propertyDialogueTimer=0
+function finishPropertyDialogue(){clearInterval(propertyDialogueTimer);propertyDialogueTimer=0;propertyDialogueVisible.value=propertyDialogue.value}
+watch([propertySceneActive,propertyDialogue],([open,line],_,onCleanup)=>{
+ clearInterval(propertyDialogueTimer);propertyDialogueTimer=0
+ if(!open||!line){propertyDialogueVisible.value='';return}
+ if(typeof window==='undefined'||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){propertyDialogueVisible.value=line;return}
+ const letters=Array.from(line);let cursor=0;propertyDialogueVisible.value=''
+ propertyDialogueTimer=setInterval(()=>{propertyDialogueVisible.value=letters.slice(0,++cursor).join('');if(cursor>=letters.length)finishPropertyDialogue()},30)
+ onCleanup(()=>{clearInterval(propertyDialogueTimer);propertyDialogueTimer=0})
+},{immediate:true})
 function togglePropertyConsult(){clearPropertyConsult();propertyService.value=propertyService.value==='consult'?'':'consult'}
 const adminIntroOpen=ref(true)
 const adminArea=ref('')
@@ -661,7 +691,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
+ <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&!propertyReceptionLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
   <nav class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
    <button type="button" data-panel="character" :aria-pressed="gameTab!=='world'&&desktopSection==='character'" @click="toggleDesktopPanel('character')">캐릭터</button>
    <button type="button" data-panel="missions" :aria-pressed="gameTab!=='world'&&desktopSection==='missions'" @click="toggleDesktopPanel('missions')">임무판</button>
@@ -795,8 +825,14 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </section>
    <section v-else-if="panelTab==='property'&&arrivedFacility?.id==='property'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="부동산">
      <div class="bank-encounter" :class="{'bank-work-list':propertyService==='consult'}" :style="{'--bank-scene-image':'url('+propertySceneUrl+')'}">
-      <img class="bank-encounter-art" :src="propertySceneUrl" alt="부동산 상담 로비" width="1536" height="1024" />
+      <img class="bank-encounter-art" :src="propertySceneUrl" :alt="propertyReception?'부동산 종합 상담사 '+propertyReception.name:'부동산 상담 로비'" width="1536" height="1024" />
       <div class="bank-encounter-dialog">
+       <template v-if="propertyReception">
+        <strong class="bank-speaker">{{propertyReception.name}}</strong>
+        <button type="button" class="bank-dialogue-copy" :aria-label="propertyDialogue" @click="finishPropertyDialogue"><span aria-hidden="true">{{propertyDialogueVisible}}</span></button>
+       </template>
+       <p v-else-if="propertyReceptionLoading" role="status">상담사 확인 중…</p>
+       <p v-if="propertyReceptionError" class="game-notice" role="alert">{{propertyReceptionError}} <button type="button" @click="loadPropertyReception">다시 확인</button></p>
        <template v-if="propertyService==='consult'">
         <div class="bank-service-choices"><button v-if="selectedPropertyConsult" type="button" @click="clearPropertyConsult">← 상담 분야</button><button v-else type="button" @click="togglePropertyConsult">← 부동산 로비</button></div>
         <div class="property-consult-region"><span>현재 지역</span><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>

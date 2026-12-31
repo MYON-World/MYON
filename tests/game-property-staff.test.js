@@ -1,0 +1,33 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {DatabaseSync} from 'node:sqlite'
+import {propertyReceptionStaff} from '../worker/src/game-property-staff.js'
+test('one fixed regional property reception NPC, separate from bank/admin, survives repeated access',async()=>{
+ const sql=new DatabaseSync(':memory:')
+ try{
+  sql.exec(await readFile(new URL('../worker/migrations/0020_game_npcs.sql',import.meta.url),'utf8'))
+  const db={prepare:q=>({bind:(...a)=>({first:async()=>sql.prepare(q).get(...a),run:async()=>sql.prepare(q).run(...a)})})}
+  const a=await propertyReceptionStaff(db,'1234567890',()=>.2)
+  assert.equal(a.facilityId,'property');assert.equal(a.slot,0);assert.equal(a.gender,'female')
+  assert.equal(a.imageKey,'property-reception');assert.match(a.name,/^[가-힣]{3}$/)
+  assert.deepEqual(await propertyReceptionStaff(db,'1234567890',()=>.9),a)
+  const b=await propertyReceptionStaff(db,'1234567891',()=>.9)
+  assert.notEqual(a.npcId,b.npcId);assert.equal(b.regionCode,'1234567891')
+  assert.equal(sql.prepare("SELECT count(*) AS n FROM game_npcs WHERE facility_id='property'").get().n,2)
+ }finally{sql.close()}
+})
+test('property staff endpoint requires authentication and actual regional arrival; shared dialogue form is used',async()=>{
+ const worker=await readFile(new URL('../worker/src/index.js',import.meta.url),'utf8')
+ const ui=await readFile(new URL('../src/components/BasicGame.vue',import.meta.url),'utf8')
+ const route=worker.slice(worker.indexOf("if(path==='/api/game-property-staff'"),worker.indexOf("if(path==='/api/game-admin-staff'"))
+ assert.match(route,/if\(!session\)return json/)
+ assert.match(route,/place_id='property'/)
+ assert.match(ui,/props.api\('\/api\/game-property-staff'\)/)
+ assert.match(ui,/class="bank-speaker">\{\{propertyReception.name\}\}/)
+ assert.match(ui,/@click="finishPropertyDialogue"/)
+ for(const file of ['property-reception-hd.webp','property-reception.webp']){
+  const data=await readFile(new URL('../public/assets/scenes/'+file,import.meta.url))
+  assert.equal(data.toString('ascii',8,12),'WEBP')
+ }
+})
