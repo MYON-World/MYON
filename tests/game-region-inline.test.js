@@ -168,3 +168,11 @@ test('desktop staff consultation shows large existing staff artwork before accep
  assert.match(ui,/const desktopStaffConsulting=computed\(\(\)=>!!desktopStaffMenu.value\?\.selectedId&&!desktopStaffMenu.value.locked\)/)
  assert.match(ui,/\.desktop-staff-consulting \.bank-work-conversation \.bank-duty-avatar \{ display:none;/)
 })
+
+test('desktop staff selection docks the consultation and accept card without covering the character artwork',()=>{
+ assert.match(ui,/desktopStaffConsultTarget=ref\(null\)/)
+ assert.match(ui,/<div v-show="desktopStaffConsulting" ref="desktopStaffConsultTarget" class="desktop-staff-consultation"/)
+ assert.equal((ui.match(/<Teleport defer :to="desktopStaffConsultTarget\|\|'body'" :disabled="!desktopStaffConsulting\|\|!desktopStaffConsultTarget">/g)||[]).length,3)
+ assert.match(ui,/\.desktop-staff-consultation \.bank-encounter-dialog \{ position:static; width:100%; max-height:none;/)
+ assert.match(ui,/\.desktop-staff-consultation \.bank-work-actions \{ grid-template-columns:1fr;/)
+})
