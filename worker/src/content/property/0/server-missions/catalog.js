@@ -60,7 +60,8 @@ export const propertyBaseCategory = [
             "임대 시설 점검",
             90
           ]
-        ]
+        ],
+        ["industrial-property","산업·물류 부동산",["산업·물류 매물 조사",240]]
       ]
     ]
   ]

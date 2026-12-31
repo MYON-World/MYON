@@ -15,8 +15,9 @@ test('property lobby reuses the bank scene and action form without opening undev
  const scene=ui.slice(ui.indexOf("v-else-if=\"panelTab==='property'"),ui.indexOf("v-else-if=\"adminWorkSceneActive"))
  assert.match(scene,/class="bank-encounter"/);assert.match(scene,/class="bank-encounter-art"/)
  assert.match(scene,/class="bank-encounter-dialog"/)
- assert.match(scene,/@click="togglePropertyConsult">매물 상담/);assert.match(scene,/@click="togglePropertyWork">직원 업무 공간/)
- assert.doesNotMatch(scene,/openBankAccount|bankAccount|accept\(/)
+ assert.match(scene,/@click="togglePropertyConsult">매물 상담/);assert.match(scene,/@click="togglePropertyWork"[^>]*>직원 업무 공간/)
+ assert.doesNotMatch(scene,/openBankAccount|bankAccount/)
+ assert.match(scene,/@click="accept\(selectedPropertyMission.id\)"/)
  for(const file of ['property-lobby-hd.webp','property-lobby.webp']){
   const data=await readFile(new URL('../public/assets/scenes/'+file,import.meta.url))
   assert.equal(data.toString('ascii',8,12),'WEBP')
@@ -37,19 +38,19 @@ test('property role and duty forms share the same identifiers and preserve exist
  const known=propertyBaseCategory[2].flatMap(group=>group[2].flatMap(field=>field.slice(2).map(([title,minutes])=>({fieldId:field[0],title,minutes}))))
  for(const row of propertyExpansionRows){known.push({fieldId:row[4],title:row[6],minutes:row[7]},{fieldId:row[4],title:row[8],minutes:row[9]})}
  for(const role of PROPERTY_WORK_ROLES.filter(role=>!role.duty.planned))assert.ok(known.some(d=>d.fieldId===role.duty.fieldId&&d.title===role.duty.title&&d.minutes===role.duty.minutes),role.id)
- assert.match(ui,/v-for="role in propertyWorkRoles"/);assert.match(ui,/@click="selectPropertyWork\(role\)"/)
- assert.match(ui,/class="bank-accept-reason" role="status">임무 수락 준비 중/)
- assert.match(ui,/class="mission-login" disabled>임무 수락/)
+ assert.match(ui,/v-for="mission in propertyWorkOffers"/);assert.match(ui,/@click="selectPropertyWork\(propertyRoleForMission\(mission\)\)"/)
+ assert.match(ui,/v-if="propertyAcceptBlock" class="bank-accept-reason" role="status"/)
+ assert.match(ui,/@click="accept\(selectedPropertyMission.id\)"/)
  for(const file of ['property-workroom-hd.webp','property-workroom.webp']){
   const data=await readFile(new URL('../public/assets/scenes/'+file,import.meta.url))
   assert.equal(data.toString('ascii',8,12),'WEBP')
  }
 })
 
-test('property work cards follow the bank information order and disabled action layout',()=>{
+test('property work cards follow the bank information order and live action layout',()=>{
  const scene=ui.slice(ui.indexOf("v-else-if=\"panelTab==='property'"),ui.indexOf("v-else-if=\"adminWorkSceneActive"))
  assert.match(scene,/class="bank-service-detail"/)
- assert.match(scene,/duration\(role.duty.minutes\*60000\)\}\} · 예상 보상 \{\{number.format\(propertyPreviewReward\(role\)\)\}\} M/)
- assert.match(scene,/담당: \{\{propertyNameForRole\(role\)\}\}/)
+ assert.match(scene,/duration\(mission.durationMs\)\}\} · 예상 보상 \{\{number.format\(mission.rewardAmount\)\}\} M/)
+ assert.match(scene,/담당: \{\{mission.npc.name\}\}/)
  assert.match(scene,/class="bank-work-actions"/)
 })

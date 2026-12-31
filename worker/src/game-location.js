@@ -1,5 +1,6 @@
 import {setBankWorkPresence} from './game-bank-work.js'
 import {setAdminWorkPresence} from './game-admin-work.js'
+import {setPropertyWorkPresence} from './game-property-work.js'
 import {selectBankStaff} from './game-npc.js'
 import {propertyStaff} from './game-property-staff.js'
 import {readCharacter} from './game-character.js'
@@ -17,10 +18,10 @@ export async function readGameLocation(db,sub,json,nowMs,deviceId='legacy'){
   SELECT google_sub,?,region_code,place_id,target_id,started_at_ms,arrives_at_ms,version FROM game_local_locations WHERE google_sub=? AND device_id='legacy' ON CONFLICT(google_sub,device_id) DO NOTHING`).bind(deviceId,sub).run()
   row=await readRow(db,sub,deviceId)
   const current=localWorldLocation(row,character.startRegionCode,nowMs)
-  if(row&&!current.movement&&['bank','administration'].includes(current.placeId)){
-   const bank=current.placeId==='bank',table=bank?'game_bank_work_presence':'game_admin_work_presence'
+  if(row&&!current.movement&&['bank','administration','property'].includes(current.placeId)){
+   const bank=current.placeId==='bank',property=current.placeId==='property',table=bank?'game_bank_work_presence':property?'game_property_work_presence':'game_admin_work_presence'
    const existing=await db.prepare(`SELECT 1 FROM ${table} WHERE google_sub=? AND device_id='legacy' AND region_code=? AND is_present=1`).bind(sub,character.startRegionCode).first()
-   if(existing)await (bank?setBankWorkPresence:setAdminWorkPresence)(db,sub,character.startRegionCode,true,nowMs,deviceId)
+   if(existing)await (bank?setBankWorkPresence:property?setPropertyWorkPresence:setAdminWorkPresence)(db,sub,character.startRegionCode,true,nowMs,deviceId)
   }
  }
  return json({location:localWorldLocation(row,character.startRegionCode,nowMs)})
@@ -45,6 +46,7 @@ export async function startGameMovement(db,sub,body,json,nowMs,deviceId='legacy'
  if(latest.movement?.targetId!==body.targetId)return json({location:latest,error:'다른 기기의 위치 변경을 확인해 주세요.',code:'MOVEMENT_CONFLICT'},409)
  await setBankWorkPresence(db,sub,regionCode,false,nowMs,deviceId)
  await setAdminWorkPresence(db,sub,regionCode,false,nowMs,deviceId)
+ await setPropertyWorkPresence(db,sub,regionCode,false,nowMs,deviceId)
  return json({location:latest})
 }
 
@@ -64,6 +66,7 @@ export async function visitGameFacility(db,sub,body,json,nowMs,deviceId='legacy'
  if(latest.movement||latest.placeId!==body.targetId)return json({location:latest,error:'다른 기기의 위치 변경을 확인해 주세요.',code:'MOVEMENT_CONFLICT'},409)
  await setBankWorkPresence(db,sub,regionCode,false,nowMs,deviceId)
  await setAdminWorkPresence(db,sub,regionCode,false,nowMs,deviceId)
+ await setPropertyWorkPresence(db,sub,regionCode,false,nowMs,deviceId)
  if(body.targetId==='property'){
   const roster=await propertyStaff(db,regionCode)
   return json({location:latest,staff:roster[0],roster})

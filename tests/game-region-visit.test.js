@@ -17,6 +17,7 @@ test('regional facility menu immediately sets an authenticated visitor location 
   sql.exec(readFileSync(new URL('../worker/migrations/0029_game_device_work.sql',import.meta.url),'utf8'))
   sql.exec(readFileSync(new URL('../worker/migrations/0027_game_property_location.sql',import.meta.url),'utf8'))
   sql.exec(readFileSync(new URL('../worker/migrations/0028_game_device_locations.sql',import.meta.url),'utf8'))
+  sql.exec(readFileSync(new URL('../worker/migrations/0032_game_property_work.sql',import.meta.url),'utf8'))
   const db={prepare(query){const statement=sql.prepare(query);return{bind(...args){return{async run(){return statement.run(...args)},async first(){return statement.get(...args)}}}}}}
   const json=(body,status=200)=>({body,status})
   const a=await visitGameFacility(db,'a',{targetId:'bank'},json,100)

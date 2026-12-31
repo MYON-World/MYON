@@ -8,7 +8,7 @@ test('personal upgrade and shared missions have independent controls and server 
  assert.ok(ui.includes('progress(work.task).percent'))
  assert.ok(ui.includes('occupiedMissionSlots.value>=missionLimit.value'))
  assert.ok(ui.includes('{{occupiedMissionSlots}} / {{missionLimit}}건'))
- assert.ok(ui.includes("activeMissions.value.filter(m=>m.pausedAtMs==null||!['a','b'].some"))
+ assert.ok(ui.includes("activeMissions.value.filter(m=>m.pausedAtMs==null||!['a','b','p'].some"))
  assert.ok(ui.includes('upgradeBusy||loginBusy||!clockReady'))
 })
 

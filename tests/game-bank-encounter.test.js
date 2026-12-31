@@ -38,7 +38,7 @@ test('mobile bank task list uses a single full-scene scroll rather than a small 
 })
 
 test('every employee work list shows its assigned portrait using the same card row',()=>{
- for(const [loop,profile] of [['mission in bankOffers','bankWorkProfile(mission.npc)'],['mission in adminWorkOffers','adminWorkProfile(mission.npc)'],['role in propertyWorkRoles','propertyWorkProfile(role)']]){
+ for(const [loop,profile] of [['mission in bankOffers','bankWorkProfile(mission.npc)'],['mission in adminWorkOffers','adminWorkProfile(mission.npc)'],['mission in propertyWorkOffers','propertyWorkProfile(propertyRoleForMission(mission))']]){
   const start=ui.indexOf('v-for="'+loop+'"')
   assert.ok(start>=0,loop)
   const card=ui.slice(start,ui.indexOf('</article>',start))
@@ -52,7 +52,7 @@ test('every employee work list shows its assigned portrait using the same card r
 
 
 test('same facility uses one shared progress view without a duplicate task list or device label',()=>{
- for(const name of ['Bank','Admin']){
+ for(const name of ['Bank','Admin','Property']){
   const prefix=name.toLowerCase()
   assert.ok(ui.includes('const '+prefix+'FacilityWork=computed(()=>activeMissions.value.filter(m=>m.regionCode==='))
   const start=ui.indexOf('v-if="'+prefix+'FacilityWork.length"')
@@ -62,7 +62,7 @@ test('same facility uses one shared progress view without a duplicate task list 
   assert.ok(section.includes('v-for="work in '+prefix+'FacilityWork"'))
   assert.ok(!section.includes('다른 기기'))
   assert.ok(section.includes('progress(work).percent'))
-  assert.ok(ui.slice(end,end+100).includes('v-if="!'+prefix+'FacilityWork.length"'))
+  assert.ok(ui.slice(end,end+120).includes(prefix==='property'?'v-else':'v-if="!'+prefix+'FacilityWork.length"'))
  }
  assert.match(ui,/const work=bankFacilityWork.value\[0\]\|\|bankWorkReceipt.value/)
  assert.match(ui,/adminFacilityWork.length\?adminFacilityWork\[0\].npcName/)
