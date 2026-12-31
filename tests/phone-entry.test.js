@@ -119,3 +119,6 @@ test('시작, 게임 및 로드맵 화면은 기기 기준 표준시간을 표�
  assert.ok(app.includes('clock.value=sampleClock(clock.value,Date.now())'))
  assert.doesNotMatch(app,/\/api\/time/)
 })
+
+
+test('reset notice is a single warning above the personal schedule entry',()=>{const home=app.slice(app.indexOf('class="myon-launch"'),app.indexOf("v-else-if=\"page === 'roadmap'\""));assert.equal((home.match(/class="myon-reset-notice"/g)||[]).length,1);assert.ok(home.indexOf('마이온 게임 재설정 중')<home.indexOf('개인 일정 관리'));assert.ok(home.includes('기존 게임 기록은 자동 이전되지 않습니다.'))})

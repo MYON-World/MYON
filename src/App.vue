@@ -145,6 +145,7 @@ onUnmounted(() => {
       <section class="rion-content myon-home">
         <div class="myon-launch"><div class="myon-launch-brand"><RionSymbol /><span v-if="liveUpdating || !appOpened" class="myon-launch-update" role="status">{{ updateBlocked ? status : liveUpdating || checking ? '새 버전 적용 중…' : status }}</span></div>
         <button v-if="updateBlocked" class="myon-back" type="button" @click="retryUpdate">다시 시도</button>
+        <aside class="myon-reset-notice" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3Z" stroke-linejoin="round"/><path d="M12 9v5m0 3v.1" stroke-linecap="round"/></svg><div><strong>마이온 게임 재설정 중</strong><small>동기화 기능 제거 · 기존 게임 기록은 자동 이전되지 않습니다.</small></div></aside>
         <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'schedule'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3m3 0h3"/></svg></span><span class="myon-service-copy"><strong>개인 일정 관리</strong><small>이 기기에 일정 저장</small></span><span aria-hidden="true">›</span></button>
         <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'game'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h10c3 0 4 3 5 8s-2 6-5 3l-2-2H9l-2 2c-3 3-6 2-5-3s2-8 5-8Z"/><path d="M7 10v5m-2.5-2.5h5m6.5-1h2m0 3h2"/></svg></span><span class="myon-service-copy"><strong>게임 시작</strong><small>이 기기에서 플레이</small></span><span aria-hidden="true">›</span></button>
         <button class="myon-menu-button myon-test-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'roadmap'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 3h6M10 3v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8"/></svg></span><span class="myon-service-copy"><strong>개발 로드맵</strong><small>개발 현황 및 예정 기능</small></span><span aria-hidden="true">›</span></button>
@@ -281,6 +282,10 @@ onUnmounted(() => {
 .myon-home-screen .myon-menu-button strong { font-size:17px; font-weight:650; }
 .myon-home-screen .myon-menu-button:hover:not(:disabled) { background:#294858; border-color:#83d9d0; }
 .myon-home-screen .myon-menu-button:focus-visible { outline:2px solid #83d9d0; outline-offset:3px; }
+.myon-reset-notice { display:flex; align-items:center; gap:10px; padding:12px 15px; border:1px solid #e0bb5f90; border-radius:14px; background:#e0bb5f12; color:#f2d38c; text-align:left; }
+.myon-reset-notice svg { width:24px; height:24px; flex:0 0 24px; }
+.myon-reset-notice strong { display:block; font-size:15px; font-weight:650; }
+.myon-reset-notice small { display:block; margin-top:4px; font-size:12px; line-height:1.45; color:#e6d3ad; }
 .myon-launch-brand { position:relative; min-height:168px; justify-content:center; }
 .myon-launch-update { position:absolute; bottom:0; font-size:12px; opacity:.85; white-space:nowrap; }
 .myon-home-screen .myon-menu-button.myon-test-button { background:linear-gradient(125deg,#263746,#182634); border-color:#8daebc33; }
