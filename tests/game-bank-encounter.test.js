@@ -23,3 +23,16 @@ test('bank scene replaces the region view and returns to it from a visible back 
  assert.match(ui,/\.bank-encounter-art \{ position:absolute; inset:0;/)
  assert.match(ui,/\.bank-encounter-dialog \{ position:relative;/)
 })
+
+test('finished bank work clears the staff conversation and restores the task list',()=>{
+ assert.doesNotMatch(ui,/bankWorkCompleted/)
+ assert.match(ui,/watch\(activeBankWork,\(next,previous\)=>\{if\(bankService.value==='missions'&&previous\?\.length&&!next.length\)\{bankWorkReceipt.value=null;bankWorkSelected.value='';void loadBankMissions\(\)/)
+ assert.match(ui,/v-if="bankService==='missions'&&bankDutySpeaker" class="bank-work-conversation"/)
+ assert.match(ui,/v-else-if="bankService!=='missions'"/)
+})
+test('mobile bank task list uses a single full-scene scroll rather than a small nested list',()=>{
+ assert.match(ui,/'bank-work-list':bankService==='missions'&&!bankDutySpeaker/)
+ assert.match(ui,/\.bank-encounter\.bank-work-list \{[^}]*overflow-y:auto/)
+ assert.match(ui,/\.bank-work-list \.bank-encounter-dialog \{[^}]*max-height:none; overflow:visible/)
+ assert.match(ui,/\.bank-work-list \.bank-service-detail \{[^}]*max-height:none; overflow:visible/)
+})

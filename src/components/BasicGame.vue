@@ -362,7 +362,7 @@ async function toggleFacilityMenu(){
  worldMenuOpen.value=false;selectedPlace.value=''
  facilityMenuOpen.value=true;gameTab.value='facility';panelTab.value=arrivedFacility.value.id;desktopSection.value=arrivedFacility.value.id
  try{sessionStorage.setItem('myon-game-panel','world')}catch{}
- if(arrivedFacility.value.id==='bank'){bankService.value='';bankWorkSelected.value='';bankWorkReceipt.value=null;bankWorkCompleted.value=null;void loadBankAccount()}
+ if(arrivedFacility.value.id==='bank'){bankService.value='';bankWorkSelected.value='';bankWorkReceipt.value=null;void loadBankAccount()}
  if(scrollArea.value)scrollArea.value.scrollTop=0
  await nextTick();popupClose.value?.focus({preventScroll:true})
 }
@@ -377,24 +377,24 @@ async function changeBankWork(present){
  catch{if(props.account===account&&!disposed)bankPresenceError.value='업무 진행 상태를 확인하지 못했습니다. 다시 시도해 주세요.';return false}
  finally{if(props.account===account)bankPresenceBusy.value=false}
 }
-const bankWorkSelected=ref(''),bankWorkReceipt=ref(null),bankWorkCompleted=ref(null)
-watch(activeBankWork,(next,previous)=>{if(bankService.value==='missions'&&previous?.length&&!next.length){const finished=state.value?.lastCompleted;const previousWork=previous.find(m=>m.id===finished?.id)||previous.find(m=>notifications.value.some(n=>n.id==='mission:'+m.id));if(previousWork)bankWorkCompleted.value=previousWork;bankWorkReceipt.value=null;bankWorkSelected.value='';void loadBankMissions()}})
+const bankWorkSelected=ref(''),bankWorkReceipt=ref(null)
+watch(activeBankWork,(next,previous)=>{if(bankService.value==='missions'&&previous?.length&&!next.length){bankWorkReceipt.value=null;bankWorkSelected.value='';void loadBankMissions()}})
 const bankStaff=ref(null)
 function validBankStaff(npc,regionCode){return !!npc&&npc.regionCode===regionCode&&npc.facilityId==='bank'&&typeof npc.npcId==='string'&&/^[가-힣]{3}$/.test(npc.name)&&!!bankStaffVariant(npc.imageKey)&&bankStaffVariant(npc.imageKey).gender===npc.gender}
 const bankSceneUrl=computed(()=>{if(bankService.value==='missions')return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?'bank-workroom-hd.png':'bank-workroom.webp');const art=bankStaffVariant(bankStaff.value?.imageKey)||bankStaffVariant('bank-female');return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?art.desktop:art.mobile)+'?v=3'})
 const selectedBankMission=computed(()=>bankOffers.value.find(m=>m.id===bankWorkSelected.value)||null)
 const bankAcceptBlock=computed(()=>{const m=selectedBankMission.value;if(!m)return '';if(bankPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!m.npc)return '담당 직원을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(occupiedMissionSlots.value>=missionLimit.value)return '동시 임무 수락 한도에 도달했습니다. ('+occupiedMissionSlots.value+'/'+missionLimit.value+'건)';return ''})
-const bankDutySpeaker=computed(()=>{const work=activeBankWork.value[0]||bankWorkReceipt.value||bankWorkCompleted.value;return work?{name:work.npcName,imageKey:work.npcImageKey}:selectedBankMission.value?.npc||null})
+const bankDutySpeaker=computed(()=>{const work=activeBankWork.value[0]||bankWorkReceipt.value;return work?{name:work.npcName,imageKey:work.npcImageKey}:selectedBankMission.value?.npc||null})
 const bankDutyProfile=computed(()=>{const art=bankStaffVariant(bankDutySpeaker.value?.imageKey);return art?import.meta.env.BASE_URL+'assets/profiles/'+art.profile:''})
-function selectBankWork(mission){if(activeBankWork.value.length)return;bankWorkReceipt.value=null;bankWorkCompleted.value=null;bankWorkSelected.value=mission.id;acceptError.value=''}
-function clearBankWork(){bankWorkSelected.value='';bankWorkReceipt.value=null;bankWorkCompleted.value=null;acceptError.value=''}
-const bankDialogue=computed(()=>bankService.value==='missions'?(bankWorkCompleted.value?'수고하셨습니다. 업무가 완료되었습니다. 다음 업무를 선택하실 수 있어요.':bankWorkReceipt.value?'업무를 맡아주셔서 감사합니다. 완료되면 결과를 확인해 드리겠습니다.':activeBankWork.value.length?'맡으신 업무가 진행 중입니다. 완료까지 이어서 진행해 주세요.':selectedBankMission.value?(selectedBankMission.value.intro||'담당 업무를 확인해 주세요.'):'안녕하세요. 오늘 도와주실 은행 업무를 선택해 주세요.') : !bankReady.value?'어서 오세요. 계좌 정보를 확인하고 있습니다.':bankAccount.value?'어서 오세요. 어떤 업무를 도와드릴까요?':'어서 오세요. 아직 개인 계좌가 없으시네요. 계좌를 개설하시면 임무 보상을 받으실 수 있습니다.')
+function selectBankWork(mission){if(activeBankWork.value.length)return;bankWorkReceipt.value=null;bankWorkSelected.value=mission.id;acceptError.value=''}
+function clearBankWork(){bankWorkSelected.value='';bankWorkReceipt.value=null;acceptError.value=''}
+const bankDialogue=computed(()=>bankService.value==='missions'?(bankWorkReceipt.value?'업무를 맡아주셔서 감사합니다. 완료되면 결과를 확인해 드리겠습니다.':activeBankWork.value.length?'맡으신 업무가 진행 중입니다. 완료까지 이어서 진행해 주세요.':selectedBankMission.value?(selectedBankMission.value.intro||'담당 업무를 확인해 주세요.'):'') : !bankReady.value?'어서 오세요. 계좌 정보를 확인하고 있습니다.':bankAccount.value?'어서 오세요. 어떤 업무를 도와드릴까요?':'어서 오세요. 아직 개인 계좌가 없으시네요. 계좌를 개설하시면 임무 보상을 받으실 수 있습니다.')
 const bankDialogueVisible=ref('')
 let bankDialogueTimer=0
 function finishBankDialogue(){clearInterval(bankDialogueTimer);bankDialogueTimer=0;bankDialogueVisible.value=bankDialogue.value}
 watch([gameTab,panelTab,bankDialogue],([tab,panel,line],_,onCleanup)=>{
  clearInterval(bankDialogueTimer);bankDialogueTimer=0
- if(tab!=='facility'||panel!=='bank'){bankDialogueVisible.value='';return}
+ if(tab!=='facility'||panel!=='bank'||!line){bankDialogueVisible.value='';return}
  if(!bankReady.value||typeof window==='undefined'||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){bankDialogueVisible.value=line;return}
  const letters=Array.from(line);let cursor=0;bankDialogueVisible.value=''
  bankDialogueTimer=setInterval(()=>{bankDialogueVisible.value=letters.slice(0,++cursor).join('');if(cursor>=letters.length)finishBankDialogue()},30)
@@ -405,7 +405,7 @@ async function toggleBankService(service){if(!bankAccount.value||bankPresenceBus
 const bankOffers=ref([]),bankBoardBusy=ref(false),bankBoardError=ref('')
 let bankSequence=0,bankBoardSequence=0
 watch(()=>props.account,()=>{
- ++bankSequence;++bankBoardSequence;bankService.value='';bankPresenceBusy.value=false;bankPresenceError.value='';bankStaff.value=null;bankWorkSelected.value='';bankWorkReceipt.value=null;bankWorkCompleted.value=null;bankAccount.value=null;bankReady.value=false;bankBusy.value=false;bankError.value='';bankOffers.value=[];bankBoardBusy.value=false;bankBoardError.value=''
+ ++bankSequence;++bankBoardSequence;bankService.value='';bankPresenceBusy.value=false;bankPresenceError.value='';bankStaff.value=null;bankWorkSelected.value='';bankWorkReceipt.value=null;bankAccount.value=null;bankReady.value=false;bankBusy.value=false;bankError.value='';bankOffers.value=[];bankBoardBusy.value=false;bankBoardError.value=''
  if(props.account)void loadBankAccount()
 })
 async function loadBankAccount(){
@@ -701,14 +701,14 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <div v-else-if="bankSceneActive" class="bank-scene-toolbar"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel" :disabled="bankPresenceBusy">← 지역 활동</button><span>{{bankService==='missions'?'직원 업무 공간':'은행 창구'}}</span></div>
    <div v-else class="admin-scene-toolbar"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel">← 지역 활동</button><span>행정복지센터</span></div>
    <section v-if="panelTab==='bank'&&arrivedFacility?.id==='bank'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="은행 업무">
-    <div class="bank-encounter" :style="{'--bank-scene-image':'url('+bankSceneUrl+')'}">
+    <div class="bank-encounter" :class="{'bank-work-list':bankService==='missions'&&!bankDutySpeaker}" :style="{'--bank-scene-image':'url('+bankSceneUrl+')'}">
      <img class="bank-encounter-art" :src="bankSceneUrl" alt="은행 창구에서 맞이하는 직원" loading="lazy" width="1536" height="1024" />
      <div class="bank-encounter-dialog">
-      <div v-if="bankService==='missions'" class="bank-work-conversation">
+      <div v-if="bankService==='missions'&&bankDutySpeaker" class="bank-work-conversation">
        <div class="bank-work-speaker"><img v-if="bankDutyProfile" :src="bankDutyProfile" class="bank-duty-avatar" alt="" /><strong class="bank-speaker">{{bankDutySpeaker?.name||'은행 업무 안내'}}</strong></div>
        <button type="button" class="bank-dialogue-copy" :aria-label="bankDialogue" @click="finishBankDialogue"><span aria-hidden="true">{{bankDialogueVisible}}</span></button>
       </div>
-      <template v-else><strong class="bank-speaker">{{bankStaff?.name||'은행 직원'}}</strong>
+      <template v-else-if="bankService!=='missions'"><strong class="bank-speaker">{{bankStaff?.name||'은행 직원'}}</strong>
        <button type="button" class="bank-dialogue-copy" :aria-label="bankDialogue" @click="finishBankDialogue"><span aria-hidden="true">{{bankDialogueVisible}}</span></button></template>
       <template v-if="bankReady&&!bankAccount">
        <button type="button" class="mission-login" :disabled="bankBusy" @click="openBankAccount">{{bankBusy?'신설 중…':'계좌 신설'}}</button>
@@ -1044,6 +1044,13 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .bank-encounter-dialog { max-height:calc(100% - 50px); overflow:auto; scrollbar-width:none; }
  .bank-encounter-art { top:0; height:100%; }
  .bank-service-detail { max-height:30vh; }
+}
+@media (max-width:1023px), (hover:none), (pointer:coarse) {
+ .bank-encounter.bank-work-list { justify-content:flex-start; overflow-y:auto; overflow-x:hidden; scrollbar-width:none; padding-top:54px; }
+ .bank-encounter.bank-work-list::-webkit-scrollbar { display:none; }
+ .bank-work-list .bank-encounter-art { position:relative; inset:auto; flex-shrink:0; width:100%; height:auto; aspect-ratio:3/2; object-fit:cover; }
+ .bank-work-list .bank-encounter-dialog { flex-shrink:0; max-height:none; overflow:visible; }
+ .bank-work-list .bank-service-detail { flex:none; max-height:none; overflow:visible; }
 }
 .bank-work-conversation { flex-shrink:0; display:grid; grid-template-columns:70px minmax(0,1fr); align-items:center; gap:12px; }
 .bank-work-speaker { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; text-align:center; min-width:0; }
