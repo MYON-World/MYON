@@ -2,6 +2,7 @@
 import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue'
 import StartRegionPicker from './StartRegionPicker.vue'
 import {adminSeason} from '../admin-season.js'
+import {adminStaffVariant} from '../../worker/src/content/administration/0/user-actions/admin-staff.js'
 import {normalizeGameView,readLegacyGameView} from '../game-view-state.js'
 import {bankStaffVariant,BANK_STAFF_VARIANTS} from '../../worker/src/content/economy/0/user-actions/bank-staff.js'
 import { bindGameViewport } from '../game-viewport.js'
@@ -189,6 +190,32 @@ const bankSceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facility
 const adminSceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facility'&&panelTab.value==='administration')
 const adminIntroOpen=ref(true)
 const adminArea=ref('')
+const adminStaff=ref([]),adminStaffLoading=ref(false),adminStaffError=ref(''),adminCounterNpcId=ref(''),adminSelectedNpcId=ref('')
+let adminStaffSequence=0
+const adminStaffDisplay=computed(()=>adminStaff.value.map(npc=>({npc,variant:adminStaffVariant(npc.imageKey)})).filter(x=>x.variant))
+const adminCounterPerson=computed(()=>adminStaffDisplay.value.find(x=>x.npc.npcId===adminCounterNpcId.value)||null)
+const adminSelectedPerson=computed(()=>adminStaffDisplay.value.find(x=>x.npc.npcId===adminSelectedNpcId.value)||null)
+const adminCounterArt=computed(()=>adminCounterPerson.value?import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?adminCounterPerson.value.variant.desktop:adminCounterPerson.value.variant.mobile):'')
+const adminProfile=person=>person?import.meta.env.BASE_URL+'assets/profiles/'+person.variant.profile:''
+function selectAdminCounter(person){adminCounterNpcId.value=person.npc.npcId}
+async function loadAdminStaff(){
+ if(!adminSceneActive.value||!props.account||adminStaffLoading.value)return
+ if(adminStaff.value.length)return
+ const seq=++adminStaffSequence,account=props.account,regionCode=character.value?.startRegionCode
+ adminStaffLoading.value=true;adminStaffError.value=''
+ try{
+  const data=await props.api('/api/game-admin-staff')
+  if(seq!==adminStaffSequence||account!==props.account||!adminSceneActive.value)return
+  const roster=Array.isArray(data.staff)?data.staff.filter(npc=>npc.regionCode===regionCode&&npc.facilityId==='administration'&&adminStaffVariant(npc.imageKey)?.gender===npc.gender&&typeof npc.name==='string'):[]
+  if(roster.length!==4)throw Error('invalid roster')
+  adminStaff.value=roster
+ }catch{if(seq===adminStaffSequence&&account===props.account)adminStaffError.value='직원 정보를 확인하지 못했습니다.'}
+ finally{if(seq===adminStaffSequence&&account===props.account)adminStaffLoading.value=false}
+}
+watch(adminSceneActive,open=>{if(!open){++adminStaffSequence;adminStaff.value=[];adminStaffLoading.value=false;adminStaffError.value='';adminCounterNpcId.value='';adminSelectedNpcId.value=''}})
+watch(adminArea,area=>{if(area==='civil'||area==='staff')void loadAdminStaff()})
+function returnAdminLobby(){adminSelectedNpcId.value='';adminArea.value='';adminCounterNpcId.value=''}
+
 const adminAreas=Object.freeze([
  {id:'civil',name:'민원 창구',description:'개인 행정 및 각종 안내'},
  {id:'staff',name:'직원 업무 공간',description:'담당자와 행정 업무 진행'}
@@ -391,7 +418,7 @@ async function visitRegionFacility(id){
 }
 
 function captureGameView(){
- return {account:props.account,accountRequired:!!props.account,regionCode:character.value?.startRegionCode||'',worldPage:worldPage.value,gameTab:gameTab.value,panelTab:panelTab.value,desktopSection:desktopSection.value,regionGroup:regionGroup.value,adminIntro:adminIntroOpen.value,adminSeasonId:adminSeason.id,adminArea:adminArea.value,bankService:bankService.value,bankStaff:bankStaff.value?{...bankStaff.value}:null,bankWorkSelected:bankWorkSelected.value}
+ return {account:props.account,accountRequired:!!props.account,regionCode:character.value?.startRegionCode||'',worldPage:worldPage.value,gameTab:gameTab.value,panelTab:panelTab.value,desktopSection:desktopSection.value,regionGroup:regionGroup.value,adminIntro:adminIntroOpen.value,adminSeasonId:adminSeason.id,adminArea:adminArea.value,adminCounterNpcId:adminCounterNpcId.value,adminSelectedNpcId:adminSelectedNpcId.value,bankService:bankService.value,bankStaff:bankStaff.value?{...bankStaff.value}:null,bankWorkSelected:bankWorkSelected.value}
 }
 defineExpose({captureGameView})
 function saveGameView(){if(!gameViewRestoring.value){try{sessionStorage.setItem('myon-game-view-v1',JSON.stringify(captureGameView()))}catch{}}}
@@ -423,7 +450,7 @@ async function restoreGameView(location){
   }
   panelTab.value=view.panelTab;desktopSection.value=view.desktopSection;gameTab.value=view.gameTab;regionGroup.value=view.regionGroup
   await nextTick()
-  if(view.panelTab==='administration'&&view.gameTab==='facility')adminArea.value=view.adminArea
+  if(view.panelTab==='administration'&&view.gameTab==='facility'){adminCounterNpcId.value=view.adminCounterNpcId||'';adminSelectedNpcId.value=view.adminSelectedNpcId||'';adminArea.value=view.adminArea}
   if(view.panelTab==='bank'&&view.gameTab==='facility'&&view.bankService==='missions'&&!activeBankWork.value.length)await loadBankMissions()
  }finally{gameViewRestoring.value=false}
 }
@@ -544,7 +571,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive,'admin-scene-active':adminSceneActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||adminSeasonSaving)">
+ <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive,'admin-scene-active':adminSceneActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||adminSeasonSaving)">
   <nav class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
    <div class="desktop-game-auth">
     <button v-if="!account" type="button" class="desktop-google-login" :disabled="loginBusy" @click="loginOnly">{{loginBusy?'로그인 중…':'Google 로그인'}}</button>
@@ -696,7 +723,36 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       <button v-for="area in adminAreas" :key="area.id" type="button" class="admin-area-button" :data-area="area.id" @click="adminArea=area.id"><strong>{{area.name}}</strong><small>{{area.description}}</small><span aria-hidden="true">›</span></button>
      </div>
     </article>
-    <article v-else class="admin-season-card admin-guide-placeholder"><h2>{{selectedAdminArea.name}}</h2><p>{{selectedAdminArea.description}}</p><p>업무 및 안내 콘텐츠 준비 중</p><button v-if="adminArea==='civil'" type="button" class="admin-lobby-back" @click="adminIntroOpen=true">시즌 안내 다시 보기</button><button type="button" class="admin-season-next" @click="adminArea=''">← 로비</button></article>
+    <article v-else class="admin-staff-space">
+     <header class="admin-staff-heading"><button type="button" class="admin-lobby-back" @click="returnAdminLobby">← 로비</button><h2>{{selectedAdminArea.name}}</h2></header>
+     <p v-if="adminStaffLoading" class="game-empty" role="status">직원 확인 중…</p>
+     <p v-else-if="adminStaffError" class="game-notice" role="alert">{{adminStaffError}} <button type="button" @click="loadAdminStaff">다시 시도</button></p>
+     <template v-else-if="adminArea==='civil'&&adminCounterPerson">
+      <img class="admin-counter-art" :src="adminCounterArt" :alt="adminCounterPerson.npc.name+' 직원이 민원 창구에서 맞이하는 모습'" width="1536" height="1024" />
+      <div class="admin-counter-dialog"><strong>{{adminCounterPerson.npc.name}}</strong><small>{{adminCounterPerson.variant.role}}</small><p>{{adminCounterPerson.variant.greeting}}</p></div>
+      <button type="button" class="admin-lobby-back" @click="adminCounterNpcId=''">← 민원 업무 선택</button>
+     </template>
+     <template v-else-if="adminArea==='civil'">
+      <div class="admin-staff-roster" aria-label="민원 업무 선택">
+       <button v-for="person in adminStaffDisplay" :key="person.npc.npcId" type="button" class="admin-staff-card" @click="selectAdminCounter(person)">
+        <img :src="adminProfile(person)" :alt="person.npc.name" width="512" height="512" /><div><strong>{{person.variant.role}}</strong><small>{{person.npc.name}}</small><p>{{person.variant.description}}</p></div><span aria-hidden="true">›</span>
+       </button>
+      </div>
+     </template>
+     <template v-else-if="adminArea==='staff'">
+      <article v-if="adminSelectedPerson" class="admin-person-detail">
+       <img :src="adminProfile(adminSelectedPerson)" :alt="adminSelectedPerson.npc.name" width="512" height="512" />
+       <div><strong>{{adminSelectedPerson.npc.name}}</strong><small>{{adminSelectedPerson.variant.role}}</small><p>{{adminSelectedPerson.variant.description}}</p><p>담당 업무 준비 중</p></div>
+       <button type="button" class="admin-lobby-back" @click="adminSelectedNpcId=''">← 직원 목록</button>
+      </article>
+      <div v-else class="admin-staff-roster">
+       <button v-for="person in adminStaffDisplay" :key="person.npc.npcId" type="button" class="admin-staff-card" @click="adminSelectedNpcId=person.npc.npcId">
+        <img :src="adminProfile(person)" :alt="person.npc.name" width="512" height="512" /><div><strong>{{person.npc.name}}</strong><small>{{person.variant.role}}</small><p>{{person.variant.description}}</p></div><span aria-hidden="true">›</span>
+       </button>
+      </div>
+     </template>
+     <button v-if="adminArea==='civil'" type="button" class="admin-lobby-back" @click="adminIntroOpen=true">시즌 안내 다시 보기</button>
+    </article>
    </section>
    <section v-else-if="panelTab==='home'&&arrivedFacility?.id==='home'" id="facility-action-menu" class="game-section" aria-label="원룸"><h2>원룸</h2><div v-if="character?.residence" class="bank-account-card"><strong>{{residenceName}}</strong><small>{{character.residence.areaM2}}㎡</small></div><p v-else class="game-empty">거주지 정보 확인 중…</p></section>
   <p v-if="!state&&panelTab==='character'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
@@ -1081,4 +1137,23 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .admin-lobby-back { align-self:center; min-height:38px; font:inherit; font-size:13px; border:none; background:transparent; color:#d7e0da; cursor:pointer; }
 @media(max-width:600px){.admin-lobby-card{gap:9px}.admin-lobby-art{max-height:none}.admin-area-button{padding:9px 23px 9px 9px;min-height:58px}.admin-area-button strong{font-size:14px}}
 @media (max-width:1023px), (hover:none), (pointer:coarse) { .admin-area-menu { grid-template-columns:minmax(0,1fr); } .admin-area-button { width:100%; } }
+
+.admin-staff-space { width:100%; max-width:850px; display:flex; flex-direction:column; gap:12px; margin:auto 0; }
+.admin-staff-heading { display:flex; align-items:center; justify-content:space-between; }
+.admin-staff-heading h2 { margin:0; font-size:19px; font-weight:650; }
+.admin-counter-art { width:100%; height:auto; display:block; object-fit:contain; max-height:min(53vh,430px); background:#14252e; border-radius:6px; }
+.admin-counter-dialog { border:1px solid #a9c6ca42; background:#ffffff09; padding:13px; border-radius:7px; }
+.admin-counter-dialog strong,.admin-person-detail strong { font-size:18px; color:#f3f2eb; }
+.admin-counter-dialog small,.admin-person-detail small { display:block; color:#b8ceca; font-size:12px; margin:4px 0; }
+.admin-counter-dialog p,.admin-person-detail p { font-size:14px; line-height:1.5; margin:7px 0 0; }
+.admin-staff-roster { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.admin-staff-card { display:grid; grid-template-columns:76px minmax(0,1fr) auto; align-items:center; gap:11px; padding:9px; text-align:left; color:#f3f2eb; font:inherit; background:#ffffff09; border:1px solid #a9c6ca42; border-radius:7px; cursor:pointer; }
+.admin-staff-card img { width:76px; height:76px; border-radius:6px; object-fit:cover; }
+.admin-staff-card strong { font-size:16px; }
+.admin-staff-card small { display:block; color:#b8ceca; font-size:12px; margin-top:3px; }
+.admin-staff-card p { font-size:12px; line-height:1.4; color:#d7e0da; margin:4px 0 0; }
+.admin-person-detail { display:grid; grid-template-columns:105px minmax(0,1fr); gap:12px; align-items:start; border:1px solid #a9c6ca42; background:#ffffff09; border-radius:7px; padding:12px; }
+.admin-person-detail img { width:105px; height:105px; object-fit:cover; border-radius:6px; }
+.admin-person-detail button { grid-column:1/-1; }
+@media(max-width:1023px),(hover:none),(pointer:coarse){.admin-staff-roster{grid-template-columns:1fr}.admin-counter-art{max-height:none}.admin-staff-space{margin:0}}
 </style>

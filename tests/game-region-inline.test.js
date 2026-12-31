@@ -30,7 +30,7 @@ test('administration guide has two distinct destinations and can return',()=>{
  for(const id of ['civil','staff'])assert.match(ui,new RegExp("id:'"+id+"'"))
  assert.match(ui,/:src="adminLobbyUrl"/)
  assert.match(ui,/@click="adminArea=area.id"/)
- assert.match(ui,/@click="adminArea=''">← 로비/)
+ assert.match(ui,/@click="returnAdminLobby">← 로비/)
  assert.doesNotMatch(ui,/id:'(?:information|registration|wiki)'/)
  assert.match(ui,/v-if="adminArea==='civil'"[^>]*@click="adminIntroOpen=true"/)
  assert.match(ui,/watch\(adminSceneActive,open=>\{if\(open\)adminArea\.value=''\}\)/)
@@ -39,4 +39,10 @@ test('administration guide has two distinct destinations and can return',()=>{
 test('single-facility regions are direct entries without redundant category toggles',()=>{
  assert.match(ui,/<div class="region-submenu region-facility-direct">\s*<button[^>]*@click="visitRegionFacility\(group\.place\)"/)
  assert.doesNotMatch(ui,/@click="toggleRegionGroup\(group\.id\)"/)
+})
+
+test('administration counter selection is fixed by chosen staff identity, not random',()=>{
+ assert.match(ui,/function selectAdminCounter\(person\)\{adminCounterNpcId\.value=person\.npc\.npcId\}/)
+ assert.match(ui,/@click="selectAdminCounter\(person\)"/)
+ assert.match(ui,/adminCounterPerson=computed\(\(\)=>adminStaffDisplay\.value\.find\(x=>x\.npc\.npcId===adminCounterNpcId\.value\)/)
 })
