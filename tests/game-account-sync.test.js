@@ -6,7 +6,7 @@ test('account state syncs on login, foreground timer and successful acceptance',
  assert.ok(ui.includes("props.api('/api/game-state')"))
  assert.ok(ui.includes('watch(()=>props.account,async account=>'))
  assert.ok(ui.includes('loadedAccount.value===props.account'))
- assert.ok(ui.includes('void syncProgress()},15000'))
+ assert.match(ui,/timer=setInterval\(\(\)=>\{if\(!document\.hidden&&props\.account\)\{void syncProgress\(\);void loadWorldLocation\(\)\}\},15000\)/)
  assert.ok(!ui.includes('class="save-note"'))
  assert.ok(ui.includes('transactGame({type:\'load\',nowMs:now()})'))
 })
