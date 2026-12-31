@@ -205,20 +205,24 @@ const propertySceneActive=computed(()=>isRegionPage.value&&gameTab.value==='faci
 const propertyReception=ref(null),propertyRoster=ref([]),propertyReceptionLoading=ref(false),propertyReceptionError=ref('')
 let propertyReceptionSequence=0
 const propertySceneUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(propertyService.value==='staff'?(desktopLayout.value?'property-workroom-hd.webp':'property-workroom.webp'):propertyReception.value&&!selectedPropertyConsult.value?(desktopLayout.value?'property-reception-hd.webp':'property-reception.webp'):(desktopLayout.value?'property-lobby-hd.webp':'property-lobby.webp')))
+function applyPropertyRoster(data,regionCode){
+ const npc=data.staff
+ if(npc?.regionCode!==regionCode||npc.facilityId!=='property'||npc.slot!==0||npc.imageKey!=='property-reception'||npc.gender!=='female'||!(/^[가-힣]{3}$/).test(npc.name))return false
+ const roster=Array.isArray(data.roster)?data.roster:[npc]
+ const valid=roster.filter(person=>{const role=PROPERTY_WORK_ROLES.find(r=>r.slot===person.slot);return role&&person.regionCode===regionCode&&person.facilityId==='property'&&person.gender===role.gender&&person.imageKey===role.imageKey&&/^[가-힣]{3}$/.test(person.name)})
+ if(valid.length!==PROPERTY_WORK_ROLES.length||new Set(valid.map(person=>person.slot)).size!==PROPERTY_WORK_ROLES.length||valid.find(person=>person.slot===0)?.npcId!==npc.npcId)return false
+ propertyRoster.value=valid;propertyReception.value=npc;propertyReceptionError.value='';return true
+}
 async function loadPropertyReception(){
- if(!propertySceneActive.value||!props.account||propertyReceptionLoading.value)return
+ if(arrivedFacility.value?.id!=='property'||!props.account||propertyReceptionLoading.value)return false
  const account=props.account,regionCode=character.value?.startRegionCode,seq=++propertyReceptionSequence
  propertyReceptionLoading.value=true;propertyReceptionError.value=''
  try{
   const data=await props.api('/api/game-property-staff')
-  if(disposed||seq!==propertyReceptionSequence||account!==props.account||!propertySceneActive.value)return
-  const npc=data.staff
-  if(npc?.regionCode!==regionCode||npc.facilityId!=='property'||npc.slot!==0||npc.imageKey!=='property-reception'||npc.gender!=='female'||!(/^[가-힣]{3}$/).test(npc.name))throw Error('invalid reception')
-  const roster=Array.isArray(data.roster)?data.roster:[npc]
-  const valid=roster.filter(person=>{const role=PROPERTY_WORK_ROLES.find(r=>r.slot===person.slot);return role&&person.regionCode===regionCode&&person.facilityId==='property'&&person.gender===role.gender&&person.imageKey===role.imageKey&&/^[가-힣]{3}$/.test(person.name)})
-  if(valid.length!==PROPERTY_WORK_ROLES.length||new Set(valid.map(person=>person.slot)).size!==PROPERTY_WORK_ROLES.length)throw Error('invalid property roster')
-  propertyRoster.value=valid;propertyReception.value=npc
- }catch{if(!disposed&&seq===propertyReceptionSequence&&account===props.account)propertyReceptionError.value='상담사를 불러오지 못했습니다.'}
+  if(disposed||seq!==propertyReceptionSequence||account!==props.account||arrivedFacility.value?.id!=='property'||character.value?.startRegionCode!==regionCode)return false
+  if(!applyPropertyRoster(data,regionCode))throw Error('invalid property roster')
+  return true
+ }catch{if(!disposed&&seq===propertyReceptionSequence&&account===props.account)propertyReceptionError.value='상담사를 불러오지 못했습니다.';return false}
  finally{if(!disposed&&seq===propertyReceptionSequence&&account===props.account)propertyReceptionLoading.value=false}
 }
 const propertyService=ref('')
@@ -235,7 +239,7 @@ const selectedPropertyConsult=computed(()=>propertyConsultRoles.find(role=>role.
 function selectPropertyConsult(role){propertyConsultRoleId.value=role.id}
 function clearPropertyConsult(){propertyConsultRoleId.value=''}
 watch(propertySceneActive,open=>{
- if(open){propertyService.value='';clearPropertyConsult();clearPropertyWork();void loadPropertyReception()}
+ if(open){propertyService.value='';clearPropertyConsult();clearPropertyWork();if(!propertyReception.value&&!propertyReceptionError.value)void loadPropertyReception()}
  else{++propertyReceptionSequence;propertyReception.value=null;propertyRoster.value=[];propertyReceptionLoading.value=false;propertyReceptionError.value=''}
 })
 function propertyStaffForRole(role){return role?propertyRoster.value.find(person=>person.slot===role.slot)||null:null}
@@ -450,6 +454,7 @@ watch(()=>arrivedFacility.value?.id,()=>{if(gameTab.value==='facility')closeGame
 async function toggleFacilityMenu(){
  if(!arrivedFacility.value)return
  if(gameTab.value==='facility'){void closeWorldPanel();return}
+ if(arrivedFacility.value.id==='property'&&!propertyReception.value&&!propertyReceptionError.value){await loadPropertyReception();if(disposed||arrivedFacility.value?.id!=='property')return}
  worldMenuOpen.value=false;selectedPlace.value=''
  facilityMenuOpen.value=true;gameTab.value='facility';panelTab.value=arrivedFacility.value.id;desktopSection.value=arrivedFacility.value.id
  try{sessionStorage.setItem('myon-game-panel','world')}catch{}
@@ -566,6 +571,7 @@ async function visitRegionFacility(id){
   if(data.location?.regionCode!==regionCode||data.location?.placeId!==id||data.location.movement)throw Error('invalid')
   worldLocation.value=data.location
   bankStaff.value=id==='bank'&&validBankStaff(data.npc,regionCode)?data.npc:null
+  if(id==='property'){propertyReception.value=null;propertyRoster.value=[];propertyReceptionError.value='';applyPropertyRoster(data,regionCode)}
   await nextTick()
   if(!disposed&&sequence===locationSequence&&arrivedFacility.value?.id===id)await toggleFacilityMenu()
  }catch{if(!disposed&&sequence===locationSequence&&account===props.account)locationError.value='시설 정보를 확인하지 못했습니다. 다시 시도해 주세요.'}
@@ -600,6 +606,7 @@ async function restoreGameView(location){
     }
     bankWorkSelected.value=view.bankWorkSelected||''
    }
+   if(view.panelTab==='property'&&!propertyReception.value){await loadPropertyReception();if(disposed||arrivedFacility.value?.id!=='property')return}
    if(view.panelTab==='administration'&&(!view.adminSeasonId||view.adminSeasonId===adminSeason.id))restoredAdminIntro=view.adminIntro
    facilityMenuOpen.value=true;worldMenuOpen.value=false
   }
@@ -897,7 +904,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
         <strong class="bank-speaker">{{propertyReception.name}}</strong>
         <button type="button" class="bank-dialogue-copy" :aria-label="propertyDialogue" @click="finishPropertyDialogue"><span aria-hidden="true">{{propertyDialogueVisible}}</span></button>
        </template>
-       <p v-else-if="propertyReceptionLoading" role="status">상담사 확인 중…</p>
        <p v-if="propertyReceptionError" class="game-notice" role="alert">{{propertyReceptionError}} <button type="button" @click="loadPropertyReception">다시 확인</button></p>
        <template v-if="propertyService==='consult'">
         <div class="bank-service-choices"><button v-if="selectedPropertyConsult" type="button" @click="clearPropertyConsult">← 상담 분야</button><button v-else type="button" @click="togglePropertyConsult">← 부동산 로비</button></div>

@@ -51,3 +51,11 @@ test('staff consultation uses the shared bank profile and dialogue row for the s
   assert.equal(data.toString('ascii',8,12),'WEBP')
  }
 })
+
+test('property visit applies the real reception before opening and does not show a search message',async()=>{
+ const ui=await readFile(new URL('../src/components/BasicGame.vue',import.meta.url),'utf8')
+ const visit=ui.slice(ui.indexOf('async function visitRegionFacility'),ui.indexOf('function captureGameView'))
+ assert.match(visit,/applyPropertyRoster\(data,regionCode\)[\s\S]*await toggleFacilityMenu\(\)/)
+ assert.match(ui,/if\(arrivedFacility.value.id==='property'&&!propertyReception.value&&!propertyReceptionError.value\)\{await loadPropertyReception\(\)/)
+ assert.doesNotMatch(ui,/상담사 확인 중…/)
+})

@@ -1,6 +1,7 @@
 import {setBankWorkPresence} from './game-bank-work.js'
 import {setAdminWorkPresence} from './game-admin-work.js'
 import {selectBankStaff} from './game-npc.js'
+import {propertyStaff} from './game-property-staff.js'
 import {readCharacter} from './game-character.js'
 import {LOCAL_WORLD_MOVE_MS,localWorldPlace,localWorldLocation} from './content/world/0/user-actions/rules.js'
 
@@ -63,6 +64,10 @@ export async function visitGameFacility(db,sub,body,json,nowMs,deviceId='legacy'
  if(latest.movement||latest.placeId!==body.targetId)return json({location:latest,error:'다른 기기의 위치 변경을 확인해 주세요.',code:'MOVEMENT_CONFLICT'},409)
  await setBankWorkPresence(db,sub,regionCode,false,nowMs,deviceId)
  await setAdminWorkPresence(db,sub,regionCode,false,nowMs,deviceId)
+ if(body.targetId==='property'){
+  const roster=await propertyStaff(db,regionCode)
+  return json({location:latest,staff:roster[0],roster})
+ }
  const npc=body.targetId==='bank'?await selectBankStaff(db,regionCode):null
  return json({location:latest,...(npc?{npc}:{})})
 }
