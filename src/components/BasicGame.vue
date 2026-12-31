@@ -14,6 +14,11 @@ const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,re
 let initialTab='world'
 try{const savedTab=sessionStorage.getItem('myon-game-panel');if(['world','character','missions'].includes(savedTab))initialTab=savedTab}catch{}
 const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':initialTab),scrollArea=ref(null),gameRoot=ref(null),worldMenuOpen=ref(true),worldMarker=ref(null),popupClose=ref(null)
+let initialWorldPage='world'
+try{if(sessionStorage.getItem('myon-world-page')==='region')initialWorldPage='region'}catch{}
+const worldPage=ref(initialWorldPage)
+watch(worldPage,value=>{try{sessionStorage.setItem('myon-world-page',value)}catch{}})
+
 let gameViewport=null
 const desktopMedia=typeof window!=='undefined'&&typeof window.matchMedia==='function'?window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)'):null
 const desktopLayout=ref(!!desktopMedia?.matches)
@@ -167,17 +172,31 @@ async function loadBoard(force=false){
 const character=ref(null),characterReady=ref(false),characterBusy=ref(false),characterError=ref('')
 const characterName=ref(''),characterGender=ref(''),characterRegion=ref('')
 const characterComplete=computed(()=>!!character.value?.startRegionCode)
+const isRegionPage=computed(()=>worldPage.value==='region'&&characterComplete.value)
+function enterRegion(){
+ if(!characterComplete.value)return
+ if(gameTab.value!=='world')closeGamePanel()
+ selectedPlace.value='';facilityMenuOpen.value=false;worldMenuOpen.value=false
+ worldPage.value='region'
+}
+function leaveRegion(){
+ if(gameTab.value!=='world')closeGamePanel()
+ selectedPlace.value='';facilityMenuOpen.value=false;worldMenuOpen.value=false
+ worldPage.value='world'
+}
+watch(()=>props.account,account=>{if(!account)worldPage.value='world'})
+
 const worldLocation=ref(null),locationBusy=ref(false),locationError=ref(''),selectedPlace=ref('')
 let locationSequence=0
 const displayLocation=computed(()=>localWorldDisplay(worldLocation.value,props.clockReady?props.nowMs:null))
-const playerPosition=computed(()=>localWorldPosition(displayLocation.value,props.clockReady?props.nowMs:null))
+const playerPosition=computed(()=>isRegionPage.value?localWorldPosition(displayLocation.value,props.clockReady?props.nowMs:null):{x:50,y:50})
 const worldPlayer=ref(null)
 let moveFrame=0
 function stopMovementAnimation(){if(moveFrame){cancelAnimationFrame(moveFrame);moveFrame=0}}
 function paintMovement(){
  moveFrame=0
  const movement=worldLocation.value?.movement,element=worldPlayer.value
- if(!element||!movement||!props.clockReady)return
+ if(!isRegionPage.value||!element||!movement||!props.clockReady)return
  const serverNow=props.readMovementTime?.()??props.nowMs
  const p=localWorldPosition(worldLocation.value,serverNow)
  element.style.left=p.x+'%';element.style.top=p.y+'%'
@@ -186,14 +205,14 @@ function paintMovement(){
 function startMovementAnimation(){
  stopMovementAnimation()
  if(typeof window==='undefined'||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return
- if(worldLocation.value?.movement&&props.clockReady)moveFrame=requestAnimationFrame(paintMovement)
+ if(isRegionPage.value&&worldLocation.value?.movement&&props.clockReady)moveFrame=requestAnimationFrame(paintMovement)
 }
-watch([worldPlayer,()=>worldLocation.value?.movement?.startedAtMs,()=>worldLocation.value?.movement?.targetId,()=>props.clockReady],startMovementAnimation,{flush:'post'})
+watch([worldPlayer,isRegionPage,()=>worldLocation.value?.movement?.startedAtMs,()=>worldLocation.value?.movement?.targetId,()=>props.clockReady],startMovementAnimation,{flush:'post'})
 
 const selectedFacility=computed(()=>localWorldPlace(selectedPlace.value))
 const currentFacility=computed(()=>localWorldPlace(displayLocation.value?.placeId))
 const facilityMenuOpen=ref(false)
-const arrivedFacility=computed(()=>!displayLocation.value?.movement&&['bank','administration'].includes(currentFacility.value?.id)?currentFacility.value:null)
+const arrivedFacility=computed(()=>isRegionPage.value&&!displayLocation.value?.movement&&['bank','administration'].includes(currentFacility.value?.id)?currentFacility.value:null)
 watch(()=>arrivedFacility.value?.id,()=>{if(gameTab.value==='facility')closeGamePanel();facilityMenuOpen.value=false})
 async function toggleFacilityMenu(){
  if(!arrivedFacility.value)return
@@ -260,7 +279,7 @@ async function loadWorldLocation(){
  }catch{if(!disposed&&sequence===locationSequence&&account===props.account)locationError.value='위치 정보를 확인하지 못했습니다.'}
 }
 function selectWorldPlace(id){
- if(!characterComplete.value||!worldLocation.value||displayLocation.value?.movement||!localWorldPlace(id))return
+ if(!isRegionPage.value||!characterComplete.value||!worldLocation.value||displayLocation.value?.movement||!localWorldPlace(id))return
  if(currentFacility.value?.id===id){selectedPlace.value='';return}
  if(gameTab.value!=='world')closeGamePanel()
  worldMenuOpen.value=false;facilityMenuOpen.value=false;selectedPlace.value=id;locationError.value=''
@@ -410,9 +429,12 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
   </nav>
   <div class="game-view" :class="{'desktop-panel-open':gameTab!=='world'}">
    <section class="world-view" aria-label="월드" :inert="!desktopLayout&&gameTab!=='world'">
-    <div class="world-heading"><h2>월드</h2><span class="dev-tag">개발 중</span></div>
+    <div class="world-heading">
+     <template v-if="isRegionPage"><button type="button" class="world-region-back" @click="leaveRegion">← 월드</button><h2>지역 활동</h2><div class="region-current-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div></template>
+     <template v-else><h2>월드</h2><span class="dev-tag">개발 중</span></template>
+    </div>
     <div class="world-location">
-     <template v-if="characterComplete">
+     <template v-if="isRegionPage">
       <button v-for="place in LOCAL_WORLD_PLACES" :key="place.id" type="button" class="world-facility" :data-place="place.id" :style="positionStyle(place)" :aria-label="place.name" :disabled="!worldLocation||!!displayLocation?.movement||locationBusy" @click="selectWorldPlace(place.id)">
        <span class="world-facility-symbol" aria-hidden="true">{{place.symbol}}</span><span class="world-facility-label">{{place.name}}</span>
       </button>
@@ -429,23 +451,27 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
        </div>
       </Transition>
      </div>
+     <div v-if="!isRegionPage&&characterComplete" class="world-region-entry">
+      <button type="button" class="world-facility-action" @click="enterRegion">지역 활동</button>
+      <div class="world-region-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
+     </div>
      <div v-if="arrivedFacility" class="world-facility-context" @keydown.esc.stop="closeWorldPanel">
       <button type="button" class="world-facility-action" :aria-expanded="facilityMenuOpen" aria-controls="facility-action-menu" @click="toggleFacilityMenu">{{arrivedFacility.id==='bank'?'은행 업무':'행정 업무'}}</button>
      </div>
      </div>
     </div>
-    <div v-if="selectedFacility&&!displayLocation?.movement" class="world-move-card">
+    <div v-if="isRegionPage&&selectedFacility&&!displayLocation?.movement" class="world-move-card">
      <strong>{{selectedFacility.name}}</strong><span>예상 이동 {{duration(LOCAL_WORLD_MOVE_MS)}}</span>
      <button type="button" :disabled="!clockReady||locationBusy" @click="startWorldMove">{{locationBusy?'이동 확인 중…':'이동'}}</button>
      <button type="button" aria-label="목적지 선택 닫기" @click="selectedPlace=''">×</button>
     </div>
-    <div v-else-if="displayLocation?.movement" class="world-move-card" role="status">
+    <div v-else-if="isRegionPage&&displayLocation?.movement" class="world-move-card" role="status">
      <strong>{{destinationFacility?.name}} 이동 중</strong><span>{{moveRemaining===null?'시간 확인 중…':duration(moveRemaining)}}</span>
     </div>
     <div v-if="locationError" class="world-location-error" role="alert">{{locationError}} <button type="button" :disabled="locationBusy" @click="loadWorldLocation">다시 확인</button></div>
     <aside class="world-legend" aria-label="월드 범례">
-     <span class="world-legend-row"><span class="world-legend-dot" aria-hidden="true"></span><span>내 위치</span></span>
-     <template v-if="characterComplete"><span v-for="place in LOCAL_WORLD_PLACES" :key="place.id" class="world-legend-row"><span class="world-legend-symbol" :data-place="place.id" aria-hidden="true">{{place.symbol}}</span><span>{{place.name}}</span></span></template>
+     <span class="world-legend-row"><span class="world-legend-dot" aria-hidden="true"></span><span>{{isRegionPage?'내 위치':'현재 지역'}}</span></span>
+     <template v-if="isRegionPage"><span v-for="place in LOCAL_WORLD_PLACES" :key="place.id" class="world-legend-row"><span class="world-legend-symbol" :data-place="place.id" aria-hidden="true">{{place.symbol}}</span><span>{{place.name}}</span></span></template>
     </aside>
    </section>
    <Transition name="game-panel">
@@ -618,6 +644,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .world-view { position:absolute; inset:0; padding:20px 16px; display:flex; flex-direction:column; background-color:#111e2b; background-image:linear-gradient(#83d9d019 1px,transparent 1px),linear-gradient(90deg,#83d9d019 1px,transparent 1px),linear-gradient(#83d9d009 1px,transparent 1px),linear-gradient(90deg,#83d9d009 1px,transparent 1px); background-size:128px 128px,128px 128px,32px 32px,32px 32px; background-position:center; }
 .world-heading { display:flex; align-items:center; justify-content:space-between; }
 .world-heading h2 { margin:0; font-size:15px; }
+.world-region-back { border:1px solid #83d9d055; border-radius:7px; background:#152632; color:#e2f5f4; font:inherit; font-size:12px; white-space:nowrap; padding:7px 10px; cursor:pointer; }
+.world-heading > .region-current-name { min-width:0; max-width:55%; font-size:11px; text-align:right; color:#b7c9d6; overflow-wrap:anywhere; }
+.world-region-entry { position:absolute; top:calc(100% + 12px); left:50%; transform:translateX(-50%); display:grid; justify-items:center; gap:8px; width:max-content; max-width:min(270px,80vw); }
+.world-region-name { text-align:center; color:#b7c9d6; font-size:12px; overflow-wrap:anywhere; }
+
 .world-location { flex:1; position:relative; min-height:0; text-align:center; }
 .world-player { position:absolute; display:grid; place-items:center; transform:translate(-50%,-50%); z-index:3; }
 /* Mobile information panels own the foreground; do not leave the player or its contextual buttons visible through the overlay. */
