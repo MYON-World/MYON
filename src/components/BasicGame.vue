@@ -33,7 +33,10 @@ async function openWorldPanel(tab){
 }
 async function closeWorldPanel(){
  closeGamePanel()
- await nextTick();worldMarker.value?.focus({preventScroll:true})
+ await nextTick()
+ const desktopButton=gameRoot.value?.querySelector('.desktop-game-sidebar button[data-panel="'+panelTab.value+'"]')
+ if(desktopButton?.getClientRects().length)desktopButton.focus({preventScroll:true})
+ else worldMarker.value?.focus({preventScroll:true})
 }
 const localState=ref(null),accountState=ref(null),loadedAccount=ref(''),busy=ref(false),error=ref('')
 const state=computed(()=>props.account?(loadedAccount.value===props.account?accountState.value:null):localState.value)
@@ -252,10 +255,15 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 
 <template>
  <section ref="gameRoot" class="basic-game" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy)">
+  <nav class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
+   <button type="button" data-panel="character" :aria-pressed="gameTab==='character'" @click="openWorldPanel('character')">캐릭터</button>
+   <button type="button" data-panel="missions" :aria-pressed="gameTab==='missions'" @click="openWorldPanel('missions')">임무판</button>
+  </nav>
   <div class="game-view">
    <section class="world-view" aria-label="월드" :inert="gameTab!=='world'">
     <div class="world-heading"><h2>월드</h2><span class="dev-tag">개발 중</span></div>
     <div class="world-location">
+     <div class="world-desktop-marker" aria-label="내 위치"><span class="world-location-dot" aria-hidden="true"></span><span class="world-marker-label">내 위치</span></div>
      <div class="world-marker-wrap" @keydown.esc.stop="closeWorldMenu">
       <button ref="worldMarker" type="button" class="world-character-marker" aria-label="내 위치 메뉴" :aria-expanded="worldMenuOpen" aria-controls="world-location-menu" @click="toggleWorldMenu"><span class="world-location-dot" aria-hidden="true"></span><span class="world-marker-label">내 위치</span></button>
       <Transition name="world-menu">
@@ -394,6 +402,16 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 <style scoped>
 .basic-game { width:100%; max-width:760px; height:100%; min-height:0; margin:0 auto; display:grid; grid-template-rows:minmax(0,1fr); color:#e2f5f4; overflow:hidden; }
 .game-view { position:relative; min-height:0; overflow:hidden; isolation:isolate; }
+.desktop-game-sidebar,.world-desktop-marker { display:none; }
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+ .basic-game { max-width:none; grid-template-columns:200px minmax(0,1fr); }
+ .desktop-game-sidebar { display:flex; flex-direction:column; gap:10px; padding:20px 14px; min-height:0; background:#101b29; border-right:1px solid #83d9d022; }
+ .desktop-game-sidebar button { min-height:46px; width:100%; border:1px solid #83d9d033; border-radius:9px; background:#ffffff08; color:inherit; text-align:left; padding:10px 14px; cursor:pointer; font:inherit; }
+ .desktop-game-sidebar button:hover,.desktop-game-sidebar button[aria-pressed="true"] { background:#83d9d01b; border-color:#83d9d066; color:#83d9d0; }
+ .world-marker-wrap { display:none; }
+ .world-desktop-marker { display:grid; justify-items:center; gap:8px; min-width:56px; padding:8px; }
+ .game-view { min-width:0; }
+}
 .world-view { position:absolute; inset:0; padding:20px 16px; display:flex; flex-direction:column; background-color:#111e2b; background-image:linear-gradient(#83d9d019 1px,transparent 1px),linear-gradient(90deg,#83d9d019 1px,transparent 1px),linear-gradient(#83d9d009 1px,transparent 1px),linear-gradient(90deg,#83d9d009 1px,transparent 1px); background-size:128px 128px,128px 128px,32px 32px,32px 32px; background-position:center; }
 .world-heading { display:flex; align-items:center; justify-content:space-between; }
 .world-heading h2 { margin:0; font-size:15px; }
