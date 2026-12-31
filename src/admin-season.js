@@ -1,5 +1,7 @@
 // Season introduction text is editable independently of the art and facility logic.
+import {ADMIN_SEASON_ID} from '../worker/src/content/administration/0/user-actions/season.js'
 export const adminSeason=Object.freeze({
+ id:ADMIN_SEASON_ID,
  label:'MYON | 구축 시즌',
  title:'마이온, 구축의 시작',
  desktopArt:'administration-season-hd.webp',

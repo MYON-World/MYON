@@ -4,6 +4,7 @@ import {validStartRegionCodes} from './game-region-codes.js'
 import {readGameLocation,startGameMovement,visitGameFacility} from './game-location.js'
 import {changeGameBankWork} from './game-bank-work.js'
 import {getGameBank,openGameBank} from './game-bank.js'
+import {readAdminSeason,acknowledgeAdminSeason} from './game-admin-season.js'
 const ORIGIN = 'https://myon-world.github.io';
 const decode = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')), c=>c.charCodeAt(0));
 const parse = s => JSON.parse(new TextDecoder().decode(decode(s)));
@@ -86,6 +87,13 @@ export default {
     let body;try{body=await request.json()}catch{return json({error:'잘못된 이동 요청입니다.'},400)}
     if(body?.action==='visit')return visitGameFacility(env.DB,session.google_sub,body,json,Date.now())
     return startGameMovement(env.DB,session.google_sub,body,json,Date.now())
+   }
+   if(path==='/api/game-admin-season'&&['GET','POST'].includes(request.method)){
+    const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
+    if(!session)return json({error:'Unauthorized'},401)
+    if(request.method==='GET')return readAdminSeason(env.DB,session.google_sub,json)
+    let body;try{body=await request.json()}catch{return json({error:'잘못된 요청입니다.'},400)}
+    return acknowledgeAdminSeason(env.DB,session.google_sub,body,json,Date.now())
    }
    if(path==='/api/game-bank-work'&&request.method==='POST'){
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()

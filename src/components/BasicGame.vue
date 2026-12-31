@@ -193,7 +193,33 @@ const adminAreas=Object.freeze([
 const selectedAdminArea=computed(()=>adminAreas.find(area=>area.id===adminArea.value)||null)
 const adminLobbyUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?'administration-lobby-hd.webp':'administration-lobby.webp'))
 watch(adminSceneActive,open=>{if(open)adminArea.value=''})
-watch(adminSceneActive,open=>{if(open)adminIntroOpen.value=true})
+const adminSeasonLoading=ref(false),adminSeasonSeen=ref(false),adminSeasonSaving=ref(false),adminSeasonSaveError=ref('')
+let adminEntrySequence=0
+watch(adminSceneActive,open=>{if(open)void loadAdminSeason();else ++adminEntrySequence})
+async function loadAdminSeason(){
+ const sequence=++adminEntrySequence,account=props.account
+ adminIntroOpen.value=true;adminSeasonSeen.value=false;adminSeasonLoading.value=true;adminSeasonSaving.value=false;adminSeasonSaveError.value=''
+ try{
+  const data=await props.api('/api/game-admin-season')
+  if(sequence!==adminEntrySequence||account!==props.account||!adminSceneActive.value)return
+  adminSeasonSeen.value=data?.seasonId===adminSeason.id&&data.seen===true
+  adminIntroOpen.value=!adminSeasonSeen.value
+ }catch{if(sequence===adminEntrySequence&&account===props.account)adminSeasonSaveError.value='시즌 확인 기록을 불러오지 못했습니다.'}
+ finally{if(sequence===adminEntrySequence&&account===props.account)adminSeasonLoading.value=false}
+}
+async function continueAdminSeason(){
+ if(adminSeasonSaving.value)return
+ if(adminSeasonSeen.value){adminIntroOpen.value=false;return}
+ const sequence=adminEntrySequence,account=props.account
+ adminSeasonSaving.value=true
+ try{
+  const data=await props.api('/api/game-admin-season',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({seasonId:adminSeason.id})})
+  if(sequence!==adminEntrySequence||account!==props.account||!adminSceneActive.value)return
+  if(data?.seasonId!==adminSeason.id||data.seen!==true)throw Error('invalid season response')
+  adminSeasonSeen.value=true;adminSeasonSaveError.value=''
+ }catch{if(sequence===adminEntrySequence&&account===props.account)adminSeasonSaveError.value='시즌 확인 기록을 저장하지 못했습니다. 다음 방문 시 다시 확인합니다.'}
+ finally{if(sequence===adminEntrySequence&&account===props.account&&adminSceneActive.value){adminSeasonSaving.value=false;adminIntroOpen.value=false}}
+}
 const adminPosterUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?adminSeason.desktopArt:adminSeason.mobileArt))
 const inlineActivityPanel=computed(()=>inlineRegionPanel.value&&!bankSceneActive.value&&!adminSceneActive.value)
 const regionPanelTarget=computed(()=>inlineRegionPanel.value?'#region-inline-'+panelTab.value:'.game-view')
@@ -615,15 +641,17 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     </div>
    </section>
    <section v-else-if="panelTab==='administration'&&arrivedFacility?.id==='administration'" id="facility-action-menu" class="admin-scene-body" aria-label="행정복지센터">
-    <article v-if="adminIntroOpen" class="admin-season-card">
+    <p v-if="adminSeasonLoading" class="game-empty" role="status">시즌 안내 확인 중…</p>
+    <article v-else-if="adminIntroOpen" class="admin-season-card">
      <header class="admin-season-heading"><span>{{adminSeason.label}}</span><h2>{{adminSeason.title}}</h2></header>
      <img :src="adminPosterUrl" class="admin-season-poster" alt="리온이 구축 중인 마이온 도시의 새벽 전경" width="1536" height="1024" />
      <div class="admin-season-copy"><p v-for="paragraph in adminSeason.story" :key="paragraph">{{paragraph}}</p></div>
-     <button type="button" class="admin-season-next" @click="adminIntroOpen=false">행정센터 둘러보기 <span aria-hidden="true">›</span></button>
+     <button type="button" class="admin-season-next" @click="continueAdminSeason" :disabled="adminSeasonSaving">{{adminSeasonSaving?'확인 중…':'행정센터 둘러보기'}} <span aria-hidden="true">›</span></button>
     </article>
     <article v-else-if="!selectedAdminArea" class="admin-lobby-card">
      <header class="admin-lobby-heading"><span>MYON · 행정복지센터</span><h2>종합 로비</h2></header>
      <img :src="adminLobbyUrl" class="admin-lobby-art" alt="중앙 안내 데스크와 민원 창구가 있는 행정복지센터 로비" width="1536" height="1024" />
+     <p v-if="adminSeasonSaveError" class="game-empty" role="status">{{adminSeasonSaveError}}</p>
      <div class="admin-area-menu" aria-label="행정센터 구역 선택">
       <button v-for="area in adminAreas" :key="area.id" type="button" class="admin-area-button" :data-area="area.id" @click="adminArea=area.id"><strong>{{area.name}}</strong><small>{{area.description}}</small><span aria-hidden="true">›</span></button>
      </div>

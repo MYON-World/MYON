@@ -14,12 +14,15 @@ test('mobile regional activity renders ordinary activity panels inline, except d
  assert.match(ui,/function toggleRegionGroup\(id\)\{if\(locationBusy\.value\)return;if\(gameTab\.value!=='world'\)closeGamePanel\(\)/)
 })
 
-test('administration arrival opens its season poster before the guide and resets each visit',()=>{
+test('administration arrival reads the account season record and can revisit the poster',()=>{
  assert.match(ui,/adminSceneActive=computed\(\(\)=>isRegionPage\.value&&gameTab\.value==='facility'&&panelTab\.value==='administration'\)/)
- assert.match(ui,/watch\(adminSceneActive,open=>\{if\(open\)adminIntroOpen\.value=true\}\)/)
- assert.match(ui,/<article v-if="adminIntroOpen" class="admin-season-card">/)
+ assert.match(ui,/watch\(adminSceneActive,open=>\{if\(open\)void loadAdminSeason\(\)/)
+ assert.match(ui,/adminIntroOpen\.value=!adminSeasonSeen\.value/)
+ assert.match(ui,/props\.api\('\/api\/game-admin-season'/)
+ assert.match(ui,/JSON\.stringify\(\{seasonId:adminSeason\.id\}\)/)
+ assert.match(ui,/<article v-else-if="adminIntroOpen" class="admin-season-card">/)
  assert.match(ui,/:src="adminPosterUrl"/)
- assert.match(ui,/@click="adminIntroOpen=false">행정센터 둘러보기/)
+ assert.match(ui,/@click="continueAdminSeason" :disabled="adminSeasonSaving"/)
  assert.match(ui,/@click="adminIntroOpen=true">시즌 안내 다시 보기/)
 })
 
