@@ -1,6 +1,7 @@
 <script setup>
 import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue'
 import StartRegionPicker from './StartRegionPicker.vue'
+import {adminSeason} from '../admin-season.js'
 import {bankStaffVariant} from '../../worker/src/content/economy/0/user-actions/bank-staff.js'
 import { bindGameViewport } from '../game-viewport.js'
 import { missionProgress,fieldGrowthRanking,fieldGoalStatus,LEVEL_ZERO_FIELD_GOAL,externalPickupMissions,missionSlot,overlayPickupCards,isLiveBoardRefresh,orderActiveWork } from '../game-basic.js'
@@ -179,7 +180,11 @@ const characterComplete=computed(()=>!!character.value?.startRegionCode)
 const isRegionPage=computed(()=>worldPage.value==='region'&&characterComplete.value)
 const inlineRegionPanel=computed(()=>isRegionPage.value&&!desktopLayout.value)
 const bankSceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facility'&&panelTab.value==='bank')
-const inlineActivityPanel=computed(()=>inlineRegionPanel.value&&!bankSceneActive.value)
+const adminSceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facility'&&panelTab.value==='administration')
+const adminIntroOpen=ref(true)
+watch(adminSceneActive,open=>{if(open)adminIntroOpen.value=true})
+const adminPosterUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?adminSeason.desktopArt:adminSeason.mobileArt))
+const inlineActivityPanel=computed(()=>inlineRegionPanel.value&&!bankSceneActive.value&&!adminSceneActive.value)
 const regionPanelTarget=computed(()=>inlineRegionPanel.value?'#region-inline-'+panelTab.value:'.game-view')
 watch(inlineRegionPanel,inline=>{if(inline&&gameTab.value!=='world')regionGroup.value=gameTab.value==='facility'?(regionGroups.find(group=>group.place===panelTab.value)?.id||''):'personal'})
 function toggleRegionGroup(id){if(locationBusy.value)return;if(gameTab.value!=='world')closeGamePanel();regionGroup.value=regionGroup.value===id?'':id}
@@ -459,7 +464,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy)">
+ <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive,'admin-scene-active':adminSceneActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy)">
   <nav class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
    <div class="desktop-game-auth">
     <button v-if="!account" type="button" class="desktop-google-login" :disabled="loginBusy" @click="loginOnly">{{loginBusy?'로그인 중…':'Google 로그인'}}</button>
@@ -476,7 +481,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </div>
   </nav>
   <div class="game-view" :class="{'desktop-panel-open':gameTab!=='world'}">
-   <section class="world-view" aria-label="월드" :inert="bankSceneActive||(!desktopLayout&&!inlineRegionPanel&&gameTab!=='world')">
+   <section class="world-view" aria-label="월드" :inert="bankSceneActive||adminSceneActive||(!desktopLayout&&!inlineRegionPanel&&gameTab!=='world')">
     <div class="world-heading">
      <template v-if="isRegionPage"><button type="button" class="world-region-back" @click="leaveRegion">← 월드</button><h2>지역 활동</h2><div class="region-current-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div></template>
      <template v-else><h2>월드</h2><span class="dev-tag">개발 중</span></template>
@@ -527,9 +532,10 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </section>
    <Teleport defer :to="regionPanelTarget" :disabled="!inlineActivityPanel">
    <Transition :name="inlineRegionPanel?'region-inline':'game-panel'">
-   <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" :class="{'region-inline-panel':inlineActivityPanel,'bank-scene-panel':bankSceneActive}" :role="inlineActivityPanel||bankSceneActive?'region':'dialog'" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(desktopSectionLabels[panelTab]||'게임 정보')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
-   <div v-if="!bankSceneActive" class="character-popup-toolbar"><button ref="popupClose" type="button" aria-label="팝업 닫기" @click="closeWorldPanel">×</button></div>
-   <div v-else class="bank-scene-toolbar"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel" :disabled="bankPresenceBusy">← 지역 활동</button><span>{{bankService==='missions'?'직원 업무 공간':'은행 창구'}}</span></div>
+   <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" :class="{'region-inline-panel':inlineActivityPanel,'bank-scene-panel':bankSceneActive,'admin-scene-panel':adminSceneActive}" :role="inlineActivityPanel||bankSceneActive||adminSceneActive?'region':'dialog'" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(desktopSectionLabels[panelTab]||'게임 정보')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
+   <div v-if="!bankSceneActive&&!adminSceneActive" class="character-popup-toolbar"><button ref="popupClose" type="button" aria-label="팝업 닫기" @click="closeWorldPanel">×</button></div>
+   <div v-else-if="bankSceneActive" class="bank-scene-toolbar"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel" :disabled="bankPresenceBusy">← 지역 활동</button><span>{{bankService==='missions'?'직원 업무 공간':'은행 창구'}}</span></div>
+   <div v-else class="admin-scene-toolbar"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel">← 지역 활동</button><span>행정복지센터</span></div>
    <section v-if="panelTab==='bank'&&arrivedFacility?.id==='bank'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="은행 업무">
     <div class="bank-encounter" :style="{'--bank-scene-image':'url('+bankSceneUrl+')'}">
      <img class="bank-encounter-art" :src="bankSceneUrl" alt="은행 창구에서 맞이하는 직원" loading="lazy" width="1536" height="1024" />
@@ -597,7 +603,15 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      </div>
     </div>
    </section>
-   <section v-else-if="panelTab==='administration'&&arrivedFacility?.id==='administration'" id="facility-action-menu" class="game-section" aria-label="행정 업무"><h2>행정 업무</h2><p class="game-empty">행정 업무 준비 중</p></section>
+   <section v-else-if="panelTab==='administration'&&arrivedFacility?.id==='administration'" id="facility-action-menu" class="admin-scene-body" aria-label="행정복지센터">
+    <article v-if="adminIntroOpen" class="admin-season-card">
+     <header class="admin-season-heading"><span>{{adminSeason.label}}</span><h2>{{adminSeason.title}}</h2></header>
+     <img :src="adminPosterUrl" class="admin-season-poster" alt="리온이 구축 중인 마이온 도시의 새벽 전경" width="1536" height="1024" />
+     <div class="admin-season-copy"><p v-for="paragraph in adminSeason.story" :key="paragraph">{{paragraph}}</p></div>
+     <button type="button" class="admin-season-next" @click="adminIntroOpen=false">행정센터 둘러보기 <span aria-hidden="true">›</span></button>
+    </article>
+    <article v-else class="admin-season-card admin-guide-placeholder"><h2>행정복지센터 안내</h2><p>행정 업무 준비 중</p><button type="button" class="admin-season-next" @click="adminIntroOpen=true">시즌 안내 다시 보기</button></article>
+   </section>
    <section v-else-if="panelTab==='home'&&arrivedFacility?.id==='home'" id="facility-action-menu" class="game-section" aria-label="원룸"><h2>원룸</h2><div v-if="character?.residence" class="bank-account-card"><strong>{{residenceName}}</strong><small>{{character.residence.areaM2}}㎡</small></div><p v-else class="game-empty">거주지 정보 확인 중…</p></section>
   <p v-if="!state&&panelTab==='character'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
    <section class="game-section" aria-label="캐릭터 정보" v-show="panelTab==='character'" data-character-section="character">
@@ -945,4 +959,26 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .mission-details .mission-info { margin:0; }
 .mission-reward { color:#f6cf8a; font-size:12px; font-weight:650; white-space:nowrap; margin-left:auto; }
 .mission-category { padding:2px 6px; border:1px solid #83d9d066; border-radius:4px; background:#83d9d01b; color:#a5eee6; font-weight:650; white-space:nowrap; }
+
+/* The administration arrival is a civic season bulletin, separate from the bank encounter. */
+.admin-scene-active { grid-template-columns:minmax(0,1fr); max-width:none; }
+.admin-scene-active .desktop-game-sidebar { display:none; }
+.admin-scene-active .world-view { visibility:hidden; pointer-events:none; }
+.game-scroll.character-popup.admin-scene-panel { position:absolute; inset:0; width:100%; max-width:none; height:100%; min-height:0; margin:0; padding:0; border:0; border-radius:0; box-shadow:none; overflow:hidden; background:#172831; display:flex; flex-direction:column; gap:0; color:#f3f2eb; }
+.admin-scene-toolbar { display:flex; align-items:center; justify-content:space-between; flex-shrink:0; gap:12px; padding:12px 16px; border-bottom:1px solid #ffffff1c; background:#14232f; }
+.admin-scene-toolbar button { font:inherit; font-size:13px; color:#f3f2eb; background:#ffffff0b; border:1px solid #ffffff26; border-radius:6px; padding:10px 12px; cursor:pointer; }
+.admin-scene-toolbar span { font-size:14px; letter-spacing:.04em; font-weight:600; }
+.admin-scene-body { flex:1; min-height:0; overflow:auto; scrollbar-width:none; display:flex; flex-direction:column; align-items:center; padding:clamp(14px,3vw,32px); background:radial-gradient(ellipse at 50% 0%,#293f48,#14252e 70%); }
+.admin-scene-body::-webkit-scrollbar { display:none; }
+.admin-season-card { width:100%; max-width:790px; margin:auto 0; padding:0; text-align:center; display:flex; flex-direction:column; gap:clamp(10px,2vw,18px); }
+.admin-season-heading span { color:#a8bfc2; font-size:12px; font-weight:650; letter-spacing:.14em; }
+.admin-season-heading h2 { margin:5px 0 0; font-size:clamp(26px,4vw,42px); letter-spacing:-.04em; font-weight:700; color:#f3f2eb; }
+.admin-season-poster { display:block; width:100%; height:auto; max-height:min(46vh,390px); object-fit:contain; background:#10222c; border:1px solid #9db6b658; border-radius:6px; box-shadow:0 10px 28px #0004; }
+.admin-season-copy { text-align:left; max-width:640px; margin:0 auto; color:#d9e1df; font-size:clamp(14px,1.4vw,16px); line-height:1.65; }
+.admin-season-copy p { margin:0 0 6px; }
+.admin-season-next { width:100%; max-width:420px; align-self:center; padding:12px 18px; border:1px solid #c1d2ce; border-radius:6px; background:#d7e0da; color:#152a31; font:inherit; font-weight:650; cursor:pointer; }
+.admin-season-next span { margin-left:8px; }
+.admin-guide-placeholder h2 { margin:0; }
+.admin-guide-placeholder p { color:#cbd8d5; }
+@media (max-width:600px) { .admin-season-poster { max-height:none; } .admin-scene-body { padding:14px; } .admin-season-heading h2 { font-size:28px; } }
 </style>
