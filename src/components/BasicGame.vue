@@ -1099,12 +1099,14 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      </div>
     </div>
    </section>
-<section v-else-if="panelTab==='administration'&&arrivedFacility?.id==='administration'" id="facility-action-menu" class="admin-scene-body" :class="{'admin-facility-view':!adminIntroOpen&&!adminSeasonLoading}" aria-label="행정복지센터">
+<section v-else-if="panelTab==='administration'&&arrivedFacility?.id==='administration'" id="facility-action-menu" class="admin-scene-body" :class="{'admin-facility-view':!adminIntroOpen&&!adminSeasonLoading,'admin-poster-view':adminIntroOpen&&!adminSeasonLoading}" aria-label="행정복지센터">
     <p v-if="adminSeasonLoading" class="game-empty" role="status">시즌 안내 확인 중…</p>
     <article v-else-if="adminIntroOpen" class="admin-season-card">
-     <header class="admin-season-heading"><span>{{adminSeason.label}}</span><h2>{{adminSeason.title}}</h2></header>
-     <img :src="adminPosterUrl" class="admin-season-poster" alt="리온이 구축 중인 마이온 도시의 새벽 전경" width="1536" height="1024" />
-     <div class="admin-season-copy"><p v-for="paragraph in adminSeason.story" :key="paragraph">{{paragraph}}</p></div>
+     <div class="admin-poster-sheet">
+      <img :src="adminPosterUrl" class="admin-season-poster" alt="리온이 구축 중인 마이온 도시의 새벽 전경" width="1536" height="1024" />
+      <header class="admin-season-heading"><span>{{adminSeason.label}}</span><h2>{{adminSeason.title}}</h2></header>
+      <div class="admin-season-copy"><p v-for="paragraph in adminSeason.story" :key="paragraph">{{paragraph}}</p></div>
+     </div>
      <button type="button" class="admin-season-next" @click="continueAdminSeason" :disabled="adminSeasonSaving">{{adminSeasonSaving?'확인 중…':'행정센터 둘러보기'}} <span aria-hidden="true">›</span></button>
     </article>
     <article v-else class="admin-staff-space admin-counter-scene" :class="{'admin-choice-list':!adminDialogue}" :style="{'--admin-scene-image':'url('+adminSceneArt+')'}">
@@ -1657,4 +1659,29 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .desktop-staff-work-card:disabled { opacity:.5; cursor:not-allowed; }
  .desktop-facility-menu-active .bank-work-actions .mission-login:last-child { grid-column:1/-1; }
 }
+
+/* A season/event notice is a single, reusable poster surface. */
+.admin-poster-view .admin-season-card { width:100%; max-width:820px; margin:auto; padding:0; gap:12px; }
+.admin-poster-sheet { position:relative; isolation:isolate; display:flex; flex-direction:column; justify-content:space-between; gap:clamp(30px,9vw,86px); min-height:clamp(390px,65vh,550px); overflow:hidden; padding:clamp(18px,3vw,34px); border:1px solid #b4c4be66; border-radius:6px; background:#142630; box-shadow:0 12px 36px #0005; }
+.admin-poster-sheet .admin-season-poster { position:absolute; inset:0; width:100%; height:100%; min-height:0; max-height:none; object-fit:cover; object-position:center; border:0; border-radius:0; background:transparent; box-shadow:none; z-index:-2; }
+.admin-poster-sheet::before { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(180deg,#09161de8 0%,#09161d70 28%,#09161d00 44%,#09161d70 67%,#09161df4 100%); }
+.admin-poster-sheet .admin-season-heading { text-align:left; text-shadow:0 2px 9px #0008; }
+.admin-poster-sheet .admin-season-heading span { color:#cae1dd; letter-spacing:.16em; }
+.admin-poster-sheet .admin-season-heading h2 { color:#fff9e8; line-height:1.16; font-size:clamp(26px,4vw,46px); }
+.admin-poster-sheet .admin-season-copy { max-width:640px; width:100%; margin:0; color:#f2f4ef; line-height:1.55; text-shadow:0 1px 5px #000; }
+.admin-poster-sheet .admin-season-copy p:last-child { margin-bottom:0; }
+@media (min-width:1024px) and (hover:hover) and (pointer:fine) {
+ .admin-scene-body.admin-poster-view { padding:16px 24px; align-items:center; }
+ .admin-poster-view .admin-season-card { max-width:820px; padding:0; flex:1 1 auto; min-height:0; margin:0 auto; }
+ .admin-poster-view .admin-season-next { flex:none; }
+ .admin-poster-sheet { flex:1 1 auto; min-height:0; gap:18px; padding:clamp(16px,3vh,30px); }
+}
+@media (min-width:1024px) and (min-height:520px) and (hover:hover) and (pointer:fine) {
+ .admin-scene-body.admin-poster-view { overflow:hidden; }
+}
+@media (max-width:1023px), (hover:none), (pointer:coarse) {
+ .admin-poster-view .admin-season-card { margin:auto 0; }
+ .admin-poster-sheet .admin-season-copy { font-size:13px; }
+}
+
 </style>

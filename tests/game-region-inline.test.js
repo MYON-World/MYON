@@ -125,3 +125,15 @@ test('season poster is a single lobby choice below the two facility areas, not a
  assert.match(ui,/\.bank-service-choices \.admin-poster-button \{ flex:1 1 100%;/)
  assert.match(ui,/if\(adminSeasonSeen.value\)\{adminIntroOpen.value=false;return\}/)
 })
+
+test('season poster groups title, original art and story into one responsive notice surface',()=>{
+ const start=ui.indexOf('class="admin-poster-sheet"'),end=ui.indexOf('@click="continueAdminSeason"',start)
+ assert.ok(start>0&&end>start)
+ const sheet=ui.slice(start,end)
+ assert.match(sheet,/:src="adminPosterUrl"/)
+ assert.match(sheet,/adminSeason.title/)
+ assert.match(sheet,/v-for="paragraph in adminSeason.story"/)
+ assert.match(ui,/\.admin-poster-sheet \.admin-season-poster \{ position:absolute; inset:0;/)
+ assert.match(ui,/\.admin-scene-body.admin-poster-view \{ overflow:hidden; \}/)
+ assert.match(ui,/\.admin-poster-view \.admin-season-card \{[^}]*flex:1 1 auto; min-height:0;/)
+})
