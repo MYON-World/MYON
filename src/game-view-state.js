@@ -1,6 +1,6 @@
-const facilityIds=['home','bank','administration']
+const facilityIds=['home','bank','administration','property']
 const personalIds=['character','missions','upgrades','active','notifications','operations']
-const groupIds=['','personal','living','administration','finance']
+const groupIds=['','personal','living','administration','finance','property']
 export const adminAreaNames=Object.freeze({'종합 안내':'information','민원 창구':'civil','분야 등록':'registration','위키 자료실':'wiki','직원 업무 공간':'staff'})
 export function normalizeGameView(view){
  if(!view||typeof view!=='object')return null

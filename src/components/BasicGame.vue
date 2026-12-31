@@ -26,14 +26,14 @@ const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':init
 let initialWorldPage='world'
 try{if(sessionStorage.getItem('myon-world-page')==='region')initialWorldPage='region'}catch{}
 const worldPage=ref(initialWorldPage),regionGroup=ref('')
-const regionGroups=[{id:'living',label:'생활',place:'home'},{id:'administration',label:'행정',place:'administration'},{id:'finance',label:'금융',place:'bank'}]
+const regionGroups=[{id:'living',label:'생활',place:'home'},{id:'administration',label:'행정',place:'administration'},{id:'finance',label:'금융',place:'bank'},{id:'property',label:'부동산',place:'property'}].sort((a,b)=>localWorldPlace(a.place).name.localeCompare(localWorldPlace(b.place).name,'ko'))
 watch(worldPage,value=>{try{sessionStorage.setItem('myon-world-page',value)}catch{}})
 
 let gameViewport=null
 const desktopMedia=typeof window!=='undefined'&&typeof window.matchMedia==='function'?window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)'):null
 const desktopLayout=ref(!!desktopMedia?.matches)
 const desktopSection=ref(initialTab==='missions'?'missions':'character')
-const desktopSectionLabels={home:'원룸',bank:'은행 업무',administration:'행정 업무',character:'캐릭터 정보',missions:'서버 임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
+const desktopSectionLabels={home:'원룸',bank:'은행 업무',administration:'행정 업무',property:'부동산',character:'캐릭터 정보',missions:'서버 임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
 function onDesktopLayout(event){desktopLayout.value=event.matches}
 watch(()=>props.loginBusy,busy=>{if(!busy)gameViewport?.refresh()})
 function selectGameTab(tab){
@@ -190,6 +190,8 @@ const isRegionPage=computed(()=>worldPage.value==='region'&&characterComplete.va
 const inlineRegionPanel=computed(()=>isRegionPage.value&&!desktopLayout.value)
 const bankSceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facility'&&panelTab.value==='bank')
 const adminSceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facility'&&panelTab.value==='administration')
+const propertySceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facility'&&panelTab.value==='property')
+const propertySceneUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?'property-lobby-hd.webp':'property-lobby.webp'))
 const adminIntroOpen=ref(true)
 const adminArea=ref('')
 const adminWorkOffers=ref([]),adminWorkLoading=ref(false),adminWorkError=ref(''),adminPresenceBusy=ref(false),adminPresenceError=ref('')
@@ -324,7 +326,7 @@ async function continueAdminSeason(){
  finally{if(sequence===adminEntrySequence&&account===props.account&&adminSceneActive.value){adminSeasonSaving.value=false;adminIntroOpen.value=false}}
 }
 const adminPosterUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?adminSeason.desktopArt:adminSeason.mobileArt))
-const inlineActivityPanel=computed(()=>inlineRegionPanel.value&&!bankSceneActive.value&&!adminSceneActive.value)
+const inlineActivityPanel=computed(()=>inlineRegionPanel.value&&!bankSceneActive.value&&!adminSceneActive.value&&!propertySceneActive.value)
 const regionPanelTarget=computed(()=>inlineRegionPanel.value?'#region-inline-'+panelTab.value:'.game-view')
 watch(inlineRegionPanel,inline=>{if(inline&&gameTab.value!=='world')regionGroup.value=gameTab.value==='facility'?(regionGroups.find(group=>group.place===panelTab.value)?.id||''):'personal'})
 function toggleRegionGroup(id){if(locationBusy.value)return;if(gameTab.value!=='world')closeGamePanel();regionGroup.value=regionGroup.value===id?'':id}
@@ -368,7 +370,7 @@ watch([worldPlayer,isRegionPage,()=>worldLocation.value?.movement?.startedAtMs,(
 const selectedFacility=computed(()=>localWorldPlace(selectedPlace.value))
 const currentFacility=computed(()=>localWorldPlace(displayLocation.value?.placeId))
 const facilityMenuOpen=ref(false)
-const arrivedFacility=computed(()=>isRegionPage.value&&!displayLocation.value?.movement&&['home','bank','administration'].includes(currentFacility.value?.id)?currentFacility.value:null)
+const arrivedFacility=computed(()=>isRegionPage.value&&!displayLocation.value?.movement&&['home','bank','administration','property'].includes(currentFacility.value?.id)?currentFacility.value:null)
 watch(()=>arrivedFacility.value?.id,()=>{if(gameTab.value==='facility')closeGamePanel();facilityMenuOpen.value=false})
 async function toggleFacilityMenu(){
  if(!arrivedFacility.value)return
@@ -644,7 +646,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive,'admin-scene-active':adminSceneActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
+ <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
   <nav class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
    <button type="button" data-panel="character" :aria-pressed="gameTab!=='world'&&desktopSection==='character'" @click="toggleDesktopPanel('character')">캐릭터</button>
    <button type="button" data-panel="missions" :aria-pressed="gameTab!=='world'&&desktopSection==='missions'" @click="toggleDesktopPanel('missions')">임무판</button>
@@ -656,7 +658,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </div>
   </nav>
   <div class="game-view" :class="{'desktop-panel-open':gameTab!=='world'}">
-   <section class="world-view" aria-label="월드" :inert="bankSceneActive||adminSceneActive||(!desktopLayout&&!inlineRegionPanel&&gameTab!=='world')">
+   <section class="world-view" aria-label="월드"  :inert="bankSceneActive||adminSceneActive||propertySceneActive||(!desktopLayout&&!inlineRegionPanel&&gameTab!=='world')">
     <div class="world-heading">
      <template v-if="isRegionPage"><button type="button" class="world-region-back" @click="leaveRegion">← 월드</button><h2>지역 활동</h2><div class="region-current-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div></template>
      <template v-else><h2>월드</h2><span class="dev-tag">개발 중</span></template>
@@ -673,7 +675,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      </div>
      <section v-for="group in regionGroups" :key="group.id" class="region-menu-group">
       <div class="region-submenu region-facility-direct">
-       <button type="button" class="region-facility-button" :data-place="group.place" :disabled="locationBusy" @click="visitRegionFacility(group.place)" :aria-expanded="gameTab==='facility'&&panelTab===group.place">{{localWorldPlace(group.place).name}}</button>
+       <button type="button" class="region-facility-button" :data-place="group.place" :disabled="locationBusy" @click="visitRegionFacility(group.place)" :aria-expanded="gameTab==='facility'&&panelTab===group.place">{{localWorldPlace(group.place).name}}<span v-if="group.place==='property'" class="dev-tag region-facility-tag">개발 중</span></button>
        <div :id="'region-inline-'+group.place" v-show="gameTab==='facility'&&panelTab===group.place" class="region-inline-anchor"></div>
       </div>
      </section>
@@ -705,9 +707,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </section>
    <Teleport defer :to="regionPanelTarget" :disabled="!inlineActivityPanel">
    <Transition :name="inlineRegionPanel?'region-inline':'game-panel'">
-   <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" :class="{'region-inline-panel':inlineActivityPanel,'bank-scene-panel':bankSceneActive,'admin-scene-panel':adminSceneActive}" :role="inlineActivityPanel||bankSceneActive||adminSceneActive?'region':'dialog'" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(desktopSectionLabels[panelTab]||'게임 정보')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
-   <div v-if="!bankSceneActive&&!adminSceneActive" class="character-popup-toolbar"><button ref="popupClose" type="button" aria-label="팝업 닫기" @click="closeWorldPanel">×</button></div>
-   <div v-else-if="bankSceneActive" class="bank-scene-toolbar"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel" :disabled="bankPresenceBusy">← 지역 활동</button><span>{{bankService==='missions'?'직원 업무 공간':'은행 창구'}}</span></div>
+   <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" :class="{'region-inline-panel':inlineActivityPanel,'bank-scene-panel':bankSceneActive||propertySceneActive,'admin-scene-panel':adminSceneActive}" :role="inlineActivityPanel||bankSceneActive||adminSceneActive||propertySceneActive?'region':'dialog'" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(desktopSectionLabels[panelTab]||'게임 정보')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
+   <div v-if="!bankSceneActive&&!adminSceneActive&&!propertySceneActive" class="character-popup-toolbar"><button ref="popupClose" type="button" aria-label="팝업 닫기" @click="closeWorldPanel">×</button></div>
+   <div v-else-if="bankSceneActive||propertySceneActive" class="bank-scene-toolbar"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel" :disabled="bankPresenceBusy">← 지역 활동</button><span>{{propertySceneActive?'부동산':bankService==='missions'?'직원 업무 공간':'은행 창구'}}</span></div>
    <div v-else class="admin-scene-toolbar" :class="{'admin-overlay-toolbar':!adminIntroOpen&&!adminSeasonLoading}"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel">← 지역 활동</button><span>행정복지센터</span></div>
    <section v-if="panelTab==='bank'&&arrivedFacility?.id==='bank'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="은행 업무">
     <div class="bank-encounter" :class="{'bank-work-list':bankService==='missions'&&!bankDutySpeaker}" :style="{'--bank-scene-image':'url('+bankSceneUrl+')'}">
@@ -775,6 +777,17 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      </div>
      </div>
     </div>
+   </section>
+   <section v-else-if="panelTab==='property'&&arrivedFacility?.id==='property'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="부동산">
+     <div class="bank-encounter" :style="{'--bank-scene-image':'url('+propertySceneUrl+')'}">
+      <img class="bank-encounter-art" :src="propertySceneUrl" alt="부동산 상담 로비" width="1536" height="1024" />
+      <div class="bank-encounter-dialog">
+       <div class="bank-service-choices property-service-choices">
+        <button type="button" disabled>매물 상담</button>
+        <button type="button" disabled>직원 업무 공간</button>
+       </div>
+      </div>
+     </div>
    </section>
    <section v-else-if="panelTab==='administration'&&arrivedFacility?.id==='administration'" id="facility-action-menu" class="admin-scene-body" :class="{'admin-facility-view':!adminIntroOpen&&!adminSeasonLoading}" aria-label="행정복지센터">
     <p v-if="adminSeasonLoading" class="game-empty" role="status">시즌 안내 확인 중…</p>
@@ -1159,6 +1172,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .home-info dd { display:flex; align-items:baseline; justify-content:flex-end; gap:6px; }
 .home-retry { margin-left:4px; border:1px solid #83d9d077; border-radius:5px; padding:5px 8px; background:transparent; color:#83d9d0; cursor:pointer; }
 .home-info small { font-size:12px; color:#b9c9d4; font-weight:400; }
+.region-facility-button .region-facility-tag { float:right; margin-left:8px; }
+.property-service-choices button:disabled { opacity:.6; cursor:not-allowed; }
 .dev-tag { font-size:11px; line-height:1; padding:5px 8px; border:1px solid #e7bb6e66; color:#f6cf8a; border-radius:5px; white-space:nowrap; }
 .game-section { border:1px solid #ffffff19; background:#152632; border-radius:10px; padding:14px; }
 .game-section h2 { font-size:15px; margin:0 0 10px; }

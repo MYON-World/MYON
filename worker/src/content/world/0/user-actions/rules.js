@@ -2,7 +2,8 @@
 export const LOCAL_WORLD_PLACES=Object.freeze([
  Object.freeze({id:'home',name:'원룸',x:50,y:50,symbol:'■'}),
  Object.freeze({id:'administration',name:'행정센터',x:24,y:38,symbol:'◆'}),
- Object.freeze({id:'bank',name:'은행',x:76,y:38,symbol:'▲'})
+ Object.freeze({id:'bank',name:'은행',x:76,y:38,symbol:'▲'}),
+ Object.freeze({id:'property',name:'부동산',x:50,y:72,symbol:'●'})
 ])
 export const LOCAL_WORLD_MOVE_MS=30000 // provisional stage-0 gameplay time, not a measured distance
 export const localWorldPlace=id=>LOCAL_WORLD_PLACES.find(place=>place.id===id)
