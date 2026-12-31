@@ -1,7 +1,7 @@
 import { publicGameMissions, acceptGameMission, accountGameProgress, importLegacyGameCounts, startCapacityUpgrade, publicBankMissions } from './game-missions.js'
 import {readCharacter,readCharacterWithResidence,createCharacter} from './game-character.js'
 import {validStartRegionCodes} from './game-region-codes.js'
-import {readGameLocation,startGameMovement} from './game-location.js'
+import {readGameLocation,startGameMovement,visitGameFacility} from './game-location.js'
 import {getGameBank,openGameBank} from './game-bank.js'
 const ORIGIN = 'https://myon-world.github.io';
 const decode = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')), c=>c.charCodeAt(0));
@@ -83,6 +83,7 @@ export default {
     if(!session)return json({error:'Unauthorized'},401)
     if(request.method==='GET')return readGameLocation(env.DB,session.google_sub,json,Date.now())
     let body;try{body=await request.json()}catch{return json({error:'잘못된 이동 요청입니다.'},400)}
+    if(body?.action==='visit')return visitGameFacility(env.DB,session.google_sub,body,json,Date.now())
     return startGameMovement(env.DB,session.google_sub,body,json,Date.now())
    }
    if(path==='/api/game-bank-missions'&&request.method==='GET'){

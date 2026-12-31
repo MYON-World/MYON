@@ -29,3 +29,20 @@ export async function startGameMovement(db,sub,body,json,nowMs){
  if(latest.movement?.targetId!==body.targetId)return json({location:latest,error:'다른 기기의 위치 변경을 확인해 주세요.',code:'MOVEMENT_CONFLICT'},409)
  return json({location:latest})
 }
+
+// RION 0 regional activity opens a local facility directly; no map movement timer.
+// Retain the old timed route for previously loaded clients and historical state.
+export async function visitGameFacility(db,sub,body,json,nowMs){
+ const character=await readCharacter(db,sub)
+ if(!character?.startRegionCode)return json({error:'캐릭터를 먼저 등록해 주세요.',code:'CHARACTER_REQUIRED'},409)
+ if(!localWorldPlace(body?.targetId))return json({error:'잘못된 지역 시설입니다.',code:'INVALID_DESTINATION'},400)
+ const regionCode=character.startRegionCode
+ const row=await readRow(db,sub),expected=row?.version??0
+ await db.prepare(`INSERT INTO game_local_locations (google_sub,region_code,place_id,target_id,started_at_ms,arrives_at_ms,version)
+ VALUES (?,?,?,NULL,NULL,NULL,1) ON CONFLICT(google_sub) DO UPDATE SET
+ region_code=excluded.region_code,place_id=excluded.place_id,target_id=NULL,started_at_ms=NULL,arrives_at_ms=NULL,
+ version=game_local_locations.version+1 WHERE game_local_locations.version=?`).bind(sub,regionCode,body.targetId,expected).run()
+ const latest=localWorldLocation(await readRow(db,sub),regionCode,nowMs)
+ if(latest.movement||latest.placeId!==body.targetId)return json({location:latest,error:'다른 기기의 위치 변경을 확인해 주세요.',code:'MOVEMENT_CONFLICT'},409)
+ return json({location:latest})
+}

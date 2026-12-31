@@ -16,14 +16,15 @@ try{const savedTab=sessionStorage.getItem('myon-game-panel');if(['world','charac
 const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':initialTab),scrollArea=ref(null),gameRoot=ref(null),worldMenuOpen=ref(true),worldMarker=ref(null),popupClose=ref(null)
 let initialWorldPage='world'
 try{if(sessionStorage.getItem('myon-world-page')==='region')initialWorldPage='region'}catch{}
-const worldPage=ref(initialWorldPage)
+const worldPage=ref(initialWorldPage),regionGroup=ref('')
+const regionGroups=[{id:'living',label:'생활',place:'home'},{id:'administration',label:'행정',place:'administration'},{id:'finance',label:'금융',place:'bank'}]
 watch(worldPage,value=>{try{sessionStorage.setItem('myon-world-page',value)}catch{}})
 
 let gameViewport=null
 const desktopMedia=typeof window!=='undefined'&&typeof window.matchMedia==='function'?window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)'):null
 const desktopLayout=ref(!!desktopMedia?.matches)
 const desktopSection=ref(initialTab==='missions'?'missions':'character')
-const desktopSectionLabels={bank:'은행 업무',administration:'행정 업무',character:'캐릭터 정보',missions:'서버 임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
+const desktopSectionLabels={home:'원룸',bank:'은행 업무',administration:'행정 업무',character:'캐릭터 정보',missions:'서버 임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
 function onDesktopLayout(event){desktopLayout.value=event.matches}
 watch(()=>props.loginBusy,busy=>{if(!busy)gameViewport?.refresh()})
 function selectGameTab(tab){
@@ -62,7 +63,7 @@ async function closeWorldPanel(){
  const wasFacility=gameTab.value==='facility'
  closeGamePanel()
  await nextTick()
- if(wasFacility){gameRoot.value?.querySelector('.world-facility-action')?.focus({preventScroll:true});return}
+ if(wasFacility){gameRoot.value?.querySelector('.region-facility-button[data-place="'+desktopSection.value+'"]')?.focus({preventScroll:true});return}
  const desktopButton=gameRoot.value?.querySelector('.desktop-game-sidebar button[data-panel="'+desktopSection.value+'"]')
  if(desktopButton?.getClientRects().length)desktopButton.focus({preventScroll:true})
  else worldMarker.value?.focus({preventScroll:true})
@@ -176,7 +177,7 @@ const isRegionPage=computed(()=>worldPage.value==='region'&&characterComplete.va
 function enterRegion(){
  if(!characterComplete.value)return
  if(gameTab.value!=='world')closeGamePanel()
- selectedPlace.value='';facilityMenuOpen.value=false;worldMenuOpen.value=false
+ selectedPlace.value='';facilityMenuOpen.value=false;worldMenuOpen.value=false;regionGroup.value=''
  worldPage.value='region'
 }
 function leaveRegion(){
@@ -212,7 +213,7 @@ watch([worldPlayer,isRegionPage,()=>worldLocation.value?.movement?.startedAtMs,(
 const selectedFacility=computed(()=>localWorldPlace(selectedPlace.value))
 const currentFacility=computed(()=>localWorldPlace(displayLocation.value?.placeId))
 const facilityMenuOpen=ref(false)
-const arrivedFacility=computed(()=>isRegionPage.value&&!displayLocation.value?.movement&&['bank','administration'].includes(currentFacility.value?.id)?currentFacility.value:null)
+const arrivedFacility=computed(()=>isRegionPage.value&&!displayLocation.value?.movement&&['home','bank','administration'].includes(currentFacility.value?.id)?currentFacility.value:null)
 watch(()=>arrivedFacility.value?.id,()=>{if(gameTab.value==='facility')closeGamePanel();facilityMenuOpen.value=false})
 async function toggleFacilityMenu(){
  if(!arrivedFacility.value)return
@@ -278,22 +279,20 @@ async function loadWorldLocation(){
   worldLocation.value=data.location;locationError.value='';void loadBankAccount();if(gameTab.value==='facility'&&arrivedFacility.value?.id==='bank')void loadBankMissions()
  }catch{if(!disposed&&sequence===locationSequence&&account===props.account)locationError.value='위치 정보를 확인하지 못했습니다.'}
 }
-function selectWorldPlace(id){
- if(!isRegionPage.value||!characterComplete.value||!worldLocation.value||displayLocation.value?.movement||!localWorldPlace(id))return
- if(currentFacility.value?.id===id){selectedPlace.value='';return}
+async function visitRegionFacility(id){
+ if(!isRegionPage.value||!props.account||!characterComplete.value||locationBusy.value||!localWorldPlace(id))return
  if(gameTab.value!=='world')closeGamePanel()
- worldMenuOpen.value=false;facilityMenuOpen.value=false;selectedPlace.value=id;locationError.value=''
-}
-async function startWorldMove(){
- if(!props.account||!characterComplete.value||!worldLocation.value||!props.clockReady||locationBusy.value||displayLocation.value?.movement||!selectedFacility.value)return
- const account=props.account,regionCode=character.value.startRegionCode,targetId=selectedPlace.value,sequence=++locationSequence
- locationBusy.value=true;locationError.value=''
+ worldMenuOpen.value=false;facilityMenuOpen.value=false;selectedPlace.value='';locationError.value='';regionGroup.value=''
+ const account=props.account,regionCode=character.value.startRegionCode,sequence=++locationSequence
+ locationBusy.value=true
  try{
-  const data=await props.api('/api/game-location',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({targetId})})
-  if(disposed||sequence!==locationSequence||account!==props.account||regionCode!==character.value?.startRegionCode)return
-  if(data.location?.regionCode!==regionCode)throw Error('invalid')
-  worldLocation.value=data.location;selectedPlace.value='';worldMenuOpen.value=false
- }catch{if(!disposed&&sequence===locationSequence&&account===props.account)locationError.value='이동 결과를 다시 확인해 주세요.'}
+  const data=await props.api('/api/game-location',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({targetId:id,action:'visit'})})
+  if(disposed||sequence!==locationSequence||account!==props.account||regionCode!==character.value?.startRegionCode||!isRegionPage.value)return
+  if(data.location?.regionCode!==regionCode||data.location?.placeId!==id||data.location.movement)throw Error('invalid')
+  worldLocation.value=data.location
+  await nextTick()
+  if(!disposed&&sequence===locationSequence&&arrivedFacility.value?.id===id)await toggleFacilityMenu()
+ }catch{if(!disposed&&sequence===locationSequence&&account===props.account)locationError.value='시설 정보를 확인하지 못했습니다. 다시 시도해 주세요.'}
  finally{if(!disposed&&sequence===locationSequence&&account===props.account){locationBusy.value=false;void loadWorldLocation()}}
 }
 
@@ -433,12 +432,24 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <template v-if="isRegionPage"><button type="button" class="world-region-back" @click="leaveRegion">← 월드</button><h2>지역 활동</h2><div class="region-current-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div></template>
      <template v-else><h2>월드</h2><span class="dev-tag">개발 중</span></template>
     </div>
-    <div class="world-location">
-     <template v-if="isRegionPage">
-      <button v-for="place in LOCAL_WORLD_PLACES" :key="place.id" type="button" class="world-facility" :data-place="place.id" :style="positionStyle(place)" :aria-label="place.name" :disabled="!worldLocation||!!displayLocation?.movement||locationBusy" @click="selectWorldPlace(place.id)">
-       <span class="world-facility-symbol" aria-hidden="true">{{place.symbol}}</span><span class="world-facility-label">{{place.name}}</span>
-      </button>
-     </template>
+    <div v-if="isRegionPage" class="region-activity-menu" aria-label="지역 활동 메뉴">
+     <div class="region-mobile-controls">
+      <button type="button" @click="regionGroup=regionGroup==='personal'?'':'personal'" :aria-expanded="regionGroup==='personal'">개인 메뉴 <span>{{regionGroup==='personal'?'▴':'▾'}}</span></button>
+      <div v-if="regionGroup==='personal'" class="region-submenu">
+       <button type="button" @click="regionGroup='';openWorldPanel('character')">캐릭터</button>
+       <button type="button" @click="regionGroup='';openWorldPanel('missions')">임무판</button>
+      </div>
+     </div>
+     <section v-for="group in regionGroups" :key="group.id" class="region-menu-group">
+      <button v-if="!desktopLayout" type="button" class="region-group-toggle" :aria-expanded="regionGroup===group.id" @click="regionGroup=regionGroup===group.id?'':group.id">{{group.label}} <span>{{regionGroup===group.id?'▴':'▾'}}</span></button>
+      <h3 v-else>{{group.label}}</h3>
+      <div v-if="desktopLayout||regionGroup===group.id" class="region-submenu">
+       <button type="button" class="region-facility-button" :data-place="group.place" :disabled="locationBusy" @click="visitRegionFacility(group.place)">{{localWorldPlace(group.place).name}}</button>
+      </div>
+     </section>
+     <p v-if="locationBusy" class="game-notice" role="status">시설 확인 중…</p>
+    </div>
+    <div v-else class="world-location">
      <div ref="worldPlayer" class="world-player" :style="positionStyle(playerPosition)">
       <div class="world-desktop-marker" aria-label="내 위치"><span class="world-location-dot" aria-hidden="true"></span></div>
      <div class="world-marker-wrap" @keydown.esc.stop="closeWorldMenu">
@@ -455,23 +466,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       <button type="button" class="world-facility-action" @click="enterRegion">지역 활동</button>
       <div class="world-region-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
      </div>
-     <div v-if="arrivedFacility" class="world-facility-context" @keydown.esc.stop="closeWorldPanel">
-      <button type="button" class="world-facility-action" :aria-expanded="facilityMenuOpen" aria-controls="facility-action-menu" @click="toggleFacilityMenu">{{arrivedFacility.id==='bank'?'은행 업무':'행정 업무'}}</button>
      </div>
-     </div>
-    </div>
-    <div v-if="isRegionPage&&selectedFacility&&!displayLocation?.movement" class="world-move-card">
-     <strong>{{selectedFacility.name}}</strong><span>예상 이동 {{duration(LOCAL_WORLD_MOVE_MS)}}</span>
-     <button type="button" :disabled="!clockReady||locationBusy" @click="startWorldMove">{{locationBusy?'이동 확인 중…':'이동'}}</button>
-     <button type="button" aria-label="목적지 선택 닫기" @click="selectedPlace=''">×</button>
-    </div>
-    <div v-else-if="isRegionPage&&displayLocation?.movement" class="world-move-card" role="status">
-     <strong>{{destinationFacility?.name}} 이동 중</strong><span>{{moveRemaining===null?'시간 확인 중…':duration(moveRemaining)}}</span>
     </div>
     <div v-if="locationError" class="world-location-error" role="alert">{{locationError}} <button type="button" :disabled="locationBusy" @click="loadWorldLocation">다시 확인</button></div>
-    <aside class="world-legend" aria-label="월드 범례">
+    <aside v-if="!isRegionPage" class="world-legend" aria-label="월드 범례">
      <span class="world-legend-row"><span class="world-legend-dot" aria-hidden="true"></span><span>{{isRegionPage?'내 위치':'현재 지역'}}</span></span>
-     <template v-if="isRegionPage"><span v-for="place in LOCAL_WORLD_PLACES" :key="place.id" class="world-legend-row"><span class="world-legend-symbol" :data-place="place.id" aria-hidden="true">{{place.symbol}}</span><span>{{place.name}}</span></span></template>
     </aside>
    </section>
    <Transition name="game-panel">
@@ -500,6 +499,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     </article>
    </section>
    <section v-else-if="panelTab==='administration'&&arrivedFacility?.id==='administration'" id="facility-action-menu" class="game-section" aria-label="행정 업무"><h2>행정 업무</h2><p class="game-empty">행정 업무 준비 중</p></section>
+   <section v-else-if="panelTab==='home'&&arrivedFacility?.id==='home'" id="facility-action-menu" class="game-section" aria-label="원룸"><h2>원룸</h2><div v-if="character?.residence" class="bank-account-card"><strong>{{residenceName}}</strong><small>{{character.residence.areaM2}}㎡</small></div><p v-else class="game-empty">거주지 정보 확인 중…</p></section>
   <p v-if="!state&&panelTab==='character'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
    <section class="game-section" aria-label="캐릭터 정보" v-show="panelTab==='character'" data-character-section="character">
     <div class="status-heading"><h2>캐릭터 정보</h2></div>
@@ -644,6 +644,18 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .world-view { position:absolute; inset:0; padding:20px 16px; display:flex; flex-direction:column; background-color:#111e2b; background-image:linear-gradient(#83d9d019 1px,transparent 1px),linear-gradient(90deg,#83d9d019 1px,transparent 1px),linear-gradient(#83d9d009 1px,transparent 1px),linear-gradient(90deg,#83d9d009 1px,transparent 1px); background-size:128px 128px,128px 128px,32px 32px,32px 32px; background-position:center; }
 .world-heading { display:flex; align-items:center; justify-content:space-between; }
 .world-heading h2 { margin:0; font-size:15px; }
+.region-activity-menu { width:100%; max-width:560px; margin:20px auto 0; flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:10px; padding:0 0 20px; }
+.region-menu-group,.region-mobile-controls { border:1px solid #83d9d033; border-radius:9px; background:#152632; padding:0; }
+.region-group-toggle,.region-mobile-controls>button { display:flex; align-items:center; justify-content:space-between; width:100%; border:0; background:transparent; color:#e2f5f4; text-align:left; font:inherit; font-size:14px; padding:13px 14px; cursor:pointer; }
+.region-submenu { display:grid; gap:6px; padding:0 10px 10px; }
+.region-submenu button { border:1px solid #83d9d033; min-height:42px; background:#ffffff06; color:inherit; border-radius:6px; font:inherit; font-size:13px; text-align:left; padding:8px 12px; cursor:pointer; }
+.region-submenu button:disabled { opacity:.5; cursor:wait; }
+.region-menu-group h3 { margin:12px 14px; font-size:14px; font-weight:600; }
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+ .region-mobile-controls { display:none; }
+ .region-activity-menu { max-width:620px; }
+}
+
 .world-region-back { border:1px solid #83d9d055; border-radius:7px; background:#152632; color:#e2f5f4; font:inherit; font-size:12px; white-space:nowrap; padding:7px 10px; cursor:pointer; }
 .world-heading > .region-current-name { min-width:0; max-width:55%; font-size:11px; text-align:right; color:#b7c9d6; overflow-wrap:anywhere; }
 .world-region-entry { position:absolute; top:calc(100% + 12px); left:50%; transform:translateX(-50%); display:grid; justify-items:center; gap:8px; width:max-content; max-width:min(270px,80vw); }
