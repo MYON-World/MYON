@@ -649,7 +649,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <button type="button" class="admin-season-next" @click="continueAdminSeason" :disabled="adminSeasonSaving">{{adminSeasonSaving?'확인 중…':'행정센터 둘러보기'}} <span aria-hidden="true">›</span></button>
     </article>
     <article v-else-if="!selectedAdminArea" class="admin-lobby-card">
-     <header class="admin-lobby-heading"><span>MYON · 행정복지센터</span><h2>종합 로비</h2></header>
      <img :src="adminLobbyUrl" class="admin-lobby-art" alt="중앙 안내 데스크와 민원 창구가 있는 행정복지센터 로비" width="1536" height="1024" />
      <p v-if="adminSeasonSaveError" class="game-empty" role="status">{{adminSeasonSaveError}}</p>
      <div class="admin-area-menu" aria-label="행정센터 구역 선택">
@@ -1030,9 +1029,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 @media (max-width:600px) { .admin-season-poster { max-height:none; } .admin-scene-body { padding:14px; } .admin-season-heading h2 { font-size:28px; } }
 
 .admin-lobby-card { display:flex; flex-direction:column; gap:12px; width:100%; max-width:900px; margin:auto 0; }
-.admin-lobby-heading { text-align:center; }
-.admin-lobby-heading span { color:#a8bfc2; letter-spacing:.09em; font-size:12px; font-weight:650; }
-.admin-lobby-heading h2 { margin:5px 0 0; font-size:clamp(24px,3.8vw,36px); font-weight:700; color:#f3f2eb; }
 .admin-lobby-art { display:block; width:100%; height:auto; max-height:min(42vh,370px); object-fit:contain; background:#10222c; border:1px solid #9db6b658; border-radius:6px; }
 .admin-area-menu { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .admin-area-button { position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:3px; text-align:left; min-height:60px; padding:10px 25px 10px 13px; font:inherit; color:#f3f2eb; background:#ffffff09; border:1px solid #a9c6ca42; border-radius:6px; cursor:pointer; }
