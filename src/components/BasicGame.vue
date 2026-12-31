@@ -299,9 +299,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
        </div>
       </Transition>
      </div>
-     <template v-if="characterComplete"><strong>시작 지역</strong><StartRegionPicker :model-value="character.startRegionCode" readonly /></template>
-     <strong v-else>시작 지역 미등록</strong>
-     <small>지역 위치 데이터 및 이동 기능 준비 중</small>
     </div>
    </section>
    <Transition name="game-panel">
