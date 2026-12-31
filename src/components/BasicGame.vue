@@ -2,6 +2,7 @@
 import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue'
 import StartRegionPicker from './StartRegionPicker.vue'
 import {adminSeason} from '../admin-season.js'
+import {PROPERTY_CONSULT_ROLES,PROPERTY_WORK_ROLES} from '../../worker/src/content/property/0/user-actions/staff-roles.js'
 import {adminStaffVariant} from '../../worker/src/content/administration/0/user-actions/admin-staff.js'
 import {normalizeGameView,readLegacyGameView} from '../game-view-state.js'
 import {bankStaffVariant,BANK_STAFF_VARIANTS} from '../../worker/src/content/economy/0/user-actions/bank-staff.js'
@@ -193,7 +194,7 @@ const adminSceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facilit
 const propertySceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facility'&&panelTab.value==='property')
 const propertyReception=ref(null),propertyReceptionLoading=ref(false),propertyReceptionError=ref('')
 let propertyReceptionSequence=0
-const propertySceneUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(propertyReception.value?(desktopLayout.value?'property-reception-hd.webp':'property-reception.webp'):(desktopLayout.value?'property-lobby-hd.webp':'property-lobby.webp')))
+const propertySceneUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(propertyService.value==='staff'?(desktopLayout.value?'property-workroom-hd.webp':'property-workroom.webp'):propertyReception.value?(desktopLayout.value?'property-reception-hd.webp':'property-reception.webp'):(desktopLayout.value?'property-lobby-hd.webp':'property-lobby.webp')))
 async function loadPropertyReception(){
  if(!propertySceneActive.value||!props.account||propertyReceptionLoading.value)return
  const account=props.account,regionCode=character.value?.startRegionCode,seq=++propertyReceptionSequence
@@ -208,22 +209,22 @@ async function loadPropertyReception(){
  finally{if(!disposed&&seq===propertyReceptionSequence&&account===props.account)propertyReceptionLoading.value=false}
 }
 const propertyService=ref('')
-const propertyConsultRoles=Object.freeze([
- {id:'housing',name:'주거',types:['원룸','오피스텔','아파트','단독주택','다가구주택','빌라']},
- {id:'commercial',name:'상가',types:['상가','매장','상가건물','쇼핑몰']},
- {id:'office',name:'사무실',types:['사무실','업무용 건물','사옥']},
- {id:'industry',name:'산업·물류',types:['공장','창고','물류센터','지식산업센터']},
- {id:'land',name:'토지',types:['주거용 토지','상업용 토지','산업용 토지']}
-])
+const propertyConsultRoles=PROPERTY_CONSULT_ROLES
+const propertyWorkRoles=PROPERTY_WORK_ROLES
+const propertyWorkRoleId=ref('')
+const selectedPropertyWork=computed(()=>propertyWorkRoles.find(role=>role.id===propertyWorkRoleId.value)||null)
+function selectPropertyWork(role){propertyWorkRoleId.value=role.id}
+function clearPropertyWork(){propertyWorkRoleId.value=''}
+function togglePropertyWork(){clearPropertyConsult();clearPropertyWork();propertyService.value=propertyService.value==='staff'?'':'staff'}
 const propertyConsultRoleId=ref('')
 const selectedPropertyConsult=computed(()=>propertyConsultRoles.find(role=>role.id===propertyConsultRoleId.value)||null)
 function selectPropertyConsult(role){propertyConsultRoleId.value=role.id}
 function clearPropertyConsult(){propertyConsultRoleId.value=''}
 watch(propertySceneActive,open=>{
- if(open){propertyService.value='';clearPropertyConsult();void loadPropertyReception()}
+ if(open){propertyService.value='';clearPropertyConsult();clearPropertyWork();void loadPropertyReception()}
  else{++propertyReceptionSequence;propertyReception.value=null;propertyReceptionLoading.value=false;propertyReceptionError.value=''}
 })
-const propertyDialogue=computed(()=>propertyReception.value?(selectedPropertyConsult.value?selectedPropertyConsult.value.name+' 매물 유형을 안내해 드릴게요.':propertyService.value==='consult'?'어떤 종류의 매물을 찾으세요?':'어서 오세요. 어떤 매물을 찾으세요?'):'')
+const propertyDialogue=computed(()=>propertyService.value==='staff'?'':propertyReception.value?(selectedPropertyConsult.value?selectedPropertyConsult.value.name+' 매물 유형을 안내해 드릴게요.':propertyService.value==='consult'?'어떤 종류의 매물을 찾으세요?':'어서 오세요. 어떤 매물을 찾으세요?'):'')
 const propertyDialogueVisible=ref('')
 let propertyDialogueTimer=0
 function finishPropertyDialogue(){clearInterval(propertyDialogueTimer);propertyDialogueTimer=0;propertyDialogueVisible.value=propertyDialogue.value}
@@ -235,7 +236,7 @@ watch([propertySceneActive,propertyDialogue],([open,line],_,onCleanup)=>{
  propertyDialogueTimer=setInterval(()=>{propertyDialogueVisible.value=letters.slice(0,++cursor).join('');if(cursor>=letters.length)finishPropertyDialogue()},30)
  onCleanup(()=>{clearInterval(propertyDialogueTimer);propertyDialogueTimer=0})
 },{immediate:true})
-function togglePropertyConsult(){clearPropertyConsult();propertyService.value=propertyService.value==='consult'?'':'consult'}
+function togglePropertyConsult(){clearPropertyConsult();clearPropertyWork();propertyService.value=propertyService.value==='consult'?'':'consult'}
 const adminIntroOpen=ref(true)
 const adminArea=ref('')
 const adminWorkOffers=ref([]),adminWorkLoading=ref(false),adminWorkError=ref(''),adminPresenceBusy=ref(false),adminPresenceError=ref('')
@@ -535,7 +536,7 @@ async function visitRegionFacility(id){
 }
 
 function captureGameView(){
- return {account:props.account,accountRequired:!!props.account,regionCode:character.value?.startRegionCode||'',worldPage:worldPage.value,gameTab:gameTab.value,panelTab:panelTab.value,desktopSection:desktopSection.value,regionGroup:regionGroup.value,adminIntro:adminIntroOpen.value,adminSeasonId:adminSeason.id,adminArea:adminArea.value,adminCounterNpcId:adminCounterNpcId.value,adminRenameOpen:adminRenameOpen.value,adminSelectedNpcId:adminSelectedNpcId.value,propertyService:propertyService.value,propertyConsultRoleId:propertyConsultRoleId.value,bankService:bankService.value,bankStaff:bankStaff.value?{...bankStaff.value}:null,bankWorkSelected:bankWorkSelected.value}
+ return {account:props.account,accountRequired:!!props.account,regionCode:character.value?.startRegionCode||'',worldPage:worldPage.value,gameTab:gameTab.value,panelTab:panelTab.value,desktopSection:desktopSection.value,regionGroup:regionGroup.value,adminIntro:adminIntroOpen.value,adminSeasonId:adminSeason.id,adminArea:adminArea.value,adminCounterNpcId:adminCounterNpcId.value,adminRenameOpen:adminRenameOpen.value,adminSelectedNpcId:adminSelectedNpcId.value,propertyService:propertyService.value,propertyConsultRoleId:propertyConsultRoleId.value,propertyWorkRoleId:propertyWorkRoleId.value,bankService:bankService.value,bankStaff:bankStaff.value?{...bankStaff.value}:null,bankWorkSelected:bankWorkSelected.value}
 }
 defineExpose({captureGameView})
 function saveGameView(){if(!gameViewRestoring.value){try{sessionStorage.setItem('myon-game-view-v1',JSON.stringify(captureGameView()))}catch{}}}
@@ -568,7 +569,7 @@ async function restoreGameView(location){
   panelTab.value=view.panelTab;desktopSection.value=view.desktopSection;gameTab.value=view.gameTab;regionGroup.value=view.regionGroup
   await nextTick()
   if(view.panelTab==='administration'&&view.gameTab==='facility'){adminCounterNpcId.value=view.adminCounterNpcId||'';adminSelectedNpcId.value=view.adminSelectedNpcId||'';adminArea.value=view.adminArea;await nextTick();if(view.adminArea==='civil'&&view.adminRenameOpen){pendingAdminRenameRestore=true;if(adminCounterPerson.value?.variant.slot===1){pendingAdminRenameRestore=false;openAdminRename()}}if(view.adminArea==='staff'&&!activeAdminWork.value.length)await loadAdminMissions()}
-  if(view.panelTab==='property'&&view.gameTab==='facility'){propertyService.value=view.propertyService||'';propertyConsultRoleId.value=view.propertyConsultRoleId||''}
+  if(view.panelTab==='property'&&view.gameTab==='facility'){propertyService.value=view.propertyService||'';propertyConsultRoleId.value=view.propertyConsultRoleId||'';propertyWorkRoleId.value=view.propertyWorkRoleId||''}
   if(view.panelTab==='bank'&&view.gameTab==='facility'&&view.bankService==='missions'&&!activeBankWork.value.length)await loadBankMissions()
  }finally{gameViewRestoring.value=false}
 }
@@ -754,7 +755,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <Transition :name="inlineRegionPanel?'region-inline':'game-panel'">
    <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" :class="{'region-inline-panel':inlineActivityPanel,'bank-scene-panel':bankSceneActive||propertySceneActive,'admin-scene-panel':adminSceneActive}" :role="inlineActivityPanel||bankSceneActive||adminSceneActive||propertySceneActive?'region':'dialog'" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(desktopSectionLabels[panelTab]||'게임 정보')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
    <div v-if="!bankSceneActive&&!adminSceneActive&&!propertySceneActive" class="character-popup-toolbar"><button ref="popupClose" type="button" aria-label="팝업 닫기" @click="closeWorldPanel">×</button></div>
-   <div v-else-if="bankSceneActive||propertySceneActive" class="bank-scene-toolbar"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel" :disabled="bankPresenceBusy">← 지역 활동</button><span>{{propertySceneActive?(propertyService==='consult'?(selectedPropertyConsult?selectedPropertyConsult.name+' 상담':'매물 상담'):'부동산'):bankService==='missions'?'직원 업무 공간':'은행 창구'}}</span></div>
+   <div v-else-if="bankSceneActive||propertySceneActive" class="bank-scene-toolbar"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel" :disabled="bankPresenceBusy">← 지역 활동</button><span>{{propertySceneActive?(propertyService==='staff'?'직원 업무 공간':propertyService==='consult'?(selectedPropertyConsult?selectedPropertyConsult.name+' 상담':'매물 상담'):'부동산'):bankService==='missions'?'직원 업무 공간':'은행 창구'}}</span></div>
    <div v-else class="admin-scene-toolbar" :class="{'admin-overlay-toolbar':!adminIntroOpen&&!adminSeasonLoading}"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel">← 지역 활동</button><span>행정복지센터</span></div>
    <section v-if="panelTab==='bank'&&arrivedFacility?.id==='bank'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="은행 업무">
     <div class="bank-encounter" :class="{'bank-work-list':bankService==='missions'&&!bankDutySpeaker}" :style="{'--bank-scene-image':'url('+bankSceneUrl+')'}">
@@ -824,15 +825,15 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     </div>
    </section>
    <section v-else-if="panelTab==='property'&&arrivedFacility?.id==='property'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="부동산">
-     <div class="bank-encounter" :class="{'bank-work-list':propertyService==='consult'}" :style="{'--bank-scene-image':'url('+propertySceneUrl+')'}">
-      <img class="bank-encounter-art" :src="propertySceneUrl" :alt="propertyReception?'부동산 종합 상담사 '+propertyReception.name:'부동산 상담 로비'" width="1536" height="1024" />
+     <div class="bank-encounter"  :class="{'bank-work-list':propertyService==='consult'||propertyService==='staff'&&!selectedPropertyWork}" :style="{'--bank-scene-image':'url('+propertySceneUrl+')'}">
+      <img class="bank-encounter-art" :src="propertySceneUrl"  :alt="propertyService==='staff'?'부동산 직원 업무 공간':propertyReception?'부동산 종합 상담사 '+propertyReception.name:'부동산 상담 로비'" width="1536" height="1024" />
       <div class="bank-encounter-dialog">
-       <template v-if="propertyReception">
+       <template v-if="propertyReception&&propertyService!=='staff'">
         <strong class="bank-speaker">{{propertyReception.name}}</strong>
         <button type="button" class="bank-dialogue-copy" :aria-label="propertyDialogue" @click="finishPropertyDialogue"><span aria-hidden="true">{{propertyDialogueVisible}}</span></button>
        </template>
-       <p v-else-if="propertyReceptionLoading" role="status">상담사 확인 중…</p>
-       <p v-if="propertyReceptionError" class="game-notice" role="alert">{{propertyReceptionError}} <button type="button" @click="loadPropertyReception">다시 확인</button></p>
+       <p v-else-if="propertyReceptionLoading&&propertyService!=='staff'" role="status">상담사 확인 중…</p>
+       <p v-if="propertyReceptionError&&propertyService!=='staff'" class="game-notice" role="alert">{{propertyReceptionError}} <button type="button" @click="loadPropertyReception">다시 확인</button></p>
        <template v-if="propertyService==='consult'">
         <div class="bank-service-choices"><button v-if="selectedPropertyConsult" type="button" @click="clearPropertyConsult">← 상담 분야</button><button v-else type="button" @click="togglePropertyConsult">← 부동산 로비</button></div>
         <div class="property-consult-region"><span>현재 지역</span><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
@@ -844,9 +845,29 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
          <button v-for="type in selectedPropertyConsult.types" :key="type" type="button" disabled>{{type}} <span class="dev-tag">매물 준비 중</span></button>
         </div>
        </template>
+       <template v-else-if="propertyService==='staff'">
+        <div class="bank-service-choices"><button type="button" @click="togglePropertyWork">← 부동산 로비</button></div>
+        <h3 class="bank-work-heading">부동산 임무</h3>
+        <template v-if="selectedPropertyWork">
+         <article class="mission-card shared-mission-card bank-mission-card">
+          <strong>{{selectedPropertyWork.duty.title}}</strong>
+          <small>담당: {{selectedPropertyWork.id==='reception'&&propertyReception?propertyReception.name:selectedPropertyWork.name+' 상담사'}}</small>
+          <small>{{duration(selectedPropertyWork.duty.minutes*60000)}}</small>
+         </article>
+         <div class="bank-work-actions"><button type="button" class="mission-login" disabled>임무 수락 · 준비 중</button><button type="button" class="bank-work-back" @click="clearPropertyWork">다른 업무 보기</button></div>
+        </template>
+        <template v-else>
+         <article v-for="role in propertyWorkRoles" :key="role.id" class="mission-card shared-mission-card bank-mission-card">
+          <strong>{{role.duty.title}}</strong>
+          <small>담당: {{role.id==='reception'&&propertyReception?propertyReception.name:role.name+' 상담사'}}</small>
+          <small>{{duration(role.duty.minutes*60000)}}</small>
+          <button type="button" class="mission-login" @click="selectPropertyWork(role)">업무 상담</button>
+         </article>
+        </template>
+       </template>
        <div v-else class="bank-service-choices property-service-choices">
         <button type="button" @click="togglePropertyConsult">매물 상담</button>
-        <button type="button" disabled>직원 업무 공간</button>
+        <button type="button" @click="togglePropertyWork">직원 업무 공간</button>
        </div>
       </div>
      </div>

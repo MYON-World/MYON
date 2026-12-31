@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
+import {PROPERTY_CONSULT_ROLES,PROPERTY_WORK_ROLES} from '../worker/src/content/property/0/user-actions/staff-roles.js'
+import {propertyBaseCategory,propertyExpansionRows} from '../worker/src/content/property/0/server-missions/catalog.js'
 import {LOCAL_WORLD_PLACES} from '../worker/src/content/world/0/user-actions/rules.js'
 const ui=await readFile(new URL('../src/components/BasicGame.vue',import.meta.url),'utf8')
 test('regional facility choices are sorted by Korean names and property is marked under development',()=>{
@@ -13,7 +15,7 @@ test('property lobby reuses the bank scene and action form without opening undev
  const scene=ui.slice(ui.indexOf("v-else-if=\"panelTab==='property'"),ui.indexOf("v-else-if=\"panelTab==='administration'"))
  assert.match(scene,/class="bank-encounter"/);assert.match(scene,/class="bank-encounter-art"/)
  assert.match(scene,/class="bank-encounter-dialog"/)
- assert.match(scene,/@click="togglePropertyConsult">매물 상담/);assert.match(scene,/disabled>직원 업무 공간/)
+ assert.match(scene,/@click="togglePropertyConsult">매물 상담/);assert.match(scene,/@click="togglePropertyWork">직원 업무 공간/)
  assert.doesNotMatch(scene,/openBankAccount|bankAccount|accept\(/)
  for(const file of ['property-lobby-hd.webp','property-lobby.webp']){
   const data=await readFile(new URL('../public/assets/scenes/'+file,import.meta.url))
@@ -22,9 +24,23 @@ test('property lobby reuses the bank scene and action form without opening undev
 })
 
 test('property consultation has a regional, read-only role selector and a way back',()=>{
- for(const role of ['주거','상가','사무실','산업·물류','토지'])assert.ok(ui.includes("name:'"+role+"'"))
+ assert.deepEqual(PROPERTY_CONSULT_ROLES.map(role=>role.name),['주거','상가','사무실','산업·물류','토지'])
  assert.match(ui,/v-for="role in propertyConsultRoles"[^>]*@click="selectPropertyConsult\(role\)"/)
  assert.match(ui,/v-for="type in selectedPropertyConsult.types"[^>]*disabled/)
  assert.match(ui,/@click="togglePropertyConsult">← 부동산 로비/)
  assert.match(ui,/propertyService==='consult'/)
+})
+
+test('property role and duty forms share the same identifiers and preserve existing mission times',async()=>{
+ assert.equal(PROPERTY_WORK_ROLES.length,6)
+ assert.deepEqual(PROPERTY_WORK_ROLES.slice(1).map(role=>role.id),PROPERTY_CONSULT_ROLES.map(role=>role.id))
+ const known=propertyBaseCategory[2].flatMap(group=>group[2].flatMap(field=>field.slice(2).map(([title,minutes])=>({fieldId:field[0],title,minutes}))))
+ for(const row of propertyExpansionRows){known.push({fieldId:row[4],title:row[6],minutes:row[7]},{fieldId:row[4],title:row[8],minutes:row[9]})}
+ for(const role of PROPERTY_WORK_ROLES.filter(role=>!role.duty.planned))assert.ok(known.some(d=>d.fieldId===role.duty.fieldId&&d.title===role.duty.title&&d.minutes===role.duty.minutes),role.id)
+ assert.match(ui,/v-for="role in propertyWorkRoles"/);assert.match(ui,/@click="selectPropertyWork\(role\)"/)
+ assert.match(ui,/disabled>임무 수락 · 준비 중/)
+ for(const file of ['property-workroom-hd.webp','property-workroom.webp']){
+  const data=await readFile(new URL('../public/assets/scenes/'+file,import.meta.url))
+  assert.equal(data.toString('ascii',8,12),'WEBP')
+ }
 })
