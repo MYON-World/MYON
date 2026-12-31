@@ -22,3 +22,11 @@ test('administration arrival opens its season poster before the guide and resets
  assert.match(ui,/@click="adminIntroOpen=false">행정센터 둘러보기/)
  assert.match(ui,/@click="adminIntroOpen=true">시즌 안내 다시 보기/)
 })
+
+test('administration guide has five independent lobby destinations and can return',()=>{
+ for(const id of ['information','civil','registration','wiki','staff'])assert.match(ui,new RegExp("id:'"+id+"'"))
+ assert.match(ui,/:src="adminLobbyUrl"/)
+ assert.match(ui,/@click="adminArea=area.id"/)
+ assert.match(ui,/@click="adminArea=''">← 종합 로비/)
+ assert.match(ui,/watch\(adminSceneActive,open=>\{if\(open\)adminArea\.value=''\}\)/)
+})
