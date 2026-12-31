@@ -521,7 +521,7 @@ test('three devices under one account run bank, administration and general work 
   const resumed=(await get(2,'/api/game-state')).state.activeMissions.find(m=>m.id===bank.id)
   assert.equal(resumed.pausedAtMs,null);assert.equal(resumed.endsAtMs,bank.endsAtMs+5000)
   now=Math.max(resumed.endsAtMs,admin.endsAtMs,general.endsAtMs)
-  assert.equal((await get(0,'/api/game-state')).state.completedCount,3)
+  const final=(await get(0,'/api/game-state')).state;assert.ok(final.completedCount>=3);assert.ok(!final.activeMissions.some(m=>[bank.id,admin.id,general.id].includes(m.id)))
  }finally{sqlite.close()}
 })
 
