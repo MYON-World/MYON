@@ -52,7 +52,7 @@ export const developmentRoadmap = [
     "id": "relationship-stage",
     "title": "단계형 NPC 관계 검토",
     "status": "개발 예정",
-    "detail": "관계 전용 상태를 추가하지 않고 기존 리온 단계와 상황을 활용하는 방식으로 검토"
+    "detail": "친밀도·대화 이력 대신 연애 중 등 관계 상태와 현재 선택만 저장, 랜덤 상황과 선택으로 진행"
   },
   {
     "id": "world-story",
