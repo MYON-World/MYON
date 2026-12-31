@@ -52,7 +52,8 @@ test('mobile administration uses the bank panel, artwork crop and full-list scro
 })
 
 test('both administration staff conversations use the bank row without overriding the avatar size',()=>{
- assert.equal((ui.match(/class="bank-work-conversation"/g)||[]).length,3)
+ const admin=ui.slice(ui.indexOf("v-else-if=\"panelTab==='administration'"),ui.indexOf("v-else-if=\"panelTab==='home'"))
+ assert.equal((admin.match(/class="bank-work-conversation"/g)||[]).length,2)
  assert.match(ui,/\.bank-duty-avatar \{ width:58px; height:58px;/)
  assert.doesNotMatch(ui,/\.admin-person-detail img \{/)
  assert.match(ui,/\.admin-person-detail \{ display:flex; flex-direction:column;/)
