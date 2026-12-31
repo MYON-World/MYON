@@ -12,7 +12,7 @@ test('리온 헤더 아래 일정 화면을 표시하고 기존 게임과 구글
   assert.match(app, /v-else-if="page === 'schedule'" class="rion-screen"/)
   assert.match(app, /<header class="rion-header">/)
   assert.match(app, /<section class="rion-content" aria-label="콘텐츠 영역">/)
-  assert.ok(app.includes('<ScheduleBoard :now-ms="clock.nowMs" :sync-api="api" :account="user?.email || \'\'" :login="startGoogleLogin" :logout="logout" :login-ready="googleReady" :login-busy="loginBusy" :login-error="authError" />'))
+  assert.ok(app.includes('<ScheduleBoard :now-ms="clock.nowMs" />'))
   assert.doesNotMatch(app, /google-calendar|connectGoogle|loadGoogleEvents|calendar-test/)
   for (const removed of ['Management', 'createManagementPlayer', 'advanceManagement',
     'buyLotteryTicket', 'loadPlayerSave', 'persistPlayerSave', 'snapshotPlayerForSave',
@@ -96,67 +96,26 @@ test('개발 로드맵은 게임 진입 없이 독립적으로 표시한다', ()
   assert.doesNotMatch(app, /testGameStarted|테스트 서버 접속|TestFreightGame/)
 })
 
-test('정식 게임은 로그인 확인 후 공통 경영 화면을 연다', () => {
-  assert.ok(app.includes(`:disabled="!appOpened || liveUpdating" @click="page = 'game'"`))
-  assert.ok(!app.includes("if (page.value === 'game' && !user.value) page.value = 'home'"))
-  const game = app.slice(app.indexOf(`v-else-if="page === 'game'"`), app.indexOf(`v-else-if="page === 'schedule'"`))
-  assert.ok(game.includes('<BasicGame v-if="authReady&&user?.email" :now-ms="clock.nowMs" :clock-ready="serverClockReady" :api="api"'))
-  assert.ok(game.includes(':login="startGoogleLogin"'))
-  assert.match(game,/v-else class="game-auth-world"/)
-  assert.match(game,/:data-game-ready="String\(authReady&&!user\)"/)
-  assert.doesNotMatch(game, /캐릭터 생성|게임 시작|<form|gameName|gameGender/)
+test('정식 게임은 로그인 없이 기기 저장소로 구동한다', () => {
+ const game=app.slice(app.indexOf(`v-else-if="page === 'game'"`),app.indexOf(`v-else-if="page === 'schedule'"`))
+ assert.ok(game.includes('<BasicGame v-if="authReady" :now-ms="clock.nowMs" :clock-ready="serverClockReady" :api="deviceGameApi"'))
+ assert.doesNotMatch(game,/game-auth-world|startGoogleLogin|Google 로그인/)
+ assert.doesNotMatch(app,/workers\.dev|accounts\.google\.com/)
 })
-
-test('일정 동기화는 기존 로그인과 송신·수신을 유지한다', async () => {
-  const home = app.slice(app.indexOf(`v-if="page === 'home'"`), app.indexOf(`v-else-if="page === 'roadmap'"`))
-  assert.doesNotMatch(home, /Google 로그인|googleButton|startGoogleLogin/)
-  assert.ok(app.includes(':login="startGoogleLogin"'))
-  const board = await readFile(new URL('../src/components/ScheduleBoard.vue', import.meta.url), 'utf8')
-  assert.ok(board.includes("if(!props.account){props.login();return}"))
-  assert.ok(board.includes("watch(() => props.account"))
-  assert.ok(board.includes('동기화 보내기'))
-  assert.ok(board.includes('동기화 자료 받기'))
-  assert.equal((board.match(/@click="syncClick"/g)||[]).length, 2)
-  assert.ok(board.includes("window.confirm('이 기기의 기존 일정을 모두 덮어쓸까요?')"))
+test('일정은 기존 기기 저장을 유지하고 동기화는 제거한다',async()=>{
+ const board=await readFile(new URL('../src/components/ScheduleBoard.vue',import.meta.url),'utf8')
+ assert.ok(board.includes('maintainSchedules('))
+ assert.doesNotMatch(board,/syncClick|syncApi|동기화 보내기|동기화 자료 받기|\/api\/schedule-sync/)
+ assert.match(board,/@click="startNew"/)
 })
-
-test('시작 화면 상단에 클라우드 표준시간만 표시한다', () => {
-  const home = app.slice(app.indexOf(`v-if="page === 'home'"`), app.indexOf(`v-else-if="page === 'roadmap'"`))
-  assert.ok(home.includes('<time v-if="serverClockReady" class="standard-clock"'))
-  assert.ok(home.includes('aria-label="서버 표준시간"'))
-  assert.ok(home.includes('{{ clockLabel.time }}'))
-  assert.ok(home.includes('{{ clockLabel.date }}'))
-  assert.ok(home.includes('--:--'))
-  assert.ok(app.includes("API + '/api/time'"))
-  assert.doesNotMatch(home, /Google 로그인/)
-})
-
-test('로그인 준비 전에도 일정 동기화 버튼을 누를 수 있다', async () => {
-  const board = await readFile(new URL('../src/components/ScheduleBoard.vue', import.meta.url), 'utf8')
-  const disabled = board.split('\n').find(line => line.startsWith('const syncDisabled ='))
-  assert.ok(disabled)
-  assert.doesNotMatch(disabled, /loginReady|loginError|!props\.account/)
-  assert.ok(board.includes("if(!props.account){props.login();return}"))
-  assert.ok(app.includes('Google 로그인 준비 중입니다.'))
-})
-
-test('빈 계정 문자열은 disabled 속성으로 렌더링되지 않는다', async () => {
-  const board = await readFile(new URL('../src/components/ScheduleBoard.vue', import.meta.url), 'utf8')
-  const disabledLine = board.split('\n').find(line => line.startsWith('const syncDisabled ='))
-  const expression = disabledLine.slice(disabledLine.indexOf('computed(() => ') + 'computed(() => '.length, -1)
-  const evaluate = new Function('ready','busy','formOpen','props','syncChecking','syncState','return '+expression)
-  const check = (account, state) => evaluate({value:true},{value:false},{value:false},{account,loginBusy:false},{value:false},{value:state})
-  assert.strictEqual(check('', 'unknown'), false)
-  assert.strictEqual(check('user@example.com', 'idle'), false)
-  assert.strictEqual(check('user@example.com', 'sent'), true)
-})
-
-test('게임 및 개발 로드맵도 같은 클라우드 표준시간을 표시한다', () => {
-  const roadmap = app.slice(app.indexOf(`v-else-if="page === 'roadmap'"`), app.indexOf(`v-else-if="page === 'game'"`))
-  const game = app.slice(app.indexOf(`v-else-if="page === 'game'"`), app.indexOf(`v-else-if="page === 'schedule'"`))
-  for (const page of [roadmap,game]) {
-    assert.ok(page.includes('<time v-if="serverClockReady" class="standard-clock"'))
-    assert.ok(page.includes('{{ clockLabel.time }}'))
-    assert.ok(page.includes('{{ clockLabel.date }}'))
-  }
+test('시작, 게임 및 로드맵 화면은 기기 기준 표준시간을 표시한다',()=>{
+ for(const page of ['home','roadmap','game']){
+  const start=app.indexOf(`page === '${page}'`),end=app.indexOf('</header>',start)
+  const header=app.slice(start,end)
+  assert.ok(header.includes('aria-label="기기 표준시간"'))
+  assert.ok(header.includes('{{ clockLabel.time }}'))
+  assert.ok(header.includes('{{ clockLabel.date }}'))
+ }
+ assert.ok(app.includes('clock.value=sampleClock(clock.value,Date.now())'))
+ assert.doesNotMatch(app,/\/api\/time/)
 })

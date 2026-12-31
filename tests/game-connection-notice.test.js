@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 const ui=await readFile(new URL('../src/components/BasicGame.vue',import.meta.url),'utf8')
-test('account connection errors and retry action appear only inside the mission board',()=>{
+test('device storage errors and retry action appear only inside the mission board',()=>{
  const markup=ui.slice(ui.indexOf('<template>'),ui.indexOf('<style scoped>'))
- const start=markup.indexOf('aria-label="서버 임무판"'),end=markup.indexOf('</section>',start)
+ const start=markup.indexOf('aria-label="임무판"'),end=markup.indexOf('</section>',start)
  assert.ok(start>0&&end>start)
  assert.ok(markup.slice(start,end).includes('<p v-if="error" class="game-notice" role="alert">'))
  assert.ok(markup.slice(start,end).includes('@click="update()">다시 시도'))
@@ -14,7 +14,7 @@ test('account connection errors and retry action appear only inside the mission 
 })
 
 test('mission board no longer duplicates login; manual refresh is only an error retry',()=>{
- const header=ui.slice(ui.indexOf('class="status-heading mission-board-heading"'),ui.indexOf('<div v-if="characterComplete" class="mission-region"'))
+ const header=ui.slice(ui.indexOf('class="status-heading mission-board-heading"'),ui.indexOf('<p v-if="boardBusy&&!offers.length"'))
  assert.doesNotMatch(header,/Google 로그인|로그인 완료|loginOnly/)
  assert.ok(!ui.includes('class="mission-refresh"'))
  assert.ok(ui.includes('v-if="boardError" class="game-notice" role="alert">{{boardError}} <button type="button" :disabled="boardBusy" @click="loadBoard(true)">다시 시도'))
