@@ -1134,7 +1134,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       </template>
       <button v-if="!desktopFacilitySidebarActive" type="button" class="admin-lobby-back" :disabled="adminRenameBusy" @click="adminCounterNpcId=''">← 민원 업무 선택</button>
      </template>
-     <template v-else-if="adminArea==='civil'">
+     <template v-else-if="adminArea==='civil'&&!desktopFacilitySidebarActive">
       <div class="admin-staff-roster" aria-label="민원 업무 선택">
        <button v-for="person in adminStaffDisplay" :key="person.npc.npcId" type="button" class="admin-staff-card" @click="selectAdminCounter(person)">
         <img :src="adminProfile(person)" :alt="person.npc.name" width="512" height="512" /><div><strong>{{person.variant.role}}</strong><small>{{person.npc.name}}</small></div><span aria-hidden="true">›</span>
