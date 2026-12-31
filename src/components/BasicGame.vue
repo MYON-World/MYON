@@ -619,6 +619,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .world-heading h2 { margin:0; font-size:15px; }
 .world-location { flex:1; position:relative; min-height:0; text-align:center; }
 .world-player { position:absolute; display:grid; place-items:center; transform:translate(-50%,-50%); z-index:3; }
+/* Mobile information panels own the foreground; do not leave the player or its contextual buttons visible through the overlay. */
+.world-view[inert] .world-player { visibility:hidden; }
 .world-facility-context { position:absolute; top:calc(100% + 20px); left:50%; transform:translateX(-50%); display:grid; justify-items:center; gap:6px; z-index:2; }
 .world-facility-action { white-space:nowrap; border:1px solid #83d9d066; background:#152632; color:#e2f5f4; border-radius:9px; padding:7px 12px; min-height:36px; font-size:12px; font-weight:600; cursor:pointer; }
 .world-facility-action:hover { background:#25404a; }
