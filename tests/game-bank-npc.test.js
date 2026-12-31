@@ -34,7 +34,8 @@ test('each bank NPC variant has both desktop and mobile image files',()=>{
  for(const variant of BANK_STAFF_VARIANTS){
   const hd=readFileSync(new URL('../public/assets/scenes/'+variant.desktop,import.meta.url))
   const mobile=readFileSync(new URL('../public/assets/scenes/'+variant.mobile,import.meta.url))
-  assert.equal(hd.toString('hex',0,8),'89504e470d0a1a0a')
+  if(variant.desktop.endsWith('.webp')){assert.equal(hd.toString('ascii',0,4),'RIFF');assert.equal(hd.toString('ascii',8,12),'WEBP')}
+  else {assert.match(variant.desktop,/\.png$/);assert.equal(hd.toString('hex',0,8),'89504e470d0a1a0a')}
   assert.equal(mobile.toString('ascii',8,12),'WEBP')
   const profile=readFileSync(new URL('../public/assets/profiles/'+variant.profile,import.meta.url))
   assert.equal(profile.toString('ascii',8,12),'WEBP')
