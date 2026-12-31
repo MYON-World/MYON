@@ -265,11 +265,14 @@ const selectedPropertyConsult=computed(()=>propertyConsultRoles.find(role=>role.
 // One clearly marked fictional listing for testing the PC layout; no server records or transactions.
 const propertySampleListings=Object.freeze({commercial:Object.freeze({id:'sample-commercial-001',title:'1층 근린 상가',type:'상가',areaM2:42,priceM:120000,priceLabel:'매매가',transaction:'매매',image:'property-sample-shop.webp',location:'현재 상담 지역 · 가상 위치'}),housing:Object.freeze({id:'sample-housing-001',title:'채광 좋은 원룸',type:'원룸',areaM2:24,priceM:300,depositM:5000,priceLabel:'월세',transaction:'임대',image:'property-sample-studio.webp',location:'현재 상담 지역 · 가상 위치'})})
 const propertySampleSelection=ref('')
-const currentPropertySample=computed(()=>character.value?.startRegionCode?propertySampleListings[selectedPropertyConsult.value?.id]||null:null)
+const propertyTypeSelection=ref('')
+const propertyHousingTypeMenu=computed(()=>selectedPropertyConsult.value?.id==='housing')
+function selectPropertyType(type){if(!propertyHousingTypeMenu.value||type!=='원룸')return;propertyTypeSelection.value=type;propertySampleSelection.value=propertySampleListings.housing.id}
+const currentPropertySample=computed(()=>character.value?.startRegionCode&&(!propertyHousingTypeMenu.value||propertyTypeSelection.value==='원룸')?propertySampleListings[selectedPropertyConsult.value?.id]||null:null)
 const selectedPropertySample=computed(()=>currentPropertySample.value&&propertySampleSelection.value===currentPropertySample.value.id?currentPropertySample.value:null)
 const propertySampleImage=computed(()=>currentPropertySample.value?import.meta.env.BASE_URL+'assets/scenes/'+currentPropertySample.value.image:'')
-function selectPropertyConsult(role){propertyConsultRoleId.value=role.id;propertySampleSelection.value=propertySampleListings[role.id]?.id||''}
-function clearPropertyConsult(){propertyConsultRoleId.value='';propertySampleSelection.value=''}
+function selectPropertyConsult(role){propertyConsultRoleId.value=role.id;propertyTypeSelection.value='';propertySampleSelection.value=role.id==='housing'?'':propertySampleListings[role.id]?.id||''}
+function clearPropertyConsult(){propertyConsultRoleId.value='';propertySampleSelection.value='';propertyTypeSelection.value=''}
 watch(propertySceneActive,open=>{
  if(open){propertyService.value='';clearPropertyConsult();clearPropertyWork();if(!propertyReception.value&&!propertyReceptionError.value)void loadPropertyReception()}
  else{++propertyReceptionSequence;++propertyWorkSequence;propertyReception.value=null;propertyRoster.value=[];propertyWorkOffers.value=[];propertyReceptionLoading.value=false;propertyWorkLoading.value=false;propertyReceptionError.value='';propertyWorkError.value='';propertyPresenceError.value=''}
@@ -1070,16 +1073,16 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
        </div></Teleport>
       </div>
        <aside v-if="desktopLayout&&propertyService==='consult'&&selectedPropertyConsult" class="property-listings-panel" aria-label="지역 매물 목록">
-        <header class="property-listings-heading"><div><small>지역 매물 상담</small><h2>{{selectedPropertyConsult.name}} 매물</h2></div><span class="dev-tag">{{currentPropertySample?'샘플 1건':'매물 준비 중'}}</span></header>
+        <header class="property-listings-heading"><div><small>지역 매물 상담</small><h2>{{selectedPropertyConsult.name}} 매물</h2></div><span class="dev-tag">{{currentPropertySample?'샘플 1건':propertyHousingTypeMenu?'유형 선택':'매물 준비 중'}}</span></header>
         <div class="property-consult-region"><span>현재 지역</span><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
-        <section class="property-listings-types" aria-label="상담 가능한 매물 유형"><strong>매물 유형</strong><div class="property-type-tags"><span v-for="type in selectedPropertyConsult.types" :key="type">{{type}}</span></div></section>
+        <section class="property-listings-types" aria-label="상담 가능한 매물 유형"><strong>매물 유형</strong><div class="property-type-tags"><template v-if="propertyHousingTypeMenu"><button v-for="type in selectedPropertyConsult.types" :key="type" type="button" :disabled="type!=='원룸'" :aria-pressed="propertyTypeSelection===type" @click="selectPropertyType(type)">{{type}}<small v-if="type!=='원룸'">잠김</small></button></template><template v-else><span v-for="type in selectedPropertyConsult.types" :key="type">{{type}}</span></template></div></section>
         <section v-if="currentPropertySample" class="property-sample-list" aria-label="샘플 매물">
          <button type="button" class="property-sample-card" :aria-pressed="!!selectedPropertySample" @click="propertySampleSelection=currentPropertySample.id">
           <img :src="propertySampleImage"  :alt="currentPropertySample.title+' 가상 매물 이미지'" width="960" height="640" loading="lazy" />
           <div><small>샘플 · {{currentPropertySample.transaction}}</small><strong>{{currentPropertySample.title}}</strong><span>{{currentPropertySample.areaM2}}㎡</span><strong>{{currentPropertySample.priceLabel}} {{number.format(currentPropertySample.priceM)}} M</strong></div>
          </button>
         </section>
-        <section v-else class="property-listings-empty" aria-label="매물 등록 대기"><h3>등록된 매물 없음</h3><p>이 지역의 {{selectedPropertyConsult.name}} 매물 정보는 준비 중입니다.</p></section>
+        <section v-else class="property-listings-empty" aria-label="매물 등록 대기"><template v-if="propertyHousingTypeMenu&&!propertyTypeSelection"><h3>매물 유형을 선택해 주세요</h3><p>현재는 원룸을 확인할 수 있습니다.</p></template><template v-else><h3>등록된 매물 없음</h3><p>이 지역의 {{selectedPropertyConsult.name}} 매물 정보는 준비 중입니다.</p></template></section>
         <section class="property-listings-detail" aria-label="매물 상세 정보"><h3>매물 상세</h3>
          <template v-if="selectedPropertySample"><p>화면 확인용 가상 매물입니다. 실제 계약이나 결제는 지원하지 않습니다.</p><dl><div><dt>위치</dt><dd>{{selectedPropertySample.location}}</dd></div><div><dt>면적</dt><dd>{{selectedPropertySample.areaM2}}㎡</dd></div><div><dt>{{selectedPropertySample.priceLabel}}</dt><dd>{{number.format(selectedPropertySample.priceM)}} M</dd></div><div v-if="selectedPropertySample.depositM!=null"><dt>보증금</dt><dd>{{number.format(selectedPropertySample.depositM)}} M</dd></div><div><dt>거래 조건</dt><dd>{{selectedPropertySample.transaction}}</dd></div></dl><button type="button" class="mission-login" disabled>계약 준비 중</button></template>
          <template v-else><p>매물을 선택하면 위치, 면적, 가격 및 거래 조건을 확인할 수 있습니다.</p><dl><div><dt>위치</dt><dd>–</dd></div><div><dt>면적</dt><dd>–</dd></div><div><dt>가격</dt><dd>–</dd></div><div><dt>거래 조건</dt><dd>–</dd></div></dl></template>
@@ -1789,7 +1792,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .property-listings-heading small,.property-listings-empty p,.property-listings-detail p { color:#b7c9d6; font-size:12px; line-height:1.5; }
  .property-listings-types,.property-listings-detail { border:1px solid #83d9d033; background:#ffffff05; padding:12px; border-radius:9px; display:grid; gap:8px; }
  .property-type-tags { display:flex; gap:6px; flex-wrap:wrap; }
- .property-type-tags span { padding:6px 9px; border:1px solid #83d9d044; border-radius:6px; font-size:12px; color:#dcecee; }
+ .property-type-tags span,.property-type-tags button { padding:6px 9px; border:1px solid #83d9d044; border-radius:6px; font:inherit; font-size:12px; color:#dcecee; }
+ .property-type-tags button { display:flex; gap:5px; align-items:center; background:#ffffff08; cursor:pointer; }
+ .property-type-tags button[aria-pressed='true'] { border-color:#83d9d0; background:#83d9d020; color:#9deddf; }
+ .property-type-tags button:disabled { opacity:.45; cursor:not-allowed; }
+ .property-type-tags button small { font-size:10px; color:#adc2d0; }
  .property-listings-empty { flex:1; min-height:116px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:8px; border:1px dashed #83d9d044; border-radius:9px; padding:16px; }
  .property-listings-empty h3,.property-listings-detail h3 { font-size:15px; }
  .property-listings-detail p,.property-listings-empty p { margin:0; }
