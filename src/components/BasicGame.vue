@@ -309,7 +309,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <div class="character-popup-toolbar"><button ref="popupClose" type="button" aria-label="팝업 닫기" @click="closeWorldPanel">×</button></div>
   <p v-if="!state&&panelTab==='character'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
    <section class="game-section" aria-label="캐릭터 정보" v-show="panelTab==='character'" data-character-section="character">
-    <div class="status-heading"><h2>캐릭터 정보</h2><span class="dev-tag">개발 중</span></div>
+    <div class="status-heading"><h2>캐릭터 정보</h2></div>
     <div v-if="!account" class="character-form">
      <p class="game-empty">로그인 후 게임 캐릭터를 등록할 수 있습니다.</p>
      <button type="button" class="mission-login" :disabled="loginBusy" @click="loginOnly">{{loginBusy?'로그인 중…':'Google 로그인'}}</button>
