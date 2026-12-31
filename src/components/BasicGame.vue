@@ -263,12 +263,12 @@ watch(propertyFacilityWork,(next,previous)=>{if(propertyService.value==='staff'&
 const propertyConsultRoleId=ref('')
 const selectedPropertyConsult=computed(()=>propertyConsultRoles.find(role=>role.id===propertyConsultRoleId.value)||null)
 // One clearly marked fictional listing for testing the PC layout; no server records or transactions.
-const propertySampleListing=Object.freeze({id:'sample-commercial-001',title:'1층 근린 상가',type:'상가',areaM2:42,priceM:120000,transaction:'매매',image:'property-sample-shop.webp',location:'현재 상담 지역 · 가상 위치'})
+const propertySampleListings=Object.freeze({commercial:Object.freeze({id:'sample-commercial-001',title:'1층 근린 상가',type:'상가',areaM2:42,priceM:120000,priceLabel:'매매가',transaction:'매매',image:'property-sample-shop.webp',location:'현재 상담 지역 · 가상 위치'}),housing:Object.freeze({id:'sample-housing-001',title:'채광 좋은 원룸',type:'원룸',areaM2:24,priceM:300,depositM:5000,priceLabel:'월세',transaction:'임대',image:'property-sample-studio.webp',location:'현재 상담 지역 · 가상 위치'})})
 const propertySampleSelection=ref('')
-const currentPropertySample=computed(()=>selectedPropertyConsult.value?.id==='commercial'&&character.value?.startRegionCode?propertySampleListing:null)
+const currentPropertySample=computed(()=>character.value?.startRegionCode?propertySampleListings[selectedPropertyConsult.value?.id]||null:null)
 const selectedPropertySample=computed(()=>currentPropertySample.value&&propertySampleSelection.value===currentPropertySample.value.id?currentPropertySample.value:null)
 const propertySampleImage=computed(()=>currentPropertySample.value?import.meta.env.BASE_URL+'assets/scenes/'+currentPropertySample.value.image:'')
-function selectPropertyConsult(role){propertyConsultRoleId.value=role.id;propertySampleSelection.value=role.id==='commercial'?propertySampleListing.id:''}
+function selectPropertyConsult(role){propertyConsultRoleId.value=role.id;propertySampleSelection.value=propertySampleListings[role.id]?.id||''}
 function clearPropertyConsult(){propertyConsultRoleId.value='';propertySampleSelection.value=''}
 watch(propertySceneActive,open=>{
  if(open){propertyService.value='';clearPropertyConsult();clearPropertyWork();if(!propertyReception.value&&!propertyReceptionError.value)void loadPropertyReception()}
@@ -1075,13 +1075,13 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
         <section class="property-listings-types" aria-label="상담 가능한 매물 유형"><strong>매물 유형</strong><div class="property-type-tags"><span v-for="type in selectedPropertyConsult.types" :key="type">{{type}}</span></div></section>
         <section v-if="currentPropertySample" class="property-sample-list" aria-label="샘플 매물">
          <button type="button" class="property-sample-card" :aria-pressed="!!selectedPropertySample" @click="propertySampleSelection=currentPropertySample.id">
-          <img :src="propertySampleImage" alt="가상의 1층 상가 대표 이미지" width="960" height="640" loading="lazy" />
-          <div><small>샘플 · {{currentPropertySample.transaction}}</small><strong>{{currentPropertySample.title}}</strong><span>{{currentPropertySample.areaM2}}㎡</span><strong>{{number.format(currentPropertySample.priceM)}} M</strong></div>
+          <img :src="propertySampleImage"  :alt="currentPropertySample.title+' 가상 매물 이미지'" width="960" height="640" loading="lazy" />
+          <div><small>샘플 · {{currentPropertySample.transaction}}</small><strong>{{currentPropertySample.title}}</strong><span>{{currentPropertySample.areaM2}}㎡</span><strong>{{currentPropertySample.priceLabel}} {{number.format(currentPropertySample.priceM)}} M</strong></div>
          </button>
         </section>
         <section v-else class="property-listings-empty" aria-label="매물 등록 대기"><h3>등록된 매물 없음</h3><p>이 지역의 {{selectedPropertyConsult.name}} 매물 정보는 준비 중입니다.</p></section>
         <section class="property-listings-detail" aria-label="매물 상세 정보"><h3>매물 상세</h3>
-         <template v-if="selectedPropertySample"><p>화면 확인용 가상 매물입니다. 실제 계약이나 결제는 지원하지 않습니다.</p><dl><div><dt>위치</dt><dd>{{selectedPropertySample.location}}</dd></div><div><dt>면적</dt><dd>{{selectedPropertySample.areaM2}}㎡</dd></div><div><dt>가격</dt><dd>{{number.format(selectedPropertySample.priceM)}} M</dd></div><div><dt>거래 조건</dt><dd>{{selectedPropertySample.transaction}}</dd></div></dl><button type="button" class="mission-login" disabled>계약 준비 중</button></template>
+         <template v-if="selectedPropertySample"><p>화면 확인용 가상 매물입니다. 실제 계약이나 결제는 지원하지 않습니다.</p><dl><div><dt>위치</dt><dd>{{selectedPropertySample.location}}</dd></div><div><dt>면적</dt><dd>{{selectedPropertySample.areaM2}}㎡</dd></div><div><dt>{{selectedPropertySample.priceLabel}}</dt><dd>{{number.format(selectedPropertySample.priceM)}} M</dd></div><div v-if="selectedPropertySample.depositM!=null"><dt>보증금</dt><dd>{{number.format(selectedPropertySample.depositM)}} M</dd></div><div><dt>거래 조건</dt><dd>{{selectedPropertySample.transaction}}</dd></div></dl><button type="button" class="mission-login" disabled>계약 준비 중</button></template>
          <template v-else><p>매물을 선택하면 위치, 면적, 가격 및 거래 조건을 확인할 수 있습니다.</p><dl><div><dt>위치</dt><dd>–</dd></div><div><dt>면적</dt><dd>–</dd></div><div><dt>가격</dt><dd>–</dd></div><div><dt>거래 조건</dt><dd>–</dd></div></dl></template>
         </section>
        </aside>
