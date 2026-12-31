@@ -525,6 +525,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <article v-for="work in activeWork" :key="work.key" class="active-mission" :aria-label="work.kind==='upgrade'?'진행 중인 개인 업그레이드':'진행 중인 서버 임무'">
      <div class="mission-line"><strong>{{work.kind==='upgrade'?'임무 수락 한도 '+missionLimit+' → '+work.task.targetLimit+'건':work.task.title}}</strong><span class="mission-running">진행 중</span></div>
      <div class="mission-info">{{work.kind==='upgrade'?'개인 업그레이드 · 소요 시간 '+duration(work.task.durationMs):(getGameField(work.task.fieldId)?.label||'임무')+' · '+info(work.task)}}</div>
+     <div v-if="work.kind==='mission'&&Number.isSafeInteger(work.task.rewardAmount)" class="mission-reward active-mission-reward">예상 보상 {{number.format(work.task.rewardAmount)}} M</div>
      <progress :value="progress(work.task).percent" max="100" :aria-label="work.kind==='upgrade'?'업그레이드 진행률':'임무 진행률'"></progress>
      <div class="mission-line mission-info"><span>{{clockReady?duration(progress(work.task).remainingMs)+' 남음':'서버 시간 확인 중'}}</span><span>{{progress(work.task).percent}}%</span></div>
     </article>
