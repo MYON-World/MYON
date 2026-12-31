@@ -830,13 +830,17 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      </template>
      <template v-else-if="adminArea==='staff'">
       <article v-if="activeAdminWork.length" class="admin-person-detail">
-       <div class="bank-work-speaker"><img v-if="adminActivePerson" :src="adminProfile(adminActivePerson)" :alt="activeAdminWork[0].npcName" class="bank-duty-avatar" width="58" height="58" /><strong class="bank-speaker">{{activeAdminWork[0].npcName}}</strong></div>
-       <div><small>{{adminActivePerson?.variant.role||'행정 업무 담당'}}</small><button type="button" class="bank-dialogue-copy" :aria-label="adminDialogue" @click="finishAdminDialogue"><span aria-hidden="true">{{adminDialogueVisible}}</span></button></div>
+       <div class="bank-work-conversation">
+        <div class="bank-work-speaker"><img v-if="adminActivePerson" :src="adminProfile(adminActivePerson)" :alt="activeAdminWork[0].npcName" class="bank-duty-avatar" width="58" height="58" /><strong class="bank-speaker">{{activeAdminWork[0].npcName}}</strong></div>
+        <button type="button" class="bank-dialogue-copy" :aria-label="adminDialogue" @click="finishAdminDialogue"><span aria-hidden="true">{{adminDialogueVisible}}</span></button>
+       </div>
        <section class="admin-work-progress"><div class="mission-line"><strong>{{activeAdminWork[0].title}}</strong><span class="mission-running">{{activeAdminWork[0].pausedAtMs!=null?'일시 중단':'진행 중'}}</span></div><progress :value="progress(activeAdminWork[0]).percent" max="100" aria-label="행정 업무 진행률"></progress><div class="mission-line mission-info"><span>{{duration(progress(activeAdminWork[0]).remainingMs)}} 남음</span><span>{{progress(activeAdminWork[0]).percent}}%</span></div><small>예상 보상 {{number.format(activeAdminWork[0].rewardAmount||0)}} M</small></section>
       </article>
       <article v-else-if="adminSelectedPerson" class="admin-person-detail">
-       <div class="bank-work-speaker"><img :src="adminProfile(adminSelectedPerson)" :alt="adminSelectedPerson.npc.name" class="bank-duty-avatar" width="58" height="58" /><strong class="bank-speaker">{{adminSelectedPerson.npc.name}}</strong></div>
-       <div><small>{{adminSelectedPerson.variant.role}}</small><button type="button" class="bank-dialogue-copy" :aria-label="adminDialogue" @click="finishAdminDialogue"><span aria-hidden="true">{{adminDialogueVisible}}</span></button></div>
+       <div class="bank-work-conversation">
+        <div class="bank-work-speaker"><img :src="adminProfile(adminSelectedPerson)" :alt="adminSelectedPerson.npc.name" class="bank-duty-avatar" width="58" height="58" /><strong class="bank-speaker">{{adminSelectedPerson.npc.name}}</strong></div>
+        <button type="button" class="bank-dialogue-copy" :aria-label="adminDialogue" @click="finishAdminDialogue"><span aria-hidden="true">{{adminDialogueVisible}}</span></button>
+       </div>
        <section class="admin-work-progress">
         <p v-if="adminWorkError" class="game-notice">{{adminWorkError}} <button @click="loadAdminMissions">다시 확인</button></p>
         <p v-if="acceptError" class="game-notice">{{acceptError}}</p>
@@ -1253,9 +1257,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .admin-staff-card strong { font-size:16px; }
 .admin-staff-card small { display:block; color:#b8ceca; font-size:12px; margin-top:3px; }
 .admin-staff-card p { font-size:12px; line-height:1.4; color:#d7e0da; margin:4px 0 0; }
-.admin-person-detail { display:grid; grid-template-columns:105px minmax(0,1fr); gap:12px; align-items:start; border:1px solid #a9c6ca42; background:#ffffff09; border-radius:7px; padding:12px; }
-.admin-person-detail img { width:105px; height:105px; object-fit:cover; border-radius:6px; }
-.admin-person-detail button { grid-column:1/-1; }
+.admin-person-detail { display:flex; flex-direction:column; gap:12px; min-width:0; border:1px solid #a9c6ca42; background:#ffffff09; border-radius:7px; padding:12px; }
 @media(max-width:1023px),(hover:none),(pointer:coarse){.admin-staff-roster{grid-template-columns:1fr}.admin-counter-art{max-height:none}.admin-staff-space{margin:0}}
 .admin-work-progress { grid-column:1/-1; display:grid; gap:8px; padding:10px; border:1px solid #a9c6ca42; border-radius:7px; }
 .admin-work-progress progress { width:100%; }
@@ -1284,8 +1286,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .admin-lobby-card .admin-lobby-controls,.admin-staff-space .admin-encounter-content { display:flex; margin-top:auto; overflow:auto; scrollbar-width:none; flex-shrink:0; }
  .admin-staff-space.admin-counter-scene { padding:0; justify-content:flex-end; }
  .admin-encounter-content .admin-counter-dialog,.admin-encounter-content .admin-person-detail { padding:0; border:0; border-radius:0; background:transparent; }
- .admin-encounter-content .admin-person-detail { grid-template-columns:70px minmax(0,1fr); }
- .admin-encounter-content .admin-person-detail > img { width:58px; height:58px; border-radius:8px; }
  .admin-encounter-content .bank-speaker { color:#83d9d0; font-size:13px; }
  .admin-encounter-content .admin-counter-dialog .bank-dialogue-copy { margin-top:6px; }
  .admin-encounter-content .admin-staff-roster { grid-template-columns:minmax(0,1fr); }
@@ -1314,7 +1314,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .admin-facility-view .admin-lobby-controls,.admin-facility-view .admin-encounter-content { display:flex; margin-top:auto; overflow:auto; scrollbar-width:none; flex-shrink:0; }
  .admin-facility-view .admin-area-menu { padding:0; margin:0; background:transparent; }
  .admin-encounter-content .admin-counter-dialog,.admin-encounter-content .admin-person-detail { padding:0; border:0; border-radius:0; background:transparent; }
- .admin-encounter-content .admin-person-detail { grid-template-columns:70px minmax(0,1fr); }
  .admin-encounter-content .bank-speaker { color:#83d9d0; font-size:13px; }
  .admin-encounter-content .admin-staff-heading h2 { font-size:15px; }
  .admin-facility-view .admin-counter-scene.admin-choice-list { justify-content:flex-start; overflow-y:auto; overflow-x:hidden; padding-top:54px; scrollbar-width:none; }
