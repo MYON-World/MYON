@@ -510,17 +510,12 @@ const bankWorkSelected=ref(''),bankWorkReceipt=ref(null)
 watch(bankFacilityWork,(next,previous)=>{if(bankService.value==='missions'&&previous?.length&&!next.length){bankWorkReceipt.value=null;bankWorkSelected.value='';void loadBankMissions()}})
 const bankStaff=ref(null)
 function validBankStaff(npc,regionCode){return !!npc&&npc.regionCode===regionCode&&npc.facilityId==='bank'&&typeof npc.npcId==='string'&&/^[가-힣]{3}$/.test(npc.name)&&!!bankStaffVariant(npc.imageKey)&&bankStaffVariant(npc.imageKey).gender===npc.gender}
-const bankStandingArtKeys=new Set(['bank-female-pony'])
+const bankStaffOfficeScenes=Object.freeze({'bank-female-pony':'bank-female-pony-workroom.webp'})
 const bankSceneUrl=computed(()=>{if(bankService.value==='missions'){
  const art=desktopLayout.value&&!bankFacilityWork.value.length&&!bankWorkReceipt.value?bankStaffVariant(selectedBankMission.value?.npc?.imageKey):null
- return import.meta.env.BASE_URL+'assets/scenes/'+(art&&!bankStandingArtKeys.has(art.imageKey)?art.desktop+'?v=3':desktopLayout.value?'bank-workroom-hd.png':'bank-workroom.webp')
+ return import.meta.env.BASE_URL+'assets/scenes/'+(art?(bankStaffOfficeScenes[art.imageKey]||art.desktop+'?v=3'):desktopLayout.value?'bank-workroom-hd.png':'bank-workroom.webp')
  }const art=bankStaffVariant(bankStaff.value?.imageKey)||bankStaffVariant('bank-female');return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?art.desktop:art.mobile)+'?v=3'})
 const selectedBankMission=computed(()=>bankOffers.value.find(m=>m.id===bankWorkSelected.value)||null)
-const bankStandingProfile=computed(()=>{
- if(!desktopLayout.value||bankService.value!=='missions'||bankFacilityWork.value.length||bankWorkReceipt.value)return ''
- const art=bankStaffVariant(selectedBankMission.value?.npc?.imageKey)
- return art&&bankStandingArtKeys.has(art.imageKey)?import.meta.env.BASE_URL+'assets/standing/'+art.imageKey+'.webp':''
-})
 const bankAcceptBlock=computed(()=>{const m=selectedBankMission.value;if(!m)return '';if(bankPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!m.npc)return '담당 직원을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(occupiedMissionSlots.value>=missionLimit.value)return '동시 임무 수락 한도에 도달했습니다. ('+occupiedMissionSlots.value+'/'+missionLimit.value+'건)';if(deviceLimitReached.value)return deviceLimitMessage();return ''})
 const bankDutySpeaker=computed(()=>{const work=bankFacilityWork.value[0]||bankWorkReceipt.value;return work?{name:work.npcName,imageKey:work.npcImageKey}:selectedBankMission.value?.npc||null})
 const bankWorkProfile=npc=>{const art=bankStaffVariant(npc?.imageKey);return art?import.meta.env.BASE_URL+'assets/profiles/'+art.profile:''}
@@ -919,7 +914,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <div class="bank-encounter" :class="{'bank-work-list':bankService==='missions'&&!bankDutySpeaker}" :style="{'--bank-scene-image':'url('+bankSceneUrl+')'}">
      <div class="desktop-staff-scene"><div class="desktop-staff-scene-frame">
      <img class="bank-encounter-art" :src="bankSceneUrl" alt="은행 창구에서 맞이하는 직원" loading="lazy" width="1536" height="1024" />
-      <div v-if="bankStandingProfile" class="desktop-bank-standing"><img :src="bankStandingProfile" :alt="selectedBankMission?.npc?.name||''" /></div>
+
       </div>
      </div>
      <div class="bank-encounter-dialog">
@@ -1683,8 +1678,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .desktop-facility-menu-active .bank-encounter-dialog:empty { display:none; }
  .desktop-staff-idle .bank-scene-body .bank-encounter-dialog { display:none; }
  .desktop-staff-consulting .bank-work-conversation .bank-duty-avatar { display:none; }
- .desktop-bank-standing { position:absolute; inset:5% 0 0; display:flex; align-items:flex-end; justify-content:center; pointer-events:none; }
- .desktop-bank-standing img { display:block; height:100%; width:auto; max-width:65%; object-fit:contain; object-position:center bottom; }
+
+
  .desktop-staff-large-art { position:absolute; inset:12px 0 22%; display:flex; align-items:center; justify-content:center; pointer-events:none; }
  .desktop-staff-large-art img { display:block; width:auto; height:min(90%,440px); max-width:90%; object-fit:contain; border:1px solid #83d9d044; border-radius:12px; box-shadow:0 10px 28px #0006; }
  .desktop-facility-menu-active .desktop-region-heading { gap:7px; }
@@ -1729,16 +1724,10 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 }
 
 
-/* Desktop consultation occupies the main content, not the region navigation sidebar. */
+/* Keep desktop consultation over the original full-width facility scene. */
 .desktop-staff-scene,.desktop-staff-scene-frame { display:contents; }
 @media (min-width:1024px) and (hover:hover) and (pointer:fine) {
- .desktop-staff-consulting .bank-scene-body .bank-encounter { display:grid; grid-template-columns:minmax(0,1fr) minmax(254px,35%); align-items:stretch; justify-content:stretch; gap:12px; padding:12px 12px 12px 0; }
- .desktop-staff-consulting .desktop-staff-scene { display:grid; place-items:center; position:relative; min-height:0; min-width:0; overflow:hidden; container-type:size; }
- .desktop-staff-consulting .desktop-staff-scene-frame { display:block; position:relative; width:min(100cqw,150cqh); height:min(100cqh,66.6667cqw); overflow:hidden; }
- .desktop-staff-consulting .desktop-staff-scene-frame .bank-encounter-art { width:100%; height:100%; object-fit:contain; }
- .desktop-staff-consulting .desktop-bank-standing { inset:5% 0 4%; justify-content:center; transform:translateX(15%); }
- .desktop-staff-consulting .desktop-bank-standing img { height:100%; max-width:65%; }
- .desktop-staff-consulting .bank-scene-body .bank-encounter-dialog { grid-column:2; position:relative; width:100%; min-width:0; max-height:100%; align-self:center; overflow:auto; border-radius:12px; padding:18px 16px; gap:12px; word-break:keep-all; overflow-wrap:anywhere; }
+ .desktop-staff-consulting .bank-scene-body .bank-encounter-dialog { position:relative; align-self:flex-end; width:clamp(266px,35%,440px); min-width:0; max-height:calc(100% - 32px); margin:0 18px 16px 0; overflow:auto; border-radius:12px; padding:18px 16px; gap:12px; word-break:keep-all; overflow-wrap:anywhere; }
  .desktop-staff-consulting .bank-work-conversation { display:flex; flex-direction:column; align-items:stretch; gap:10px; }
  .desktop-staff-consulting .bank-work-speaker { align-items:flex-start; text-align:left; }
  .desktop-staff-consulting .bank-dialogue-copy { font-size:14px; line-height:1.65; min-height:0; }
@@ -1746,5 +1735,4 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .desktop-staff-consulting .bank-mission-card { margin-top:0; gap:6px; }
  .desktop-staff-consulting .bank-work-actions { grid-template-columns:1fr; }
 }
-
 </style>

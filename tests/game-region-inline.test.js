@@ -155,11 +155,13 @@ test('PC staff workspace keeps the scene clear until a conversation or active wo
  assert.match(ui,/v-if="desktopStaffIdle&&!desktopStaffMenu.offers.length" class="game-empty" role="status"/)
 })
 
-test('desktop staff consultation shows large existing staff artwork before acceptance and returns to the workroom during progress',()=>{
- assert.match(ui,/if\(!desktopLayout.value\|\|bankService.value!=='missions'\|\|bankFacilityWork.value.length\|\|bankWorkReceipt.value\)return ''/)
- assert.match(ui,/v-if="bankStandingProfile" class="desktop-bank-standing"/)
- assert.match(ui,/const bankStandingArtKeys=new Set\(\['bank-female-pony'\]\)/)
- assert.match(ui,/art&&!bankStandingArtKeys.has\(art.imageKey\)\?art.desktop\+'\?v=3':desktopLayout.value\?'bank-workroom-hd.png'/)
+test('desktop staff consultation uses integrated scene artwork before acceptance and returns to the workroom during progress',async()=>{
+ assert.match(ui,/const bankStaffOfficeScenes=Object.freeze\(\{'bank-female-pony':'bank-female-pony-workroom.webp'\}\)/)
+ assert.match(ui,/desktopLayout.value&&!bankFacilityWork.value.length&&!bankWorkReceipt.value\?bankStaffVariant/)
+ assert.match(ui,/bankStaffOfficeScenes\[art.imageKey\]\|\|art.desktop/)
+ assert.doesNotMatch(ui,/bankStandingProfile|desktop-bank-standing/)
+ const asset=await readFile(new URL('../public/assets/scenes/bank-female-pony-workroom.webp',import.meta.url))
+ assert.equal(asset.toString('ascii',8,12),'WEBP')
  assert.match(ui,/const adminStaffSceneUrl=computed/)
  assert.match(ui,/desktopLayout.value&&!adminFacilityWork.value.length\?adminStaffVariant/)
  assert.match(ui,/:src="adminStaffSceneUrl"/)
@@ -168,12 +170,9 @@ test('desktop staff consultation shows large existing staff artwork before accep
  assert.match(ui,/const desktopStaffConsulting=computed\(\(\)=>!!desktopStaffMenu.value\?\.selectedId&&!desktopStaffMenu.value.locked\)/)
  assert.match(ui,/\.desktop-staff-consulting \.bank-work-conversation \.bank-duty-avatar \{ display:none;/)
 })
-
-test('PC staff consultation keeps the navigation sidebar intact and splits the main scene into artwork and full-width detail card',()=>{
+test('PC staff consultation keeps the navigation sidebar intact and overlays the full scene at lower right',()=>{
  assert.doesNotMatch(ui,/desktopStaffConsultTarget/)
- assert.equal((ui.match(/class="desktop-staff-scene-frame"/g)||[]).length,3)
- assert.match(ui,/\.desktop-staff-consulting \.bank-scene-body \.bank-encounter \{ display:grid; grid-template-columns:minmax\(0,1fr\) minmax\(254px,35%\)/)
- assert.match(ui,/\.desktop-staff-consulting \.bank-scene-body \.bank-encounter-dialog \{ grid-column:2;/)
- assert.match(ui,/\.desktop-staff-consulting \.desktop-bank-standing \{ inset:5% 0 4%; justify-content:center; transform:translateX\(15%\)/)
+ assert.match(ui,/\.desktop-staff-consulting \.bank-scene-body \.bank-encounter-dialog \{ position:relative; align-self:flex-end; width:clamp\(266px,35%,440px\)/)
+ assert.doesNotMatch(ui,/\.desktop-staff-consulting \.bank-scene-body \.bank-encounter \{ display:grid/)
  assert.match(ui,/\.desktop-staff-scene,\.desktop-staff-scene-frame \{ display:contents; \}/)
 })
