@@ -16,7 +16,7 @@ test('world marker exposes only character and mission panels; existing character
  assert.ok(ui.includes("['character','missions'].includes(tab)"))
  assert.ok(ui.includes("let initialTab='world'"))
  assert.ok(ui.includes('aria-label="월드"'))
- assert.ok(ui.includes('<Transition name="game-panel">'))
+ assert.ok(ui.includes('<Transition :name="inlineRegionPanel?\'region-inline\':\'game-panel\'">'))
  assert.ok(ui.includes('v-show="gameTab!==\'world\'"'))
  const menu=ui.slice(ui.indexOf('id="world-location-menu"'),ui.indexOf('</Transition>',ui.indexOf('id="world-location-menu"')))
  assert.deepEqual([...menu.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map(x=>x[1]),['캐릭터','임무판','×'])
