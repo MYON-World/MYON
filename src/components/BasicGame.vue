@@ -288,9 +288,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <section class="world-view" aria-label="월드" :inert="!desktopLayout&&gameTab!=='world'">
     <div class="world-heading"><h2>월드</h2><span class="dev-tag">개발 중</span></div>
     <div class="world-location">
-     <div class="world-desktop-marker" aria-label="내 위치"><span class="world-location-dot" aria-hidden="true"></span><span class="world-marker-label">내 위치</span></div>
+     <div class="world-desktop-marker" aria-label="내 위치"><span class="world-location-dot" aria-hidden="true"></span></div>
      <div class="world-marker-wrap" @keydown.esc.stop="closeWorldMenu">
-      <button ref="worldMarker" type="button" class="world-character-marker" aria-label="내 위치 메뉴" :aria-expanded="worldMenuOpen" aria-controls="world-location-menu" @click="toggleWorldMenu"><span class="world-location-dot" aria-hidden="true"></span><span class="world-marker-label">내 위치</span></button>
+      <button ref="worldMarker" type="button" class="world-character-marker" aria-label="내 위치 메뉴" :aria-expanded="worldMenuOpen" aria-controls="world-location-menu" @click="toggleWorldMenu"><span class="world-location-dot" aria-hidden="true"></span></button>
       <Transition name="world-menu">
        <div v-if="worldMenuOpen" id="world-location-menu" class="world-location-menu" aria-label="현재 위치 메뉴">
         <button type="button" aria-label="캐릭터 정보" @click="openWorldPanel('character')">캐릭터</button>
@@ -300,6 +300,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       </Transition>
      </div>
     </div>
+    <aside class="world-legend" aria-label="월드 범례"><span class="world-legend-dot" aria-hidden="true"></span><span>내 위치</span></aside>
    </section>
    <Transition name="game-panel">
    <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" role="dialog" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(panelTab==='character'?'캐릭터 정보':'서버 임무판')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
@@ -458,8 +459,10 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .world-menu-enter-from,.world-menu-leave-to { opacity:0; transform:translate(-50%,5px); }
 .world-character-marker { display:grid; justify-items:center; gap:8px; cursor:pointer; min-width:56px; min-height:44px; color:inherit; background:transparent; border:0; padding:8px; border-radius:8px; }
 .world-character-marker:hover .world-location-dot { box-shadow:0 0 0 10px #83d9d02b; }
-.world-marker-label { font-size:12px; color:#83d9d0; font-weight:600; }
-.world-location-dot { display:block; width:18px; height:18px; border:3px solid #83d9d0; border-radius:50%; background:#83d9d044; box-shadow:0 0 0 8px #83d9d018; margin-bottom:6px; }
+.world-legend { position:absolute; left:16px; bottom:16px; display:flex; align-items:center; gap:8px; padding:8px 10px; font-size:12px; color:#b7c9d6; background:#111e2bdd; border:1px solid #83d9d033; border-radius:7px; }
+.world-legend-dot { display:inline-block; width:11px; height:11px; flex:0 0 11px; border:2px solid #83d9d0; border-radius:50%; background:#83d9d044; box-shadow:0 0 0 3px #83d9d018; }
+.world-character-marker,.world-desktop-marker { align-content:center; }
+.world-location-dot { display:block; width:18px; height:18px; border:3px solid #83d9d0; border-radius:50%; background:#83d9d044; box-shadow:0 0 0 8px #83d9d018; margin-bottom:0; }
 .world-location small { color:#9fb8c5; font-size:12px; }
 .game-scroll { position:absolute; inset:0; z-index:1; background:#111e2b; min-height:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; display:flex; flex-direction:column; gap:14px; padding:20px 16px 24px; }
 .game-scroll.character-popup { inset: max(12px,6%) 10px; max-width:540px; margin:0 auto; border:1px solid #83d9d055; border-radius:15px; box-shadow:0 0 0 100vmax #07101899,0 16px 44px #0008; padding:0 12px 16px; background:#111e2b; }
