@@ -46,3 +46,12 @@ test('administration counter selection is fixed by chosen staff identity, not ra
  assert.match(ui,/@click="selectAdminCounter\(person\)"/)
  assert.match(ui,/adminCounterPerson=computed\(\(\)=>adminStaffDisplay\.value\.find\(x=>x\.npc\.npcId===adminCounterNpcId\.value\)/)
 })
+
+test('desktop region shares the original activity menu in a persistent second sidebar',()=>{
+ assert.match(ui,/<aside v-show="desktopLayout&&isRegionPage" class="desktop-region-sidebar"/)
+ assert.match(ui,/<Teleport defer to="#desktop-region-menu" :disabled="!desktopLayout\|\|!isRegionPage">/)
+ assert.equal((ui.match(/v-for="group in regionGroups"/g)||[]).length,1)
+ assert.match(ui,/\.basic-game\.desktop-region-active \{ max-width:none; grid-template-columns:200px 220px minmax\(0,1fr\);/)
+ assert.match(ui,/\.basic-game\.desktop-region-active \.desktop-game-sidebar \{ display:flex;/)
+ assert.match(ui,/if\(desktopLayout.value&&gameTab.value==='facility'\)\{\s*if\(panelTab.value===id\)return\s*await closeWorldPanel\(\);if\(gameTab.value!=='world'\)return/)
+})

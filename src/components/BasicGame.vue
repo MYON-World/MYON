@@ -64,7 +64,9 @@ async function openWorldPanel(tab){
  await nextTick();popupClose.value?.focus({preventScroll:true})
 }
 async function toggleDesktopPanel(tab){
+ if(desktopRegionNavigationBusy.value)return
  if(gameTab.value!=='world'&&desktopSection.value===tab){void closeWorldPanel();return}
+ if(isRegionPage.value&&gameTab.value==='facility'){await closeWorldPanel();if(gameTab.value!=='world')return}
  selectGameTab(tab==='missions'?'missions':'character')
  desktopSection.value=tab
  if(scrollArea.value)scrollArea.value.scrollTop=0
@@ -389,6 +391,7 @@ async function continueAdminSeason(){
 }
 const adminPosterUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?adminSeason.desktopArt:adminSeason.mobileArt))
 const inlineActivityPanel=computed(()=>inlineRegionPanel.value&&!bankSceneActive.value&&!adminSceneActive.value&&!propertySceneActive.value)
+const desktopRegionNavigationBusy=computed(()=>desktopLayout.value&&isRegionPage.value&&(locationBusy.value||bankPresenceBusy.value||adminPresenceBusy.value||acceptBusy.value||adminRenameBusy.value||adminSeasonSaving.value))
 const regionPanelTarget=computed(()=>inlineRegionPanel.value?'#region-inline-'+panelTab.value:'.game-view')
 watch(inlineRegionPanel,inline=>{if(inline&&gameTab.value!=='world')regionGroup.value=gameTab.value==='facility'?(regionGroups.find(group=>group.place===panelTab.value)?.id||''):'personal'})
 function toggleRegionGroup(id){if(locationBusy.value)return;if(gameTab.value!=='world')closeGamePanel();regionGroup.value=regionGroup.value===id?'':id}
@@ -399,7 +402,9 @@ function enterRegion(){
  selectedPlace.value='';facilityMenuOpen.value=false;worldMenuOpen.value=false;regionGroup.value=''
  worldPage.value='region'
 }
-function leaveRegion(){
+async function leaveRegion(){
+ if(desktopRegionNavigationBusy.value)return
+ if(desktopLayout.value&&gameTab.value==='facility'){await closeWorldPanel();if(gameTab.value!=='world')return}
  if(gameTab.value!=='world')closeGamePanel()
  selectedPlace.value='';facilityMenuOpen.value=false;worldMenuOpen.value=false
  worldPage.value='world'
@@ -538,6 +543,11 @@ async function loadWorldLocation(){
 async function visitRegionFacility(id){
  if(!isRegionPage.value||!props.account||!characterComplete.value||locationBusy.value||!localWorldPlace(id))return
  if(inlineRegionPanel.value&&gameTab.value==='facility'&&panelTab.value===id){closeGamePanel();return}
+ if(desktopRegionNavigationBusy.value)return
+ if(desktopLayout.value&&gameTab.value==='facility'){
+  if(panelTab.value===id)return
+  await closeWorldPanel();if(gameTab.value!=='world')return
+ }
  if(gameTab.value!=='world')closeGamePanel()
  worldMenuOpen.value=false;facilityMenuOpen.value=false;selectedPlace.value='';locationError.value='';if(inlineRegionPanel.value)regionGroup.value=regionGroups.find(group=>group.place===id)?.id||'';else regionGroup.value=''
  const account=props.account,regionCode=character.value.startRegionCode,sequence=++locationSequence
@@ -711,7 +721,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&!propertyReceptionLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
+ <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive,'desktop-region-active':desktopLayout&&isRegionPage}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&!propertyReceptionLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
   <nav class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
    <button type="button" data-panel="character" :aria-pressed="gameTab!=='world'&&desktopSection==='character'" @click="toggleDesktopPanel('character')">캐릭터</button>
    <button type="button" data-panel="missions" :aria-pressed="gameTab!=='world'&&desktopSection==='missions'" @click="toggleDesktopPanel('missions')">임무판</button>
@@ -722,12 +732,19 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <button type="button" data-panel="operations" :aria-pressed="gameTab!=='world'&&desktopSection==='operations'" @click="toggleDesktopPanel('operations')">운영 현황</button>
    </div>
   </nav>
+  <aside v-show="desktopLayout&&isRegionPage" class="desktop-region-sidebar" aria-label="지역 활동">
+   <div class="desktop-region-heading"><button type="button" class="world-region-back" :disabled="desktopRegionNavigationBusy" @click="leaveRegion">← 월드</button><h2>지역 활동</h2></div>
+   <div v-if="desktopLayout&&isRegionPage" class="region-current-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
+   <div id="desktop-region-menu" class="desktop-region-menu"></div>
+   <p v-if="locationError" class="game-notice" role="alert">{{locationError}} <button type="button" :disabled="locationBusy" @click="loadWorldLocation">다시 확인</button></p>
+  </aside>
   <div class="game-view" :class="{'desktop-panel-open':gameTab!=='world'}">
    <section class="world-view" aria-label="월드"  :inert="bankSceneActive||adminSceneActive||propertySceneActive||(!desktopLayout&&!inlineRegionPanel&&gameTab!=='world')">
     <div class="world-heading">
      <template v-if="isRegionPage"><button type="button" class="world-region-back" @click="leaveRegion">← 월드</button><h2>지역 활동</h2><div class="region-current-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div></template>
      <template v-else><h2>월드</h2><span class="dev-tag">개발 중</span></template>
     </div>
+    <Teleport defer to="#desktop-region-menu" :disabled="!desktopLayout||!isRegionPage">
     <div v-if="isRegionPage" class="region-activity-menu" :class="{'region-mobile-scroll':!desktopLayout}" aria-label="지역 활동 메뉴">
      <div class="region-mobile-controls">
       <button type="button" :disabled="locationBusy" @click="toggleRegionGroup('personal')" :aria-expanded="regionGroup==='personal'">개인 메뉴 <span>{{regionGroup==='personal'?'▴':'▾'}}</span></button>
@@ -740,13 +757,14 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      </div>
      <section v-for="group in regionGroups" :key="group.id" class="region-menu-group">
       <div class="region-submenu region-facility-direct">
-       <button type="button" class="region-facility-button" :data-place="group.place" :disabled="locationBusy" @click="visitRegionFacility(group.place)" :aria-expanded="gameTab==='facility'&&panelTab===group.place">{{localWorldPlace(group.place).name}}<span v-if="group.place==='property'" class="dev-tag region-facility-tag">개발 중</span></button>
+       <button type="button" class="region-facility-button" :data-place="group.place" :disabled="locationBusy||desktopRegionNavigationBusy" @click="visitRegionFacility(group.place)" :aria-expanded="gameTab==='facility'&&panelTab===group.place">{{localWorldPlace(group.place).name}}<span v-if="group.place==='property'" class="dev-tag region-facility-tag">개발 중</span></button>
        <div :id="'region-inline-'+group.place" v-show="gameTab==='facility'&&panelTab===group.place" class="region-inline-anchor"></div>
       </div>
      </section>
      <p v-if="locationBusy" class="game-notice" role="status">시설 확인 중…</p>
     </div>
-    <div v-else class="world-location">
+    </Teleport>
+    <div v-if="!isRegionPage" class="world-location">
      <div ref="worldPlayer" class="world-player" :style="positionStyle(playerPosition)">
       <div class="world-desktop-marker" aria-label="내 위치"><span class="world-location-dot" aria-hidden="true"></span></div>
      <div class="world-marker-wrap" @keydown.esc.stop="closeWorldMenu">
@@ -1476,4 +1494,18 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .admin-facility-view .admin-choice-list .admin-counter-art { height:auto; }
 }
 
+
+/* PC region activity owns a persistent second column; facility content keeps its own form. */
+.desktop-region-sidebar { display:none; }
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+ .basic-game.desktop-region-active { max-width:none; grid-template-columns:200px 220px minmax(0,1fr); }
+ .basic-game.desktop-region-active .desktop-game-sidebar { display:flex; }
+ .desktop-region-active .desktop-region-sidebar { display:flex; flex-direction:column; gap:12px; min-height:0; min-width:0; overflow-y:auto; padding:20px 14px; border-right:1px solid #83d9d022; background:#101b29; }
+ .desktop-region-heading { display:flex; align-items:center; gap:10px; }
+ .desktop-region-heading h2 { font-size:15px; margin:0; }
+ .desktop-region-sidebar .region-current-name { font-size:11px; color:#b7c9d6; overflow-wrap:anywhere; }
+ .desktop-region-menu { min-width:0; flex:1; min-height:0; display:flex; flex-direction:column; }
+ .desktop-region-menu .region-activity-menu { max-width:none; width:100%; margin:0; padding:0; }
+ .desktop-region-active .world-heading,.desktop-region-active .world-view .world-location-error { display:none; }
+}
 </style>
