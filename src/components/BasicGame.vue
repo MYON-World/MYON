@@ -725,7 +725,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .world-facility-actions { position:relative; display:grid; gap:6px; background:#152632; border:1px solid #83d9d055; padding:10px 24px 10px 10px; border-radius:8px; white-space:nowrap; font-size:12px; color:#c5d6e0; }
 .bank-encounter { position:relative; flex:1; min-height:0; isolation:isolate; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end; background:#101b29; }
 .bank-encounter::before { content:''; position:absolute; inset:-20px; z-index:-1; background:var(--bank-scene-image) center/cover; filter:blur(20px) brightness(.57); }
-.bank-encounter-art { position:absolute; inset:0; width:100%; height:100%; display:block; object-fit:cover; object-position:center 35%; }
+.bank-encounter-art { position:absolute; inset:0; width:100%; height:100%; display:block; object-fit:contain; object-position:center; }
 .bank-encounter-dialog { position:relative; z-index:1; width:min(780px,100%); max-height:100%; align-self:center; display:grid; gap:10px; padding:16px 18px max(16px,env(safe-area-inset-bottom)); border:1px solid #83d9d044; border-radius:12px 12px 0 0; background:linear-gradient(150deg,#1d3340ed,#101b29f5); box-shadow:0 -8px 36px #0004; }
 .bank-service-detail { display:grid; gap:10px; max-height:min(30vh,300px); overflow:auto; scrollbar-width:none; }
 .bank-service-detail::-webkit-scrollbar { display:none; }
