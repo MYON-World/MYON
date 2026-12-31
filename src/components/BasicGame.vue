@@ -18,11 +18,12 @@ let gameViewport=null
 const desktopMedia=typeof window!=='undefined'&&typeof window.matchMedia==='function'?window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)'):null
 const desktopLayout=ref(!!desktopMedia?.matches)
 const desktopSection=ref(initialTab==='missions'?'missions':'character')
-const desktopSectionLabels={character:'캐릭터 정보',missions:'서버 임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
+const desktopSectionLabels={bank:'은행 업무',administration:'행정 업무',character:'캐릭터 정보',missions:'서버 임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
 function onDesktopLayout(event){desktopLayout.value=event.matches}
 watch(()=>props.loginBusy,busy=>{if(!busy)gameViewport?.refresh()})
 function selectGameTab(tab){
  if(!['character','missions'].includes(tab))return
+ facilityMenuOpen.value=false;selectedPlace.value=''
  desktopSection.value=tab
  if(gameTab.value===tab)return
  panelTab.value=tab;gameTab.value=tab
@@ -30,12 +31,18 @@ function selectGameTab(tab){
  if(scrollArea.value)scrollArea.value.scrollTop=0
 }
 function closeGamePanel(){
+ facilityMenuOpen.value=false
  gameTab.value='world'
  try{sessionStorage.setItem('myon-game-panel','world')}catch{}
 }
-function toggleWorldMenu(){worldMenuOpen.value=!worldMenuOpen.value}
+function toggleWorldMenu(){
+ const open=!worldMenuOpen.value
+ if(gameTab.value==='facility')closeGamePanel()
+ facilityMenuOpen.value=false;selectedPlace.value='';worldMenuOpen.value=open
+}
 async function closeWorldMenu(){worldMenuOpen.value=false;await nextTick();worldMarker.value?.focus({preventScroll:true})}
 async function openWorldPanel(tab){
+ worldMenuOpen.value=false
  selectGameTab(tab)
  await nextTick();popupClose.value?.focus({preventScroll:true})
 }
@@ -47,8 +54,10 @@ async function toggleDesktopPanel(tab){
  await nextTick();popupClose.value?.focus({preventScroll:true})
 }
 async function closeWorldPanel(){
+ const wasFacility=gameTab.value==='facility'
  closeGamePanel()
  await nextTick()
+ if(wasFacility){gameRoot.value?.querySelector('.world-facility-action')?.focus({preventScroll:true});return}
  const desktopButton=gameRoot.value?.querySelector('.desktop-game-sidebar button[data-panel="'+desktopSection.value+'"]')
  if(desktopButton?.getClientRects().length)desktopButton.focus({preventScroll:true})
  else worldMarker.value?.focus({preventScroll:true})
@@ -185,8 +194,53 @@ const selectedFacility=computed(()=>localWorldPlace(selectedPlace.value))
 const currentFacility=computed(()=>localWorldPlace(displayLocation.value?.placeId))
 const facilityMenuOpen=ref(false)
 const arrivedFacility=computed(()=>!displayLocation.value?.movement&&['bank','administration'].includes(currentFacility.value?.id)?currentFacility.value:null)
-watch(()=>arrivedFacility.value?.id,()=>{facilityMenuOpen.value=false})
-function toggleFacilityMenu(){if(arrivedFacility.value)facilityMenuOpen.value=!facilityMenuOpen.value}
+watch(()=>arrivedFacility.value?.id,()=>{if(gameTab.value==='facility')closeGamePanel();facilityMenuOpen.value=false})
+async function toggleFacilityMenu(){
+ if(!arrivedFacility.value)return
+ if(gameTab.value==='facility'){void closeWorldPanel();return}
+ worldMenuOpen.value=false;selectedPlace.value=''
+ facilityMenuOpen.value=true;gameTab.value='facility';panelTab.value=arrivedFacility.value.id;desktopSection.value=arrivedFacility.value.id
+ try{sessionStorage.setItem('myon-game-panel','world')}catch{}
+ if(arrivedFacility.value.id==='bank'){void loadBankAccount();void loadBankMissions()}
+ if(scrollArea.value)scrollArea.value.scrollTop=0
+ await nextTick();popupClose.value?.focus({preventScroll:true})
+}
+const bankAccount=ref(null),bankReady=ref(false),bankBusy=ref(false),bankError=ref('')
+const bankOffers=ref([]),bankBoardBusy=ref(false),bankBoardError=ref('')
+let bankSequence=0,bankBoardSequence=0
+watch(()=>props.account,()=>{
+ ++bankSequence;++bankBoardSequence;bankAccount.value=null;bankReady.value=false;bankBusy.value=false;bankError.value='';bankOffers.value=[];bankBoardBusy.value=false;bankBoardError.value=''
+ if(props.account)void loadBankAccount()
+})
+async function loadBankAccount(){
+ if(!props.account||disposed||bankBusy.value)return
+ const account=props.account,seq=++bankSequence
+ try{
+  const data=await props.api('/api/game-bank')
+  if(disposed||account!==props.account||seq!==bankSequence)return
+  bankAccount.value=data.bankAccount||null;bankReady.value=true;bankError.value=''
+ }catch{if(!disposed&&account===props.account&&seq===bankSequence)bankError.value='계좌 정보를 확인하지 못했습니다.'}
+}
+async function openBankAccount(){
+ if(!props.account||!bankReady.value||bankAccount.value||bankBusy.value||arrivedFacility.value?.id!=='bank')return
+ const account=props.account,seq=++bankSequence;bankBusy.value=true;bankError.value=''
+ try{
+  const data=await props.api('/api/game-bank',{method:'POST'})
+  if(disposed||account!==props.account||seq!==bankSequence)return
+  bankAccount.value=data.bankAccount||null;bankReady.value=true
+ }catch{if(!disposed&&account===props.account&&seq===bankSequence)bankError.value='계좌 신설을 확인하지 못했습니다.'}
+ finally{if(!disposed&&account===props.account&&seq===bankSequence){bankBusy.value=false;void loadBankAccount()}}
+}
+async function loadBankMissions(){
+ if(!props.account||arrivedFacility.value?.id!=='bank'||bankBoardBusy.value||disposed)return
+ const account=props.account,seq=++bankBoardSequence;bankBoardBusy.value=true;bankBoardError.value=''
+ try{
+  const data=await props.api('/api/game-bank-missions')
+  if(disposed||account!==props.account||seq!==bankBoardSequence||arrivedFacility.value?.id!=='bank')return
+  bankOffers.value=Array.isArray(data.missions)?data.missions:[]
+ }catch{if(!disposed&&account===props.account&&seq===bankBoardSequence)bankBoardError.value='은행 임무를 불러오지 못했습니다.'}
+ finally{if(!disposed&&seq===bankBoardSequence)bankBoardBusy.value=false}
+}
 
 const destinationFacility=computed(()=>localWorldPlace(displayLocation.value?.movement?.targetId))
 const positionStyle=position=>({left:position.x+'%',top:position.y+'%'})
@@ -202,13 +256,14 @@ async function loadWorldLocation(){
   const data=await props.api('/api/game-location')
   if(disposed||sequence!==locationSequence||account!==props.account||regionCode!==character.value?.startRegionCode)return
   if(data.location?.regionCode!==regionCode||!localWorldPlace(data.location.placeId))throw Error('invalid')
-  worldLocation.value=data.location;locationError.value=''
+  worldLocation.value=data.location;locationError.value='';void loadBankAccount();if(gameTab.value==='facility'&&arrivedFacility.value?.id==='bank')void loadBankMissions()
  }catch{if(!disposed&&sequence===locationSequence&&account===props.account)locationError.value='위치 정보를 확인하지 못했습니다.'}
 }
 function selectWorldPlace(id){
  if(!characterComplete.value||!worldLocation.value||displayLocation.value?.movement||!localWorldPlace(id))return
  if(currentFacility.value?.id===id){selectedPlace.value='';return}
- selectedPlace.value=id;locationError.value=''
+ if(gameTab.value!=='world')closeGamePanel()
+ worldMenuOpen.value=false;facilityMenuOpen.value=false;selectedPlace.value=id;locationError.value=''
 }
 async function startWorldMove(){
  if(!props.account||!characterComplete.value||!worldLocation.value||!props.clockReady||locationBusy.value||displayLocation.value?.movement||!selectedFacility.value)return
@@ -286,8 +341,11 @@ async function accept(missionId){
  if(disposed||busy.value||acceptBusy.value||boardSnapshotPending.value||!state.value||!props.clockReady)return
  if(!props.account){afterLogin=missionId;props.login();return}
  if(!requireCharacter())return
- if(offers.value.find(m=>m.id===missionId)?.regionCode!==character.value.startRegionCode){void loadBoard(true);return}
- if(activeMissions.value.length>=missionLimit.value||error.value||goalStatus(offers.value.find(m=>m.id===missionId)?.fieldId))return
+ const bankMission=bankOffers.value.find(m=>m.id===missionId)
+ const mission=bankMission||offers.value.find(m=>m.id===missionId)
+ if(bankMission&&arrivedFacility.value?.id!=='bank')return
+ if(mission?.regionCode!==character.value.startRegionCode){void loadBoard(true);return}
+ if(activeMissions.value.length>=missionLimit.value||error.value||goalStatus(mission?.fieldId))return
  const account=props.account
  acceptBusy.value=true;acceptError.value='';pendingId.value=missionId
  try{
@@ -296,13 +354,13 @@ async function accept(missionId){
   if(data.mission?.id!==missionId||data.mission?.requestId!==requestId)throw Error('invalid receipt')
   if(props.account!==account||disposed)return
   await syncProgress(true)
-  await loadBoard(true)
+  await loadBoard(true);if(bankMission)await loadBankMissions()
  }catch(e){
   if(disposed||props.account!==account)return
   if(e.code==='CHARACTER_REQUIRED'){await loadCharacter(true);return}
   if(e.status===409){
    acceptError.value=e.code==='FIELD_STAGE_UNAVAILABLE'?'다음 단계 미개발':e.code==='FIELD_GOAL_RESERVED'?'해당 분야 100건 완료 대기 중':e.code==='ACTIVE_MISSION'?'동시 임무 수락 한도에 도달했습니다.':'NPC가 해당 임무를 이미 수령했습니다. 다른 임무를 선택해 주세요.'
-   await syncProgress(true);await loadBoard(true)
+   await syncProgress(true);await loadBoard(true);if(bankMission)await loadBankMissions()
   }else if(e.status===400)acceptError.value='임무 요청을 확인하지 못했습니다. 다른 임무를 선택해 주세요.'
   else if(e.status===401)acceptError.value='로그인이 만료되었습니다. 다시 로그인해 주세요.'
   else{acceptError.value='수락 결과를 다시 확인하고 있어요.';await syncProgress(true)}
@@ -316,7 +374,7 @@ function onVisible(){
  void update();void loadBoard(true);void loadWorldLocation()
 }
 function onPageShow(event){if(event.persisted){requireBoardSnapshot();onVisible()}}
-onMounted(async()=>{desktopMedia?.addEventListener('change',onDesktopLayout);gameViewport=bindGameViewport(gameRoot.value?.closest('.myon-game-screen'));if(props.account)void loadCharacter(true);await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account){void syncProgress();void loadWorldLocation()}},15000)})
+onMounted(async()=>{desktopMedia?.addEventListener('change',onDesktopLayout);gameViewport=bindGameViewport(gameRoot.value?.closest('.myon-game-screen'));if(props.account){void loadCharacter(true);void loadBankAccount()}await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account){void syncProgress();void loadWorldLocation()}},15000)})
 onUnmounted(()=>{stopMovementAnimation();desktopMedia?.removeEventListener('change',onDesktopLayout);gameViewport?.dispose();disposed=true;clearTimeout(homeRetryTimer);clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
 watch(()=>props.account,async account=>{
  clearTimeout(homeRetryTimer);homeRetryAttempted=false;++characterSequence;character.value=null;characterReady.value=false;characterBusy.value=false;characterError.value='';characterName.value='';characterGender.value='';characterRegion.value=''
@@ -371,13 +429,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
        </div>
       </Transition>
      </div>
-     <div v-if="arrivedFacility" class="world-facility-context" @keydown.esc.stop="facilityMenuOpen=false">
+     <div v-if="arrivedFacility" class="world-facility-context" @keydown.esc.stop="closeWorldPanel">
       <button type="button" class="world-facility-action" :aria-expanded="facilityMenuOpen" aria-controls="facility-action-menu" @click="toggleFacilityMenu">{{arrivedFacility.id==='bank'?'은행 업무':'행정 업무'}}</button>
-      <div v-if="facilityMenuOpen" id="facility-action-menu" class="world-facility-actions" :aria-label="arrivedFacility.name+' 업무'">
-       <strong>{{arrivedFacility.name}}</strong>
-       <span>{{arrivedFacility.id==='bank'?'계좌 개설 준비 중':'행정 업무 준비 중'}}</span>
-       <button type="button" aria-label="시설 메뉴 닫기" @click="facilityMenuOpen=false">×</button>
-      </div>
      </div>
      </div>
     </div>
@@ -396,8 +449,31 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     </aside>
    </section>
    <Transition name="game-panel">
-   <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" role="dialog" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(panelTab==='character'?'캐릭터 정보':'서버 임무판')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
+   <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" role="dialog" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(desktopSectionLabels[panelTab]||'게임 정보')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
    <div class="character-popup-toolbar"><button ref="popupClose" type="button" aria-label="팝업 닫기" @click="closeWorldPanel">×</button></div>
+   <section v-if="panelTab==='bank'&&arrivedFacility?.id==='bank'" id="facility-action-menu" class="game-section" aria-label="은행 업무">
+    <div class="status-heading"><h2>은행 업무</h2></div>
+    <div class="bank-account-card">
+     <strong>개인 계좌</strong>
+     <div v-if="bankAccount" class="bank-balance"><span>잔액</span><strong>{{number.format(bankAccount.balanceM)}} M</strong></div>
+     <template v-else-if="bankReady"><small>계좌가 필요합니다.</small><button type="button" class="mission-login" :disabled="bankBusy" @click="openBankAccount">{{bankBusy?'신설 중…':'계좌 신설'}}</button></template>
+     <p v-else class="game-empty">계좌 상태 확인 중…</p>
+     <p v-if="bankError" class="game-notice" role="alert">{{bankError}} <button type="button" :disabled="bankBusy" @click="loadBankAccount">다시 확인</button></p>
+    </div>
+    <h3 class="bank-work-heading">은행 임무</h3>
+    <small class="mission-info">임무 보상 입금 기능은 준비 중입니다.</small>
+    <p v-if="bankBoardError" class="game-notice" role="alert">{{bankBoardError}} <button type="button" @click="loadBankMissions">다시 시도</button></p>
+    <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
+    <p v-if="bankBoardBusy&&!bankOffers.length" class="game-empty">은행 임무 확인 중…</p>
+    <p v-else-if="!bankOffers.length&&!bankBoardError" class="game-empty">현재 수락 가능한 은행 임무가 없습니다.</p>
+    <article v-for="mission in bankOffers" :key="mission.id" class="mission-card shared-mission-card bank-mission-card">
+     <strong>{{mission.title}}</strong>
+     <small>{{duration(mission.durationMs)}} · 예상 보상 {{number.format(mission.rewardAmount)}} M</small>
+     <span v-if="goalStatus(mission.fieldId)" class="npc-picked-label field-stage-label">{{goalStatus(mission.fieldId)==='complete'?'다음 단계 미개발':'100건 완료 대기'}}</span>
+     <button v-else type="button" class="mission-login" :disabled="acceptBusy||busy||!state||boardSnapshotPending||activeMissions.length>=missionLimit||!!error||!clockReady" @click="accept(mission.id)">수락</button>
+    </article>
+   </section>
+   <section v-else-if="panelTab==='administration'&&arrivedFacility?.id==='administration'" id="facility-action-menu" class="game-section" aria-label="행정 업무"><h2>행정 업무</h2><p class="game-empty">행정 업무 준비 중</p></section>
   <p v-if="!state&&panelTab==='character'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
    <section class="game-section" aria-label="캐릭터 정보" v-show="panelTab==='character'" data-character-section="character">
     <div class="status-heading"><h2>캐릭터 정보</h2></div>
@@ -414,7 +490,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <div><dt>등록 주소</dt><dd><StartRegionPicker v-if="panelTab==='character'" :model-value="character.startRegionCode" readonly /></dd></div>
      <div v-if="character.residence" class="home-info"><dt>거주지</dt><dd><strong>{{residenceName}}</strong><small>{{character.residence.areaM2}}㎡</small></dd></div>
      <div v-else><dt>거주지</dt><dd class="mission-info">{{characterError||'기본 원룸 배정 확인 중'}} <button type="button" class="home-retry" @click="loadCharacter()">다시 확인</button></dd></div>
-     <div><dt>자금 (M코인)</dt><dd class="mission-info">은행 계좌 개설 필요</dd></div>
+     <div><dt>자금 (M코인)</dt><dd class="mission-info">{{bankAccount?number.format(bankAccount.balanceM)+' M':bankReady?'은행 계좌 개설 필요':'계좌 확인 중'}}</dd></div>
     </dl>
     <form v-else class="character-form" @submit.prevent="registerCharacter">
      <label for="character-name">캐릭터 이름</label>
@@ -547,7 +623,13 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .world-facility-action { white-space:nowrap; border:1px solid #83d9d066; background:#152632; color:#e2f5f4; border-radius:9px; padding:7px 12px; min-height:36px; font-size:12px; font-weight:600; cursor:pointer; }
 .world-facility-action:hover { background:#25404a; }
 .world-facility-actions { position:relative; display:grid; gap:6px; background:#152632; border:1px solid #83d9d055; padding:10px 24px 10px 10px; border-radius:8px; white-space:nowrap; font-size:12px; color:#c5d6e0; }
-.world-facility-actions button { position:absolute; top:3px; right:3px; background:transparent; border:0; color:inherit; font-size:18px; cursor:pointer; }
+.bank-account-card { display:grid; gap:10px; padding:14px; border:1px solid #83d9d055; border-radius:10px; background:#ffffff06; }
+.bank-balance { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.bank-balance strong { font-size:20px; color:#83d9d0; }
+.bank-work-heading { font-size:15px; margin:6px 0 0; }
+.bank-mission-card { display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
+.bank-mission-card small { color:#adc2d0; }
+.bank-mission-card .mission-login { align-self:flex-end; }
 .world-facility { position:absolute; transform:translate(-50%,-50%); display:grid; justify-items:center; align-content:center; gap:0; border:0; background:transparent; color:#e2f5f4; padding:0; width:58px; height:48px; cursor:pointer; }
 .world-facility:disabled { cursor:default; }
 .world-facility-symbol { font-size:19px; color:#c5d6e0; line-height:1; }

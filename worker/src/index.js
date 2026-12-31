@@ -1,7 +1,8 @@
-import { publicGameMissions, acceptGameMission, accountGameProgress, importLegacyGameCounts, startCapacityUpgrade } from './game-missions.js'
+import { publicGameMissions, acceptGameMission, accountGameProgress, importLegacyGameCounts, startCapacityUpgrade, publicBankMissions } from './game-missions.js'
 import {readCharacter,readCharacterWithResidence,createCharacter} from './game-character.js'
 import {validStartRegionCodes} from './game-region-codes.js'
 import {readGameLocation,startGameMovement} from './game-location.js'
+import {getGameBank,openGameBank} from './game-bank.js'
 const ORIGIN = 'https://myon-world.github.io';
 const decode = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')), c=>c.charCodeAt(0));
 const parse = s => JSON.parse(new TextDecoder().decode(decode(s)));
@@ -83,6 +84,22 @@ export default {
     if(request.method==='GET')return readGameLocation(env.DB,session.google_sub,json,Date.now())
     let body;try{body=await request.json()}catch{return json({error:'잘못된 이동 요청입니다.'},400)}
     return startGameMovement(env.DB,session.google_sub,body,json,Date.now())
+   }
+   if(path==='/api/game-bank-missions'&&request.method==='GET'){
+    const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
+    if(!session)return json({error:'Unauthorized'},401)
+    const character=await readCharacter(env.DB,session.google_sub)
+    if(!character?.startRegionCode)return json({error:'캐릭터를 먼저 등록해 주세요.',code:'CHARACTER_REQUIRED'},409)
+    const now=Date.now()
+    const arrived=await env.DB.prepare("SELECT 1 FROM game_local_locations WHERE google_sub=? AND region_code=? AND ((target_id IS NULL AND place_id='bank') OR (target_id='bank' AND arrives_at_ms<=?))").bind(session.google_sub,character.startRegionCode,now).first()
+    if(!arrived)return json({error:'은행에 도착한 뒤 이용해 주세요.',code:'BANK_ARRIVAL_REQUIRED'},409)
+    return publicBankMissions(env.DB,json,now,character.startRegionCode)
+   }
+   if(path==='/api/game-bank'&&['GET','POST'].includes(request.method)){
+    const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
+    if(!session)return json({error:'Unauthorized'},401)
+    if(request.method==='GET')return getGameBank(env.DB,session.google_sub,json)
+    return openGameBank(env.DB,session.google_sub,json,Date.now())
    }
    if(path==='/api/game-state'&&['GET','POST'].includes(request.method)){
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()

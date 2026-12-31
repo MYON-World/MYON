@@ -3,6 +3,7 @@
 // [category ID,label,group ID,label,field ID,label,title,minutes,title,minutes]
 import {propertyExpansionRows} from './content/property/0/server-missions/catalog.js'
 import {administrationRows} from './content/administration/0/server-missions/catalog.js'
+import {bankRows} from './content/economy/0/server-missions/catalog.js'
 export const expansionRows = [
   ["transport","교통","road","도로 운송","courier-transport","퀵서비스","서류 긴급 배송",45,"소형 화물 배송",90],
   ["transport","교통","road","도로 운송","special-cargo","특수 화물 운송","냉장 화물 운송",240,"규격 외 화물 운송",480],
@@ -88,7 +89,7 @@ export const expansionRows = [
   ["environment","환경","environment-monitoring","환경 관리","air-monitoring","대기 환경 관리","측정 자료 점검",180,"월간 자료 정리",480],
   ["environment","환경","environment-monitoring","환경 관리","water-monitoring","수질 환경 관리","수질 자료 검토",180,"환경 시설 조사",480],
   ["environment","환경","environment-monitoring","환경 관리","park-maintenance","녹지 관리","공원 환경 정비",240,"녹지 시설 관리",480],
-  ["economy","경제","financial-services","금융 서비스","bank-operations","은행 업무 지원","일반 계좌 업무 자료 검토",60,"거래 자료 대사",240],
+  ...bankRows,
   ["economy","경제","financial-services","금융 서비스","insurance-operations","보험 업무 지원","계약 자료 확인",120,"보험 업무 자료 정리",240],
   ["economy","경제","financial-services","금융 서비스","payment-processing","결제 운영","결제 자료 검토",120,"정산 자료 대사",240],
   ["economy","경제","business-economy","경영 경제","market-research","시장 조사","가격 자료 조사",240,"시장 분석 보고",1440],
