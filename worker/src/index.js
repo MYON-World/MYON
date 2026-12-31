@@ -1,5 +1,5 @@
 import { publicGameMissions, acceptGameMission, accountGameProgress, importLegacyGameCounts, startCapacityUpgrade, publicBankMissions, publicAdminMissions } from './game-missions.js'
-import {readCharacter,readCharacterWithResidence,createCharacter} from './game-character.js'
+import {readCharacter,readCharacterWithResidence,createCharacter,readNameChange,changeCharacterName} from './game-character.js'
 import {validStartRegionCodes} from './game-region-codes.js'
 import {readGameLocation,startGameMovement,visitGameFacility} from './game-location.js'
 import {changeGameBankWork} from './game-bank-work.js'
@@ -74,6 +74,13 @@ export default {
    if(path==='/api/auth/me'&&request.method==='GET'){
     const user=await env.DB.prepare('SELECT u.name,u.email FROM myon_sessions s JOIN myon_users u ON u.google_sub=s.google_sub WHERE s.token_hash=? AND s.expires_at>?').bind(digest,Date.now()).first();
     return user?json({user}):json({error:'Unauthorized'},401);
+   }
+   if(path==='/api/game-character-name'&&['GET','POST'].includes(request.method)){
+    const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
+    if(!session)return json({error:'Unauthorized'},401)
+    if(request.method==='GET')return readNameChange(env.DB,session.google_sub,json,Date.now())
+    let body;try{body=await request.json()}catch{return json({error:'잘못된 변경 요청입니다.'},400)}
+    return changeCharacterName(env.DB,session.google_sub,body,json,Date.now())
    }
    if(path==='/api/game-character'&&['GET','POST'].includes(request.method)){
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()

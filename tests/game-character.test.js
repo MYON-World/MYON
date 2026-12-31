@@ -7,7 +7,7 @@ const origin='https://myon-world.github.io'
 const digest=async token=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),b=>b.toString(16).padStart(2,'0')).join('')
 test('new character is account-scoped, one-time, immutable and required for new work',async()=>{
  const sqlite=new DatabaseSync(':memory:')
- for(const f of ['0002_auth.sql','0011_game_characters.sql','0012_game_character_start_region.sql','0015_game_properties.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+f,import.meta.url),'utf8'))
+ for(const f of ['0002_auth.sql','0011_game_characters.sql','0012_game_character_start_region.sql','0015_game_properties.sql','0026_game_character_name_cooldown.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+f,import.meta.url),'utf8'))
  const env={DB:{prepare(sql){return {bind(...args){const p=sqlite.prepare(sql);return {first:async()=>p.get(...args)||null,run:async()=>({meta:p.run(...args)})}}}}}}
  const ta='a'.repeat(72),tb='b'.repeat(72),tc='c'.repeat(72),td='d'.repeat(72)
  for(const sub of ['a','b','c'])sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,Date.now())
@@ -49,4 +49,41 @@ test('new character is account-scoped, one-time, immutable and required for new 
  assert.equal(oldComplete.residence.id,'3611010100:studio:000001')
  assert.equal(sqlite.prepare('SELECT COUNT(*) AS count FROM game_properties').get().count,3)
  sqlite.close()
+})
+
+test('the civil counter enforces the 24-hour name cooldown across sessions and preserves character identity',async(t)=>{
+ let now=1900000000000;t.mock.method(Date,'now',()=>now)
+ const sqlite=new DatabaseSync(':memory:')
+ for(const f of ['0002_auth.sql','0011_game_characters.sql','0012_game_character_start_region.sql','0015_game_properties.sql','0017_game_local_locations.sql','0020_game_npcs.sql','0026_game_character_name_cooldown.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+f,import.meta.url),'utf8'))
+ const env={DB:{prepare(sql){return {bind(...args){const p=sqlite.prepare(sql);return {first:async()=>p.get(...args)||null,run:async()=>({meta:p.run(...args)})}}}}}}
+ const ta='a'.repeat(72),tb='b'.repeat(72),region='4111710700'
+ sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run('a','a@example.invalid','a',now-100000)
+ for(const token of [ta,tb])sqlite.prepare('INSERT INTO myon_sessions VALUES (?,?,?)').run(await digest(token),'a',now+7*86400000)
+ const request=(token,path,body)=>worker.fetch(new Request('https://worker.invalid'+path,{method:body?'POST':'GET',headers:{Origin:origin,Authorization:'Bearer '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})}),env)
+ try{
+  const chosen={name:'처음이름',gender:'female',startRegionCode:region}
+  const first=(await (await request(ta,'/api/game-character',chosen)).json()).character
+  const path='/api/game-character-name'
+  assert.equal((await request(ta,path)).status,409)
+  sqlite.prepare("INSERT INTO game_local_locations(google_sub,region_code,place_id,version) VALUES (?,?,'administration',1)").run('a',region)
+  const npcId='npc:'+region+':administration:1'
+  sqlite.prepare("INSERT INTO game_npcs (npc_id,region_code,facility_id,slot,name,gender,image_key) VALUES (?,?,'administration',1,'김상민','male','admin-civil')").run(npcId,region)
+  const status=(await (await request(ta,path)).json())
+  assert.equal(status.availableAtMs,now+86400000)
+  assert.equal((await request(tb,path,{name:'새이름',npcId})).status,409)
+  now+=86400000-1
+  assert.equal((await request(tb,path,{name:'새이름',npcId})).status,409)
+  now++
+  assert.equal((await request(ta,path,{name:'새이름',npcId:'wrong'})).status,409)
+  assert.equal((await request(ta,path,{name:'가'.repeat(25),npcId})).status,400)
+  const pair=await Promise.all([request(ta,path,{name:'새이름',npcId}),request(tb,path,{name:'또다른이름',npcId})])
+  assert.deepEqual(pair.map(r=>r.status).sort(),[200,409])
+  const renamed=(await (await request(tb,'/api/game-character')).json()).character
+  assert.ok(['새이름','또다른이름'].includes(renamed.name))
+  assert.equal(renamed.gender,first.gender);assert.equal(renamed.startRegionCode,first.startRegionCode);assert.deepEqual(renamed.residence,first.residence)
+  assert.equal((await (await request(tb,path)).json()).availableAtMs,now+86400000)
+  assert.equal((await request(tb,path,{name:'세번째이름',npcId})).status,409)
+  now+=86400000
+  assert.equal((await request(tb,path,{name:'세번째이름',npcId})).status,200)
+ }finally{sqlite.close()}
 })

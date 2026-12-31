@@ -224,6 +224,34 @@ let adminStaffSequence=0
 const adminStaffDisplay=computed(()=>adminStaff.value.map(npc=>({npc,variant:adminStaffVariant(npc.imageKey)})).filter(x=>x.variant))
 const adminCounterPerson=computed(()=>adminStaffDisplay.value.find(x=>x.npc.npcId===adminCounterNpcId.value)||null)
 const adminSelectedPerson=computed(()=>adminStaffDisplay.value.find(x=>x.npc.npcId===adminSelectedNpcId.value)||null)
+const adminRenameOpen=ref(false),adminRenameStatus=ref(null),adminRenameName=ref(''),adminRenameBusy=ref(false),adminRenameError=ref(''),adminRenameDone=ref(false)
+let adminRenameSequence=0,pendingAdminRenameRestore=false
+const adminNameRemaining=computed(()=>adminRenameStatus.value&&props.clockReady?Math.max(0,adminRenameStatus.value.availableAtMs-props.nowMs):null)
+const adminNameValid=computed(()=>{const name=adminRenameName.value.normalize('NFC').trim();return !!name&&Array.from(name).length<=24&&name!==adminRenameStatus.value?.name&&!/[\p{Cc}\p{Cf}]/u.test(name)})
+watch(adminCounterNpcId,()=>{++adminRenameSequence;adminRenameOpen.value=false;adminRenameStatus.value=null;adminRenameName.value='';adminRenameBusy.value=false;adminRenameError.value='';adminRenameDone.value=false})
+async function loadAdminRename(){
+ if(adminCounterPerson.value?.variant.slot!==1||!props.account)return
+ const seq=++adminRenameSequence,account=props.account
+ adminRenameBusy.value=true;adminRenameError.value=''
+ try{const data=await props.api('/api/game-character-name');if(seq!==adminRenameSequence||account!==props.account||!adminRenameOpen.value)return;if(typeof data.name!=='string'||!Number.isFinite(data.availableAtMs))throw Error('invalid');adminRenameStatus.value=data;if(character.value&&character.value.name!==data.name)character.value={...character.value,name:data.name}}
+ catch{if(seq===adminRenameSequence&&account===props.account)adminRenameError.value='이름 변경 정보를 확인하지 못했습니다.'}
+ finally{if(seq===adminRenameSequence&&account===props.account)adminRenameBusy.value=false}
+}
+function openAdminRename(){adminRenameOpen.value=true;adminRenameDone.value=false;void loadAdminRename()}
+watch(adminCounterPerson,person=>{if(pendingAdminRenameRestore&&person?.variant.slot===1){pendingAdminRenameRestore=false;openAdminRename()}})
+async function submitAdminRename(){
+ if(adminRenameBusy.value||adminNameRemaining.value!==0||!adminNameValid.value||adminCounterPerson.value?.variant.slot!==1)return
+ const seq=++adminRenameSequence,account=props.account,npcId=adminCounterPerson.value.npc.npcId
+ adminRenameBusy.value=true;adminRenameError.value='';adminRenameDone.value=false
+ try{
+  const data=await props.api('/api/game-character-name',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:adminRenameName.value,npcId})})
+  if(seq!==adminRenameSequence||account!==props.account)return
+  if(typeof data.name!=='string'||!Number.isFinite(data.availableAtMs))throw Error('invalid')
+  if(character.value)character.value={...character.value,name:data.name}
+  adminRenameStatus.value=data;adminRenameName.value='';adminRenameDone.value=true
+ }catch(e){if(seq===adminRenameSequence&&account===props.account){adminRenameError.value=e.code==='NAME_COOLDOWN'?'24시간 후 다시 변경할 수 있습니다.':e.code==='NAME_UNCHANGED'?'현재 이름과 같습니다.':'이름 변경을 확인하지 못했습니다.';if(e.code==='NAME_COOLDOWN')void loadAdminRename()}}
+ finally{if(seq===adminRenameSequence&&account===props.account)adminRenameBusy.value=false}
+}
 const adminCounterArt=computed(()=>adminCounterPerson.value?import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?adminCounterPerson.value.variant.desktop:adminCounterPerson.value.variant.mobile):'')
 const adminProfile=person=>person?import.meta.env.BASE_URL+'assets/profiles/'+person.variant.profile:''
 function selectAdminCounter(person){adminCounterNpcId.value=person.npc.npcId}
@@ -447,7 +475,7 @@ async function visitRegionFacility(id){
 }
 
 function captureGameView(){
- return {account:props.account,accountRequired:!!props.account,regionCode:character.value?.startRegionCode||'',worldPage:worldPage.value,gameTab:gameTab.value,panelTab:panelTab.value,desktopSection:desktopSection.value,regionGroup:regionGroup.value,adminIntro:adminIntroOpen.value,adminSeasonId:adminSeason.id,adminArea:adminArea.value,adminCounterNpcId:adminCounterNpcId.value,adminSelectedNpcId:adminSelectedNpcId.value,bankService:bankService.value,bankStaff:bankStaff.value?{...bankStaff.value}:null,bankWorkSelected:bankWorkSelected.value}
+ return {account:props.account,accountRequired:!!props.account,regionCode:character.value?.startRegionCode||'',worldPage:worldPage.value,gameTab:gameTab.value,panelTab:panelTab.value,desktopSection:desktopSection.value,regionGroup:regionGroup.value,adminIntro:adminIntroOpen.value,adminSeasonId:adminSeason.id,adminArea:adminArea.value,adminCounterNpcId:adminCounterNpcId.value,adminRenameOpen:adminRenameOpen.value,adminSelectedNpcId:adminSelectedNpcId.value,bankService:bankService.value,bankStaff:bankStaff.value?{...bankStaff.value}:null,bankWorkSelected:bankWorkSelected.value}
 }
 defineExpose({captureGameView})
 function saveGameView(){if(!gameViewRestoring.value){try{sessionStorage.setItem('myon-game-view-v1',JSON.stringify(captureGameView()))}catch{}}}
@@ -479,7 +507,7 @@ async function restoreGameView(location){
   }
   panelTab.value=view.panelTab;desktopSection.value=view.desktopSection;gameTab.value=view.gameTab;regionGroup.value=view.regionGroup
   await nextTick()
-  if(view.panelTab==='administration'&&view.gameTab==='facility'){adminCounterNpcId.value=view.adminCounterNpcId||'';adminSelectedNpcId.value=view.adminSelectedNpcId||'';adminArea.value=view.adminArea;await nextTick();if(view.adminArea==='staff'&&!activeAdminWork.value.length)await loadAdminMissions()}
+  if(view.panelTab==='administration'&&view.gameTab==='facility'){adminCounterNpcId.value=view.adminCounterNpcId||'';adminSelectedNpcId.value=view.adminSelectedNpcId||'';adminArea.value=view.adminArea;await nextTick();if(view.adminArea==='civil'&&view.adminRenameOpen){pendingAdminRenameRestore=true;if(adminCounterPerson.value?.variant.slot===1){pendingAdminRenameRestore=false;openAdminRename()}}if(view.adminArea==='staff'&&!activeAdminWork.value.length)await loadAdminMissions()}
   if(view.panelTab==='bank'&&view.gameTab==='facility'&&view.bankService==='missions'&&!activeBankWork.value.length)await loadBankMissions()
  }finally{gameViewRestoring.value=false}
 }
@@ -602,7 +630,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive,'admin-scene-active':adminSceneActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||adminSeasonSaving||adminPresenceBusy)">
+ <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive,'admin-scene-active':adminSceneActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
   <nav class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
    <div class="desktop-game-auth">
     <button v-if="!account" type="button" class="desktop-google-login" :disabled="loginBusy" @click="loginOnly">{{loginBusy?'로그인 중…':'Google 로그인'}}</button>
@@ -762,7 +790,24 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <template v-else-if="adminArea==='civil'&&adminCounterPerson">
       <img class="admin-counter-art" :src="adminCounterArt" :alt="adminCounterPerson.npc.name+' 직원이 민원 창구에서 맞이하는 모습'" width="1536" height="1024" />
       <div class="admin-counter-dialog"><strong>{{adminCounterPerson.npc.name}}</strong><small>{{adminCounterPerson.variant.role}}</small><p>{{adminCounterPerson.variant.greeting}}</p></div>
-      <button type="button" class="admin-lobby-back" @click="adminCounterNpcId=''">← 민원 업무 선택</button>
+      <template v-if="adminCounterPerson.variant.slot===1">
+       <button v-if="!adminRenameOpen" type="button" class="admin-season-next" @click="openAdminRename">이름 변경</button>
+       <form v-else class="admin-name-form" @submit.prevent="submitAdminRename">
+        <p v-if="adminRenameError" class="game-notice" role="alert">{{adminRenameError}}</p>
+        <p v-if="adminRenameDone" class="game-notice" role="status">이름이 변경되었습니다.</p>
+        <p v-if="adminRenameBusy&&!adminRenameStatus" class="game-empty">이름 변경 정보 확인 중…</p>
+        <template v-if="adminRenameStatus">
+         <label>현재 이름 <strong>{{adminRenameStatus.name}}</strong></label>
+         <p v-if="adminNameRemaining===null" class="mission-info">서버 시간 확인 중…</p>
+         <p v-else-if="adminNameRemaining>0" class="mission-info">이름 변경까지 {{duration(adminNameRemaining)}} 남았습니다.</p>
+         <template v-else><label for="admin-new-name">새 이름</label><input id="admin-new-name" v-model="adminRenameName" maxlength="24" autocomplete="off" required placeholder="변경할 이름"></template>
+         <button type="submit" class="mission-login" :disabled="adminRenameBusy||adminNameRemaining!==0||!adminNameValid">{{adminRenameBusy?'처리 중…':'변경 신청'}}</button>
+        </template>
+        <button v-if="!adminRenameStatus&&!adminRenameBusy" type="button" class="admin-lobby-back" @click="loadAdminRename">다시 확인</button>
+        <button type="button" class="admin-lobby-back" :disabled="adminRenameBusy" @click="adminRenameOpen=false">닫기</button>
+       </form>
+      </template>
+      <button type="button" class="admin-lobby-back" :disabled="adminRenameBusy" @click="adminCounterNpcId=''">← 민원 업무 선택</button>
      </template>
      <template v-else-if="adminArea==='civil'">
       <div class="admin-staff-roster" aria-label="민원 업무 선택">
@@ -1203,4 +1248,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .admin-work-progress { grid-column:1/-1; display:grid; gap:8px; padding:10px; border:1px solid #a9c6ca42; border-radius:7px; }
 .admin-work-progress progress { width:100%; }
 .admin-work-progress .admin-staff-card:disabled { opacity:.55; cursor:not-allowed; }
+.admin-name-form { display:grid; gap:10px; padding:12px; border:1px solid #a9c6ca42; border-radius:7px; background:#ffffff09; }
+.admin-name-form label { color:#e5ece8; font-size:14px; }
+.admin-name-form label strong { margin-left:8px; }
+.admin-name-form input { border:1px solid #a9c6ca66; border-radius:6px; background:#13242e; color:#f3f2eb; padding:12px; font:inherit; font-size:16px; width:100%; }
+.admin-name-form .mission-login { min-height:42px; }
 </style>
