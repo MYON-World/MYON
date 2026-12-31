@@ -10,6 +10,7 @@ import {getGameBank,openGameBank} from './game-bank.js'
 import {readAdminSeason,acknowledgeAdminSeason} from './game-admin-season.js'
 import {administrationStaff} from './game-admin-staff.js'
 import {propertyStaff} from './game-property-staff.js'
+import {readPropertyLease,signPropertyLease,settlePropertyRents} from './game-property-lease.js'
 const ORIGIN = 'https://myon-world.github.io';
 const decode = s => Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')), c=>c.charCodeAt(0));
 const parse = s => JSON.parse(new TextDecoder().decode(decode(s)));
@@ -43,7 +44,7 @@ async function verifyAccessToken(token, clientId) {
   return claims;
 }
 export default {
- async scheduled(event,env,ctx) { ctx.waitUntil(env.DB.prepare('DELETE FROM schedule_sync WHERE expires_at <= ?').bind(Date.now()).run()); },
+ async scheduled(event,env,ctx) { ctx.waitUntil(env.DB.prepare('DELETE FROM schedule_sync WHERE expires_at <= ?').bind(Date.now()).run()); ctx.waitUntil(settlePropertyRents(env.DB,Date.now())); },
  async fetch(request,env) {
   const path=new URL(request.url).pathname;
   const headers={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET, POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type, Authorization, X-MYON-Device','Cache-Control':'no-store','Vary':'Origin'};
@@ -101,6 +102,13 @@ export default {
     let body;try{body=await request.json()}catch{return json({error:'잘못된 이동 요청입니다.'},400)}
     if(body?.action==='visit')return visitGameFacility(env.DB,session.google_sub,body,json,Date.now(),deviceId)
     return startGameMovement(env.DB,session.google_sub,body,json,Date.now(),deviceId)
+   }
+   if(path==='/api/game-property-lease'&&['GET','POST'].includes(request.method)){
+    const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()
+    if(!session)return json({error:'Unauthorized'},401)
+    if(request.method==='GET')return readPropertyLease(env.DB,session.google_sub,json,Date.now())
+    let body;try{body=await request.json()}catch{return json({error:'잘못된 계약 요청입니다.'},400)}
+    return signPropertyLease(env.DB,session.google_sub,body,json,Date.now(),deviceId)
    }
    if(path==='/api/game-property-staff'&&request.method==='GET'){
     const session=await env.DB.prepare('SELECT google_sub FROM myon_sessions WHERE token_hash=? AND expires_at>?').bind(digest,Date.now()).first()

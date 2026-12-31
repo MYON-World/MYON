@@ -3,6 +3,7 @@ import {gameDeviceId} from '../game-device.js'
 import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue'
 import StartRegionPicker from './StartRegionPicker.vue'
 import {adminSeason} from '../admin-season.js'
+import {propertySampleListings} from '../../worker/src/content/property/0/user-actions/listings.js'
 import {PROPERTY_CONSULT_ROLES,PROPERTY_WORK_ROLES} from '../../worker/src/content/property/0/user-actions/staff-roles.js'
 import {adminStaffVariant} from '../../worker/src/content/administration/0/user-actions/admin-staff.js'
 import {normalizeGameView,readLegacyGameView} from '../game-view-state.js'
@@ -264,16 +265,6 @@ const propertyConsultRoleId=ref('')
 const selectedPropertyConsult=computed(()=>propertyConsultRoles.find(role=>role.id===propertyConsultRoleId.value)||null)
 // One clearly marked fictional listing for testing the PC layout; no server records or transactions.
 const propertyStudioImagePool=Object.freeze({'studio-01':'property-sample-studio.webp','studio-02':'property-sample-studio-02.webp','studio-03':'property-sample-studio-03.webp','studio-04':'property-sample-studio-full-04.webp','studio-05':'property-sample-studio-full-05.webp'})
-const propertySampleListings=Object.freeze({
- commercial:Object.freeze([Object.freeze({id:'sample-commercial-001',title:'1층 근린 상가',type:'상가',areaM2:42,priceM:120000,priceLabel:'매매가',transaction:'매매',image:'property-sample-shop.webp',location:'현재 상담 지역 · 가상 위치'})]),
- housing:Object.freeze([
-  Object.freeze({id:'sample-housing-001',title:'채광 좋은 원룸',type:'원룸',areaM2:24,priceM:300,depositM:5000,priceLabel:'월세',transaction:'임대',optionType:'가구 미포함',imageKey:'studio-01',location:'현재 상담 지역 · 가상 위치'}),
-  Object.freeze({id:'sample-housing-002',title:'실속형 원룸',type:'원룸',areaM2:16,priceM:100,depositM:2500,priceLabel:'월세',transaction:'임대',optionType:'가구 미포함',imageKey:'studio-02',location:'현재 상담 지역 · 가상 위치'}),
-  Object.freeze({id:'sample-housing-003',title:'코너 창이 있는 원룸',type:'원룸',areaM2:22,priceM:150,depositM:4000,priceLabel:'월세',transaction:'임대',optionType:'가구 미포함',imageKey:'studio-03',location:'현재 상담 지역 · 가상 위치'}),
-  Object.freeze({id:'sample-housing-004',title:'바로 입주 가능한 원룸',type:'원룸',areaM2:20,priceM:180,depositM:4000,priceLabel:'월세',transaction:'임대',optionType:'풀옵션',options:['침대','책상','냉장고','세탁기','에어컨'],imageKey:'studio-04',location:'현재 상담 지역 · 가상 위치'}),
-  Object.freeze({id:'sample-housing-005',title:'넓은 풀옵션 원룸',type:'원룸',areaM2:28,priceM:320,depositM:6000,priceLabel:'월세',transaction:'임대',optionType:'풀옵션',options:['침대','식탁','옷장','냉장고','세탁기','에어컨'],imageKey:'studio-05',location:'현재 상담 지역 · 가상 위치'})
- ])
-})
 const propertySampleSelection=ref('')
 const propertyTypeSelection=ref('')
 const propertyHousingTypeMenu=computed(()=>selectedPropertyConsult.value?.id==='housing')
@@ -281,6 +272,47 @@ function selectPropertyType(type){if(!propertyHousingTypeMenu.value||type!=='원
 const currentPropertySamples=computed(()=>character.value?.startRegionCode&&(!propertyHousingTypeMenu.value||propertyTypeSelection.value==='원룸')?propertySampleListings[selectedPropertyConsult.value?.id]||[]:[])
 const selectedPropertySample=computed(()=>currentPropertySamples.value.find(item=>item.id===propertySampleSelection.value)||null)
 const propertySampleImage=sample=>import.meta.env.BASE_URL+'assets/scenes/'+(propertyStudioImagePool[sample.imageKey]||sample.image)
+const propertyLeaseState=ref(null),propertyLeaseStep=ref(''),propertyLeaseSignature=ref(''),propertyLeaseBusy=ref(false),propertyLeaseError=ref('')
+const propertyLeaseDate=ms=>new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(ms)
+const propertyLeaseTotal=computed(()=>selectedPropertySample.value?.depositM!=null?selectedPropertySample.value.depositM+selectedPropertySample.value.priceM:0)
+const propertyLeaseAffordable=computed(()=>propertyLeaseState.value?.bankAccount&&propertyLeaseState.value.bankAccount.balanceM>=propertyLeaseTotal.value)
+const propertyListingOccupied=sample=>propertyLeaseState.value?.occupiedListingIds?.includes(sample.id)&&propertyLeaseState.value?.lease?.listingId!==sample.id
+let propertyLeaseSequence=0
+async function loadPropertyLease(){
+ const account=props.account,seq=++propertyLeaseSequence
+ if(!account||disposed)return
+ try{const data=await props.api('/api/game-property-lease');if(!disposed&&props.account===account&&seq===propertyLeaseSequence){propertyLeaseState.value=data;return data}}
+ catch{if(!disposed&&props.account===account&&seq===propertyLeaseSequence)propertyLeaseError.value='계약 정보를 확인하지 못했습니다. 다시 시도해 주세요.'}
+}
+function resetPropertyLeaseForm(){propertyLeaseStep.value='';propertyLeaseSignature.value='';propertyLeaseError.value=''}
+watch(propertySampleSelection,resetPropertyLeaseForm)
+watch(selectedPropertyConsult,role=>{resetPropertyLeaseForm();if(role?.id==='housing')void loadPropertyLease()})
+watch(()=>props.account,()=>{++propertyLeaseSequence;propertyLeaseState.value=null;resetPropertyLeaseForm()})
+async function openPropertyLease(){
+ const sample=selectedPropertySample.value
+ if(!sample||selectedPropertyConsult.value?.id!=='housing'||propertyLeaseBusy.value)return
+ propertyLeaseBusy.value=true;propertyLeaseError.value=''
+ try{const data=await loadPropertyLease();if(!data||selectedPropertySample.value?.id!==sample.id)return
+ if(data.lease?.listingId===sample.id){propertyLeaseStep.value='receipt';return}
+ if(data.lease){propertyLeaseError.value='이미 임대 계약 중입니다.';return}
+ if(data.occupiedListingIds?.includes(sample.id)){propertyLeaseError.value='이미 계약된 매물입니다.';return}
+ propertyLeaseSignature.value='';propertyLeaseStep.value='contract'
+ }finally{propertyLeaseBusy.value=false}
+}
+async function confirmPropertyLease(){
+ const sample=selectedPropertySample.value,account=props.account
+ if(!sample||propertyLeaseStep.value!=='contract'||propertyLeaseBusy.value||!propertyLeaseAffordable.value||propertyLeaseSignature.value.trim()!==character.value?.name)return
+ propertyLeaseBusy.value=true;propertyLeaseError.value=''
+ try{
+ const data=await props.api('/api/game-property-lease',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({listingId:sample.id,areaM2:sample.areaM2,depositM:sample.depositM,rentM:sample.priceM,signature:propertyLeaseSignature.value.trim()})})
+ if(disposed||props.account!==account)return
+ propertyLeaseState.value={...propertyLeaseState.value,lease:data.lease,bankAccount:data.bankAccount,occupiedListingIds:[...new Set([...(propertyLeaseState.value?.occupiedListingIds||[]),sample.id])]}
+ if(selectedPropertySample.value?.id===sample.id)propertyLeaseStep.value='receipt'
+ await Promise.all([loadCharacter(),loadBankAccount()])
+ }catch(e){if(!disposed&&props.account===account){propertyLeaseError.value=e.code==='LEASE_FUNDS'?'입주에 필요한 잔액이 부족합니다.':e.code==='LEASE_OCCUPIED'?'이미 계약된 매물입니다.':e.code==='LEASE_ACTIVE'?'이미 임대 계약 중입니다.':'계약 상태를 확인해 주세요. 다시 시도할 수 있습니다.';await loadPropertyLease()}}
+ finally{propertyLeaseBusy.value=false}
+}
+
 function selectPropertyConsult(role){propertyConsultRoleId.value=role.id;propertyTypeSelection.value='';propertySampleSelection.value=''}
 function clearPropertyConsult(){propertyConsultRoleId.value='';propertySampleSelection.value='';propertyTypeSelection.value=''}
 watch(propertySceneActive,open=>{
@@ -703,7 +735,7 @@ async function restoreGameView(location){
 }
 watch(characterReady,ready=>{if(ready&&!characterComplete.value&&pendingGameView)void restoreGameView(null)})
 const residenceTypeLabels={studio:'원룸',officetel:'오피스텔',apartment:'아파트',house:'단독주택'}
-const residenceName=computed(()=>residenceTypeLabels[character.value?.residence?.type]||'주거 공간')
+const residenceName=computed(()=>character.value?.residence?.tenure==='rented'?character.value.residence.label:residenceTypeLabels[character.value?.residence?.type]||'주거 공간')
 watch(()=>character.value?.startRegionCode||'',()=>{requireBoardSnapshot();offers.value=[];refreshAt.value=0;void loadBoard(true)})
 let characterSequence=0,homeRetryTimer,homeRetryAttempted=false
 async function loadCharacter(openIfMissing=false){
@@ -1083,18 +1115,22 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
        </div></Teleport>
       </div>
        <aside v-if="desktopLayout&&propertyService==='consult'&&selectedPropertyConsult" class="property-listings-panel" aria-label="지역 매물 목록">
-        <header class="property-listings-heading"><div><small>지역 매물 상담</small><h2>{{selectedPropertyConsult.name}} 매물</h2></div><span class="dev-tag">{{currentPropertySamples.length?'샘플 '+currentPropertySamples.length+'건':propertyHousingTypeMenu?'유형 선택':'매물 준비 중'}}</span></header>
+        <header class="property-listings-heading"><div><small>지역 매물 상담</small><h2>{{selectedPropertyConsult.name}} 매물</h2></div><span class="dev-tag">{{currentPropertySamples.length?(propertyHousingTypeMenu?'매물 ':'샘플 ')+currentPropertySamples.length+'건':propertyHousingTypeMenu?'유형 선택':'매물 준비 중'}}</span></header>
         <div class="property-consult-region"><span>현재 지역</span><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
         <section class="property-listings-types" aria-label="상담 가능한 매물 유형"><strong>매물 유형</strong><div class="property-type-tags"><template v-if="propertyHousingTypeMenu"><button v-for="type in selectedPropertyConsult.types" :key="type" type="button" :disabled="type!=='원룸'" :aria-pressed="propertyTypeSelection===type" @click="selectPropertyType(type)">{{type}}<small v-if="type!=='원룸'">잠김</small></button></template><template v-else><span v-for="type in selectedPropertyConsult.types" :key="type">{{type}}</span></template></div></section>
         <section v-if="currentPropertySamples.length&&!selectedPropertySample" class="property-sample-list" aria-label="샘플 매물">
-         <button v-for="sample in currentPropertySamples" :key="sample.id" type="button" class="property-sample-card" :aria-pressed="propertySampleSelection===sample.id" @click="propertySampleSelection=sample.id">
+         <button v-for="sample in currentPropertySamples" :key="sample.id" type="button" class="property-sample-card" :disabled="!!propertyListingOccupied(sample)" :aria-pressed="propertySampleSelection===sample.id" @click="propertySampleSelection=sample.id">
           <img :src="propertySampleImage(sample)" :alt="sample.title+' 가상 매물 이미지'" width="960" height="640" loading="lazy" />
-          <div><small>샘플 · {{sample.transaction}}<template v-if="sample.optionType"> · {{sample.optionType}}</template></small><strong>{{sample.title}}</strong><span>{{sample.areaM2}}㎡</span><strong>{{sample.priceLabel}} {{number.format(sample.priceM)}} M</strong></div>
+          <div><small>{{propertyListingOccupied(sample)?'계약 완료':propertyLeaseState?.lease?.listingId===sample.id?'내 계약':sample.transaction}}<template v-if="sample.optionType"> · {{sample.optionType}}</template></small><strong>{{sample.title}}</strong><span>{{sample.areaM2}}㎡</span><strong>{{sample.priceLabel}} {{number.format(sample.priceM)}} M</strong></div>
          </button>
         </section>
         <section v-else-if="!selectedPropertySample" class="property-listings-empty" aria-label="매물 등록 대기"><template v-if="propertyHousingTypeMenu&&!propertyTypeSelection"><h3>매물 유형을 선택해 주세요</h3><p>현재는 원룸을 확인할 수 있습니다.</p></template><template v-else><h3>등록된 매물 없음</h3><p>이 지역의 {{selectedPropertyConsult.name}} 매물 정보는 준비 중입니다.</p></template></section>
-        <section v-if="selectedPropertySample" class="property-listings-detail" aria-label="매물 상세 정보"><div class="property-detail-heading"><h3>{{selectedPropertySample.title}}</h3><button type="button" class="property-detail-back" @click="propertySampleSelection=''">목록으로</button></div><img class="property-detail-image" :src="propertySampleImage(selectedPropertySample)" :alt="selectedPropertySample.title+' 가상 매물 이미지'" width="960" height="640" />
-         <p>화면 확인용 가상 매물입니다. 실제 계약이나 결제는 지원하지 않습니다.</p><dl><div><dt>위치</dt><dd>{{selectedPropertySample.location}}</dd></div><div><dt>면적</dt><dd>{{selectedPropertySample.areaM2}}㎡</dd></div><div><dt>{{selectedPropertySample.priceLabel}}</dt><dd>{{number.format(selectedPropertySample.priceM)}} M</dd></div><div v-if="selectedPropertySample.depositM!=null"><dt>보증금</dt><dd>{{number.format(selectedPropertySample.depositM)}} M</dd></div><div v-if="selectedPropertySample.optionType"><dt>옵션</dt><dd>{{selectedPropertySample.optionType}}</dd></div><div v-if="selectedPropertySample.options?.length" class="property-options-detail"><dt>포함 품목</dt><dd>{{selectedPropertySample.options.join(', ')}}</dd></div><div><dt>거래 조건</dt><dd>{{selectedPropertySample.transaction}}</dd></div></dl><button type="button" class="mission-login" disabled>계약 준비 중</button>
+        <section v-if="selectedPropertySample" class="property-listings-detail" aria-label="매물 상세 정보"><div class="property-detail-heading"><h3>{{selectedPropertySample.title}}</h3><button type="button" class="property-detail-back" @click="propertySampleSelection=''" :disabled="propertyLeaseBusy">목록으로</button></div><img v-if="!propertyLeaseStep" class="property-detail-image" :src="propertySampleImage(selectedPropertySample)" :alt="selectedPropertySample.title+' 가상 매물 이미지'" width="960" height="640" />
+         <template v-if="!propertyLeaseStep"><p v-if="selectedPropertyConsult.id!=='housing'">화면 확인용 가상 매물입니다. 실제 계약이나 결제는 지원하지 않습니다.</p><dl><div><dt>위치</dt><dd>{{selectedPropertySample.location}}</dd></div><div><dt>면적</dt><dd>{{selectedPropertySample.areaM2}}㎡</dd></div><div><dt>{{selectedPropertySample.priceLabel}}</dt><dd>{{number.format(selectedPropertySample.priceM)}} M</dd></div><div v-if="selectedPropertySample.depositM!=null"><dt>보증금</dt><dd>{{number.format(selectedPropertySample.depositM)}} M</dd></div><div v-if="selectedPropertySample.optionType"><dt>옵션</dt><dd>{{selectedPropertySample.optionType}}</dd></div><div v-if="selectedPropertySample.options?.length" class="property-options-detail"><dt>포함 품목</dt><dd>{{selectedPropertySample.options.join(', ')}}</dd></div><div><dt>거래 조건</dt><dd>{{selectedPropertySample.transaction}}</dd></div></dl><button v-if="selectedPropertyConsult.id==='housing'" type="button" class="property-contract-button" :disabled="propertyLeaseBusy||propertyListingOccupied(selectedPropertySample)" @click="openPropertyLease">{{propertyLeaseState?.lease?.listingId===selectedPropertySample.id?'계약 확인':'계약하기'}}</button><button v-else type="button" class="mission-login" disabled>계약 준비 중</button></template>
+         <template v-else-if="propertyLeaseStep==='contract'"><h3>주택 임대차 계약서</h3><dl><div><dt>계약자</dt><dd>{{character.name}}</dd></div><div><dt>면적</dt><dd>{{selectedPropertySample.areaM2}}㎡</dd></div><div><dt>보증금</dt><dd>{{number.format(selectedPropertySample.depositM)}} M</dd></div><div><dt>선불 월세</dt><dd>{{number.format(selectedPropertySample.priceM)}} M</dd></div><div><dt>계약일</dt><dd>{{propertyLeaseDate(propertyLeaseState.serverTime)}}</dd></div><div><dt>입주 총액</dt><dd>{{number.format(propertyLeaseTotal)}} M</dd></div><div class="property-options-detail"><dt>계좌 잔액</dt><dd>{{number.format(propertyLeaseState.bankAccount?.balanceM||0)}} M</dd></div></dl>
+         <p>서명 시 보증금과 첫 달 월세를 납부합니다. 이후 매달 계약일에 월세를 선불 납부합니다. 짧은 달은 마지막 날이 납부일입니다. 현재 계약 해지 및 보증금 반환 기능은 준비 중입니다.</p><label class="property-signature">계약자 서명<input v-model="propertyLeaseSignature" :placeholder="character.name" autocomplete="off" :disabled="propertyLeaseBusy" /></label><p v-if="!propertyLeaseAffordable" role="alert">입주 자금이 부족합니다.</p><button type="button" class="property-contract-button" :disabled="propertyLeaseBusy||!propertyLeaseAffordable||propertyLeaseSignature.trim()!==character.name" @click="confirmPropertyLease">{{propertyLeaseBusy?'계약 확인 중…':'서명 및 계약 확정'}}</button><button type="button" class="property-detail-back" :disabled="propertyLeaseBusy" @click="resetPropertyLeaseForm">계약 취소</button></template>
+         <template v-else-if="propertyLeaseStep==='receipt'&&propertyLeaseState?.lease"><h3>계약 완료</h3><dl><div><dt>계약자</dt><dd>{{propertyLeaseState.lease.tenantName}}</dd></div><div><dt>거주지</dt><dd>원룸 {{String(propertyLeaseState.lease.unitNumber).padStart(6,'0')}}호</dd></div><div><dt>계약일</dt><dd>{{propertyLeaseDate(propertyLeaseState.lease.signedAtMs)}}</dd></div><div><dt>다음 월세</dt><dd>{{propertyLeaseDate(propertyLeaseState.lease.nextDueAtMs)}}</dd></div><div><dt>보증금</dt><dd>{{number.format(propertyLeaseState.lease.depositM)}} M</dd></div><div><dt>월세</dt><dd>{{number.format(propertyLeaseState.lease.rentM)}} M</dd></div></dl><p>새 거주지가 등록되었습니다.</p></template>
+         <p v-if="propertyLeaseError" role="alert">{{propertyLeaseError}}</p>
         </section>
        </aside>
      </div>
@@ -1828,5 +1864,10 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .property-listings-detail dd { text-align:right; overflow-wrap:anywhere; }
  .property-listings-detail .property-options-detail { grid-column:1/-1; }
  .property-listings-detail .mission-login { min-height:36px; opacity:.5; cursor:not-allowed; }
+ .property-sample-card:disabled { opacity:.48; cursor:not-allowed; }
+ .property-contract-button { min-height:36px; color:#101b29; background:#83d9d0; border:0; border-radius:6px; font:inherit; font-weight:700; cursor:pointer; }
+ .property-contract-button:disabled { opacity:.45; cursor:not-allowed; }
+ .property-signature { display:grid; gap:5px; color:#cde9e7; font-size:12px; }
+ .property-signature input { min-width:0; background:#101b29; border:1px solid #83d9d055; border-radius:6px; color:#e2f5f4; padding:8px; font:inherit; }
 }
 </style>
