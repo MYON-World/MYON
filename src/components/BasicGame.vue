@@ -554,7 +554,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <strong>{{selectedBankMission.title}}</strong>
      <small>{{duration(selectedBankMission.durationMs)}} · 예상 보상 {{number.format(selectedBankMission.rewardAmount)}} M</small>
      <span v-if="goalStatus(selectedBankMission.fieldId)" class="npc-picked-label field-stage-label">{{goalStatus(selectedBankMission.fieldId)==='complete'?'다음 단계 미개발':'100건 완료 대기'}}</span>
-     <small v-if="bankAcceptBlock" class="mission-info">{{bankAcceptBlock}}</small>
     </article>
     <template v-else><article v-for="mission in bankOffers" :key="mission.id" class="mission-card shared-mission-card bank-mission-card">
      <strong>{{mission.title}}</strong>
@@ -565,6 +564,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     </template>
      </div>
      <div v-if="bankService==='missions'&&selectedBankMission" class="bank-work-actions">
+      <small v-if="bankAcceptBlock" class="bank-accept-reason" role="status">{{bankAcceptBlock}}</small>
       <button type="button" class="mission-login" :disabled="acceptBusy||!!bankAcceptBlock" @click="accept(selectedBankMission.id)">{{acceptBusy?'수락 중…':'임무 수락'}}</button>
       <button type="button" class="bank-work-back" @click="clearBankWork">다른 업무 보기</button>
      </div>
@@ -775,6 +775,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .bank-work-speaker { display:flex; align-items:center; gap:12px; }
 .bank-duty-avatar { width:58px; height:58px; object-fit:cover; border-radius:8px; border:1px solid #83d9d055; }
 .bank-work-actions { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; }
+.bank-accept-reason { grid-column:1/-1; color:#edcda0; font-size:12px; }
 .bank-work-actions .mission-login { min-height:44px; width:100%; }
 .bank-work-back { border:0; background:transparent; color:#accad3; font:inherit; font-size:12px; cursor:pointer; padding:8px; }
 .bank-speaker { color:#83d9d0; font-size:13px; }
