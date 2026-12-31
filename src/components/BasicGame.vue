@@ -1080,4 +1080,5 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .admin-area-button:hover,.admin-area-button:focus-visible { border-color:#c1d2ce; }
 .admin-lobby-back { align-self:center; min-height:38px; font:inherit; font-size:13px; border:none; background:transparent; color:#d7e0da; cursor:pointer; }
 @media(max-width:600px){.admin-lobby-card{gap:9px}.admin-lobby-art{max-height:none}.admin-area-button{padding:9px 23px 9px 9px;min-height:58px}.admin-area-button strong{font-size:14px}}
+@media (max-width:1023px), (hover:none), (pointer:coarse) { .admin-area-menu { grid-template-columns:minmax(0,1fr); } .admin-area-button { width:100%; } }
 </style>
