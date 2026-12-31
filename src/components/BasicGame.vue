@@ -277,11 +277,11 @@ const propertySampleListings=Object.freeze({
 const propertySampleSelection=ref('')
 const propertyTypeSelection=ref('')
 const propertyHousingTypeMenu=computed(()=>selectedPropertyConsult.value?.id==='housing')
-function selectPropertyType(type){if(!propertyHousingTypeMenu.value||type!=='원룸')return;propertyTypeSelection.value=type;propertySampleSelection.value=propertySampleListings.housing[0].id}
+function selectPropertyType(type){if(!propertyHousingTypeMenu.value||type!=='원룸')return;propertyTypeSelection.value=type;propertySampleSelection.value=''}
 const currentPropertySamples=computed(()=>character.value?.startRegionCode&&(!propertyHousingTypeMenu.value||propertyTypeSelection.value==='원룸')?propertySampleListings[selectedPropertyConsult.value?.id]||[]:[])
 const selectedPropertySample=computed(()=>currentPropertySamples.value.find(item=>item.id===propertySampleSelection.value)||null)
 const propertySampleImage=sample=>import.meta.env.BASE_URL+'assets/scenes/'+(propertyStudioImagePool[sample.imageKey]||sample.image)
-function selectPropertyConsult(role){propertyConsultRoleId.value=role.id;propertyTypeSelection.value='';propertySampleSelection.value=role.id==='housing'?'':propertySampleListings[role.id]?.[0]?.id||''}
+function selectPropertyConsult(role){propertyConsultRoleId.value=role.id;propertyTypeSelection.value='';propertySampleSelection.value=''}
 function clearPropertyConsult(){propertyConsultRoleId.value='';propertySampleSelection.value='';propertyTypeSelection.value=''}
 watch(propertySceneActive,open=>{
  if(open){propertyService.value='';clearPropertyConsult();clearPropertyWork();if(!propertyReception.value&&!propertyReceptionError.value)void loadPropertyReception()}
@@ -1086,16 +1086,15 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
         <header class="property-listings-heading"><div><small>지역 매물 상담</small><h2>{{selectedPropertyConsult.name}} 매물</h2></div><span class="dev-tag">{{currentPropertySamples.length?'샘플 '+currentPropertySamples.length+'건':propertyHousingTypeMenu?'유형 선택':'매물 준비 중'}}</span></header>
         <div class="property-consult-region"><span>현재 지역</span><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
         <section class="property-listings-types" aria-label="상담 가능한 매물 유형"><strong>매물 유형</strong><div class="property-type-tags"><template v-if="propertyHousingTypeMenu"><button v-for="type in selectedPropertyConsult.types" :key="type" type="button" :disabled="type!=='원룸'" :aria-pressed="propertyTypeSelection===type" @click="selectPropertyType(type)">{{type}}<small v-if="type!=='원룸'">잠김</small></button></template><template v-else><span v-for="type in selectedPropertyConsult.types" :key="type">{{type}}</span></template></div></section>
-        <section v-if="currentPropertySamples.length" class="property-sample-list" aria-label="샘플 매물">
+        <section v-if="currentPropertySamples.length&&!selectedPropertySample" class="property-sample-list" aria-label="샘플 매물">
          <button v-for="sample in currentPropertySamples" :key="sample.id" type="button" class="property-sample-card" :aria-pressed="propertySampleSelection===sample.id" @click="propertySampleSelection=sample.id">
           <img :src="propertySampleImage(sample)" :alt="sample.title+' 가상 매물 이미지'" width="960" height="640" loading="lazy" />
           <div><small>샘플 · {{sample.transaction}}<template v-if="sample.optionType"> · {{sample.optionType}}</template></small><strong>{{sample.title}}</strong><span>{{sample.areaM2}}㎡</span><strong>{{sample.priceLabel}} {{number.format(sample.priceM)}} M</strong></div>
          </button>
         </section>
-        <section v-else class="property-listings-empty" aria-label="매물 등록 대기"><template v-if="propertyHousingTypeMenu&&!propertyTypeSelection"><h3>매물 유형을 선택해 주세요</h3><p>현재는 원룸을 확인할 수 있습니다.</p></template><template v-else><h3>등록된 매물 없음</h3><p>이 지역의 {{selectedPropertyConsult.name}} 매물 정보는 준비 중입니다.</p></template></section>
-        <section class="property-listings-detail" aria-label="매물 상세 정보"><h3>매물 상세</h3>
-         <template v-if="selectedPropertySample"><p>화면 확인용 가상 매물입니다. 실제 계약이나 결제는 지원하지 않습니다.</p><dl><div><dt>위치</dt><dd>{{selectedPropertySample.location}}</dd></div><div><dt>면적</dt><dd>{{selectedPropertySample.areaM2}}㎡</dd></div><div><dt>{{selectedPropertySample.priceLabel}}</dt><dd>{{number.format(selectedPropertySample.priceM)}} M</dd></div><div v-if="selectedPropertySample.depositM!=null"><dt>보증금</dt><dd>{{number.format(selectedPropertySample.depositM)}} M</dd></div><div v-if="selectedPropertySample.optionType"><dt>옵션</dt><dd>{{selectedPropertySample.optionType}}</dd></div><div v-if="selectedPropertySample.options?.length" class="property-options-detail"><dt>포함 품목</dt><dd>{{selectedPropertySample.options.join(', ')}}</dd></div><div><dt>거래 조건</dt><dd>{{selectedPropertySample.transaction}}</dd></div></dl><button type="button" class="mission-login" disabled>계약 준비 중</button></template>
-         <template v-else><p>매물을 선택하면 위치, 면적, 가격 및 거래 조건을 확인할 수 있습니다.</p><dl><div><dt>위치</dt><dd>–</dd></div><div><dt>면적</dt><dd>–</dd></div><div><dt>가격</dt><dd>–</dd></div><div><dt>거래 조건</dt><dd>–</dd></div></dl></template>
+        <section v-else-if="!selectedPropertySample" class="property-listings-empty" aria-label="매물 등록 대기"><template v-if="propertyHousingTypeMenu&&!propertyTypeSelection"><h3>매물 유형을 선택해 주세요</h3><p>현재는 원룸을 확인할 수 있습니다.</p></template><template v-else><h3>등록된 매물 없음</h3><p>이 지역의 {{selectedPropertyConsult.name}} 매물 정보는 준비 중입니다.</p></template></section>
+        <section v-if="selectedPropertySample" class="property-listings-detail" aria-label="매물 상세 정보"><div class="property-detail-heading"><h3>{{selectedPropertySample.title}}</h3><button type="button" class="property-detail-back" @click="propertySampleSelection=''">목록으로</button></div><img class="property-detail-image" :src="propertySampleImage(selectedPropertySample)" :alt="selectedPropertySample.title+' 가상 매물 이미지'" width="960" height="640" />
+         <p>화면 확인용 가상 매물입니다. 실제 계약이나 결제는 지원하지 않습니다.</p><dl><div><dt>위치</dt><dd>{{selectedPropertySample.location}}</dd></div><div><dt>면적</dt><dd>{{selectedPropertySample.areaM2}}㎡</dd></div><div><dt>{{selectedPropertySample.priceLabel}}</dt><dd>{{number.format(selectedPropertySample.priceM)}} M</dd></div><div v-if="selectedPropertySample.depositM!=null"><dt>보증금</dt><dd>{{number.format(selectedPropertySample.depositM)}} M</dd></div><div v-if="selectedPropertySample.optionType"><dt>옵션</dt><dd>{{selectedPropertySample.optionType}}</dd></div><div v-if="selectedPropertySample.options?.length" class="property-options-detail"><dt>포함 품목</dt><dd>{{selectedPropertySample.options.join(', ')}}</dd></div><div><dt>거래 조건</dt><dd>{{selectedPropertySample.transaction}}</dd></div></dl><button type="button" class="mission-login" disabled>계약 준비 중</button>
         </section>
        </aside>
      </div>
@@ -1795,7 +1794,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .property-consult-desktop .bank-work-conversation { display:flex; flex-direction:column; align-items:stretch; gap:6px; }
  .property-consult-desktop .bank-work-speaker { align-items:flex-start; text-align:left; }
  .property-consult-desktop .bank-duty-avatar { display:none; }
- .property-listings-panel { grid-area:1/2; z-index:2; display:flex; flex-direction:column; min-width:0; min-height:0; overflow:auto; scrollbar-width:thin; gap:14px; padding:20px clamp(14px,2vw,24px); background:#101b29; border-left:1px solid #83d9d033; }
+ .property-listings-panel { grid-area:1/2; z-index:2; display:flex; flex-direction:column; min-width:0; min-height:0; overflow:auto; scrollbar-width:none; gap:10px; padding:14px clamp(12px,1.5vw,20px); background:#101b29; border-left:1px solid #83d9d033; }
  .property-listings-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; }
  .property-listings-heading h2,.property-listings-empty h3,.property-listings-detail h3 { margin:0; }
  .property-listings-heading h2 { font-size:20px; }
@@ -1815,12 +1814,17 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .property-listings-detail dd { margin:0; color:#e2f5f4; }
 }
 @media (min-width:1024px) and (hover:hover) and (pointer:fine) {
- .property-sample-list { display:grid; align-content:start; gap:10px; min-height:110px; max-height:min(42vh,360px); overflow:auto; scrollbar-width:thin; flex:1 1 auto; }
- .property-sample-card { display:grid; grid-template-columns:minmax(80px,40%) minmax(0,1fr); gap:10px; border:1px solid #83d9d055; border-radius:9px; padding:8px; background:#ffffff08; font:inherit; color:#e2f5f4; text-align:left; cursor:pointer; }
+ .property-sample-list { display:grid; align-content:start; gap:6px; min-height:0; flex:1 0 auto; }
+ .property-sample-card { display:grid; grid-template-columns:clamp(72px,8vw,108px) minmax(0,1fr); gap:9px; border:1px solid #83d9d055; border-radius:9px; padding:5px; background:#ffffff08; font:inherit; color:#e2f5f4; text-align:left; cursor:pointer; }
  .property-sample-card[aria-pressed="true"] { border-color:#83d9d0; background:#83d9d012; }
- .property-sample-card img { width:100%; height:100%; min-height:96px; display:block; object-fit:cover; border-radius:6px; }
- .property-sample-card div { display:flex; flex-direction:column; justify-content:center; gap:4px; min-width:0; font-size:13px; }
+ .property-sample-card img { width:100%; height:clamp(52px,9vh,70px); display:block; object-fit:cover; border-radius:6px; }
+ .property-sample-card div { display:flex; flex-direction:column; justify-content:center; gap:2px; min-width:0; font-size:12px; }
  .property-sample-card small,.property-sample-card span { color:#b7c9d6; font-size:12px; }
+ .property-listings-detail { flex:0 0 auto; }
+ .property-detail-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+ .property-detail-back { background:#ffffff08; color:#cde9e7; border:1px solid #83d9d055; border-radius:6px; padding:5px 9px; font:inherit; font-size:12px; cursor:pointer; }
+ .property-detail-image { display:block; width:100%; height:clamp(100px,25vh,230px); object-fit:contain; border-radius:6px; background:#0b1521; }
+ .property-listings-panel::-webkit-scrollbar { display:none; }
  .property-listings-detail dd { text-align:right; overflow-wrap:anywhere; }
  .property-listings-detail .property-options-detail { grid-column:1/-1; }
  .property-listings-detail .mission-login { min-height:36px; opacity:.5; cursor:not-allowed; }
