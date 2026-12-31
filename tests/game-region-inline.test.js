@@ -156,7 +156,10 @@ test('PC staff workspace keeps the scene clear until a conversation or active wo
 })
 
 test('desktop staff consultation shows large existing staff artwork before acceptance and returns to the workroom during progress',()=>{
- assert.match(ui,/desktopLayout.value&&!bankFacilityWork.value.length&&!bankWorkReceipt.value\?bankStaffVariant\(selectedBankMission.value\?\.npc\?\.imageKey\)/)
+ assert.match(ui,/if\(!desktopLayout.value\|\|bankService.value!=='missions'\|\|bankFacilityWork.value.length\|\|bankWorkReceipt.value\)return ''/)
+ assert.match(ui,/v-if="bankStandingProfile" class="desktop-bank-standing"/)
+ assert.match(ui,/const bankStandingArtKeys=new Set\(\['bank-female-pony'\]\)/)
+ assert.match(ui,/art&&!bankStandingArtKeys.has\(art.imageKey\)\?art.desktop\+'\?v=3':desktopLayout.value\?'bank-workroom-hd.png'/)
  assert.match(ui,/const adminStaffSceneUrl=computed/)
  assert.match(ui,/desktopLayout.value&&!adminFacilityWork.value.length\?adminStaffVariant/)
  assert.match(ui,/:src="adminStaffSceneUrl"/)

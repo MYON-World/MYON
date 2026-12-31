@@ -510,11 +510,17 @@ const bankWorkSelected=ref(''),bankWorkReceipt=ref(null)
 watch(bankFacilityWork,(next,previous)=>{if(bankService.value==='missions'&&previous?.length&&!next.length){bankWorkReceipt.value=null;bankWorkSelected.value='';void loadBankMissions()}})
 const bankStaff=ref(null)
 function validBankStaff(npc,regionCode){return !!npc&&npc.regionCode===regionCode&&npc.facilityId==='bank'&&typeof npc.npcId==='string'&&/^[가-힣]{3}$/.test(npc.name)&&!!bankStaffVariant(npc.imageKey)&&bankStaffVariant(npc.imageKey).gender===npc.gender}
+const bankStandingArtKeys=new Set(['bank-female-pony'])
 const bankSceneUrl=computed(()=>{if(bankService.value==='missions'){
  const art=desktopLayout.value&&!bankFacilityWork.value.length&&!bankWorkReceipt.value?bankStaffVariant(selectedBankMission.value?.npc?.imageKey):null
- return import.meta.env.BASE_URL+'assets/scenes/'+(art?art.desktop+'?v=3':desktopLayout.value?'bank-workroom-hd.png':'bank-workroom.webp')
+ return import.meta.env.BASE_URL+'assets/scenes/'+(art&&!bankStandingArtKeys.has(art.imageKey)?art.desktop+'?v=3':desktopLayout.value?'bank-workroom-hd.png':'bank-workroom.webp')
  }const art=bankStaffVariant(bankStaff.value?.imageKey)||bankStaffVariant('bank-female');return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?art.desktop:art.mobile)+'?v=3'})
 const selectedBankMission=computed(()=>bankOffers.value.find(m=>m.id===bankWorkSelected.value)||null)
+const bankStandingProfile=computed(()=>{
+ if(!desktopLayout.value||bankService.value!=='missions'||bankFacilityWork.value.length||bankWorkReceipt.value)return ''
+ const art=bankStaffVariant(selectedBankMission.value?.npc?.imageKey)
+ return art&&bankStandingArtKeys.has(art.imageKey)?import.meta.env.BASE_URL+'assets/standing/'+art.imageKey+'.webp':''
+})
 const bankAcceptBlock=computed(()=>{const m=selectedBankMission.value;if(!m)return '';if(bankPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!m.npc)return '담당 직원을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(occupiedMissionSlots.value>=missionLimit.value)return '동시 임무 수락 한도에 도달했습니다. ('+occupiedMissionSlots.value+'/'+missionLimit.value+'건)';if(deviceLimitReached.value)return deviceLimitMessage();return ''})
 const bankDutySpeaker=computed(()=>{const work=bankFacilityWork.value[0]||bankWorkReceipt.value;return work?{name:work.npcName,imageKey:work.npcImageKey}:selectedBankMission.value?.npc||null})
 const bankWorkProfile=npc=>{const art=bankStaffVariant(npc?.imageKey);return art?import.meta.env.BASE_URL+'assets/profiles/'+art.profile:''}
@@ -912,6 +918,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <section v-if="panelTab==='bank'&&arrivedFacility?.id==='bank'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="은행 업무">
     <div class="bank-encounter" :class="{'bank-work-list':bankService==='missions'&&!bankDutySpeaker}" :style="{'--bank-scene-image':'url('+bankSceneUrl+')'}">
      <img class="bank-encounter-art" :src="bankSceneUrl" alt="은행 창구에서 맞이하는 직원" loading="lazy" width="1536" height="1024" />
+      <div v-if="bankStandingProfile" class="desktop-bank-standing"><img :src="bankStandingProfile" :alt="selectedBankMission?.npc?.name||''" /></div>
      <div class="bank-encounter-dialog">
       <div v-if="bankService==='missions'&&bankDutySpeaker" class="bank-work-conversation">
        <div class="bank-work-speaker"><img v-if="bankDutyProfile" :src="bankDutyProfile" class="bank-duty-avatar" alt="" /><strong class="bank-speaker">{{bankDutySpeaker?.name||'은행 업무 안내'}}</strong></div>
@@ -1667,6 +1674,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .desktop-facility-menu-active .bank-encounter-dialog:empty { display:none; }
  .desktop-staff-idle .bank-scene-body .bank-encounter-dialog { display:none; }
  .desktop-staff-consulting .bank-work-conversation .bank-duty-avatar { display:none; }
+ .desktop-bank-standing { position:absolute; inset:5% 0 0; display:flex; align-items:flex-end; justify-content:center; pointer-events:none; }
+ .desktop-bank-standing img { display:block; height:100%; width:auto; max-width:65%; object-fit:contain; object-position:center bottom; }
  .desktop-staff-large-art { position:absolute; inset:12px 0 22%; display:flex; align-items:center; justify-content:center; pointer-events:none; }
  .desktop-staff-large-art img { display:block; width:auto; height:min(90%,440px); max-width:90%; object-fit:contain; border:1px solid #83d9d044; border-radius:12px; box-shadow:0 10px 28px #0006; }
  .desktop-facility-menu-active .desktop-region-heading { gap:7px; }
