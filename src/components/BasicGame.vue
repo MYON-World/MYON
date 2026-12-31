@@ -235,7 +235,9 @@ async function toggleFacilityMenu(){
 }
 const bankAccount=ref(null),bankReady=ref(false),bankBusy=ref(false),bankError=ref('')
 const bankService=ref('')
-const bankSceneUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?'bank-counter-hd.png':'bank-counter.webp')+'?v=2')
+const bankStaff=ref(null)
+function validBankStaff(npc,regionCode){return !!npc&&npc.regionCode===regionCode&&npc.facilityId==='bank'&&typeof npc.npcId==='string'&&/^[가-힣]{3}$/.test(npc.name)&&((npc.gender==='female'&&npc.imageKey==='bank-female')||(npc.gender==='male'&&npc.imageKey==='bank-male'))}
+const bankSceneUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(bankStaff.value?.imageKey==='bank-male'?(desktopLayout.value?'bank-male-hd.png':'bank-male.webp'):(desktopLayout.value?'bank-counter-hd.png':'bank-counter.webp'))+'?v=3')
 const bankDialogue=computed(()=>!bankReady.value?'어서 오세요. 계좌 정보를 확인하고 있습니다.':bankAccount.value?'어서 오세요. 어떤 업무를 도와드릴까요?':'어서 오세요. 아직 개인 계좌가 없으시네요. 계좌를 개설하시면 임무 보상을 받으실 수 있습니다.')
 const bankDialogueVisible=ref('')
 let bankDialogueTimer=0
@@ -253,7 +255,7 @@ function toggleBankService(service){if(!bankAccount.value)return;bankService.val
 const bankOffers=ref([]),bankBoardBusy=ref(false),bankBoardError=ref('')
 let bankSequence=0,bankBoardSequence=0
 watch(()=>props.account,()=>{
- ++bankSequence;++bankBoardSequence;bankService.value='';bankAccount.value=null;bankReady.value=false;bankBusy.value=false;bankError.value='';bankOffers.value=[];bankBoardBusy.value=false;bankBoardError.value=''
+ ++bankSequence;++bankBoardSequence;bankService.value='';bankStaff.value=null;bankAccount.value=null;bankReady.value=false;bankBusy.value=false;bankError.value='';bankOffers.value=[];bankBoardBusy.value=false;bankBoardError.value=''
  if(props.account)void loadBankAccount()
 })
 async function loadBankAccount(){
@@ -315,6 +317,7 @@ async function visitRegionFacility(id){
   if(disposed||sequence!==locationSequence||account!==props.account||regionCode!==character.value?.startRegionCode||!isRegionPage.value)return
   if(data.location?.regionCode!==regionCode||data.location?.placeId!==id||data.location.movement)throw Error('invalid')
   worldLocation.value=data.location
+  bankStaff.value=id==='bank'&&validBankStaff(data.npc,regionCode)?data.npc:null
   await nextTick()
   if(!disposed&&sequence===locationSequence&&arrivedFacility.value?.id===id)await toggleFacilityMenu()
  }catch{if(!disposed&&sequence===locationSequence&&account===props.account)locationError.value='시설 정보를 확인하지 못했습니다. 다시 시도해 주세요.'}
@@ -510,7 +513,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <div class="bank-encounter" :style="{'--bank-scene-image':'url('+bankSceneUrl+')'}">
      <img class="bank-encounter-art" :src="bankSceneUrl" alt="은행 창구에서 맞이하는 직원" loading="lazy" width="1536" height="1024" />
      <div class="bank-encounter-dialog">
-      <strong class="bank-speaker">은행 직원</strong>
+      <strong class="bank-speaker">{{bankStaff?.name||'은행 직원'}}</strong>
       <button type="button" class="bank-dialogue-copy" :aria-label="bankDialogue" @click="finishBankDialogue"><span aria-hidden="true">{{bankDialogueVisible}}</span></button>
       <template v-if="bankReady&&!bankAccount">
        <button type="button" class="mission-login" :disabled="bankBusy" @click="openBankAccount">{{bankBusy?'신설 중…':'계좌 신설'}}</button>

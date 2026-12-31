@@ -1,0 +1,25 @@
+import {makeKoreanNpcName} from './content/world/0/user-actions/npc-names.js'
+// Add future visual variants as new slots; never replace an existing NPC slot.
+const staffTemplates=[{slot:0,gender:'female',imageKey:'bank-female'},{slot:1,gender:'male',imageKey:'bank-male'}]
+const readStaff=(db,regionCode,slot)=>db.prepare(`SELECT npc_id AS npcId,region_code AS regionCode,facility_id AS facilityId,slot,name,gender,image_key AS imageKey FROM game_npcs WHERE region_code=? AND facility_id='bank' AND slot=?`).bind(regionCode,slot).first()
+async function ensureStaff(db,regionCode,template,random){
+ let saved=await readStaff(db,regionCode,template.slot)
+ if(saved)return saved
+ // The ID identifies a person, regardless of which common art is reused.
+ const npcId='npc:'+regionCode+':bank:'+template.slot
+ for(let attempt=0;attempt<12&&!saved;attempt++){
+  const name=makeKoreanNpcName(template.gender,random)
+  await db.prepare(`INSERT OR IGNORE INTO game_npcs(npc_id,region_code,facility_id,slot,name,gender,image_key)
+  VALUES(?,?,'bank',?,?,?,?)`).bind(npcId,regionCode,template.slot,name,template.gender,template.imageKey).run()
+  saved=await readStaff(db,regionCode,template.slot)
+ }
+ return saved
+}
+// Persistent shared staff roster; a fresh visit chooses one slot independently.
+export async function selectBankStaff(db,regionCode,random=Math.random){
+ const picked=staffTemplates[Math.min(staffTemplates.length-1,Math.floor(random()*staffTemplates.length))]
+ const existing=await readStaff(db,regionCode,picked.slot)
+ if(existing)return existing
+ for(const template of staffTemplates)await ensureStaff(db,regionCode,template,random)
+ return await readStaff(db,regionCode,picked.slot)
+}

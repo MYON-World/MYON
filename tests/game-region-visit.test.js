@@ -8,10 +8,11 @@ test('regional facility menu immediately sets an authenticated visitor location 
  try{
   sql.exec("CREATE TABLE game_characters(google_sub TEXT PRIMARY KEY,name TEXT,gender TEXT,start_region_code TEXT); INSERT INTO game_characters VALUES ('a','a','male','1234567890'),('b','b','female','1234567890')")
   sql.exec(readFileSync(new URL('../worker/migrations/0017_game_local_locations.sql',import.meta.url),'utf8'))
+  sql.exec(readFileSync(new URL('../worker/migrations/0020_game_npcs.sql',import.meta.url),'utf8'))
   const db={prepare(query){const statement=sql.prepare(query);return{bind(...args){return{async run(){return statement.run(...args)},async first(){return statement.get(...args)}}}}}}
   const json=(body,status=200)=>({body,status})
   const a=await visitGameFacility(db,'a',{targetId:'bank'},json,100)
-  assert.equal(a.status,200);assert.equal(a.body.location.placeId,'bank');assert.equal(a.body.location.movement,null)
+  assert.equal(a.status,200);assert.equal(a.body.location.placeId,'bank');assert.equal(a.body.location.movement,null);assert.match(a.body.npc.name,/^[가-힣]{3}$/);assert.equal(a.body.npc.regionCode,'1234567890')
   const b=await visitGameFacility(db,'a',{targetId:'administration'},json,101)
   assert.equal(b.body.location.placeId,'administration');assert.equal(b.body.location.regionCode,'1234567890')
   assert.equal(b.body.location.movement,null);assert.equal(b.body.location.version,2)
