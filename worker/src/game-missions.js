@@ -9,6 +9,7 @@ import {bankMissionStaff} from './game-npc.js'
 import {reconcileBankExclusiveWork} from './game-bank-work.js'
 import {reconcileAdminExclusiveWork} from './game-admin-work.js'
 import {resumeSharedWork} from './game-work-handoff.js'
+import {deviceUpgradeProgress,deviceCapacitySql,deviceCapacityArgs,canAcceptOnDevice} from './game-device-upgrades.js'
 import {ADMIN_DUTIES,adminDutyForTitle} from './content/administration/0/server-missions/catalog.js'
 import {administrationStaff} from './game-admin-staff.js'
 export const BOARD_INTERVAL_MS = 5*60*1000
@@ -82,13 +83,14 @@ export async function accountGameProgress(db,sub,json,now=Date.now(),deviceId='l
       ORDER BY completed_at DESC,id DESC LIMIT 5
     )) AS recent_notifications`
  ).bind(sub,now,sub,sub,now,sub,now,sub,now,sub,now,sub,now,sub,now,sub,now).first()
+ const {deviceNotices,...deviceProgress}=await deviceUpgradeProgress(db,sub,now)
  const fieldCounts=JSON.parse(row.counts||'{}'),activeMissions=JSON.parse(row.active||'[]').map(receipt)
  const missionLimit=1+row.completed_upgrades
  const activeUpgrade=row.active_upgrade?upgradeReceipt(JSON.parse(row.active_upgrade)):null
  const nextTarget=missionLimit+1
  const nextDuration=capacityUpgradeDuration(nextTarget)
  const nextUpgrade=Number.isSafeInteger(now+nextDuration)?{targetLimit:nextTarget,durationMs:nextDuration}:null
- return json({state:{missionLimit,activeUpgrade,nextUpgrade,fieldCounts,completedCount:Object.values(fieldCounts).reduce((a,b)=>a+b,0),totalDurationMs:row.total_duration,activeMissions,notifications:JSON.parse(row.recent_notifications||'[]').map(({npcId,npcName,npcImageKey,...notice})=>npcId?{...notice,npcId,npcName,npcImageKey}:notice),lastCompleted:row.last_completed?receipt(JSON.parse(row.last_completed)):null},serverTime:now})
+ return json({state:{missionLimit,activeUpgrade,nextUpgrade,...deviceProgress,fieldCounts,completedCount:Object.values(fieldCounts).reduce((a,b)=>a+b,0),totalDurationMs:row.total_duration,activeMissions,notifications:[...JSON.parse(row.recent_notifications||'[]').map(({npcId,npcName,npcImageKey,...notice})=>npcId?{...notice,npcId,npcName,npcImageKey}:notice),...deviceNotices].sort((a,b)=>b.completedAtMs-a.completedAtMs||(a.id<b.id?1:a.id>b.id?-1:0)).slice(0,5),lastCompleted:row.last_completed?receipt(JSON.parse(row.last_completed)):null},serverTime:now})
 }
 // Legacy clients retained only aggregate counts, not full IDs. Restore only the
 // deficit above known server receipts: repeated or concurrent imports cannot add twice.
@@ -148,11 +150,12 @@ export async function acceptGameMission(db,sub,body,json,now=Date.now(),regionCo
  if(bank&&!assigned)return json({error:'담당 직원을 확인할 수 없습니다.',code:'BANK_STAFF_UNAVAILABLE'},409)
  await db.prepare(`INSERT INTO game_mission_claims (mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at,reward_amount,region_code,assigned_npc_id,assigned_npc_name,assigned_npc_image_key,device_id)
  SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND ((paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?) OR (paused_at_ms IS NOT NULL AND NOT (mission_id LIKE 'b'||COALESCE(region_code,'')||':%' OR mission_id LIKE 'a'||COALESCE(region_code,'')||':%')))) < 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?)
+ AND ${deviceCapacitySql}
  AND (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND field_id=?) + COALESCE((SELECT legacy_count FROM game_legacy_counts WHERE google_sub=? AND field_id=?),0) < ?
  AND NOT EXISTS(SELECT 1 FROM game_mission_claims WHERE google_sub=? AND device_id=? AND mission_id LIKE 'b'||region_code||':%' AND ((?=1 AND region_code=? AND paused_at_ms IS NOT NULL) OR (paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?)))
  AND NOT EXISTS(SELECT 1 FROM game_mission_claims WHERE google_sub=? AND device_id=? AND mission_id LIKE 'a'||region_code||':%' AND ((?=1 AND region_code=? AND paused_at_ms IS NOT NULL) OR (paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?)))
  ${bank?"AND EXISTS (SELECT 1 FROM game_local_locations WHERE google_sub=? AND device_id=? AND region_code=? AND ((target_id IS NULL AND place_id='bank') OR (target_id='bank' AND arrives_at_ms<=?))) AND EXISTS (SELECT 1 FROM game_bank_work_presence WHERE google_sub=? AND device_id=? AND region_code=? AND is_present=1)":admin?"AND EXISTS (SELECT 1 FROM game_local_locations WHERE google_sub=? AND device_id=? AND region_code=? AND ((target_id IS NULL AND place_id='administration') OR (target_id='administration' AND arrives_at_ms<=?))) AND EXISTS (SELECT 1 FROM game_admin_work_presence WHERE google_sub=? AND device_id=? AND region_code=? AND is_present=1)":""}
- ON CONFLICT DO NOTHING`).bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now,mission.rewardAmount,regionCode||null,assigned?.npcId||null,assigned?.name||null,assigned?.imageKey||null,deviceId,sub,now,sub,now,sub,mission.fieldId,sub,mission.fieldId,LEVEL_ZERO_FIELD_GOAL,sub,deviceId,bank?1:0,regionCode,now,sub,deviceId,admin?1:0,regionCode,now,...(bank||admin?[sub,deviceId,regionCode,now,sub,deviceId,regionCode]:[])).run()
+ ON CONFLICT DO NOTHING`).bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now,mission.rewardAmount,regionCode||null,assigned?.npcId||null,assigned?.name||null,assigned?.imageKey||null,deviceId,sub,now,sub,now,...deviceCapacityArgs(sub,deviceId,now),sub,mission.fieldId,sub,mission.fieldId,LEVEL_ZERO_FIELD_GOAL,sub,deviceId,bank?1:0,regionCode,now,sub,deviceId,admin?1:0,regionCode,now,...(bank||admin?[sub,deviceId,regionCode,now,sub,deviceId,regionCode]:[])).run()
  row=await existing()
  if(!row||row.mission_id!==missionId){
   const field=await db.prepare(`SELECT COUNT(*) AS reserved,COALESCE(SUM(CASE WHEN paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms<=? THEN 1 ELSE 0 END),0) AS completed,
@@ -161,7 +164,9 @@ export async function acceptGameMission(db,sub,body,json,now=Date.now(),regionCo
   if(field.completed+field.legacy>=LEVEL_ZERO_FIELD_GOAL)return json({error:'다음 단계 미개발',code:'FIELD_STAGE_UNAVAILABLE'},409)
   if(field.reserved+field.legacy>=LEVEL_ZERO_FIELD_GOAL)return json({error:'해당 분야 100건 완료 대기 중',code:'FIELD_GOAL_RESERVED'},409)
   const full=await db.prepare(`SELECT (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND ((paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms>?) OR (paused_at_ms IS NOT NULL AND NOT (mission_id LIKE 'b'||COALESCE(region_code,'')||':%' OR mission_id LIKE 'a'||COALESCE(region_code,'')||':%')))) >= 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?) AS full`).bind(sub,now,sub,now).first()
-  return full?.full?json({error:'동시 임무 수락 한도에 도달했습니다.',code:'ACTIVE_MISSION'},409):json({error:'이미 수락된 임무입니다.'},409)
+  if(full?.full)return json({error:'동시 임무 수락 한도에 도달했습니다.',code:'ACTIVE_MISSION'},409)
+  if(!await canAcceptOnDevice(db,sub,deviceId,now))return json({error:'동시 업무 기기 한도에 도달했습니다.',code:'DEVICE_LIMIT'},409)
+  return json({error:'이미 수락된 임무입니다.'},409)
  }
  return json({mission:receipt(row)})
 }

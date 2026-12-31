@@ -15,6 +15,7 @@ const dutyMigration=await readFile(new URL('../worker/migrations/0021_game_missi
 const pauseMigration=await readFile(new URL('../worker/migrations/0022_bank_work_pause.sql',import.meta.url),'utf8')
 const exclusiveMigration=await readFile(new URL('../worker/migrations/0023_bank_exclusive_work.sql',import.meta.url),'utf8')
 const deviceLocationMigration=await readFile(new URL('../worker/migrations/0028_game_device_locations.sql',import.meta.url),'utf8')
+const deviceUpgradeMigration=await readFile(new URL('../worker/migrations/0031_game_device_upgrades.sql',import.meta.url),'utf8')
 const handoffMigration=await readFile(new URL('../worker/migrations/0030_game_work_handoff.sql',import.meta.url),'utf8')
 const deviceWorkMigration=await readFile(new URL('../worker/migrations/0029_game_device_work.sql',import.meta.url),'utf8')
 const adminWorkMigration=await readFile(new URL('../worker/migrations/0025_game_admin_work.sql',import.meta.url),'utf8')
@@ -46,7 +47,7 @@ test('real worker handler: guests browse, only authenticated users reserve, no d
  sqlite.exec(await readFile(new URL('../worker/migrations/0010_game_mission_reward_quotes.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0006_game_legacy_counts.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0007_game_upgrades.sql',import.meta.url),'utf8'))
- sqlite.exec(deviceWorkMigration)
+ sqlite.exec(deviceWorkMigration);sqlite.exec(deviceUpgradeMigration)
  const db=adapter(sqlite),env={DB:db}
  for(const [sub,token] of [['a',tokA],['b',tokB]]){
   sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,Date.now());sqlite.prepare('INSERT INTO game_characters (google_sub,name,gender,start_region_code) VALUES (?,?,?,?)').run(sub,'테스트 '+sub,'male','4111710700')
@@ -86,7 +87,7 @@ test('two sessions of the same account share records and cannot reserve two miss
  sqlite.exec(await readFile(new URL('../worker/migrations/0007_game_upgrades.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0005_game_account_progress.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0006_game_legacy_counts.sql',import.meta.url),'utf8'))
- sqlite.exec(deviceWorkMigration)
+ sqlite.exec(deviceWorkMigration);sqlite.exec(deviceUpgradeMigration)
  const env={DB:adapter(sqlite)},tokC='c'.repeat(72)
  for(const sub of ['a','b']){sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,now);sqlite.prepare('INSERT INTO game_characters (google_sub,name,gender,start_region_code) VALUES (?,?,?,?)').run(sub,'테스트 '+sub,'male','4111710700')}
  for(const [sub,token] of [['a',tokA],['a',tokC],['b',tokB]])sqlite.prepare('INSERT INTO myon_sessions VALUES (?,?,?)').run(await digest(token),sub,now+30*86400000)
@@ -123,7 +124,7 @@ test('legacy freight and server trade counts are restored exactly once across de
  sqlite.exec(await readFile(new URL('../worker/migrations/0010_game_mission_reward_quotes.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0007_game_upgrades.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0006_game_legacy_counts.sql',import.meta.url),'utf8'))
- sqlite.exec(deviceWorkMigration)
+ sqlite.exec(deviceWorkMigration);sqlite.exec(deviceUpgradeMigration)
  const env={DB:adapter(sqlite)},tokC='c'.repeat(72)
  for(const sub of ['a','b']){sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,now);sqlite.prepare('INSERT INTO game_characters (google_sub,name,gender,start_region_code) VALUES (?,?,?,?)').run(sub,'테스트 '+sub,'male','4111710700')}
  for(const [sub,token] of [['a',tokA],['a',tokC],['b',tokB]])sqlite.prepare('INSERT INTO myon_sessions VALUES (?,?,?)').run(await digest(token),sub,now+30*86400000)
@@ -151,7 +152,7 @@ test('personal capacity upgrade runs independently, unlocks a second shared slot
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration);sqlite.exec(pauseMigration);sqlite.exec(exclusiveMigration);sqlite.exec(adminWorkMigration)
  sqlite.exec(await readFile(new URL('../worker/migrations/0010_game_mission_reward_quotes.sql',import.meta.url),'utf8'))
  for(const path of ['0006_game_legacy_counts.sql','0007_game_upgrades.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+path,import.meta.url),'utf8'))
- sqlite.exec(deviceWorkMigration)
+ sqlite.exec(deviceWorkMigration);sqlite.exec(deviceUpgradeMigration)
  const env={DB:adapter(sqlite)},tokC='c'.repeat(72)
  for(const sub of ['a','b']){sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,now);sqlite.prepare('INSERT INTO game_characters (google_sub,name,gender,start_region_code) VALUES (?,?,?,?)').run(sub,'테스트 '+sub,'male','4111710700')}
  for(const [sub,token] of [['a',tokA],['a',tokC],['b',tokB]])sqlite.prepare('INSERT INTO myon_sessions VALUES (?,?,?)').run(await digest(token),sub,now+30*86400000)
@@ -234,7 +235,7 @@ test('zero-stage leaf caps at 100, including concurrent reservations, without re
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration);sqlite.exec(pauseMigration);sqlite.exec(exclusiveMigration);sqlite.exec(adminWorkMigration)
  sqlite.exec(await readFile(new URL('../worker/migrations/0010_game_mission_reward_quotes.sql',import.meta.url),'utf8'))
  for(const path of ['0005_game_account_progress.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql','0008_game_upgrades_unbounded.sql','0009_game_field_progress.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+path,import.meta.url),'utf8'))
- sqlite.exec(deviceWorkMigration)
+ sqlite.exec(deviceWorkMigration);sqlite.exec(deviceUpgradeMigration)
  const env={DB:adapter(sqlite)},tokC='c'.repeat(72)
  for(const sub of ['a','b']){sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,now);sqlite.prepare('INSERT INTO game_characters (google_sub,name,gender,start_region_code) VALUES (?,?,?,?)').run(sub,'테스트 '+sub,'male','4111710700')}
  for(const [sub,token] of [['a',tokA],['a',tokC],['b',tokB]])sqlite.prepare('INSERT INTO myon_sessions VALUES (?,?,?)').run(await digest(token),sub,now+365*86400000)
@@ -271,7 +272,7 @@ test('account notifications combine completed work in latest-first order, bounde
  t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration);sqlite.exec(pauseMigration);sqlite.exec(exclusiveMigration);sqlite.exec(adminWorkMigration)
  for(const name of ['0010_game_mission_reward_quotes.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql','0013_game_notification_index.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+name,import.meta.url),'utf8'))
- sqlite.exec(deviceWorkMigration)
+ sqlite.exec(deviceWorkMigration);sqlite.exec(deviceUpgradeMigration)
  for(const sub of ['a','b'])sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,now)
  for(const [sub,token] of [['a',tokA],['b',tokB]])sqlite.prepare('INSERT INTO myon_sessions VALUES (?,?,?)').run(await digest(token),sub,now+600000)
  const insert=sqlite.prepare('INSERT INTO game_mission_claims (mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at,reward_amount) VALUES (?,?,?,?,?,?,?,?,?)')
@@ -292,7 +293,7 @@ test('regional boards are shared within a region but independent across regions'
  t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration);sqlite.exec(pauseMigration);sqlite.exec(exclusiveMigration);sqlite.exec(adminWorkMigration)
  for(const f of ['0010_game_mission_reward_quotes.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+f,import.meta.url),'utf8'))
- sqlite.exec(deviceWorkMigration)
+ sqlite.exec(deviceWorkMigration);sqlite.exec(deviceUpgradeMigration)
  const second='3611010100',tokC='c'.repeat(72)
  for(const [sub,loc] of [['a',region],['b',second]]){
   sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,now)
@@ -322,7 +323,7 @@ test('bank staff explains assigned work and completion retains the same NPC iden
  t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration);sqlite.exec(pauseMigration);sqlite.exec(exclusiveMigration);sqlite.exec(adminWorkMigration)
  for(const name of ['0010_game_mission_reward_quotes.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql','0017_game_local_locations.sql','0020_game_npcs.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+name,import.meta.url),'utf8'))
- sqlite.exec(deviceLocationMigration);sqlite.exec(deviceWorkMigration);sqlite.exec(handoffMigration)
+ sqlite.exec(deviceLocationMigration);sqlite.exec(deviceWorkMigration);sqlite.exec(deviceUpgradeMigration);sqlite.exec(handoffMigration)
  try{
   sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run('a','a@example.invalid','a',now)
   sqlite.prepare('INSERT INTO game_characters (google_sub,name,gender,start_region_code) VALUES (?,?,?,?)').run('a','테스트','male',region)
@@ -360,7 +361,7 @@ test('one bank duty blocks other concurrent work, pausing and resuming existing 
  let now=123*BOARD_INTERVAL_MS+1000;t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration);sqlite.exec(pauseMigration);sqlite.exec(exclusiveMigration);sqlite.exec(adminWorkMigration)
  for(const name of ['0010_game_mission_reward_quotes.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql','0017_game_local_locations.sql','0020_game_npcs.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+name,import.meta.url),'utf8'))
- sqlite.exec(deviceLocationMigration);sqlite.exec(deviceWorkMigration);sqlite.exec(handoffMigration)
+ sqlite.exec(deviceLocationMigration);sqlite.exec(deviceWorkMigration);sqlite.exec(deviceUpgradeMigration);sqlite.exec(handoffMigration)
  try{
   sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run('a','a@example.invalid','a',now)
   sqlite.prepare('INSERT INTO game_characters (google_sub,name,gender,start_region_code) VALUES (?,?,?,?)').run('a','테스트','male',region)
@@ -391,7 +392,7 @@ test('administration duties use fixed staff and pause on exit; a paused bank job
  let now=123*BOARD_INTERVAL_MS+1000;t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration);sqlite.exec(pauseMigration);sqlite.exec(exclusiveMigration);sqlite.exec(adminWorkMigration)
  for(const name of ['0010_game_mission_reward_quotes.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql','0017_game_local_locations.sql','0020_game_npcs.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+name,import.meta.url),'utf8'))
- sqlite.exec(deviceLocationMigration);sqlite.exec(deviceWorkMigration);sqlite.exec(handoffMigration)
+ sqlite.exec(deviceLocationMigration);sqlite.exec(deviceWorkMigration);sqlite.exec(deviceUpgradeMigration);sqlite.exec(handoffMigration)
  try{
   sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run('a','a@example.invalid','a',now)
   sqlite.prepare('INSERT INTO game_characters (google_sub,name,gender,start_region_code) VALUES (?,?,?,?)').run('a','테스트','male',region)
@@ -441,12 +442,13 @@ test('three devices under one account run bank, administration and general work 
  const sqlite=new DatabaseSync(':memory:')
  for(const sql of [auth,migration,characterMigration,regionMigration,boardMigration,dutyMigration,pauseMigration,exclusiveMigration,adminWorkMigration])sqlite.exec(sql)
  for(const name of ['0010_game_mission_reward_quotes.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql','0017_game_local_locations.sql','0020_game_npcs.sql','0027_game_property_location.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+name,import.meta.url),'utf8'))
- sqlite.exec(deviceLocationMigration);sqlite.exec(deviceWorkMigration);sqlite.exec(handoffMigration)
+ sqlite.exec(deviceLocationMigration);sqlite.exec(deviceWorkMigration);sqlite.exec(deviceUpgradeMigration);sqlite.exec(handoffMigration)
  try{
   sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run('a','a@example.invalid','a',now)
   sqlite.prepare('INSERT INTO game_characters (google_sub,name,gender,start_region_code) VALUES (?,?,?,?)').run('a','테스트','male',region)
   for(const token of [tokA,tokB,'c'.repeat(72)])sqlite.prepare('INSERT INTO myon_sessions VALUES (?,?,?)').run(await digest(token),'a',now+86400000)
   for(const target of [2,3])sqlite.prepare('INSERT INTO game_capacity_upgrades VALUES (?,?,?,?)').run('a',target,now-7200000,1800000)
+  for(const target of [2,3])sqlite.prepare('INSERT INTO game_device_upgrades VALUES (?,?,?,?)').run('a',target,now-(target-1)*86400000,(target-1)*86400000)
   const devices=Array.from({length:4},()=>crypto.randomUUID()),tokens=[tokA,tokB,'c'.repeat(72),tokA],env={DB:adapter(sqlite)}
   const req=(n,path,body)=>worker.fetch(new Request('https://worker.invalid'+path,{method:body?'POST':'GET',headers:{Origin:origin,Authorization:'Bearer '+tokens[n],'X-MYON-Device':devices[n],...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})}),env)
   const get=async(n,path)=>{const response=await req(n,path);assert.equal(response.status,200);return response.json()}
@@ -502,7 +504,7 @@ test('device migration keeps previously accepted work, location and remaining ti
   const mission=availableMissions(now,[],region,'bank')[0]
   sqlite.prepare('INSERT INTO game_mission_claims(mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at,reward_amount,region_code) VALUES (?,?,?,?,?,?,?,?,?,?)').run(mission.id,123,'a',crypto.randomUUID(),mission.fieldId,mission.title,mission.durationMs,now,mission.rewardAmount,region)
   const old=sqlite.prepare('SELECT * FROM game_mission_claims').get()
-  sqlite.exec(deviceLocationMigration);sqlite.exec(deviceWorkMigration);sqlite.exec(handoffMigration)
+  sqlite.exec(deviceLocationMigration);sqlite.exec(deviceWorkMigration);sqlite.exec(deviceUpgradeMigration);sqlite.exec(handoffMigration)
   assert.deepEqual({...sqlite.prepare('SELECT * FROM game_mission_claims').get(),device_id:undefined},{...old,device_id:undefined})
   assert.equal(sqlite.prepare("SELECT device_id FROM game_local_locations WHERE google_sub='a'").get().device_id,'legacy')
   const env={DB:adapter(sqlite)},device=crypto.randomUUID()
@@ -514,5 +516,49 @@ test('device migration keeps previously accepted work, location and remaining ti
   assert.equal(active.id,mission.id);assert.equal(active.deviceId,device);assert.equal(active.endsAtMs,old.started_at+old.duration_ms);assert.equal(active.rewardAmount,old.reward_amount)
   assert.equal((await req('/api/game-bank-work',{action:'leave'})).status,200)
   assert.equal((await (await req('/api/game-state')).json()).state.activeMissions[0].pausedAtMs,now)
+ }finally{sqlite.close()}
+})
+
+test('working-device capacity is separate from mission quota; tiers take 24, 48 and 72 hours',async(t)=>{
+ let now=1900000000000;t.mock.method(Date,'now',()=>now)
+ const sqlite=new DatabaseSync(':memory:')
+ for(const sql of [auth,migration,characterMigration,regionMigration,boardMigration,dutyMigration,pauseMigration,exclusiveMigration,adminWorkMigration])sqlite.exec(sql)
+ for(const name of ['0010_game_mission_reward_quotes.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql','0017_game_local_locations.sql','0020_game_npcs.sql','0027_game_property_location.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+name,import.meta.url),'utf8'))
+ for(const sql of [deviceLocationMigration,deviceWorkMigration,handoffMigration,deviceUpgradeMigration])sqlite.exec(sql)
+ try{
+  sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run('a','a@example.invalid','a',now)
+  sqlite.prepare('INSERT INTO game_characters (google_sub,name,gender,start_region_code) VALUES (?,?,?,?)').run('a','테스트','male',region)
+  sqlite.prepare('INSERT INTO myon_sessions VALUES (?,?,?)').run(await digest(tokA),'a',now+30*86400000)
+  for(const target of [2,3,4,5])sqlite.prepare('INSERT INTO game_capacity_upgrades VALUES (?,?,?,?)').run('a',target,now-7200000,1800000)
+  const env={DB:adapter(sqlite)},ids=Array.from({length:5},()=>crypto.randomUUID())
+  const req=(n,path,body)=>worker.fetch(new Request('https://worker.invalid'+path,{method:body?'POST':'GET',headers:{Origin:origin,Authorization:'Bearer '+tokA,'X-MYON-Device':ids[n],...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})}),env)
+  const read=async n=>(await (await req(n,'/api/game-state')).json()).state
+  const start=(n,targetLimit)=>req(n,'/api/game-device-upgrades/start',{targetLimit})
+  const accept=async n=>{const offer=(await (await req(n,regionalBoard)).json()).missions[0];return req(n,'/api/game-missions/accept',{missionId:offer.id,requestId:crypto.randomUUID()})}
+  assert.equal((await read(0)).deviceLimit,1);assert.equal((await read(4)).missionLimit,5)
+  assert.equal((await accept(0)).status,200)
+  assert.equal((await accept(0)).status,200) // same device can use another ordinary mission slot
+  const blocked=await accept(1);assert.equal(blocked.status,409);assert.equal((await blocked.json()).code,'DEVICE_LIMIT')
+  assert.equal((await start(1,3)).status,409);assert.equal((await start(1,5)).status,400)
+  const pair=await Promise.all([start(0,2),start(1,2)])
+  assert.deepEqual(pair.map(res=>res.status),[200,200])
+  const upgrade=(await pair[0].json()).upgrade
+  assert.deepEqual((await pair[1].json()).upgrade,upgrade)
+  assert.equal(upgrade.durationMs,86400000)
+  now=upgrade.endsAtMs-1;assert.equal((await read(1)).deviceLimit,1)
+  now++;assert.equal((await read(1)).deviceLimit,2)
+  assert.ok((await read(1)).notifications.some(n=>n.kind==='device-upgrade'&&n.targetLimit===2))
+  // Make the previous general jobs complete before testing the next working-device tier.
+  sqlite.prepare('UPDATE game_mission_claims SET started_at=? WHERE google_sub=?').run(now-10*86400000,'a')
+  assert.equal((await accept(0)).status,200);assert.equal((await accept(1)).status,200)
+  const third=await accept(2);assert.equal(third.status,409);assert.equal((await third.json()).code,'DEVICE_LIMIT')
+  for(const target of [3,4]){
+   const resp=await start(2,target);assert.equal(resp.status,200)
+   const {upgrade}=await resp.json();assert.equal(upgrade.durationMs,(target-1)*86400000)
+   now=upgrade.endsAtMs;assert.equal((await read(4)).deviceLimit,target)
+  }
+  assert.equal((await read(4)).nextDeviceUpgrade,null)
+  assert.equal((await read(4)).missionLimit,5)
+  assert.equal((await start(4,5)).status,400)
  }finally{sqlite.close()}
 })

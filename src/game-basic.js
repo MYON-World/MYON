@@ -83,9 +83,10 @@ export function isLiveBoardRefresh(lastSuccessAt,now,needsSnapshot=false){
 }
 
 // Shared missions and personal upgrades use the same server completion clock.
-export function orderActiveWork(missions=[],upgrade=null){
+export function orderActiveWork(missions=[],upgrade=null,deviceUpgrade=null){
  const work=missions.map(task=>({kind:'mission',key:'mission:'+task.id,task}))
  if(upgrade)work.push({kind:'upgrade',key:'upgrade:'+upgrade.targetLimit,task:upgrade})
+ if(deviceUpgrade)work.push({kind:'device-upgrade',key:'device-upgrade:'+deviceUpgrade.targetLimit,task:deviceUpgrade})
  return work.sort((a,b)=>(a.task.pausedAtMs!=null?1:0)-(b.task.pausedAtMs!=null?1:0)||a.task.endsAtMs-b.task.endsAtMs||a.key.localeCompare(b.key))
 }
 

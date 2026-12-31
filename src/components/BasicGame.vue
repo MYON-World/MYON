@@ -1,4 +1,5 @@
 <script setup>
+import {gameDeviceId} from '../game-device.js'
 import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue'
 import StartRegionPicker from './StartRegionPicker.vue'
 import {adminSeason} from '../admin-season.js'
@@ -90,10 +91,16 @@ const activeMissions=computed(()=>props.account?(state.value?.activeMissions||[]
 const missionLimit=computed(()=>Math.max(1,state.value?.missionLimit||1))
 const occupiedMissionSlots=computed(()=>activeMissions.value.filter(m=>m.pausedAtMs==null||!['a','b'].some(prefix=>m.id.startsWith(prefix+m.regionCode+':'))).length)
 const activeUpgrade=computed(()=>props.account?state.value?.activeUpgrade:null)
-const activeWork=computed(()=>orderActiveWork(activeMissions.value,activeUpgrade.value))
+const deviceLimit=computed(()=>Math.max(1,state.value?.deviceLimit||1))
+const activeDeviceUpgrade=computed(()=>props.account?state.value?.activeDeviceUpgrade:null)
+const nextDeviceUpgrade=computed(()=>props.account?state.value?.nextDeviceUpgrade:null)
+const workingDevices=computed(()=>new Set(activeMissions.value.filter(m=>m.pausedAtMs==null||!['a','b'].some(prefix=>m.id.startsWith(prefix+m.regionCode+':'))).map(m=>m.deviceId||'legacy')))
+const deviceLimitReached=computed(()=>Number.isInteger(state.value?.deviceLimit)&&!workingDevices.value.has(gameDeviceId)&&workingDevices.value.size>=deviceLimit.value)
+const deviceLimitMessage=()=> '동시 업무 기기 한도에 도달했습니다. ('+workingDevices.value.size+'/'+deviceLimit.value+'대)'
+const activeWork=computed(()=>orderActiveWork(activeMissions.value,activeUpgrade.value,activeDeviceUpgrade.value))
 const upgradeServerReady=computed(()=>!props.account||Number.isInteger(state.value?.missionLimit))
 const nextUpgrade=computed(()=>props.account?state.value?.nextUpgrade:{targetLimit:2,durationMs:30*60000})
-const upgradeBusy=ref(false),upgradeError=ref('')
+const upgradeBusy=ref(false),upgradeError=ref(''),deviceUpgradeBusy=ref(false),deviceUpgradeError=ref('')
 const syncing=ref(false),pendingId=ref('')
 const offers=ref([]),boardBusy=ref(false),boardError=ref(''),acceptBusy=ref(false),acceptError=ref('')
 const refreshAt=ref(0),pickupCards=ref([]),boardSnapshotPending=ref(true)
@@ -102,7 +109,7 @@ const sortedOffers=computed(()=>[...displayOffers.value].sort((a,b)=>a.durationM
 const ranking=computed(()=>fieldGrowthRanking(state.value).slice(0,5))
 const notifications=computed(()=>(state.value?.notifications||[]).slice(0,5))
 const notificationClock=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
-const notificationTitle=notice=>notice.kind==='upgrade'?'동시 임무 수락 한도 '+notice.targetLimit+'건으로 증가':notice.title+' 완료'
+const notificationTitle=notice=>notice.kind==='upgrade'?'동시 임무 수락 한도 '+notice.targetLimit+'건으로 증가':notice.kind==='device-upgrade'?'동시 업무 기기 한도 '+notice.targetLimit+'대로 증가':notice.title+' 완료'
 const goalStatus=fieldId=>props.account?fieldGoalStatus(state.value,fieldId,activeMissions.value):''
 let disposed=false,boardFetchedAt=0,boardLastSuccessAt=0,boardGeneration=0,refreshAfterBusy=false,afterLogin=null,progressSequence=0,progressFetchedAt=0,timer,migratedAccount=''
 const pickupTimers=new Map()
@@ -263,7 +270,7 @@ let adminWorkSequence=0
 const adminFacilityWork=computed(()=>activeMissions.value.filter(m=>m.regionCode===character.value?.startRegionCode&&m.id.startsWith('a'+m.regionCode+':')))
 const adminActivePerson=computed(()=>adminStaffDisplay.value.find(x=>x.npc.npcId===adminFacilityWork.value[0]?.npcId)||null)
 const selectedAdminMission=computed(()=>adminWorkOffers.value.find(m=>m.npc?.npcId===adminSelectedNpcId.value)||null)
-const adminAcceptBlock=computed(()=>{const m=selectedAdminMission.value;if(!m)return '업무를 확인 중입니다.';if(adminPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(occupiedMissionSlots.value>=missionLimit.value)return '동시 임무 수락 한도에 도달했습니다.';return ''})
+const adminAcceptBlock=computed(()=>{const m=selectedAdminMission.value;if(!m)return '업무를 확인 중입니다.';if(adminPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(occupiedMissionSlots.value>=missionLimit.value)return '동시 임무 수락 한도에 도달했습니다.';if(deviceLimitReached.value)return deviceLimitMessage();return ''})
 async function changeAdminWork(present){
  if(adminPresenceBusy.value||!props.account)return false
  const account=props.account;adminPresenceBusy.value=true;adminPresenceError.value=''
@@ -467,7 +474,7 @@ const bankStaff=ref(null)
 function validBankStaff(npc,regionCode){return !!npc&&npc.regionCode===regionCode&&npc.facilityId==='bank'&&typeof npc.npcId==='string'&&/^[가-힣]{3}$/.test(npc.name)&&!!bankStaffVariant(npc.imageKey)&&bankStaffVariant(npc.imageKey).gender===npc.gender}
 const bankSceneUrl=computed(()=>{if(bankService.value==='missions')return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?'bank-workroom-hd.png':'bank-workroom.webp');const art=bankStaffVariant(bankStaff.value?.imageKey)||bankStaffVariant('bank-female');return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?art.desktop:art.mobile)+'?v=3'})
 const selectedBankMission=computed(()=>bankOffers.value.find(m=>m.id===bankWorkSelected.value)||null)
-const bankAcceptBlock=computed(()=>{const m=selectedBankMission.value;if(!m)return '';if(bankPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!m.npc)return '담당 직원을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(occupiedMissionSlots.value>=missionLimit.value)return '동시 임무 수락 한도에 도달했습니다. ('+occupiedMissionSlots.value+'/'+missionLimit.value+'건)';return ''})
+const bankAcceptBlock=computed(()=>{const m=selectedBankMission.value;if(!m)return '';if(bankPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!m.npc)return '담당 직원을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(occupiedMissionSlots.value>=missionLimit.value)return '동시 임무 수락 한도에 도달했습니다. ('+occupiedMissionSlots.value+'/'+missionLimit.value+'건)';if(deviceLimitReached.value)return deviceLimitMessage();return ''})
 const bankDutySpeaker=computed(()=>{const work=bankFacilityWork.value[0]||bankWorkReceipt.value;return work?{name:work.npcName,imageKey:work.npcImageKey}:selectedBankMission.value?.npc||null})
 const bankWorkProfile=npc=>{const art=bankStaffVariant(npc?.imageKey);return art?import.meta.env.BASE_URL+'assets/profiles/'+art.profile:''}
 const adminWorkProfile=npc=>{const art=adminStaffVariant(npc?.imageKey);return art?import.meta.env.BASE_URL+'assets/profiles/'+art.profile:''}
@@ -663,6 +670,18 @@ async function startUpgrade(){
  }catch(e){if(!disposed&&props.account===account){if(e.code==='CHARACTER_REQUIRED'){await loadCharacter(true);return}upgradeError.value=e.status===409?'이미 시작한 업그레이드를 확인해 주세요.':'업그레이드 상태를 확인하지 못했습니다.';await syncProgress(true)}}
  finally{if(!disposed)upgradeBusy.value=false}
 }
+async function startDeviceUpgrade(){
+ if(!props.account){loginOnly();return}
+ if(!requireCharacter()||disposed||deviceUpgradeBusy.value||activeDeviceUpgrade.value||!nextDeviceUpgrade.value||!props.clockReady||error.value)return
+ const account=props.account,targetLimit=nextDeviceUpgrade.value.targetLimit
+ deviceUpgradeBusy.value=true;deviceUpgradeError.value=''
+ try{
+  const data=await props.api('/api/game-device-upgrades/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({targetLimit})})
+  if(data.upgrade?.targetLimit!==targetLimit)throw Error('invalid upgrade')
+  if(!disposed&&props.account===account)await syncProgress(true)
+ }catch(e){if(!disposed&&props.account===account){if(e.code==='CHARACTER_REQUIRED'){await loadCharacter(true);return}deviceUpgradeError.value=e.status===409?'이미 시작한 업그레이드를 확인해 주세요.':'기기 한도 업그레이드 상태를 확인하지 못했습니다.';await syncProgress(true)}}
+ finally{if(!disposed)deviceUpgradeBusy.value=false}
+}
 async function accept(missionId){
  if(disposed||busy.value||acceptBusy.value||!state.value||!props.clockReady)return
  if(boardSnapshotPending.value&&!bankOffers.value.some(m=>m.id===missionId)&&!adminWorkOffers.value.some(m=>m.id===missionId))return
@@ -676,6 +695,7 @@ async function accept(missionId){
  if(bankMission&&(arrivedFacility.value?.id!=='bank'||bankPresenceBusy.value))return
  if(mission?.regionCode!==character.value.startRegionCode){void loadBoard(true);return}
  if(occupiedMissionSlots.value>=missionLimit.value||error.value||goalStatus(mission?.fieldId))return
+ if(deviceLimitReached.value){acceptError.value=deviceLimitMessage();return}
  const account=props.account
  acceptBusy.value=true;acceptError.value='';pendingId.value=missionId
  try{
@@ -690,7 +710,7 @@ async function accept(missionId){
   if(disposed||props.account!==account)return
   if(e.code==='CHARACTER_REQUIRED'){await loadCharacter(true);return}
   if(e.status===409){
-   acceptError.value=e.code==='FIELD_STAGE_UNAVAILABLE'?'다음 단계 미개발':e.code==='FIELD_GOAL_RESERVED'?'해당 분야 100건 완료 대기 중':e.code==='ACTIVE_MISSION'?'동시 임무 수락 한도에 도달했습니다.':e.code==='BANK_WORKSPACE_REQUIRED'?'은행 직원 업무 공간에 다시 들어가 주세요.':e.code==='BANK_WORK_ACTIVE'?'진행 중인 은행 업무를 먼저 완료하거나 중단해 주세요.':e.code==='ADMIN_WORKSPACE_REQUIRED'?'행정센터 직원 업무 공간에 다시 들어가 주세요.':e.code==='ADMIN_WORK_ACTIVE'?'진행 중인 행정 업무를 먼저 완료하거나 중단해 주세요.':'NPC가 해당 임무를 이미 수령했습니다. 다른 임무를 선택해 주세요.'
+   acceptError.value=e.code==='FIELD_STAGE_UNAVAILABLE'?'다음 단계 미개발':e.code==='FIELD_GOAL_RESERVED'?'해당 분야 100건 완료 대기 중':e.code==='ACTIVE_MISSION'?'동시 임무 수락 한도에 도달했습니다.':e.code==='DEVICE_LIMIT'?deviceLimitMessage():e.code==='BANK_WORKSPACE_REQUIRED'?'은행 직원 업무 공간에 다시 들어가 주세요.':e.code==='BANK_WORK_ACTIVE'?'진행 중인 은행 업무를 먼저 완료하거나 중단해 주세요.':e.code==='ADMIN_WORKSPACE_REQUIRED'?'행정센터 직원 업무 공간에 다시 들어가 주세요.':e.code==='ADMIN_WORK_ACTIVE'?'진행 중인 행정 업무를 먼저 완료하거나 중단해 주세요.':'NPC가 해당 임무를 이미 수령했습니다. 다른 임무를 선택해 주세요.'
    await syncProgress(true);await loadBoard(true);if(bankMission)await loadBankMissions();if(adminMission)await loadAdminMissions()
   }else if(e.status===400)acceptError.value='임무 요청을 확인하지 못했습니다. 다른 임무를 선택해 주세요.'
   else if(e.status===401)acceptError.value='로그인이 만료되었습니다. 다시 로그인해 주세요.'
@@ -709,7 +729,7 @@ onMounted(async()=>{window.addEventListener('pagehide',saveGameView);if(pendingG
 onUnmounted(()=>{window.removeEventListener('pagehide',saveGameView);stopMovementAnimation();desktopMedia?.removeEventListener('change',onDesktopLayout);gameViewport?.dispose();disposed=true;clearTimeout(homeRetryTimer);clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
 watch(()=>props.account,async account=>{
  clearTimeout(homeRetryTimer);homeRetryAttempted=false;++characterSequence;character.value=null;characterReady.value=false;characterBusy.value=false;characterError.value='';characterName.value='';characterGender.value='';characterRegion.value=''
- ++progressSequence;migratedAccount='';accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value='';upgradeError.value=''
+ ++progressSequence;migratedAccount='';accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value='';upgradeError.value='';deviceUpgradeError.value=''
  if(!account){afterLogin=null;void update();return}
  await Promise.all([syncProgress(true),loadCharacter(true)])
  if(account!==props.account||disposed)return
@@ -717,13 +737,13 @@ watch(()=>props.account,async account=>{
 })
 watch([()=>props.nowMs,()=>props.clockReady],()=>{
  if(!props.clockReady||document.hidden)return
- if((activeMissions.value.some(m=>props.nowMs>=m.endsAtMs)||activeUpgrade.value&&props.nowMs>=activeUpgrade.value.endsAtMs)&&!busy.value&&!syncing.value&&!acceptBusy.value&&!upgradeBusy.value&&!error.value)void update()
+ if((activeMissions.value.some(m=>props.nowMs>=m.endsAtMs)||activeUpgrade.value&&props.nowMs>=activeUpgrade.value.endsAtMs||activeDeviceUpgrade.value&&props.nowMs>=activeDeviceUpgrade.value.endsAtMs)&&!busy.value&&!syncing.value&&!acceptBusy.value&&!upgradeBusy.value&&!deviceUpgradeBusy.value&&!error.value)void update()
  if(refreshAt.value&&props.nowMs>=refreshAt.value)void loadBoard()
 })
 </script>
 
 <template>
- <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive,'desktop-region-active':desktopLayout&&isRegionPage}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&!propertyReceptionLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
+ <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive,'desktop-region-active':desktopLayout&&isRegionPage}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&!propertyReceptionLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||deviceUpgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
   <nav class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
    <button type="button" data-panel="character" :aria-pressed="gameTab!=='world'&&desktopSection==='character'" @click="toggleDesktopPanel('character')">캐릭터</button>
    <button type="button" data-panel="missions" :aria-pressed="gameTab!=='world'&&desktopSection==='missions'" @click="toggleDesktopPanel('missions')">임무판</button>
@@ -1078,17 +1098,27 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <button type="button" :disabled="upgradeBusy||loginBusy||!clockReady||!!(account&&error)" @click="startUpgrade">{{account?'업그레이드':'로그인'}}</button>
     </article>
     <p v-else class="game-empty">{{upgradeServerReady?'현재 최고 임무 수락 한도에 도달했습니다.':'업그레이드 서버 연결 확인 중…'}}</p>
+    <p v-if="deviceUpgradeError" class="game-notice" role="alert">{{deviceUpgradeError}}</p>
+    <article v-if="activeDeviceUpgrade" class="mission-card">
+     <div><strong>동시 업무 기기 한도 {{deviceLimit}} → {{activeDeviceUpgrade.targetLimit}}대</strong><div class="mission-info">아래 진행 중인 임무에서 확인할 수 있습니다.</div></div>
+     <span class="mission-running" role="status">진행 중</span>
+    </article>
+    <article v-else-if="nextDeviceUpgrade" class="mission-card">
+     <div><strong>동시 업무 기기 한도 {{deviceLimit}} → {{nextDeviceUpgrade.targetLimit}}대</strong><div class="mission-info">소요 시간 {{nextDeviceUpgrade.durationMs/3600000}}시간</div></div>
+     <button type="button" :disabled="deviceUpgradeBusy||loginBusy||!clockReady||!!(account&&error)" @click="startDeviceUpgrade">업그레이드</button>
+    </article>
+    <article v-else-if="deviceLimit===4" class="mission-card"><strong>동시 업무 기기 한도 4대</strong><span class="mission-running">최고 단계</span></article>
    </section>
    <section class="game-section" aria-label="진행 중인 임무" v-show="panelTab==='character'" data-character-section="active">
     <div class="status-heading"><h2>진행 중인 임무</h2><span class="mission-info">{{occupiedMissionSlots}} / {{missionLimit}}건</span></div>
-    <article v-for="work in activeWork" :key="work.key" class="active-mission" :aria-label="work.kind==='upgrade'?'진행 중인 개인 업그레이드':'진행 중인 서버 임무'">
-     <div class="mission-line"><strong>{{work.kind==='upgrade'?'임무 수락 한도 '+missionLimit+' → '+work.task.targetLimit+'건':work.task.title}}</strong><span class="mission-running">{{work.task.pausedAtMs!=null?'일시 중단':'진행 중'}}</span></div>
-     <div class="mission-info">{{work.kind==='upgrade'?'개인 업그레이드 · 소요 시간 '+duration(work.task.durationMs):(getGameField(work.task.fieldId)?.label||'임무')+' · '+info(work.task)}}</div>
+    <article v-for="work in activeWork" :key="work.key" class="active-mission" :aria-label="work.kind!=='mission'?'진행 중인 개인 업그레이드':'진행 중인 서버 임무'">
+     <div class="mission-line"><strong>{{work.kind==='upgrade'?'임무 수락 한도 '+missionLimit+' → '+work.task.targetLimit+'건':work.kind==='device-upgrade'?'동시 업무 기기 한도 '+deviceLimit+' → '+work.task.targetLimit+'대':work.task.title}}</strong><span class="mission-running">{{work.task.pausedAtMs!=null?'일시 중단':'진행 중'}}</span></div>
+     <div class="mission-info">{{work.kind!=='mission'?'개인 업그레이드 · 소요 시간 '+duration(work.task.durationMs):(getGameField(work.task.fieldId)?.label||'임무')+' · '+info(work.task)}}</div>
      <div v-if="work.kind==='mission'&&Number.isSafeInteger(work.task.rewardAmount)" class="mission-reward active-mission-reward">예상 보상 {{number.format(work.task.rewardAmount)}} M</div>
-     <progress :value="progress(work.task).percent" max="100" :aria-label="work.kind==='upgrade'?'업그레이드 진행률':'임무 진행률'"></progress>
+     <progress :value="progress(work.task).percent" max="100" :aria-label="work.kind!=='mission'?'업그레이드 진행률':'임무 진행률'"></progress>
      <div class="mission-line mission-info"><span>{{clockReady?duration(progress(work.task).remainingMs)+' 남음':'서버 시간 확인 중'}}</span><span>{{progress(work.task).percent}}%</span></div>
     </article>
-    <p v-if="!activeMissions.length&&!activeUpgrade" class="game-empty">{{ state.lastCompleted?state.lastCompleted.title+' 완료':'진행 중인 임무 없음' }}</p>
+    <p v-if="!activeMissions.length&&!activeUpgrade&&!activeDeviceUpgrade" class="game-empty">{{ state.lastCompleted?state.lastCompleted.title+' 완료':'진행 중인 임무 없음' }}</p>
    </section>
   </template>
   <template v-if="state">
@@ -1097,7 +1127,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <p v-if="!notifications.length" class="game-empty">완료된 임무와 업그레이드 알림이 여기에 표시됩니다.</p>
     <ol v-else class="notification-list" aria-live="polite">
      <li v-for="notice in notifications" :key="notice.id">
-      <div class="notification-title"><span class="notification-kind">{{notice.kind==='upgrade'?'업그레이드':'임무 완료'}}</span><strong>{{notificationTitle(notice)}}</strong><small v-if="notice.npcName" class="mission-info">{{notice.npcName}}: 수고하셨습니다. 업무가 완료되었습니다.</small></div>
+      <div class="notification-title"><span class="notification-kind">{{notice.kind!=='mission'?'업그레이드':'임무 완료'}}</span><strong>{{notificationTitle(notice)}}</strong><small v-if="notice.npcName" class="mission-info">{{notice.npcName}}: 수고하셨습니다. 업무가 완료되었습니다.</small></div>
       <time :datetime="new Date(notice.completedAtMs).toISOString()">{{notificationClock.format(notice.completedAtMs)}}</time>
      </li>
     </ol>

@@ -23,3 +23,13 @@ test('upgrade progress is shown only in character active work, not the mission b
  assert.ok(character.includes('progress(work.task).percent')&&character.includes('progress(work.task).remainingMs'))
  assert.ok(character.includes('!activeMissions.length&&!activeUpgrade'))
 })
+
+test('device capacity is a separate personal upgrade and does not restrict login or shared viewing',()=>{
+ assert.ok(ui.includes("props.api('/api/game-device-upgrades/start'"))
+ assert.ok(ui.includes('동시 업무 기기 한도'))
+ assert.ok(ui.includes('nextDeviceUpgrade.durationMs/3600000'))
+ assert.ok(ui.includes('deviceLimitReached.value'))
+ assert.ok(ui.includes('orderActiveWork(activeMissions.value,activeUpgrade.value,activeDeviceUpgrade.value)'))
+ assert.ok(ui.includes("work.kind==='device-upgrade'"))
+ assert.ok(ui.includes("notice.kind==='device-upgrade'"))
+})
