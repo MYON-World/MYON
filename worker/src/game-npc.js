@@ -21,3 +21,10 @@ export async function selectBankStaff(db,regionCode,random=Math.random){
  if(Number(count?.n||0)<staffTemplates.length)for(const template of staffTemplates)await ensureStaff(db,regionCode,template,random)
  return await readStaff(db,regionCode,picked.slot)
 }
+
+// The two existing bank job types have designated staff; counter visits remain random.
+export async function bankMissionStaff(db,regionCode,mission){
+ const dutySlot=mission.title==='거래 자료 대사'?1:0
+ const template=staffTemplates.find(t=>t.slot===dutySlot)
+ return template?ensureStaff(db,regionCode,template,Math.random):null
+}

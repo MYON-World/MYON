@@ -230,16 +230,22 @@ async function toggleFacilityMenu(){
  worldMenuOpen.value=false;selectedPlace.value=''
  facilityMenuOpen.value=true;gameTab.value='facility';panelTab.value=arrivedFacility.value.id;desktopSection.value=arrivedFacility.value.id
  try{sessionStorage.setItem('myon-game-panel','world')}catch{}
- if(arrivedFacility.value.id==='bank'){bankService.value='';void loadBankAccount();void loadBankMissions()}
+ if(arrivedFacility.value.id==='bank'){bankService.value='';bankWorkSelected.value='';bankWorkReceipt.value=null;void loadBankAccount()}
  if(scrollArea.value)scrollArea.value.scrollTop=0
  await nextTick();popupClose.value?.focus({preventScroll:true})
 }
 const bankAccount=ref(null),bankReady=ref(false),bankBusy=ref(false),bankError=ref('')
 const bankService=ref('')
+const bankWorkSelected=ref(''),bankWorkReceipt=ref(null)
 const bankStaff=ref(null)
 function validBankStaff(npc,regionCode){return !!npc&&npc.regionCode===regionCode&&npc.facilityId==='bank'&&typeof npc.npcId==='string'&&/^[가-힣]{3}$/.test(npc.name)&&!!bankStaffVariant(npc.imageKey)&&bankStaffVariant(npc.imageKey).gender===npc.gender}
-const bankSceneUrl=computed(()=>{const art=bankStaffVariant(bankStaff.value?.imageKey)||bankStaffVariant('bank-female');return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?art.desktop:art.mobile)+'?v=3'})
-const bankDialogue=computed(()=>!bankReady.value?'어서 오세요. 계좌 정보를 확인하고 있습니다.':bankAccount.value?'어서 오세요. 어떤 업무를 도와드릴까요?':'어서 오세요. 아직 개인 계좌가 없으시네요. 계좌를 개설하시면 임무 보상을 받으실 수 있습니다.')
+const bankSceneUrl=computed(()=>{if(bankService.value==='missions')return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?'bank-workroom-hd.png':'bank-workroom.webp');const art=bankStaffVariant(bankStaff.value?.imageKey)||bankStaffVariant('bank-female');return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?art.desktop:art.mobile)+'?v=3'})
+const selectedBankMission=computed(()=>bankOffers.value.find(m=>m.id===bankWorkSelected.value)||null)
+const bankDutySpeaker=computed(()=>bankWorkReceipt.value?{name:bankWorkReceipt.value.npcName,imageKey:bankWorkReceipt.value.npcImageKey}:selectedBankMission.value?.npc||null)
+const bankDutyProfile=computed(()=>{const art=bankStaffVariant(bankDutySpeaker.value?.imageKey);return art?import.meta.env.BASE_URL+'assets/profiles/'+art.profile:''})
+function selectBankWork(mission){bankWorkReceipt.value=null;bankWorkSelected.value=mission.id;acceptError.value=''}
+function clearBankWork(){bankWorkSelected.value='';bankWorkReceipt.value=null;acceptError.value=''}
+const bankDialogue=computed(()=>bankService.value==='missions'?(bankWorkReceipt.value?'업무를 맡아주셔서 감사합니다. 완료되면 결과를 확인해 드리겠습니다.':selectedBankMission.value?(selectedBankMission.value.title==='거래 자료 대사'?'거래 기록과 정산 자료가 일치하는지 확인해 주세요.':'계좌 업무 자료를 검토하고 누락된 정보가 있는지 확인해 주세요.'):'안녕하세요. 오늘 도와주실 은행 업무를 선택해 주세요.') : !bankReady.value?'어서 오세요. 계좌 정보를 확인하고 있습니다.':bankAccount.value?'어서 오세요. 어떤 업무를 도와드릴까요?':'어서 오세요. 아직 개인 계좌가 없으시네요. 계좌를 개설하시면 임무 보상을 받으실 수 있습니다.')
 const bankDialogueVisible=ref('')
 let bankDialogueTimer=0
 function finishBankDialogue(){clearInterval(bankDialogueTimer);bankDialogueTimer=0;bankDialogueVisible.value=bankDialogue.value}
@@ -252,11 +258,11 @@ watch([gameTab,panelTab,bankDialogue],([tab,panel,line],_,onCleanup)=>{
  onCleanup(()=>{clearInterval(bankDialogueTimer);bankDialogueTimer=0})
 },{immediate:true})
 
-function toggleBankService(service){if(!bankAccount.value)return;bankService.value=bankService.value===service?'':service;if(bankService.value==='missions')void loadBankMissions();if(bankService.value==='account')void loadBankAccount()}
+function toggleBankService(service){if(!bankAccount.value)return;clearBankWork();bankService.value=bankService.value===service?'':service;if(bankService.value==='missions')void loadBankMissions();if(bankService.value==='account')void loadBankAccount()}
 const bankOffers=ref([]),bankBoardBusy=ref(false),bankBoardError=ref('')
 let bankSequence=0,bankBoardSequence=0
 watch(()=>props.account,()=>{
- ++bankSequence;++bankBoardSequence;bankService.value='';bankStaff.value=null;bankAccount.value=null;bankReady.value=false;bankBusy.value=false;bankError.value='';bankOffers.value=[];bankBoardBusy.value=false;bankBoardError.value=''
+ ++bankSequence;++bankBoardSequence;bankService.value='';bankStaff.value=null;bankWorkSelected.value='';bankWorkReceipt.value=null;bankAccount.value=null;bankReady.value=false;bankBusy.value=false;bankError.value='';bankOffers.value=[];bankBoardBusy.value=false;bankBoardError.value=''
  if(props.account)void loadBankAccount()
 })
 async function loadBankAccount(){
@@ -303,7 +309,7 @@ async function loadWorldLocation(){
   const data=await props.api('/api/game-location')
   if(disposed||sequence!==locationSequence||account!==props.account||regionCode!==character.value?.startRegionCode)return
   if(data.location?.regionCode!==regionCode||!localWorldPlace(data.location.placeId))throw Error('invalid')
-  worldLocation.value=data.location;locationError.value='';void loadBankAccount();if(gameTab.value==='facility'&&arrivedFacility.value?.id==='bank')void loadBankMissions()
+  worldLocation.value=data.location;locationError.value='';void loadBankAccount();if(gameTab.value==='facility'&&arrivedFacility.value?.id==='bank'&&bankService.value==='missions')void loadBankMissions()
  }catch{if(!disposed&&sequence===locationSequence&&account===props.account)locationError.value='위치 정보를 확인하지 못했습니다.'}
 }
 async function visitRegionFacility(id){
@@ -400,6 +406,7 @@ async function accept(missionId){
   const data=await props.api('/api/game-missions/accept',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({missionId,requestId})})
   if(data.mission?.id!==missionId||data.mission?.requestId!==requestId)throw Error('invalid receipt')
   if(props.account!==account||disposed)return
+  if(bankMission&&gameTab.value==='facility'&&panelTab.value==='bank'&&bankService.value==='missions'){bankWorkReceipt.value=data.mission;bankWorkSelected.value=''}
   await syncProgress(true)
   await loadBoard(true);if(bankMission)await loadBankMissions()
  }catch(e){
@@ -509,20 +516,22 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <Transition :name="inlineRegionPanel?'region-inline':'game-panel'">
    <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" :class="{'region-inline-panel':inlineActivityPanel,'bank-scene-panel':bankSceneActive}" :role="inlineActivityPanel||bankSceneActive?'region':'dialog'" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(desktopSectionLabels[panelTab]||'게임 정보')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
    <div v-if="!bankSceneActive" class="character-popup-toolbar"><button ref="popupClose" type="button" aria-label="팝업 닫기" @click="closeWorldPanel">×</button></div>
-   <div v-else class="bank-scene-toolbar"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel">← 지역 활동</button><span>은행</span></div>
+   <div v-else class="bank-scene-toolbar"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel">← 지역 활동</button><span>{{bankService==='missions'?'직원 업무 공간':'은행 창구'}}</span></div>
    <section v-if="panelTab==='bank'&&arrivedFacility?.id==='bank'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="은행 업무">
     <div class="bank-encounter" :style="{'--bank-scene-image':'url('+bankSceneUrl+')'}">
      <img class="bank-encounter-art" :src="bankSceneUrl" alt="은행 창구에서 맞이하는 직원" loading="lazy" width="1536" height="1024" />
      <div class="bank-encounter-dialog">
-      <strong class="bank-speaker">{{bankStaff?.name||'은행 직원'}}</strong>
+      <div v-if="bankService==='missions'" class="bank-work-speaker"><img v-if="bankDutyProfile" :src="bankDutyProfile" class="bank-duty-avatar" alt="" /><strong class="bank-speaker">{{bankDutySpeaker?.name||'은행 업무 안내'}}</strong></div>
+      <strong v-else class="bank-speaker">{{bankStaff?.name||'은행 직원'}}</strong>
       <button type="button" class="bank-dialogue-copy" :aria-label="bankDialogue" @click="finishBankDialogue"><span aria-hidden="true">{{bankDialogueVisible}}</span></button>
       <template v-if="bankReady&&!bankAccount">
        <button type="button" class="mission-login" :disabled="bankBusy" @click="openBankAccount">{{bankBusy?'신설 중…':'계좌 신설'}}</button>
       </template>
       <template v-else-if="bankAccount">
-       <div class="bank-service-choices">
+       <div v-if="bankService==='missions'" class="bank-service-choices"><button type="button" @click="toggleBankService('missions')">← 창구로 돌아가기</button></div>
+       <div v-else class="bank-service-choices">
         <button type="button" :aria-expanded="bankService==='account'" @click="toggleBankService('account')">계좌 확인</button>
-        <button type="button" :aria-expanded="bankService==='missions'" @click="toggleBankService('missions')">은행 임무</button>
+        <button type="button" :aria-expanded="bankService==='missions'" @click="toggleBankService('missions')">직원 업무 공간</button>
        </div>
       </template>
       <p v-if="bankError" class="game-notice" role="alert">{{bankError}} <button type="button" :disabled="bankBusy" @click="loadBankAccount">다시 확인</button></p>
@@ -538,12 +547,20 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
     <p v-if="bankBoardBusy&&!bankOffers.length" class="game-empty">은행 임무 확인 중…</p>
     <p v-else-if="!bankOffers.length&&!bankBoardError" class="game-empty">현재 수락 가능한 은행 임무가 없습니다.</p>
-    <article v-for="mission in bankOffers" :key="mission.id" class="mission-card shared-mission-card bank-mission-card">
+    <template v-if="bankWorkReceipt"><p class="game-empty">임무를 수락했습니다.</p><button type="button" class="mission-login" @click="clearBankWork">다른 업무 보기</button></template>
+    <article v-else-if="selectedBankMission" class="mission-card shared-mission-card bank-mission-card">
+     <strong>{{selectedBankMission.title}}</strong>
+     <small>{{duration(selectedBankMission.durationMs)}} · 예상 보상 {{number.format(selectedBankMission.rewardAmount)}} M</small>
+     <span v-if="goalStatus(selectedBankMission.fieldId)" class="npc-picked-label field-stage-label">{{goalStatus(selectedBankMission.fieldId)==='complete'?'다음 단계 미개발':'100건 완료 대기'}}</span>
+     <button v-else type="button" class="mission-login" :disabled="acceptBusy||busy||!state||boardSnapshotPending||activeMissions.length>=missionLimit||!!error||!clockReady||!selectedBankMission.npc" @click="accept(selectedBankMission.id)">임무 수락</button>
+     <button type="button" class="bank-work-back" @click="clearBankWork">다른 업무 보기</button>
+    </article>
+    <template v-else><article v-for="mission in bankOffers" :key="mission.id" class="mission-card shared-mission-card bank-mission-card">
      <strong>{{mission.title}}</strong>
      <small>{{duration(mission.durationMs)}} · 예상 보상 {{number.format(mission.rewardAmount)}} M</small>
-     <span v-if="goalStatus(mission.fieldId)" class="npc-picked-label field-stage-label">{{goalStatus(mission.fieldId)==='complete'?'다음 단계 미개발':'100건 완료 대기'}}</span>
-     <button v-else type="button" class="mission-login" :disabled="acceptBusy||busy||!state||boardSnapshotPending||activeMissions.length>=missionLimit||!!error||!clockReady" @click="accept(mission.id)">수락</button>
-    </article>
+     <small v-if="mission.npc">담당: {{mission.npc.name}}</small>
+     <button type="button" class="mission-login" :disabled="!mission.npc||acceptBusy" @click="selectBankWork(mission)">업무 상담</button>
+    </article></template>
     </template>
      </div>
      </div>
@@ -615,7 +632,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <p v-if="!notifications.length" class="game-empty">완료된 임무와 업그레이드 알림이 여기에 표시됩니다.</p>
     <ol v-else class="notification-list" aria-live="polite">
      <li v-for="notice in notifications" :key="notice.id">
-      <div class="notification-title"><span class="notification-kind">{{notice.kind==='upgrade'?'업그레이드':'임무 완료'}}</span><strong>{{notificationTitle(notice)}}</strong></div>
+      <div class="notification-title"><span class="notification-kind">{{notice.kind==='upgrade'?'업그레이드':'임무 완료'}}</span><strong>{{notificationTitle(notice)}}</strong><small v-if="notice.npcName" class="mission-info">{{notice.npcName}}: 수고하셨습니다. 업무가 완료되었습니다.</small></div>
       <time :datetime="new Date(notice.completedAtMs).toISOString()">{{notificationClock.format(notice.completedAtMs)}}</time>
      </li>
     </ol>
@@ -750,6 +767,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .bank-encounter-art { top:0; height:100%; }
  .bank-service-detail { max-height:30vh; }
 }
+.bank-work-speaker { display:flex; align-items:center; gap:12px; }
+.bank-duty-avatar { width:58px; height:58px; object-fit:cover; border-radius:8px; border:1px solid #83d9d055; }
+.bank-work-back { border:0; background:transparent; color:#accad3; font:inherit; font-size:12px; cursor:pointer; padding:8px; }
 .bank-speaker { color:#83d9d0; font-size:13px; }
 .bank-encounter-dialog p { margin:0; font-size:14px; line-height:1.65; }
 .bank-dialogue-copy { display:block; width:100%; min-height:3.3em; padding:0; border:0; background:transparent; color:#e2f5f4; text-align:left; font:inherit; font-size:14px; line-height:1.65; cursor:pointer; }

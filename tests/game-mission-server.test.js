@@ -9,6 +9,7 @@ const auth=await readFile(new URL('../worker/migrations/0002_auth.sql',import.me
 const characterMigration=await readFile(new URL('../worker/migrations/0011_game_characters.sql',import.meta.url),'utf8')
 const regionMigration=await readFile(new URL('../worker/migrations/0012_game_character_start_region.sql',import.meta.url),'utf8')
 const boardMigration=await readFile(new URL('../worker/migrations/0014_game_mission_regions.sql',import.meta.url),'utf8')
+const dutyMigration=await readFile(new URL('../worker/migrations/0021_game_mission_npcs.sql',import.meta.url),'utf8')
 const region='4111710700'
 const regionalBoard='/api/game-missions?regionCode='+region
 const origin='https://myon-world.github.io'
@@ -33,7 +34,7 @@ test('NPC orders change individually, even with no players connected',()=>{
 test('real worker handler: guests browse, only authenticated users reserve, no double acceptance, identical retry',async(t)=>{
  let now=123*BOARD_INTERVAL_MS+1000
  t.mock.method(Date,'now',()=>now)
- const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration)
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration)
  sqlite.exec(await readFile(new URL('../worker/migrations/0010_game_mission_reward_quotes.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0006_game_legacy_counts.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0007_game_upgrades.sql',import.meta.url),'utf8'))
@@ -71,7 +72,7 @@ test('real worker handler: guests browse, only authenticated users reserve, no d
 test('two sessions of the same account share records and cannot reserve two missions concurrently',async(t)=>{
  let now=123*BOARD_INTERVAL_MS+1000
  t.mock.method(Date,'now',()=>now)
- const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration)
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration)
  sqlite.exec(await readFile(new URL('../worker/migrations/0010_game_mission_reward_quotes.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0007_game_upgrades.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0005_game_account_progress.sql',import.meta.url),'utf8'))
@@ -108,7 +109,7 @@ test('two sessions of the same account share records and cannot reserve two miss
 test('legacy freight and server trade counts are restored exactly once across devices',async(t)=>{
  let now=123*BOARD_INTERVAL_MS+1000
  t.mock.method(Date,'now',()=>now)
- const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration)
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration)
  sqlite.exec(await readFile(new URL('../worker/migrations/0010_game_mission_reward_quotes.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0007_game_upgrades.sql',import.meta.url),'utf8'))
  sqlite.exec(await readFile(new URL('../worker/migrations/0006_game_legacy_counts.sql',import.meta.url),'utf8'))
@@ -136,7 +137,7 @@ test('legacy freight and server trade counts are restored exactly once across de
 test('personal capacity upgrade runs independently, unlocks a second shared slot exactly once',async(t)=>{
  let now=123*BOARD_INTERVAL_MS+1000
  t.mock.method(Date,'now',()=>now)
- const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration)
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration)
  sqlite.exec(await readFile(new URL('../worker/migrations/0010_game_mission_reward_quotes.sql',import.meta.url),'utf8'))
  for(const path of ['0006_game_legacy_counts.sql','0007_game_upgrades.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+path,import.meta.url),'utf8'))
  const env={DB:adapter(sqlite)},tokC='c'.repeat(72)
@@ -214,7 +215,7 @@ test('zero-stage leaf caps at 100, including concurrent reservations, without re
  }
  assert.equal(pair.length,2)
  t.mock.method(Date,'now',()=>now)
- const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration)
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration)
  sqlite.exec(await readFile(new URL('../worker/migrations/0010_game_mission_reward_quotes.sql',import.meta.url),'utf8'))
  for(const path of ['0005_game_account_progress.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql','0008_game_upgrades_unbounded.sql','0009_game_field_progress.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+path,import.meta.url),'utf8'))
  const env={DB:adapter(sqlite)},tokC='c'.repeat(72)
@@ -251,7 +252,7 @@ test('zero-stage leaf caps at 100, including concurrent reservations, without re
 test('account notifications combine completed work in latest-first order, bounded to five',async(t)=>{
  const now=123*BOARD_INTERVAL_MS+1000
  t.mock.method(Date,'now',()=>now)
- const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration)
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration)
  for(const name of ['0010_game_mission_reward_quotes.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql','0013_game_notification_index.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+name,import.meta.url),'utf8'))
  for(const sub of ['a','b'])sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run(sub,sub+'@example.invalid',sub,now)
  for(const [sub,token] of [['a',tokA],['b',tokB]])sqlite.prepare('INSERT INTO myon_sessions VALUES (?,?,?)').run(await digest(token),sub,now+600000)
@@ -271,7 +272,7 @@ test('account notifications combine completed work in latest-first order, bounde
 test('regional boards are shared within a region but independent across regions',async(t)=>{
  let now=123*BOARD_INTERVAL_MS+1000
  t.mock.method(Date,'now',()=>now)
- const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration)
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration)
  for(const f of ['0010_game_mission_reward_quotes.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+f,import.meta.url),'utf8'))
  const second='3611010100',tokC='c'.repeat(72)
  for(const [sub,loc] of [['a',region],['b',second]]){
@@ -295,4 +296,28 @@ test('regional boards are shared within a region but independent across regions'
  assert.equal(sqlite.prepare('SELECT region_code FROM game_mission_claims WHERE mission_id=?').get(a[0].id).region_code,region)
  assert.equal((await request('/api/game-missions/accept',tokB,{missionId:b[0].id,requestId:crypto.randomUUID()})).status,200)
  sqlite.close()
+})
+
+test('bank staff explains assigned work and completion retains the same NPC identity',async(t)=>{
+ let now=123*BOARD_INTERVAL_MS+1000
+ t.mock.method(Date,'now',()=>now)
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration)
+ for(const name of ['0010_game_mission_reward_quotes.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql','0017_game_local_locations.sql','0020_game_npcs.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+name,import.meta.url),'utf8'))
+ try{
+  sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run('a','a@example.invalid','a',now)
+  sqlite.prepare('INSERT INTO game_characters (google_sub,name,gender,start_region_code) VALUES (?,?,?,?)').run('a','테스트','male',region)
+  sqlite.prepare('INSERT INTO myon_sessions VALUES (?,?,?)').run(await digest(tokA),'a',now+86400000)
+  const env={DB:adapter(sqlite)}
+  const req=(path,body)=>worker.fetch(new Request('https://worker.invalid'+path,{method:body?'POST':'GET',headers:{Origin:origin,Authorization:'Bearer '+tokA,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})}),env)
+  assert.equal((await req('/api/game-location',{targetId:'bank',action:'visit'})).status,200)
+  const work=(await (await req('/api/game-bank-missions')).json()).missions
+  assert.equal(work.length,2);assert.ok(work.every(m=>m.npc?.npcId&&m.npc.regionCode===region));assert.notEqual(work[0].npc.npcId,work[1].npc.npcId)
+  const chosen=work[0],body={missionId:chosen.id,requestId:crypto.randomUUID()}
+  const res=await req('/api/game-missions/accept',body);assert.equal(res.status,200)
+  const {mission}=await res.json();assert.equal(mission.npcId,chosen.npc.npcId);assert.equal(mission.npcName,chosen.npc.name);assert.equal(mission.rewardAmount,chosen.rewardAmount)
+  assert.deepEqual((await (await req('/api/game-missions/accept',body)).json()).mission,mission)
+  now=mission.endsAtMs
+  const state=(await (await req('/api/game-state')).json()).state
+  assert.equal(state.lastCompleted.npcId,chosen.npc.npcId);assert.equal(state.notifications[0].npcName,chosen.npc.name)
+ }finally{sqlite.close()}
 })
