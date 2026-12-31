@@ -8,6 +8,7 @@ import {BANK_DUTIES,bankDutyForTitle} from './content/economy/0/server-missions/
 import {bankMissionStaff} from './game-npc.js'
 import {reconcileBankExclusiveWork} from './game-bank-work.js'
 import {reconcileAdminExclusiveWork} from './game-admin-work.js'
+import {resumeSharedWork} from './game-work-handoff.js'
 import {ADMIN_DUTIES,adminDutyForTitle} from './content/administration/0/server-missions/catalog.js'
 import {administrationStaff} from './game-admin-staff.js'
 export const BOARD_INTERVAL_MS = 5*60*1000
@@ -56,7 +57,8 @@ async function board(db,now,regionCode='',facility=''){
 }
 const receipt=row=>({id:row.mission_id,requestId:row.request_id,fieldId:row.field_id,title:row.title,durationMs:row.duration_ms,startedAtMs:row.started_at,endsAtMs:row.started_at+row.duration_ms+(row.paused_total_ms||0),...(row.paused_at_ms!=null||row.paused_total_ms>0?{pausedAtMs:row.paused_at_ms??null,pausedTotalMs:row.paused_total_ms||0}:{}),rewardAmount:row.reward_amount??null,regionCode:row.region_code??null,...(row.device_id&&row.device_id!=='legacy'?{deviceId:row.device_id}:{}),...(row.assigned_npc_id?{npcId:row.assigned_npc_id,npcName:row.assigned_npc_name,npcImageKey:row.assigned_npc_image_key}:{})})
 // One read snapshot derives progress directly from durable server receipts.
-export async function accountGameProgress(db,sub,json,now=Date.now()){
+export async function accountGameProgress(db,sub,json,now=Date.now(),deviceId='legacy'){
+ if(deviceId!=='legacy'){await resumeSharedWork(db,sub,now,'bank');await resumeSharedWork(db,sub,now,'admin')}
  await reconcileBankExclusiveWork(db,sub,now)
  await reconcileAdminExclusiveWork(db,sub,now)
  const row=await db.prepare(`SELECT

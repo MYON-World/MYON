@@ -15,6 +15,7 @@ const dutyMigration=await readFile(new URL('../worker/migrations/0021_game_missi
 const pauseMigration=await readFile(new URL('../worker/migrations/0022_bank_work_pause.sql',import.meta.url),'utf8')
 const exclusiveMigration=await readFile(new URL('../worker/migrations/0023_bank_exclusive_work.sql',import.meta.url),'utf8')
 const deviceLocationMigration=await readFile(new URL('../worker/migrations/0028_game_device_locations.sql',import.meta.url),'utf8')
+const handoffMigration=await readFile(new URL('../worker/migrations/0030_game_work_handoff.sql',import.meta.url),'utf8')
 const deviceWorkMigration=await readFile(new URL('../worker/migrations/0029_game_device_work.sql',import.meta.url),'utf8')
 const adminWorkMigration=await readFile(new URL('../worker/migrations/0025_game_admin_work.sql',import.meta.url),'utf8')
 const region='4111710700'
@@ -321,8 +322,7 @@ test('bank staff explains assigned work and completion retains the same NPC iden
  t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration);sqlite.exec(pauseMigration);sqlite.exec(exclusiveMigration);sqlite.exec(adminWorkMigration)
  for(const name of ['0010_game_mission_reward_quotes.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql','0017_game_local_locations.sql','0020_game_npcs.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+name,import.meta.url),'utf8'))
- sqlite.exec(deviceLocationMigration)
- sqlite.exec(deviceWorkMigration)
+ sqlite.exec(deviceLocationMigration);sqlite.exec(deviceWorkMigration);sqlite.exec(handoffMigration)
  try{
   sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run('a','a@example.invalid','a',now)
   sqlite.prepare('INSERT INTO game_characters (google_sub,name,gender,start_region_code) VALUES (?,?,?,?)').run('a','테스트','male',region)
@@ -360,8 +360,7 @@ test('one bank duty blocks other concurrent work, pausing and resuming existing 
  let now=123*BOARD_INTERVAL_MS+1000;t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration);sqlite.exec(pauseMigration);sqlite.exec(exclusiveMigration);sqlite.exec(adminWorkMigration)
  for(const name of ['0010_game_mission_reward_quotes.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql','0017_game_local_locations.sql','0020_game_npcs.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+name,import.meta.url),'utf8'))
- sqlite.exec(deviceLocationMigration)
- sqlite.exec(deviceWorkMigration)
+ sqlite.exec(deviceLocationMigration);sqlite.exec(deviceWorkMigration);sqlite.exec(handoffMigration)
  try{
   sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run('a','a@example.invalid','a',now)
   sqlite.prepare('INSERT INTO game_characters (google_sub,name,gender,start_region_code) VALUES (?,?,?,?)').run('a','테스트','male',region)
@@ -392,8 +391,7 @@ test('administration duties use fixed staff and pause on exit; a paused bank job
  let now=123*BOARD_INTERVAL_MS+1000;t.mock.method(Date,'now',()=>now)
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(auth);sqlite.exec(migration);sqlite.exec(characterMigration);sqlite.exec(regionMigration);sqlite.exec(boardMigration);sqlite.exec(dutyMigration);sqlite.exec(pauseMigration);sqlite.exec(exclusiveMigration);sqlite.exec(adminWorkMigration)
  for(const name of ['0010_game_mission_reward_quotes.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql','0017_game_local_locations.sql','0020_game_npcs.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+name,import.meta.url),'utf8'))
- sqlite.exec(deviceLocationMigration)
- sqlite.exec(deviceWorkMigration)
+ sqlite.exec(deviceLocationMigration);sqlite.exec(deviceWorkMigration);sqlite.exec(handoffMigration)
  try{
   sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run('a','a@example.invalid','a',now)
   sqlite.prepare('INSERT INTO game_characters (google_sub,name,gender,start_region_code) VALUES (?,?,?,?)').run('a','테스트','male',region)
@@ -443,8 +441,7 @@ test('three devices under one account run bank, administration and general work 
  const sqlite=new DatabaseSync(':memory:')
  for(const sql of [auth,migration,characterMigration,regionMigration,boardMigration,dutyMigration,pauseMigration,exclusiveMigration,adminWorkMigration])sqlite.exec(sql)
  for(const name of ['0010_game_mission_reward_quotes.sql','0006_game_legacy_counts.sql','0007_game_upgrades.sql','0017_game_local_locations.sql','0020_game_npcs.sql','0027_game_property_location.sql'])sqlite.exec(await readFile(new URL('../worker/migrations/'+name,import.meta.url),'utf8'))
- sqlite.exec(deviceLocationMigration)
- sqlite.exec(deviceWorkMigration)
+ sqlite.exec(deviceLocationMigration);sqlite.exec(deviceWorkMigration);sqlite.exec(handoffMigration)
  try{
   sqlite.prepare('INSERT INTO myon_users VALUES (?,?,?,?)').run('a','a@example.invalid','a',now)
   sqlite.prepare('INSERT INTO game_characters (google_sub,name,gender,start_region_code) VALUES (?,?,?,?)').run('a','테스트','male',region)
@@ -472,7 +469,13 @@ test('three devices under one account run bank, administration and general work 
   const extra=(await get(3,regionalBoard)).missions[0]
   const blocked=await req(3,'/api/game-missions/accept',{missionId:extra.id,requestId:crypto.randomUUID()})
   assert.equal(blocked.status,409);assert.equal((await blocked.json()).code,'ACTIVE_MISSION')
+  // A fourth device can view the same bank job without using another mission slot.
+  await visit(3,'bank');assert.equal((await req(3,'/api/game-bank-work',{action:'enter'})).status,200)
   now+=1000;await visit(0,'home')
+  const handed=(await get(3,'/api/game-state')).state.activeMissions.find(m=>m.id===bank.id)
+  assert.equal(handed.deviceId,devices[3]);assert.equal(handed.pausedAtMs??null,null);assert.equal(handed.endsAtMs,bank.endsAtMs)
+  // The last viewer leaves: pause the bank only.
+  now+=1000;await visit(3,'home')
   const outside=(await get(1,'/api/game-state')).state
   assert.equal(outside.activeMissions.find(m=>m.id===bank.id).pausedAtMs,now)
   assert.equal(outside.activeMissions.find(m=>m.id===admin.id).pausedAtMs??null,null)
@@ -499,7 +502,7 @@ test('device migration keeps previously accepted work, location and remaining ti
   const mission=availableMissions(now,[],region,'bank')[0]
   sqlite.prepare('INSERT INTO game_mission_claims(mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at,reward_amount,region_code) VALUES (?,?,?,?,?,?,?,?,?,?)').run(mission.id,123,'a',crypto.randomUUID(),mission.fieldId,mission.title,mission.durationMs,now,mission.rewardAmount,region)
   const old=sqlite.prepare('SELECT * FROM game_mission_claims').get()
-  sqlite.exec(deviceLocationMigration);sqlite.exec(deviceWorkMigration)
+  sqlite.exec(deviceLocationMigration);sqlite.exec(deviceWorkMigration);sqlite.exec(handoffMigration)
   assert.deepEqual({...sqlite.prepare('SELECT * FROM game_mission_claims').get(),device_id:undefined},{...old,device_id:undefined})
   assert.equal(sqlite.prepare("SELECT device_id FROM game_local_locations WHERE google_sub='a'").get().device_id,'legacy')
   const env={DB:adapter(sqlite)},device=crypto.randomUUID()

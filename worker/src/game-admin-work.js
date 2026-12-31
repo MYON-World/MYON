@@ -1,4 +1,5 @@
 import {readCharacter} from './game-character.js'
+import {resumeSharedWork} from './game-work-handoff.js'
 export async function reconcileAdminExclusiveWork(db,sub,nowMs){
  await db.prepare(`UPDATE game_mission_claims AS g SET paused_total_ms=g.paused_total_ms+MAX(0,COALESCE((SELECT MAX(a.started_at+a.duration_ms+a.paused_total_ms) FROM game_mission_claims a WHERE a.google_sub=g.google_sub AND a.device_id=g.device_id AND a.mission_id LIKE 'a'||a.region_code||':%' AND a.paused_at_ms IS NULL AND a.started_at+a.duration_ms+a.paused_total_ms BETWEEN g.paused_at_ms AND ?),?)-g.paused_at_ms),paused_at_ms=NULL,paused_reason=NULL
  WHERE g.google_sub=? AND g.paused_reason='admin-work' AND g.paused_at_ms IS NOT NULL AND NOT EXISTS(SELECT 1 FROM game_mission_claims a WHERE a.google_sub=g.google_sub AND a.device_id=g.device_id AND a.mission_id LIKE 'a'||a.region_code||':%' AND a.paused_at_ms IS NULL AND a.started_at+a.duration_ms+a.paused_total_ms>?)`).bind(nowMs,nowMs,sub,nowMs).run()
@@ -14,6 +15,11 @@ export async function setAdminWorkPresence(db,sub,regionCode,present,nowMs,devic
  await db.prepare(`INSERT INTO game_admin_work_presence(google_sub,device_id,region_code,is_present,changed_at_ms)
  SELECT ?,?,?,?,? WHERE ?=0 OR EXISTS(SELECT 1 FROM game_local_locations WHERE google_sub=? AND device_id=? AND region_code=? AND ((target_id IS NULL AND place_id='administration') OR (target_id='administration' AND arrives_at_ms<=?)))
  ON CONFLICT(google_sub,device_id) DO UPDATE SET region_code=excluded.region_code,is_present=excluded.is_present,changed_at_ms=excluded.changed_at_ms WHERE game_admin_work_presence.changed_at_ms<=excluded.changed_at_ms`).bind(sub,deviceId,regionCode,flag,nowMs,flag,sub,deviceId,regionCode,nowMs).run()
+ if(deviceId!=='legacy'){
+  if(present)await db.prepare(`UPDATE game_admin_work_presence SET is_present=0,changed_at_ms=? WHERE google_sub=? AND device_id='legacy' AND is_present=1 AND NOT EXISTS(SELECT 1 FROM game_mission_claims w WHERE w.google_sub=? AND w.device_id='legacy' AND w.mission_id LIKE 'a'||w.region_code||':%' AND (w.paused_at_ms IS NOT NULL OR w.started_at+w.duration_ms+w.paused_total_ms>?))`).bind(nowMs,sub,sub,nowMs).run()
+  await resumeSharedWork(db,sub,nowMs,'admin')
+  await reconcileAdminExclusiveWork(db,sub,nowMs)
+ }
  const row=await db.prepare('SELECT region_code AS regionCode,is_present AS isPresent FROM game_admin_work_presence WHERE google_sub=? AND device_id=?').bind(sub,deviceId).first()
  return !!row&&row.regionCode===regionCode&&row.isPresent===flag
 }
