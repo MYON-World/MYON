@@ -256,6 +256,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 <template>
  <section ref="gameRoot" class="basic-game" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy)">
   <nav class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
+   <div class="desktop-game-auth">
+    <button v-if="!account" type="button" class="desktop-google-login" :disabled="loginBusy" @click="loginOnly">{{loginBusy?'로그인 중…':'Google 로그인'}}</button>
+    <span v-else class="desktop-login-status" role="status">로그인 완료</span>
+    <p v-if="loginError&&!account" class="desktop-login-error" role="alert">{{loginError}}</p>
+   </div>
    <button type="button" data-panel="character" :aria-pressed="gameTab==='character'" @click="openWorldPanel('character')">캐릭터</button>
    <button type="button" data-panel="missions" :aria-pressed="gameTab==='missions'" @click="openWorldPanel('missions')">임무판</button>
   </nav>
@@ -408,6 +413,12 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .desktop-game-sidebar { display:flex; flex-direction:column; gap:10px; padding:20px 14px; min-height:0; background:#101b29; border-right:1px solid #83d9d022; }
  .desktop-game-sidebar button { min-height:46px; width:100%; border:1px solid #83d9d033; border-radius:9px; background:#ffffff08; color:inherit; text-align:left; padding:10px 14px; cursor:pointer; font:inherit; }
  .desktop-game-sidebar button:hover,.desktop-game-sidebar button[aria-pressed="true"] { background:#83d9d01b; border-color:#83d9d066; color:#83d9d0; }
+ .desktop-game-auth { display:grid; gap:6px; padding-bottom:12px; border-bottom:1px solid #83d9d022; margin-bottom:4px; }
+ .desktop-game-sidebar .desktop-google-login { color:#10232b; background:#83d9d0; border-color:#83d9d0; font-weight:650; text-align:center; }
+ .desktop-game-sidebar .desktop-google-login:disabled { opacity:.6; cursor:wait; }
+ .desktop-login-status { color:#83d9d0; font-size:13px; padding:8px 4px; }
+ .desktop-login-error { color:#f3b8af; font-size:12px; margin:0; overflow-wrap:anywhere; }
+ .character-form > button.mission-login[type="button"], .mission-board-heading > .mission-login, .mission-board-heading > .mission-login-status { display:none; }
  .world-marker-wrap { display:none; }
  .world-desktop-marker { display:grid; justify-items:center; gap:8px; min-width:56px; padding:8px; }
  .game-view { min-width:0; }
