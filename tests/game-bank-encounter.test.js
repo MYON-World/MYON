@@ -26,7 +26,7 @@ test('bank scene replaces the region view and returns to it from a visible back 
 
 test('finished bank work clears the staff conversation and restores the task list',()=>{
  assert.doesNotMatch(ui,/bankWorkCompleted/)
- assert.match(ui,/watch\(activeBankWork,\(next,previous\)=>\{if\(bankService.value==='missions'&&previous\?\.length&&!next.length\)\{bankWorkReceipt.value=null;bankWorkSelected.value='';void loadBankMissions\(\)/)
+ assert.match(ui,/watch\(bankFacilityWork,\(next,previous\)=>\{if\(bankService.value==='missions'&&previous\?\.length&&!next.length\)\{bankWorkReceipt.value=null;bankWorkSelected.value='';void loadBankMissions\(\)/)
  assert.match(ui,/v-if="bankService==='missions'&&bankDutySpeaker" class="bank-work-conversation"/)
  assert.match(ui,/v-else-if="bankService!=='missions'"/)
 })
@@ -50,18 +50,20 @@ test('every employee work list shows its assigned portrait using the same card r
  }
 })
 
-test('same facility shows all account duties while accepting and controlling only this device work',()=>{
+
+test('same facility uses one shared progress view without a duplicate task list or device label',()=>{
  for(const name of ['Bank','Admin']){
   const prefix=name.toLowerCase()
   assert.ok(ui.includes('const '+prefix+'FacilityWork=computed(()=>activeMissions.value.filter(m=>m.regionCode==='))
-  assert.ok(ui.includes('const active'+name+'Work=computed(()=>'+prefix+'FacilityWork.value.filter(m=>!m.deviceId||m.deviceId===gameDeviceId))'))
   const start=ui.indexOf('v-if="'+prefix+'FacilityWork.length"')
   assert.ok(start>=0)
   const end=ui.indexOf('</section>',start)
   const section=ui.slice(start,end)
   assert.ok(section.includes('v-for="work in '+prefix+'FacilityWork"'))
-  assert.ok(section.includes('다른 기기'))
+  assert.ok(!section.includes('다른 기기'))
   assert.ok(section.includes('progress(work).percent'))
-  assert.ok(ui.slice(end,end+100).includes('v-if="!active'+name+'Work.length"'))
+  assert.ok(ui.slice(end,end+100).includes('v-if="!'+prefix+'FacilityWork.length"'))
  }
+ assert.match(ui,/const work=bankFacilityWork.value\[0\]\|\|bankWorkReceipt.value/)
+ assert.match(ui,/adminFacilityWork.length\?adminFacilityWork\[0\].npcName/)
 })
