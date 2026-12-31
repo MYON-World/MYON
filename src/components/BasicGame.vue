@@ -37,7 +37,7 @@ let gameViewport=null
 const desktopMedia=typeof window!=='undefined'&&typeof window.matchMedia==='function'?window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)'):null
 const desktopLayout=ref(!!desktopMedia?.matches)
 const desktopSection=ref(initialTab==='missions'?'missions':'character')
-const desktopSectionLabels={home:'원룸',transport:'은행 업무',bank:'은행 업무',administration:'행정 업무',property:'부동산',character:'캐릭터 정보',missions:'서버 임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
+const desktopSectionLabels={home:'원룸',transport:'교통',bank:'은행 업무',administration:'행정 업무',property:'부동산',character:'캐릭터 정보',missions:'서버 임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
 function onDesktopLayout(event){desktopLayout.value=event.matches}
 watch(()=>props.loginBusy,busy=>{if(!busy)gameViewport?.refresh()})
 function selectGameTab(tab){
@@ -488,7 +488,7 @@ async function continueAdminSeason(){
 const adminPosterUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?adminSeason.desktopArt:adminSeason.mobileArt))
 const desktopRegionMenuTarget=ref(null),desktopFacilityMenuTarget=ref(null),desktopFacilityBack=ref(null)
 const desktopFacilitySidebarActive=computed(()=>desktopLayout.value&&isRegionPage.value&&gameTab.value==='facility'&&['bank','administration','property'].includes(panelTab.value))
-const desktopFacilityName=computed(()=>panelTab.value==='administration'?'행정센터':localWorldPlace(panelTab.value)?.name||'지역 활동')
+const desktopFacilityName=computed(()=>desktopSection.value==='transport'?'교통':panelTab.value==='administration'?'행정센터':localWorldPlace(panelTab.value)?.name||'지역 활동')
 const inlineActivityPanel=computed(()=>inlineRegionPanel.value&&!bankSceneActive.value&&!adminSceneActive.value&&!propertySceneActive.value)
 const desktopRegionNavigationBusy=computed(()=>desktopLayout.value&&isRegionPage.value&&(locationBusy.value||bankPresenceBusy.value||adminPresenceBusy.value||propertyPresenceBusy.value||acceptBusy.value||adminRenameBusy.value||adminSeasonSaving.value))
 const regionPanelTarget=computed(()=>inlineRegionPanel.value?'#region-inline-'+panelTab.value:'.game-view')

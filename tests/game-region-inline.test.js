@@ -228,3 +228,6 @@ test('rental display uses human-readable unit number without changing property i
 
 
 test('transport is a named regional entry for the unchanged bank template, with no new facility transactions',()=>{assert.ok(ui.includes("id:'transport',label:'교통',place:'transport'"));assert.ok(ui.includes("if(id==='transport')id='bank'"));assert.ok(ui.includes("entryId==='transport')desktopSection.value='transport'"));assert.ok(ui.includes('class="dev-tag region-facility-tag">개발 중'));assert.ok(ui.includes('class="dev-tag region-facility-tag">베타 서비스'));assert.ok(ui.includes("panelTab==='bank'&&arrivedFacility?.id==='bank'"))})
+
+
+test('transport entry changes only its facility sidebar title, leaving the bank title intact',()=>{assert.ok(ui.includes("desktopSection.value==='transport'?'교통':panelTab.value==='administration'"));assert.ok(ui.includes("transport:'교통',bank:'은행 업무'"))})
