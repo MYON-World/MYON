@@ -7,10 +7,10 @@ export async function readBankAccount(db,sub){
 // The unique payout row and SQLite trigger make repeated/concurrent synchronization safe.
 export async function settleBankRewards(db,sub,nowMs){
  await db.prepare(`INSERT INTO game_bank_reward_payouts (mission_id,google_sub,amount_m,completed_at_ms,credited_at_ms)
- SELECT c.mission_id,c.google_sub,c.reward_amount,c.started_at+c.duration_ms,?
+ SELECT c.mission_id,c.google_sub,c.reward_amount,c.started_at+c.duration_ms+c.paused_total_ms,?
  FROM game_mission_claims c JOIN game_bank_accounts a ON a.google_sub=c.google_sub
- WHERE c.google_sub=? AND typeof(c.reward_amount)='integer' AND c.reward_amount>0
- AND c.started_at+c.duration_ms>=a.opened_at_ms AND c.started_at+c.duration_ms<=?
+ WHERE c.google_sub=? AND c.paused_at_ms IS NULL AND typeof(c.reward_amount)='integer' AND c.reward_amount>0
+ AND c.started_at+c.duration_ms+c.paused_total_ms>=a.opened_at_ms AND c.started_at+c.duration_ms+c.paused_total_ms<=?
  AND NOT EXISTS (SELECT 1 FROM game_bank_reward_payouts p WHERE p.mission_id=c.mission_id)
  ON CONFLICT(mission_id) DO NOTHING`).bind(nowMs,sub,nowMs).run()
 }

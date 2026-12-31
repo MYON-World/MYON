@@ -86,7 +86,7 @@ export function isLiveBoardRefresh(lastSuccessAt,now,needsSnapshot=false){
 export function orderActiveWork(missions=[],upgrade=null){
  const work=missions.map(task=>({kind:'mission',key:'mission:'+task.id,task}))
  if(upgrade)work.push({kind:'upgrade',key:'upgrade:'+upgrade.targetLimit,task:upgrade})
- return work.sort((a,b)=>a.task.endsAtMs-b.task.endsAtMs||a.key.localeCompare(b.key))
+ return work.sort((a,b)=>(a.task.pausedAtMs!=null?1:0)-(b.task.pausedAtMs!=null?1:0)||a.task.endsAtMs-b.task.endsAtMs||a.key.localeCompare(b.key))
 }
 
 // Growth is independent per leaf field. Retain historical counts; only the display is capped.

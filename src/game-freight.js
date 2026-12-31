@@ -29,6 +29,11 @@ export function applyGameAction(old, command = {}) {
 export function missionProgress(active, nowMs) {
   if (!active) return { percent: 0, remainingMs: 0 }
   const start = active.startedAtMs, end = active.endsAtMs
+  if(active.pausedAtMs!=null||active.pausedTotalMs>0){
+    const total=active.durationMs,clock=active.pausedAtMs??nowMs
+    const elapsed=Number.isFinite(clock)?Math.max(0,Math.min(total,clock-start-(active.pausedTotalMs||0))):0
+    return {percent:Math.floor(elapsed/total*100),remainingMs:total-elapsed}
+  }
   const elapsed = Number.isFinite(nowMs) ? Math.max(0, Math.min(end - start, nowMs - start)) : 0
   return { percent: Math.floor(elapsed / (end - start) * 100), remainingMs: end - start - elapsed }
 }

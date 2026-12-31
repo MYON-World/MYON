@@ -48,24 +48,24 @@ async function board(db,now,regionCode='',facility=''){
  const next=Math.min(...Array.from({length:size},(_,slot)=>npcPickupAt(slot,slotGeneration(slot,now,locationSeed)+1,locationSeed)))
  return {missions:availableMissions(now,rows.results.map(r=>r.mission_id),regionCode,facility),regionCode:regionCode||null,refreshAtMs:Math.min(next,now+30000)}
 }
-const receipt=row=>({id:row.mission_id,requestId:row.request_id,fieldId:row.field_id,title:row.title,durationMs:row.duration_ms,startedAtMs:row.started_at,endsAtMs:row.started_at+row.duration_ms,rewardAmount:row.reward_amount??null,regionCode:row.region_code??null,...(row.assigned_npc_id?{npcId:row.assigned_npc_id,npcName:row.assigned_npc_name,npcImageKey:row.assigned_npc_image_key}:{})})
+const receipt=row=>({id:row.mission_id,requestId:row.request_id,fieldId:row.field_id,title:row.title,durationMs:row.duration_ms,startedAtMs:row.started_at,endsAtMs:row.started_at+row.duration_ms+(row.paused_total_ms||0),...(row.paused_at_ms!=null||row.paused_total_ms>0?{pausedAtMs:row.paused_at_ms??null,pausedTotalMs:row.paused_total_ms||0}:{}),rewardAmount:row.reward_amount??null,regionCode:row.region_code??null,...(row.assigned_npc_id?{npcId:row.assigned_npc_id,npcName:row.assigned_npc_name,npcImageKey:row.assigned_npc_image_key}:{})})
 // One read snapshot derives progress directly from durable server receipts.
 export async function accountGameProgress(db,sub,json,now=Date.now()){
  const row=await db.prepare(`SELECT
   (SELECT json_group_object(field_id,n) FROM (
-    SELECT field_id,SUM(n) AS n FROM (SELECT field_id,COUNT(*) AS n FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=? GROUP BY field_id UNION ALL SELECT field_id,legacy_count AS n FROM game_legacy_counts WHERE google_sub=? AND legacy_count>0) GROUP BY field_id
+    SELECT field_id,SUM(n) AS n FROM (SELECT field_id,COUNT(*) AS n FROM game_mission_claims WHERE google_sub=? AND paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms<=? GROUP BY field_id UNION ALL SELECT field_id,legacy_count AS n FROM game_legacy_counts WHERE google_sub=? AND legacy_count>0) GROUP BY field_id
   )) AS counts,
-  (SELECT COALESCE(SUM(duration_ms),0) FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=?) AS total_duration,
-  (SELECT json_group_array(json_object('mission_id',mission_id,'request_id',request_id,'field_id',field_id,'title',title,'duration_ms',duration_ms,'started_at',started_at,'reward_amount',reward_amount,'region_code',region_code,'assigned_npc_id',assigned_npc_id,'assigned_npc_name',assigned_npc_name,'assigned_npc_image_key',assigned_npc_image_key))
-    FROM (SELECT * FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>? ORDER BY started_at,mission_id)) AS active,
-  (SELECT json_object('mission_id',mission_id,'request_id',request_id,'field_id',field_id,'title',title,'duration_ms',duration_ms,'started_at',started_at,'reward_amount',reward_amount,'region_code',region_code,'assigned_npc_id',assigned_npc_id,'assigned_npc_name',assigned_npc_name,'assigned_npc_image_key',assigned_npc_image_key)
-    FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=? ORDER BY started_at+duration_ms DESC,mission_id DESC LIMIT 1) AS last_completed,
+  (SELECT COALESCE(SUM(duration_ms),0) FROM game_mission_claims WHERE google_sub=? AND paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms<=?) AS total_duration,
+  (SELECT json_group_array(json_object('mission_id',mission_id,'request_id',request_id,'field_id',field_id,'title',title,'duration_ms',duration_ms,'started_at',started_at,'reward_amount',reward_amount,'region_code',region_code,'assigned_npc_id',assigned_npc_id,'assigned_npc_name',assigned_npc_name,'assigned_npc_image_key',assigned_npc_image_key,'paused_at_ms',paused_at_ms,'paused_total_ms',paused_total_ms))
+    FROM (SELECT * FROM game_mission_claims WHERE google_sub=? AND (paused_at_ms IS NOT NULL OR started_at+duration_ms+paused_total_ms>?) ORDER BY started_at,mission_id)) AS active,
+  (SELECT json_object('mission_id',mission_id,'request_id',request_id,'field_id',field_id,'title',title,'duration_ms',duration_ms,'started_at',started_at,'reward_amount',reward_amount,'region_code',region_code,'assigned_npc_id',assigned_npc_id,'assigned_npc_name',assigned_npc_name,'assigned_npc_image_key',assigned_npc_image_key,'paused_at_ms',paused_at_ms,'paused_total_ms',paused_total_ms)
+    FROM game_mission_claims WHERE google_sub=? AND paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms<=? ORDER BY started_at+duration_ms+paused_total_ms DESC,mission_id DESC LIMIT 1) AS last_completed,
   (SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?) AS completed_upgrades,
   (SELECT json_object('target_limit',target_limit,'started_at',started_at,'duration_ms',duration_ms) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms>? ORDER BY target_limit LIMIT 1) AS active_upgrade,
   (SELECT json_group_array(json_object('id',id,'kind',kind,'title',title,'completedAtMs',completed_at,'targetLimit',target_limit,'npcId',npc_id,'npcName',npc_name,'npcImageKey',npc_image_key))
     FROM (
-      SELECT * FROM (SELECT 'mission:'||mission_id AS id,'mission' AS kind,title,started_at+duration_ms AS completed_at,NULL AS target_limit,assigned_npc_id AS npc_id,assigned_npc_name AS npc_name,assigned_npc_image_key AS npc_image_key
-        FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms<=? ORDER BY started_at+duration_ms DESC,mission_id DESC LIMIT 5)
+      SELECT * FROM (SELECT 'mission:'||mission_id AS id,'mission' AS kind,title,started_at+duration_ms+paused_total_ms AS completed_at,NULL AS target_limit,assigned_npc_id AS npc_id,assigned_npc_name AS npc_name,assigned_npc_image_key AS npc_image_key
+        FROM game_mission_claims WHERE google_sub=? AND paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms<=? ORDER BY started_at+duration_ms+paused_total_ms DESC,mission_id DESC LIMIT 5)
       UNION ALL
       SELECT * FROM (SELECT 'upgrade:'||target_limit AS id,'upgrade' AS kind,'' AS title,started_at+duration_ms AS completed_at,target_limit,NULL AS npc_id,NULL AS npc_name,NULL AS npc_image_key
         FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=? ORDER BY started_at+duration_ms DESC,target_limit DESC LIMIT 5)
@@ -92,7 +92,7 @@ export async function importLegacyGameCounts(db,sub,body,json,now=Date.now()){
   if(n)counts[id]=n
  }
  await db.prepare(`INSERT INTO game_legacy_counts(google_sub,field_id,legacy_count)
- SELECT ?,j.key,MAX(0,j.value-(SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND field_id=j.key AND started_at+duration_ms<=?))
+ SELECT ?,j.key,MAX(0,j.value-(SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND field_id=j.key AND paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms<=?))
  FROM json_each(?) j WHERE j.value>0
  ON CONFLICT(google_sub,field_id) DO UPDATE SET legacy_count=MAX(game_legacy_counts.legacy_count,excluded.legacy_count)`)
  .bind(sub,sub,now,JSON.stringify(counts)).run()
@@ -120,6 +120,7 @@ export async function acceptGameMission(db,sub,body,json,now=Date.now(),regionCo
  let row=await existing()
  if(row)return row.mission_id===missionId?json({mission:receipt(row)}):json({error:'잘못된 임무 요청입니다.'},400)
  const bank=missionId.startsWith('b'+regionCode+':')
+ if(bank&&!await db.prepare('SELECT 1 FROM game_bank_work_presence WHERE google_sub=? AND region_code=? AND is_present=1').bind(sub,regionCode).first())return json({error:'은행 직원 업무 공간에 들어가 주세요.',code:'BANK_WORKSPACE_REQUIRED'},409)
  const current=await board(db,now,regionCode,bank?'bank':'')
  const mission=current.missions.find(m=>m.id===missionId)
  if(!mission)return json({error:'이미 수락되었거나 갱신된 임무입니다.'},409)
@@ -127,18 +128,18 @@ export async function acceptGameMission(db,sub,body,json,now=Date.now(),regionCo
  const assigned=bank?await bankMissionStaff(db,regionCode,mission):null
  if(bank&&!assigned)return json({error:'담당 직원을 확인할 수 없습니다.',code:'BANK_STAFF_UNAVAILABLE'},409)
  await db.prepare(`INSERT INTO game_mission_claims (mission_id,epoch,google_sub,request_id,field_id,title,duration_ms,started_at,reward_amount,region_code,assigned_npc_id,assigned_npc_name,assigned_npc_image_key)
- SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>?) < 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?)
+ SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND (paused_at_ms IS NOT NULL OR started_at+duration_ms+paused_total_ms>?)) < 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?)
  AND (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND field_id=?) + COALESCE((SELECT legacy_count FROM game_legacy_counts WHERE google_sub=? AND field_id=?),0) < ?
- ${bank?"AND EXISTS (SELECT 1 FROM game_local_locations WHERE google_sub=? AND region_code=? AND ((target_id IS NULL AND place_id='bank') OR (target_id='bank' AND arrives_at_ms<=?)))":""}
- ON CONFLICT DO NOTHING`).bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now,mission.rewardAmount,regionCode||null,assigned?.npcId||null,assigned?.name||null,assigned?.imageKey||null,sub,now,sub,now,sub,mission.fieldId,sub,mission.fieldId,LEVEL_ZERO_FIELD_GOAL,...(bank?[sub,regionCode,now]:[])).run()
+ ${bank?"AND EXISTS (SELECT 1 FROM game_local_locations WHERE google_sub=? AND region_code=? AND ((target_id IS NULL AND place_id='bank') OR (target_id='bank' AND arrives_at_ms<=?))) AND EXISTS (SELECT 1 FROM game_bank_work_presence WHERE google_sub=? AND region_code=? AND is_present=1)":""}
+ ON CONFLICT DO NOTHING`).bind(mission.id,generation,sub,requestId,mission.fieldId,mission.title,mission.durationMs,now,mission.rewardAmount,regionCode||null,assigned?.npcId||null,assigned?.name||null,assigned?.imageKey||null,sub,now,sub,now,sub,mission.fieldId,sub,mission.fieldId,LEVEL_ZERO_FIELD_GOAL,...(bank?[sub,regionCode,now,sub,regionCode]:[])).run()
  row=await existing()
  if(!row||row.mission_id!==missionId){
-  const field=await db.prepare(`SELECT COUNT(*) AS reserved,COALESCE(SUM(CASE WHEN started_at+duration_ms<=? THEN 1 ELSE 0 END),0) AS completed,
+  const field=await db.prepare(`SELECT COUNT(*) AS reserved,COALESCE(SUM(CASE WHEN paused_at_ms IS NULL AND started_at+duration_ms+paused_total_ms<=? THEN 1 ELSE 0 END),0) AS completed,
    COALESCE((SELECT legacy_count FROM game_legacy_counts WHERE google_sub=? AND field_id=?),0) AS legacy
    FROM game_mission_claims WHERE google_sub=? AND field_id=?`).bind(now,sub,mission.fieldId,sub,mission.fieldId).first()
   if(field.completed+field.legacy>=LEVEL_ZERO_FIELD_GOAL)return json({error:'다음 단계 미개발',code:'FIELD_STAGE_UNAVAILABLE'},409)
   if(field.reserved+field.legacy>=LEVEL_ZERO_FIELD_GOAL)return json({error:'해당 분야 100건 완료 대기 중',code:'FIELD_GOAL_RESERVED'},409)
-  const full=await db.prepare('SELECT (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND started_at+duration_ms>?) >= 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?) AS full').bind(sub,now,sub,now).first()
+  const full=await db.prepare('SELECT (SELECT COUNT(*) FROM game_mission_claims WHERE google_sub=? AND (paused_at_ms IS NOT NULL OR started_at+duration_ms+paused_total_ms>?)) >= 1+(SELECT COUNT(*) FROM game_capacity_upgrades WHERE google_sub=? AND started_at+duration_ms<=?) AS full').bind(sub,now,sub,now).first()
   return full?.full?json({error:'동시 임무 수락 한도에 도달했습니다.',code:'ACTIVE_MISSION'},409):json({error:'이미 수락된 임무입니다.'},409)
  }
  return json({mission:receipt(row)})
