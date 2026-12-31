@@ -377,7 +377,10 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <strong>{{destinationFacility?.name}} 이동 중</strong><span>{{moveRemaining===null?'시간 확인 중…':duration(moveRemaining)}}</span>
     </div>
     <div v-if="locationError" class="world-location-error" role="alert">{{locationError}} <button type="button" :disabled="locationBusy" @click="loadWorldLocation">다시 확인</button></div>
-    <aside class="world-legend" aria-label="월드 범례"><span class="world-legend-dot" aria-hidden="true"></span><span>내 위치</span><template v-if="characterComplete"><span class="world-legend-facilities"><span v-for="place in LOCAL_WORLD_PLACES" :key="place.id"><span class="world-legend-symbol" aria-hidden="true">{{place.symbol}}</span> {{place.name}}</span></span></template></aside>
+    <aside class="world-legend" aria-label="월드 범례">
+     <span class="world-legend-row"><span class="world-legend-dot" aria-hidden="true"></span><span>내 위치</span></span>
+     <template v-if="characterComplete"><span v-for="place in LOCAL_WORLD_PLACES" :key="place.id" class="world-legend-row"><span class="world-legend-symbol" :data-place="place.id" aria-hidden="true">{{place.symbol}}</span><span>{{place.name}}</span></span></template>
+    </aside>
    </section>
    <Transition name="game-panel">
    <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" role="dialog" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(panelTab==='character'?'캐릭터 정보':'서버 임무판')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
@@ -538,8 +541,10 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .world-move-card button,.world-location-error button { border:1px solid #83d9d055; border-radius:5px; color:#e2f5f4; background:#ffffff0c; cursor:pointer; padding:6px 9px; }
 .world-move-card button:disabled { opacity:.5; cursor:wait; }
 .world-location-error { position:absolute; right:12px; top:56px; color:#f3b8af; max-width:80%; padding:8px; background:#152632; font-size:12px; z-index:4; }
-.world-legend-facilities { display:grid; gap:3px; }
-.world-legend-symbol { color:#b7c9d6; margin-left:5px; }
+.world-legend-row { display:flex; align-items:center; gap:8px; min-height:16px; }
+.world-legend-symbol { display:inline-grid; width:11px; height:11px; flex:0 0 11px; place-items:center; color:#c5d6e0; font-size:13px; line-height:1; }
+.world-legend-symbol[data-place="administration"] { color:#aabdf4; }
+.world-legend-symbol[data-place="bank"] { color:#ebc37b; }
 @media (prefers-reduced-motion:reduce){.world-player{transition:none;}}
 .world-marker-wrap { position:relative; z-index:1; }
 .world-location-menu { position:absolute; bottom:calc(100% + 9px); left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:5px; width:max-content; padding:6px; background:#152632; border:1px solid #83d9d066; border-radius:10px; box-shadow:0 6px 22px #0006; }
@@ -551,7 +556,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .world-menu-enter-from,.world-menu-leave-to { opacity:0; transform:translate(-50%,5px); }
 .world-character-marker { display:grid; justify-items:center; gap:8px; cursor:pointer; min-width:56px; min-height:44px; color:inherit; background:transparent; border:0; padding:8px; border-radius:8px; }
 .world-character-marker:hover .world-location-dot { box-shadow:0 0 0 10px #83d9d02b; }
-.world-legend { position:absolute; left:16px; bottom:16px; display:flex; align-items:center; gap:8px; padding:8px 10px; font-size:12px; color:#b7c9d6; background:#111e2bdd; border:1px solid #83d9d033; border-radius:7px; }
+.world-legend { position:absolute; left:16px; bottom:16px; display:flex; flex-direction:column; align-items:flex-start; gap:5px; padding:8px 10px; font-size:12px; color:#b7c9d6; background:#111e2bdd; border:1px solid #83d9d033; border-radius:7px; }
 .world-legend-dot { display:inline-block; width:11px; height:11px; flex:0 0 11px; border:2px solid #83d9d0; border-radius:50%; background:#83d9d044; box-shadow:0 0 0 3px #83d9d018; }
 .world-character-marker,.world-desktop-marker { align-content:center; }
 .world-location-dot { display:block; width:18px; height:18px; border:3px solid #83d9d0; border-radius:50%; background:#83d9d044; box-shadow:0 0 0 8px #83d9d018; margin-bottom:0; }
