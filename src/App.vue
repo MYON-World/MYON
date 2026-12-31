@@ -292,7 +292,7 @@ onUnmounted(() => {
           <span class="standard-clock-date">{{ clockSource === '서버 시간 확인 중' ? '시간 확인 중' : '서버 연결 실패' }}</span>
         </div>
         <Transition name="revision-notice"><div v-if="liveUpdating || !appOpened" class="myon-revision-notice" role="status">새 버전 적용 중…</div></Transition></header>
-      <section class="rion-content" aria-label="게임 콘텐츠"><BasicGame ref="basicGameView" :initial-view="props.initialGameView" :staged="props.staged" :now-ms="clock.nowMs" :clock-ready="serverClockReady" :api="api" :read-movement-time="readMovementTime" :account="user?.email || ''" :login="startGoogleLogin" :login-busy="loginBusy" :login-error="authError" /></section>
+      <section class="rion-content" aria-label="게임 콘텐츠"><BasicGame :now-ms="clock.nowMs" :clock-ready="serverClockReady" :api="api" ref="basicGameView" :initial-view="props.initialGameView" :staged="props.staged" :read-movement-time="readMovementTime" :account="user?.email || ''" :login="startGoogleLogin" :login-busy="loginBusy" :login-error="authError" /></section>
     </section>
     <section v-else-if="page === 'schedule'" class="rion-screen" aria-label="MYON">
       <header class="rion-header">
