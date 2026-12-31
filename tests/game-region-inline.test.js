@@ -49,7 +49,9 @@ test('administration counter selection is fixed by chosen staff identity, not ra
 
 test('desktop region shares the original activity menu in a persistent second sidebar',()=>{
  assert.match(ui,/<aside v-show="desktopLayout&&isRegionPage" class="desktop-region-sidebar"/)
- assert.match(ui,/<Teleport defer to="#desktop-region-menu" :disabled="!desktopLayout\|\|!isRegionPage">/)
+ assert.match(ui,/<Teleport defer :to="desktopRegionMenuTarget\|\|\'body\'" :disabled="!desktopLayout\|\|!isRegionPage\|\|!desktopRegionMenuTarget">/)
+ assert.match(ui,/<div ref="desktopRegionMenuTarget" class="desktop-region-menu">/)
+ assert.doesNotMatch(ui,/to="#desktop-region-menu"/)
  assert.equal((ui.match(/v-for="group in regionGroups"/g)||[]).length,1)
  assert.match(ui,/\.basic-game\.desktop-region-active \{ max-width:none; grid-template-columns:200px 220px minmax\(0,1fr\);/)
  assert.match(ui,/\.basic-game\.desktop-region-active \.desktop-game-sidebar \{ display:flex;/)

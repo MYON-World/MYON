@@ -390,6 +390,7 @@ async function continueAdminSeason(){
  finally{if(sequence===adminEntrySequence&&account===props.account&&adminSceneActive.value){adminSeasonSaving.value=false;adminIntroOpen.value=false}}
 }
 const adminPosterUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?adminSeason.desktopArt:adminSeason.mobileArt))
+const desktopRegionMenuTarget=ref(null)
 const inlineActivityPanel=computed(()=>inlineRegionPanel.value&&!bankSceneActive.value&&!adminSceneActive.value&&!propertySceneActive.value)
 const desktopRegionNavigationBusy=computed(()=>desktopLayout.value&&isRegionPage.value&&(locationBusy.value||bankPresenceBusy.value||adminPresenceBusy.value||acceptBusy.value||adminRenameBusy.value||adminSeasonSaving.value))
 const regionPanelTarget=computed(()=>inlineRegionPanel.value?'#region-inline-'+panelTab.value:'.game-view')
@@ -736,7 +737,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
   <aside v-show="desktopLayout&&isRegionPage" class="desktop-region-sidebar" aria-label="지역 활동">
    <div class="desktop-region-heading"><button type="button" class="world-region-back" :disabled="desktopRegionNavigationBusy" @click="leaveRegion">← 월드</button><h2>지역 활동</h2></div>
    <div v-if="desktopLayout&&isRegionPage" class="region-current-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
-   <div id="desktop-region-menu" class="desktop-region-menu"></div>
+   <div ref="desktopRegionMenuTarget" class="desktop-region-menu"></div>
    <p v-if="locationError" class="game-notice" role="alert">{{locationError}} <button type="button" :disabled="locationBusy" @click="loadWorldLocation">다시 확인</button></p>
   </aside>
   <div class="game-view" :class="{'desktop-panel-open':gameTab!=='world'}">
@@ -745,7 +746,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <template v-if="isRegionPage"><button type="button" class="world-region-back" @click="leaveRegion">← 월드</button><h2>지역 활동</h2><div class="region-current-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div></template>
      <template v-else><h2>월드</h2><span class="dev-tag">개발 중</span></template>
     </div>
-    <Teleport defer to="#desktop-region-menu" :disabled="!desktopLayout||!isRegionPage">
+    <Teleport defer :to="desktopRegionMenuTarget||'body'" :disabled="!desktopLayout||!isRegionPage||!desktopRegionMenuTarget">
     <div v-if="isRegionPage" class="region-activity-menu" :class="{'region-mobile-scroll':!desktopLayout}" aria-label="지역 활동 메뉴">
      <div class="region-mobile-controls">
       <button type="button" :disabled="locationBusy" @click="toggleRegionGroup('personal')" :aria-expanded="regionGroup==='personal'">개인 메뉴 <span>{{regionGroup==='personal'?'▴':'▾'}}</span></button>
