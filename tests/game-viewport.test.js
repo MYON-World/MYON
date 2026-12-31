@@ -34,7 +34,7 @@ test('only game screen owns viewport and navigation is outside the scrolling bod
  const game=readFileSync(new URL('../src/components/BasicGame.vue',import.meta.url),'utf8')
  assert.match(app,/class="rion-screen myon-game-screen" aria-label="게임"/)
  assert.match(app,/\.myon-game-screen > \.rion-content \{ overflow:hidden; \}/)
- assert.match(game,/<div class="game-view">/)
+ assert.match(game,/<div class="game-view"(?:\s[^>]*)?>/)
  assert.doesNotMatch(game,/<nav class="game-bottom-nav"/)
  assert.match(game,/grid-template-rows:minmax\(0,1fr\)/)
  assert.match(game,/watch\(\(\)=>props\.loginBusy,busy=>\{if\(!busy\)gameViewport\?\.refresh\(\)\}\)/)
