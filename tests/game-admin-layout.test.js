@@ -25,3 +25,10 @@ test('admin desktop reuses the bank dialogue panel and supports advancing the di
  assert.match(ui,/@click="finishAdminDialogue"/)
  assert.match(ui,/v-if="desktopLayout" class="admin-counter-art" :src="adminSceneArt"/)
 })
+
+test('administration choice screens keep only concise labels while selected NPC dialogue is retained',()=>{
+ assert.match(ui,/<strong>\{\{area.name\}\}<\/strong><\/button>/)
+ assert.doesNotMatch(ui,/\{\{area.description\}\}|<p>\{\{person.variant.description\}\}<\/p>/)
+ assert.match(ui,/adminCounterPerson.variant.greeting/)
+ assert.match(ui,/selectedAdminMission\?\.intro/)
+})

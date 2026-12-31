@@ -788,7 +788,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <div class="admin-lobby-controls" :class="{'bank-encounter-dialog':desktopLayout}">
      <p v-if="adminSeasonSaveError" class="game-empty" role="status">{{adminSeasonSaveError}}</p>
      <div class="admin-area-menu" aria-label="행정센터 구역 선택">
-      <button v-for="area in adminAreas" :key="area.id" type="button" class="admin-area-button" :data-area="area.id" @click="chooseAdminArea(area)" :disabled="adminPresenceBusy"><strong>{{area.name}}</strong><small>{{area.description}}</small><span aria-hidden="true">›</span></button>
+      <button v-for="area in adminAreas" :key="area.id" type="button" class="admin-area-button" :data-area="area.id" @click="chooseAdminArea(area)" :disabled="adminPresenceBusy"><strong>{{area.name}}</strong></button>
      </div>
      </div>
     </article>
@@ -824,7 +824,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <template v-else-if="adminArea==='civil'">
       <div class="admin-staff-roster" aria-label="민원 업무 선택">
        <button v-for="person in adminStaffDisplay" :key="person.npc.npcId" type="button" class="admin-staff-card" @click="selectAdminCounter(person)">
-        <img :src="adminProfile(person)" :alt="person.npc.name" width="512" height="512" /><div><strong>{{person.variant.role}}</strong><small>{{person.npc.name}}</small><p>{{person.variant.description}}</p></div><span aria-hidden="true">›</span>
+        <img :src="adminProfile(person)" :alt="person.npc.name" width="512" height="512" /><div><strong>{{person.variant.role}}</strong><small>{{person.npc.name}}</small></div><span aria-hidden="true">›</span>
        </button>
       </div>
      </template>
@@ -848,7 +848,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       <div v-else class="admin-staff-roster">
        <p v-if="adminWorkCompleted&&!desktopLayout" class="game-notice">{{adminWorkCompleted.npcName}}: 수고하셨습니다. 다음 업무를 선택하실 수 있어요.</p>
        <button v-for="person in adminStaffDisplay" :key="person.npc.npcId" type="button" class="admin-staff-card" @click="adminSelectedNpcId=person.npc.npcId">
-        <img :src="adminProfile(person)" :alt="person.npc.name" width="512" height="512" /><div><strong>{{person.npc.name}}</strong><small>{{person.variant.role}}</small><p>{{person.variant.description}}</p></div><span aria-hidden="true">›</span>
+        <img :src="adminProfile(person)" :alt="person.npc.name" width="512" height="512" /><div><strong>{{person.npc.name}}</strong><small>{{person.variant.role}}</small></div><span aria-hidden="true">›</span>
        </button>
       </div>
      </template>
@@ -1233,13 +1233,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .admin-lobby-card { display:flex; flex-direction:column; gap:12px; width:100%; max-width:900px; margin:auto 0; }
 .admin-lobby-art { display:block; width:100%; height:auto; max-height:min(42vh,370px); object-fit:contain; background:#10222c; border:1px solid #9db6b658; border-radius:6px; }
 .admin-area-menu { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-.admin-area-button { position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:3px; text-align:left; min-height:60px; padding:10px 25px 10px 13px; font:inherit; color:#f3f2eb; background:#ffffff09; border:1px solid #a9c6ca42; border-radius:6px; cursor:pointer; }
-.admin-area-button strong { font-size:15px; line-height:1.3; }
-.admin-area-button small { color:inherit; opacity:.77; font-size:11px; line-height:1.4; }
-.admin-area-button span { position:absolute; right:12px; top:50%; transform:translateY(-50%); font-size:19px; opacity:.7; }
+ .admin-area-button { display:flex; align-items:center; justify-content:center; text-align:center; min-height:42px; padding:8px; font:inherit; color:#e2f5f4; background:#ffffff08; border:1px solid #83d9d055; border-radius:7px; cursor:pointer; }
+ .admin-area-button strong { font-size:13px; font-weight:400; line-height:1.3; }
 .admin-area-button:hover,.admin-area-button:focus-visible { border-color:#c1d2ce; }
 .admin-lobby-back { align-self:center; min-height:38px; font:inherit; font-size:13px; border:none; background:transparent; color:#d7e0da; cursor:pointer; }
-@media(max-width:600px){.admin-lobby-card{gap:9px}.admin-lobby-art{max-height:none}.admin-area-button{padding:9px 23px 9px 9px;min-height:58px}.admin-area-button strong{font-size:14px}}
+@media(max-width:600px){.admin-lobby-card{gap:9px}.admin-lobby-art{max-height:none}.admin-area-button{padding:8px;min-height:42px}}
 @media (max-width:1023px), (hover:none), (pointer:coarse) { .admin-area-menu { grid-template-columns:minmax(0,1fr); } .admin-area-button { width:100%; } }
 
 .admin-staff-space { width:100%; max-width:850px; display:flex; flex-direction:column; gap:12px; margin:auto 0; }
@@ -1293,7 +1291,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .admin-encounter-content .admin-counter-dialog .bank-dialogue-copy { margin-top:6px; }
  .admin-encounter-content .admin-staff-roster { grid-template-columns:minmax(0,1fr); }
  .admin-encounter-content .admin-staff-heading h2 { font-size:15px; }
- .admin-lobby-card .admin-area-button { background:#213747e8; }
  .admin-staff-space { padding:64px 16px 16px; flex:1 0 auto; }
  .admin-staff-space.admin-counter-scene { flex:1 1 auto; }
  .admin-counter-scene .admin-counter-dialog { margin-top:0; background:transparent; border-radius:0; }
