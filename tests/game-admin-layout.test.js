@@ -7,8 +7,8 @@ test('desktop administration uses a full-width visual scene while retaining mobi
  assert.match(desktop,/@media \(min-width:1024px\) and \(hover:hover\) and \(pointer:fine\)/)
  assert.match(desktop,/\.admin-lobby-card,\.admin-staff-space,\.admin-season-card \{ width:100%; max-width:none; margin:0;/)
  assert.match(desktop,/\.admin-lobby-art,\.admin-counter-scene \.admin-counter-art \{ position:absolute; inset:0; width:100%; height:100%; max-height:none; object-fit:contain;/)
- assert.match(desktop,/\.admin-lobby-card \.admin-area-menu \{ margin-top:auto;/)
- assert.match(ui,/@media \(max-width:1023px\), \(hover:none\), \(pointer:coarse\) \{ \.admin-area-menu \{ grid-template-columns:minmax\(0,1fr\)/)
+ assert.match(ui,/adminLobbySceneActive/)
+ assert.doesNotMatch(ui,/\.admin-area-menu \{/)
 })
 
 test('desktop administration toolbar overlays the scene like the bank, leaving equal image height',()=>{
@@ -19,7 +19,7 @@ test('desktop administration toolbar overlays the scene like the bank, leaving e
 })
 
 test('admin desktop reuses the bank dialogue panel and supports advancing the dialogue text',()=>{
- assert.match(ui,/class="admin-lobby-controls bank-encounter-dialog"/)
+ assert.match(ui,/adminLobbySceneActive\|\|adminWorkSceneActive|adminWorkSceneActive\|\|adminLobbySceneActive/)
  assert.match(ui,/class="admin-encounter-content bank-encounter-dialog"/)
  assert.match(ui,/adminDialogueTimer=setInterval/)
  assert.match(ui,/@click="finishAdminDialogue"/)
@@ -27,7 +27,7 @@ test('admin desktop reuses the bank dialogue panel and supports advancing the di
 })
 
 test('administration choice screens keep only concise labels while selected NPC dialogue is retained',()=>{
- assert.match(ui,/<strong>\{\{area.name\}\}<\/strong><\/button>/)
+ assert.match(ui,/@click="chooseAdminArea\(area\)"\>\{\{area.name\}\}<\/button>/)
  assert.doesNotMatch(ui,/\{\{area.description\}\}|<p>\{\{person.variant.description\}\}<\/p>/)
  assert.match(ui,/adminCounterPerson\.value\?\.variant\.greeting/)
  assert.match(ui,/selectedAdminMission\.value\?\.intro/)
@@ -67,4 +67,13 @@ test('administration staff reuses the bank scene and dialogue row without overri
 test('unavailable field unlock uses a full-width disabled action rather than a staff grid',()=>{
  assert.match(ui,/class="mission-login admin-unlock-placeholder" disabled>신규 분야 해금 · 준비 중/)
  assert.match(ui,/\.admin-unlock-placeholder \{ width:100%; min-height:44px; text-align:center;/)
+})
+
+test('administration lobby uses bank artwork, dialog and two-button layout at every viewport',()=>{
+ const entrance=ui.slice(ui.indexOf('v-else-if="adminLobbySceneActive&&'),ui.indexOf('v-else-if="panelTab===\'administration\''))
+ for(const cls of ['game-section bank-scene-body','bank-encounter','bank-encounter-art','bank-encounter-dialog','bank-service-choices']) assert.ok(entrance.includes('class="'+cls+'"'),cls)
+ assert.match(entrance,/:src="adminLobbyUrl"/)
+ assert.match(entrance,/v-for="area in adminAreas"/)
+ assert.doesNotMatch(entrance,/admin-area-menu|admin-area-button/)
+ assert.match(ui,/\.bank-service-choices \{ display:flex; flex-wrap:wrap; gap:8px;/)
 })

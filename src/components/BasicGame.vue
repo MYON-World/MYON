@@ -255,6 +255,7 @@ function togglePropertyConsult(){clearPropertyConsult();clearPropertyWork();prop
 const adminIntroOpen=ref(true)
 const adminArea=ref('')
 const adminWorkSceneActive=computed(()=>adminSceneActive.value&&adminArea.value==='staff'&&!adminIntroOpen.value&&!adminSeasonLoading.value)
+const adminLobbySceneActive=computed(()=>adminSceneActive.value&&!selectedAdminArea.value&&!adminIntroOpen.value&&!adminSeasonLoading.value)
 const adminWorkOffers=ref([]),adminWorkLoading=ref(false),adminWorkError=ref(''),adminPresenceBusy=ref(false),adminPresenceError=ref('')
 let adminWorkSequence=0
 const activeAdminWork=computed(()=>activeMissions.value.filter(m=>m.regionCode===character.value?.startRegionCode&&m.id.startsWith('a'+m.regionCode+':')))
@@ -771,9 +772,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </section>
    <Teleport defer :to="regionPanelTarget" :disabled="!inlineActivityPanel">
    <Transition :name="inlineRegionPanel?'region-inline':'game-panel'">
-   <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" :class="{'region-inline-panel':inlineActivityPanel,'bank-scene-panel':bankSceneActive||propertySceneActive||adminWorkSceneActive,'admin-scene-panel':adminSceneActive&&!adminWorkSceneActive}" :role="inlineActivityPanel||bankSceneActive||adminSceneActive||propertySceneActive?'region':'dialog'" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(desktopSectionLabels[panelTab]||'게임 정보')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
+   <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" :class="{'region-inline-panel':inlineActivityPanel,'bank-scene-panel':bankSceneActive||propertySceneActive||adminWorkSceneActive||adminLobbySceneActive,'admin-scene-panel':adminSceneActive&&!adminWorkSceneActive&&!adminLobbySceneActive}" :role="inlineActivityPanel||bankSceneActive||adminSceneActive||propertySceneActive?'region':'dialog'" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(desktopSectionLabels[panelTab]||'게임 정보')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
    <div v-if="!bankSceneActive&&!adminSceneActive&&!propertySceneActive" class="character-popup-toolbar"><button ref="popupClose" type="button" aria-label="팝업 닫기" @click="closeWorldPanel">×</button></div>
-   <div v-else-if="bankSceneActive||propertySceneActive||adminWorkSceneActive" class="bank-scene-toolbar"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel" :disabled="bankPresenceBusy">← 지역 활동</button><span>{{adminWorkSceneActive?'직원 업무 공간':propertySceneActive?(propertyService==='staff'?'직원 업무 공간':propertyService==='consult'?(selectedPropertyConsult?selectedPropertyConsult.name+' 상담':'매물 상담'):'부동산'):bankService==='missions'?'직원 업무 공간':'은행 창구'}}</span></div>
+   <div v-else-if="bankSceneActive||propertySceneActive||adminWorkSceneActive||adminLobbySceneActive" class="bank-scene-toolbar"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel" :disabled="bankPresenceBusy">← 지역 활동</button><span>{{adminWorkSceneActive?'직원 업무 공간':adminLobbySceneActive?'행정복지센터':propertySceneActive?(propertyService==='staff'?'직원 업무 공간':propertyService==='consult'?(selectedPropertyConsult?selectedPropertyConsult.name+' 상담':'매물 상담'):'부동산'):bankService==='missions'?'직원 업무 공간':'은행 창구'}}</span></div>
    <div v-else class="admin-scene-toolbar" :class="{'admin-overlay-toolbar':!adminIntroOpen&&!adminSeasonLoading}"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel">← 지역 활동</button><span>행정복지센터</span></div>
    <section v-if="panelTab==='bank'&&arrivedFacility?.id==='bank'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="은행 업무">
     <div class="bank-encounter" :class="{'bank-work-list':bankService==='missions'&&!bankDutySpeaker}" :style="{'--bank-scene-image':'url('+bankSceneUrl+')'}">
@@ -952,6 +953,17 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      </div>
     </div>
    </section>
+   <section v-else-if="adminLobbySceneActive&&arrivedFacility?.id==='administration'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="행정복지센터">
+    <div class="bank-encounter" :style="{'--bank-scene-image':'url('+adminLobbyUrl+')'}">
+     <img class="bank-encounter-art" :src="adminLobbyUrl" alt="행정복지센터 로비" loading="lazy" width="1536" height="1024" />
+     <div class="bank-encounter-dialog">
+      <p v-if="adminSeasonSaveError" class="game-empty" role="status">{{adminSeasonSaveError}}</p>
+      <div class="bank-service-choices" aria-label="행정센터 구역 선택">
+       <button v-for="area in adminAreas" :key="area.id" type="button" :disabled="adminPresenceBusy" @click="chooseAdminArea(area)">{{area.name}}</button>
+      </div>
+     </div>
+    </div>
+   </section>
 <section v-else-if="panelTab==='administration'&&arrivedFacility?.id==='administration'" id="facility-action-menu" class="admin-scene-body" :class="{'admin-facility-view':!adminIntroOpen&&!adminSeasonLoading}" aria-label="행정복지센터">
     <p v-if="adminSeasonLoading" class="game-empty" role="status">시즌 안내 확인 중…</p>
     <article v-else-if="adminIntroOpen" class="admin-season-card">
@@ -959,15 +971,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <img :src="adminPosterUrl" class="admin-season-poster" alt="리온이 구축 중인 마이온 도시의 새벽 전경" width="1536" height="1024" />
      <div class="admin-season-copy"><p v-for="paragraph in adminSeason.story" :key="paragraph">{{paragraph}}</p></div>
      <button type="button" class="admin-season-next" @click="continueAdminSeason" :disabled="adminSeasonSaving">{{adminSeasonSaving?'확인 중…':'행정센터 둘러보기'}} <span aria-hidden="true">›</span></button>
-    </article>
-    <article v-else-if="!selectedAdminArea" class="admin-lobby-card" :style="{'--admin-scene-image':'url('+adminLobbyUrl+')'}">
-     <img :src="adminLobbyUrl" class="admin-lobby-art" alt="중앙 안내 데스크와 민원 창구가 있는 행정복지센터 로비" width="1536" height="1024" />
-     <div class="admin-lobby-controls bank-encounter-dialog">
-     <p v-if="adminSeasonSaveError" class="game-empty" role="status">{{adminSeasonSaveError}}</p>
-     <div class="admin-area-menu" aria-label="행정센터 구역 선택">
-      <button v-for="area in adminAreas" :key="area.id" type="button" class="admin-area-button" :data-area="area.id" @click="chooseAdminArea(area)" :disabled="adminPresenceBusy"><strong>{{area.name}}</strong></button>
-     </div>
-     </div>
     </article>
     <article v-else class="admin-staff-space admin-counter-scene" :class="{'admin-choice-list':!adminDialogue}" :style="{'--admin-scene-image':'url('+adminSceneArt+')'}">
      <img class="admin-counter-art" :src="adminSceneArt" alt="행정복지센터 업무 공간" width="1536" height="1024" />
@@ -1393,13 +1396,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 
 .admin-lobby-card { display:flex; flex-direction:column; gap:12px; width:100%; max-width:900px; margin:auto 0; }
 .admin-lobby-art { display:block; width:100%; height:auto; max-height:min(42vh,370px); object-fit:contain; background:#10222c; border:1px solid #9db6b658; border-radius:6px; }
-.admin-area-menu { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
- .admin-area-button { display:flex; align-items:center; justify-content:center; text-align:center; min-height:42px; padding:8px; font:inherit; color:#e2f5f4; background:#ffffff08; border:1px solid #83d9d055; border-radius:7px; cursor:pointer; }
- .admin-area-button strong { font-size:13px; font-weight:400; line-height:1.3; }
-.admin-area-button:hover,.admin-area-button:focus-visible { border-color:#c1d2ce; }
 .admin-lobby-back { align-self:center; min-height:38px; font:inherit; font-size:13px; border:none; background:transparent; color:#d7e0da; cursor:pointer; }
-@media(max-width:600px){.admin-lobby-card{gap:9px}.admin-lobby-art{max-height:none}.admin-area-button{padding:8px;min-height:42px}}
-@media (max-width:1023px), (hover:none), (pointer:coarse) { .admin-area-menu { grid-template-columns:minmax(0,1fr); } .admin-area-button { width:100%; } }
+@media(max-width:600px){.admin-lobby-card{gap:9px}.admin-lobby-art{max-height:none}}
 
 .admin-staff-space { width:100%; max-width:850px; display:flex; flex-direction:column; gap:12px; margin:auto 0; }
 .admin-staff-heading { display:flex; align-items:center; justify-content:space-between; }
@@ -1437,7 +1435,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .admin-lobby-card::before,.admin-counter-scene::before { content:''; position:absolute; inset:-20px; z-index:-1; background:var(--admin-scene-image) center/cover; filter:blur(20px) brightness(.57); }
  .admin-lobby-art,.admin-counter-scene .admin-counter-art { position:absolute; inset:0; width:100%; height:100%; max-height:none; object-fit:contain; object-position:center; border:0; border-radius:0; background:transparent; }
  .admin-lobby-card > :not(.admin-lobby-art),.admin-counter-scene > :not(.admin-counter-art) { position:relative; z-index:1; }
- .admin-lobby-card .admin-area-menu { margin-top:auto; padding:0; background:transparent; } 
  .admin-lobby-card .admin-lobby-controls,.admin-staff-space .admin-encounter-content { display:flex; margin-top:auto; overflow:auto; scrollbar-width:none; flex-shrink:0; }
  .admin-staff-space.admin-counter-scene { padding:0; justify-content:flex-end; }
  .admin-encounter-content .admin-counter-dialog { padding:0; border:0; border-radius:0; background:transparent; }
@@ -1467,7 +1464,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .admin-lobby-card::before,.admin-counter-scene::before { content:''; position:absolute; inset:-20px; z-index:-1; background:var(--admin-scene-image) center/cover; filter:blur(20px) brightness(.57); }
  .admin-facility-view .admin-lobby-art,.admin-facility-view .admin-counter-art { position:absolute; inset:0; top:clamp(40px,13%,112px); bottom:auto; height:min(66%,75vw); width:100%; max-height:none; object-fit:cover; object-position:center 37%; border:0; border-radius:0; background:transparent; }
  .admin-facility-view .admin-lobby-controls,.admin-facility-view .admin-encounter-content { display:flex; margin-top:auto; overflow:auto; scrollbar-width:none; flex-shrink:0; }
- .admin-facility-view .admin-area-menu { padding:0; margin:0; background:transparent; }
  .admin-encounter-content .admin-counter-dialog { padding:0; border:0; border-radius:0; background:transparent; }
  .admin-encounter-content .bank-speaker { color:#83d9d0; font-size:13px; }
  .admin-encounter-content .admin-staff-heading h2 { font-size:15px; }
