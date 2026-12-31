@@ -510,7 +510,7 @@ const bankWorkSelected=ref(''),bankWorkReceipt=ref(null)
 watch(bankFacilityWork,(next,previous)=>{if(bankService.value==='missions'&&previous?.length&&!next.length){bankWorkReceipt.value=null;bankWorkSelected.value='';void loadBankMissions()}})
 const bankStaff=ref(null)
 function validBankStaff(npc,regionCode){return !!npc&&npc.regionCode===regionCode&&npc.facilityId==='bank'&&typeof npc.npcId==='string'&&/^[가-힣]{3}$/.test(npc.name)&&!!bankStaffVariant(npc.imageKey)&&bankStaffVariant(npc.imageKey).gender===npc.gender}
-const bankStaffOfficeScenes=Object.freeze({'bank-female-pony':'bank-female-pony-workroom-waist.webp'})
+const bankStaffOfficeScenes=Object.freeze({'bank-female-pony':'bank-female-pony-workroom-waist-v2.webp'})
 const bankSceneUrl=computed(()=>{if(bankService.value==='missions'){
  const art=desktopLayout.value&&!bankFacilityWork.value.length&&!bankWorkReceipt.value?bankStaffVariant(selectedBankMission.value?.npc?.imageKey):null
  return import.meta.env.BASE_URL+'assets/scenes/'+(art?(bankStaffOfficeScenes[art.imageKey]||art.desktop+'?v=3'):desktopLayout.value?'bank-workroom-hd.png':'bank-workroom.webp')
