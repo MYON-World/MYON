@@ -541,6 +541,15 @@ const desktopStaffMenu=computed(()=>{
  if(propertySceneActive.value&&propertyService.value==='staff')return desktopWorkCards(propertyWorkOffers.value,propertyFacilityWork.value,propertyWorkReceipt.value,selectedPropertyMission.value,mission=>selectPropertyWork(propertyRoleForMission(mission)),propertyWorkLoading.value)
  return null
 })
+// A staff workspace with no open conversation has no desktop bottom panel.
+const desktopStaffIdle=computed(()=>{
+ const menu=desktopStaffMenu.value
+ if(!menu||menu.selectedId||menu.locked||acceptError.value)return false
+ if(panelTab.value==='bank')return !bankPresenceError.value&&!bankError.value&&!bankBoardError.value
+ if(panelTab.value==='administration')return !adminPresenceError.value&&!adminStaffError.value&&!adminWorkError.value
+ if(panelTab.value==='property')return !propertyPresenceError.value&&!propertyReceptionError.value&&!propertyWorkError.value
+ return false
+})
 watch(desktopLayout,desktop=>{
  if(!desktop)return
  if(bankSceneActive.value&&bankService.value==='missions')void loadBankMissions()
@@ -799,7 +808,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive,'desktop-region-active':desktopLayout&&isRegionPage,'desktop-facility-menu-active':desktopFacilitySidebarActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&!propertyReceptionLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||deviceUpgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||propertyPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
+ <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive,'desktop-region-active':desktopLayout&&isRegionPage,'desktop-facility-menu-active':desktopFacilitySidebarActive,'desktop-staff-idle':desktopStaffIdle}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&!propertyReceptionLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||deviceUpgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||propertyPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
   <nav class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
    <button type="button" data-panel="character" :aria-pressed="gameTab!=='world'&&desktopSection==='character'" @click="toggleDesktopPanel('character')">캐릭터</button>
    <button type="button" data-panel="missions" :aria-pressed="gameTab!=='world'&&desktopSection==='missions'" @click="toggleDesktopPanel('missions')">임무판</button>
@@ -820,6 +829,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <div v-show="!desktopFacilitySidebarActive" ref="desktopRegionMenuTarget" class="desktop-region-menu"></div>
    <div v-show="desktopFacilitySidebarActive" ref="desktopFacilityMenuTarget" class="desktop-facility-menu"></div>
    <div v-if="desktopStaffMenu" class="desktop-staff-work-list" aria-label="직원 업무 목록">
+    <p v-if="desktopStaffIdle&&!desktopStaffMenu.offers.length" class="game-empty" role="status">{{desktopStaffMenu.loading?'업무 확인 중…':'현재 수락 가능한 업무가 없습니다.'}}</p>
     <button v-for="mission in desktopStaffMenu.offers" :key="mission.id" type="button" class="desktop-staff-work-card" :aria-pressed="desktopStaffMenu.selectedId===mission.id" :disabled="desktopStaffMenu.locked||!mission.npc||acceptBusy||desktopStaffMenu.loading" @click="desktopStaffMenu.select(mission)">
      <strong>{{mission.title}}</strong>
      <small>{{duration(mission.durationMs)}} · {{number.format(mission.rewardAmount)}} M</small>
@@ -1645,6 +1655,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
  .desktop-facility-menu-active .bank-scene-toolbar,.desktop-facility-menu-active .admin-scene-toolbar { display:none; }
  .desktop-facility-menu-active .bank-encounter-dialog:empty { display:none; }
+ .desktop-staff-idle .bank-scene-body .bank-encounter-dialog { display:none; }
  .desktop-facility-menu-active .desktop-region-heading { gap:7px; }
  .desktop-facility-menu-active .desktop-region-heading h2 { font-size:13px; min-width:0; overflow-wrap:anywhere; }
  .desktop-facility-menu .bank-service-choices,.desktop-facility-menu .property-consult-roles { display:grid; grid-template-columns:minmax(0,1fr); width:100%; gap:8px; }

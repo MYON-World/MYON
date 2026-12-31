@@ -146,3 +146,11 @@ test('PC poster return navigation uses the sidebar while mobile retains the cont
  assert.match(poster,/desktopFacilitySidebarActive\?'← 로비':'행정센터 둘러보기'/)
  assert.match(ui,/if\(adminSeasonSeen.value\)\{adminIntroOpen.value=false;return\}/)
 })
+
+test('PC staff workspace keeps the scene clear until a conversation or active work exists',()=>{
+ assert.match(ui,/const desktopStaffIdle=computed\(\(\)=>\{/)
+ assert.match(ui,/if\(!menu\|\|menu.selectedId\|\|menu.locked\|\|acceptError.value\)return false/)
+ assert.match(ui,/'desktop-staff-idle':desktopStaffIdle/)
+ assert.match(ui,/\.desktop-staff-idle \.bank-scene-body \.bank-encounter-dialog \{ display:none; \}/)
+ assert.match(ui,/v-if="desktopStaffIdle&&!desktopStaffMenu.offers.length" class="game-empty" role="status"/)
+})
