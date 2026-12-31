@@ -534,9 +534,12 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <div class="bank-encounter" :style="{'--bank-scene-image':'url('+bankSceneUrl+')'}">
      <img class="bank-encounter-art" :src="bankSceneUrl" alt="은행 창구에서 맞이하는 직원" loading="lazy" width="1536" height="1024" />
      <div class="bank-encounter-dialog">
-      <div v-if="bankService==='missions'" class="bank-work-speaker"><img v-if="bankDutyProfile" :src="bankDutyProfile" class="bank-duty-avatar" alt="" /><strong class="bank-speaker">{{bankDutySpeaker?.name||'은행 업무 안내'}}</strong></div>
-      <strong v-else class="bank-speaker">{{bankStaff?.name||'은행 직원'}}</strong>
-      <button type="button" class="bank-dialogue-copy" :aria-label="bankDialogue" @click="finishBankDialogue"><span aria-hidden="true">{{bankDialogueVisible}}</span></button>
+      <div v-if="bankService==='missions'" class="bank-work-conversation">
+       <div class="bank-work-speaker"><img v-if="bankDutyProfile" :src="bankDutyProfile" class="bank-duty-avatar" alt="" /><strong class="bank-speaker">{{bankDutySpeaker?.name||'은행 업무 안내'}}</strong></div>
+       <button type="button" class="bank-dialogue-copy" :aria-label="bankDialogue" @click="finishBankDialogue"><span aria-hidden="true">{{bankDialogueVisible}}</span></button>
+      </div>
+      <template v-else><strong class="bank-speaker">{{bankStaff?.name||'은행 직원'}}</strong>
+       <button type="button" class="bank-dialogue-copy" :aria-label="bankDialogue" @click="finishBankDialogue"><span aria-hidden="true">{{bankDialogueVisible}}</span></button></template>
       <template v-if="bankReady&&!bankAccount">
        <button type="button" class="mission-login" :disabled="bankBusy" @click="openBankAccount">{{bankBusy?'신설 중…':'계좌 신설'}}</button>
       </template>
@@ -795,7 +798,10 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .bank-encounter-art { top:0; height:100%; }
  .bank-service-detail { max-height:30vh; }
 }
-.bank-work-speaker { flex-shrink:0; display:flex; align-items:center; gap:12px; }
+.bank-work-conversation { flex-shrink:0; display:grid; grid-template-columns:70px minmax(0,1fr); align-items:center; gap:12px; }
+.bank-work-speaker { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; text-align:center; min-width:0; }
+.bank-work-speaker .bank-speaker { overflow-wrap:anywhere; line-height:1.2; }
+.bank-work-conversation .bank-dialogue-copy { min-height:0; align-self:stretch; display:flex; align-items:center; }
 .bank-duty-avatar { width:58px; height:58px; object-fit:cover; border-radius:8px; border:1px solid #83d9d055; }
 .bank-active-work { display:grid; gap:8px; }
 .bank-active-work .active-mission { padding:8px; border:1px solid #83d9d033; border-radius:8px; background:#ffffff06; }
