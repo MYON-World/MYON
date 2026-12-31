@@ -770,14 +770,14 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <div class="admin-season-copy"><p v-for="paragraph in adminSeason.story" :key="paragraph">{{paragraph}}</p></div>
      <button type="button" class="admin-season-next" @click="continueAdminSeason" :disabled="adminSeasonSaving">{{adminSeasonSaving?'확인 중…':'행정센터 둘러보기'}} <span aria-hidden="true">›</span></button>
     </article>
-    <article v-else-if="!selectedAdminArea" class="admin-lobby-card">
+    <article v-else-if="!selectedAdminArea" class="admin-lobby-card" :style="{'--admin-scene-image':'url('+adminLobbyUrl+')'}">
      <img :src="adminLobbyUrl" class="admin-lobby-art" alt="중앙 안내 데스크와 민원 창구가 있는 행정복지센터 로비" width="1536" height="1024" />
      <p v-if="adminSeasonSaveError" class="game-empty" role="status">{{adminSeasonSaveError}}</p>
      <div class="admin-area-menu" aria-label="행정센터 구역 선택">
       <button v-for="area in adminAreas" :key="area.id" type="button" class="admin-area-button" :data-area="area.id" @click="chooseAdminArea(area)" :disabled="adminPresenceBusy"><strong>{{area.name}}</strong><small>{{area.description}}</small><span aria-hidden="true">›</span></button>
      </div>
     </article>
-    <article v-else class="admin-staff-space">
+    <article v-else class="admin-staff-space" :class="{'admin-counter-scene':adminArea==='civil'&&adminCounterPerson}" :style="adminArea==='civil'&&adminCounterPerson?{'--admin-scene-image':'url('+adminCounterArt+')'}:null">
      <header class="admin-staff-heading"><button type="button" class="admin-lobby-back" :disabled="adminPresenceBusy" @click="returnAdminLobby">← 로비</button><h2>{{selectedAdminArea.name}}</h2></header>
      <p v-if="adminPresenceError" class="game-notice" role="alert">{{adminPresenceError}}</p>
      <p v-if="adminStaffLoading" class="game-empty" role="status">직원 확인 중…</p>
@@ -1250,4 +1250,25 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .admin-name-form label strong { margin-left:8px; }
 .admin-name-form input { border:1px solid #a9c6ca66; border-radius:6px; background:#13242e; color:#f3f2eb; padding:12px; font:inherit; font-size:16px; width:100%; }
 .admin-name-form .mission-login { min-height:42px; }
+
+/* Desktop facilities use the whole game scene, not a centered mobile-style card. */
+@media (min-width:1024px) and (hover:hover) and (pointer:fine) {
+ .admin-scene-body { padding:0; align-items:stretch; }
+ .admin-lobby-card,.admin-staff-space,.admin-season-card { width:100%; max-width:none; margin:0; }
+ .admin-lobby-card,.admin-counter-scene { flex:1 0 auto; min-height:100%; position:relative; isolation:isolate; overflow:hidden; background:#14252e; }
+ .admin-lobby-card::before,.admin-counter-scene::before { content:''; position:absolute; inset:-20px; z-index:-1; background:var(--admin-scene-image) center/cover; filter:blur(20px) brightness(.57); }
+ .admin-lobby-art,.admin-counter-scene .admin-counter-art { position:absolute; inset:0; width:100%; height:100%; max-height:none; object-fit:contain; object-position:center; border:0; border-radius:0; background:transparent; }
+ .admin-lobby-card > :not(.admin-lobby-art),.admin-counter-scene > :not(.admin-counter-art) { position:relative; z-index:1; }
+ .admin-lobby-card .admin-area-menu { margin-top:auto; padding:14px 18px; background:linear-gradient(150deg,#1d3340ed,#101b29f5); }
+ .admin-lobby-card .admin-area-button { background:#213747e8; }
+ .admin-staff-space { padding:16px; flex:1 0 auto; }
+ .admin-counter-scene .admin-counter-dialog { margin-top:auto; background:#152833ed; border-radius:10px 10px 0 0; }
+ .admin-counter-scene .admin-name-form { background:#152833f2; }
+ .admin-counter-scene .admin-lobby-back { background:#152833df; border-radius:6px; padding:6px 12px; }
+ .admin-season-card { padding:16px 24px; margin:auto 0; }
+ .admin-season-poster { max-height:calc(100dvh - 280px); min-height:180px; border:0; box-shadow:none; background:transparent; }
+ .admin-season-copy { max-width:none; }
+ .admin-staff-roster { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
 </style>
