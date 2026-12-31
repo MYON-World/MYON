@@ -262,8 +262,14 @@ async function togglePropertyWork(){
 watch(propertyFacilityWork,(next,previous)=>{if(propertyService.value==='staff'&&previous?.length&&!next.length){clearPropertyWork();void loadPropertyMissions()}})
 const propertyConsultRoleId=ref('')
 const selectedPropertyConsult=computed(()=>propertyConsultRoles.find(role=>role.id===propertyConsultRoleId.value)||null)
-function selectPropertyConsult(role){propertyConsultRoleId.value=role.id}
-function clearPropertyConsult(){propertyConsultRoleId.value=''}
+// One clearly marked fictional listing for testing the PC layout; no server records or transactions.
+const propertySampleListing=Object.freeze({id:'sample-commercial-001',title:'1층 근린 상가',type:'상가',areaM2:42,priceM:120000,transaction:'매매',image:'property-sample-shop.webp',location:'현재 상담 지역 · 가상 위치'})
+const propertySampleSelection=ref('')
+const currentPropertySample=computed(()=>selectedPropertyConsult.value?.id==='commercial'&&character.value?.startRegionCode?propertySampleListing:null)
+const selectedPropertySample=computed(()=>currentPropertySample.value&&propertySampleSelection.value===currentPropertySample.value.id?currentPropertySample.value:null)
+const propertySampleImage=computed(()=>currentPropertySample.value?import.meta.env.BASE_URL+'assets/scenes/'+currentPropertySample.value.image:'')
+function selectPropertyConsult(role){propertyConsultRoleId.value=role.id;propertySampleSelection.value=role.id==='commercial'?propertySampleListing.id:''}
+function clearPropertyConsult(){propertyConsultRoleId.value='';propertySampleSelection.value=''}
 watch(propertySceneActive,open=>{
  if(open){propertyService.value='';clearPropertyConsult();clearPropertyWork();if(!propertyReception.value&&!propertyReceptionError.value)void loadPropertyReception()}
  else{++propertyReceptionSequence;++propertyWorkSequence;propertyReception.value=null;propertyRoster.value=[];propertyWorkOffers.value=[];propertyReceptionLoading.value=false;propertyWorkLoading.value=false;propertyReceptionError.value='';propertyWorkError.value='';propertyPresenceError.value=''}
@@ -1064,11 +1070,20 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
        </div></Teleport>
       </div>
        <aside v-if="desktopLayout&&propertyService==='consult'&&selectedPropertyConsult" class="property-listings-panel" aria-label="지역 매물 목록">
-        <header class="property-listings-heading"><div><small>지역 매물 상담</small><h2>{{selectedPropertyConsult.name}} 매물</h2></div><span class="dev-tag">매물 준비 중</span></header>
+        <header class="property-listings-heading"><div><small>지역 매물 상담</small><h2>{{selectedPropertyConsult.name}} 매물</h2></div><span class="dev-tag">{{currentPropertySample?'샘플 1건':'매물 준비 중'}}</span></header>
         <div class="property-consult-region"><span>현재 지역</span><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
         <section class="property-listings-types" aria-label="상담 가능한 매물 유형"><strong>매물 유형</strong><div class="property-type-tags"><span v-for="type in selectedPropertyConsult.types" :key="type">{{type}}</span></div></section>
-        <section class="property-listings-empty" aria-label="매물 등록 대기"><h3>등록된 매물 없음</h3><p>이 지역의 {{selectedPropertyConsult.name}} 매물 정보는 준비 중입니다.</p></section>
-        <section class="property-listings-detail" aria-label="매물 상세 정보"><h3>매물 상세</h3><p>매물을 선택하면 위치, 면적, 가격 및 거래 조건을 확인할 수 있습니다.</p><dl><div><dt>위치</dt><dd>–</dd></div><div><dt>면적</dt><dd>–</dd></div><div><dt>가격</dt><dd>–</dd></div><div><dt>거래 조건</dt><dd>–</dd></div></dl></section>
+        <section v-if="currentPropertySample" class="property-sample-list" aria-label="샘플 매물">
+         <button type="button" class="property-sample-card" :aria-pressed="!!selectedPropertySample" @click="propertySampleSelection=currentPropertySample.id">
+          <img :src="propertySampleImage" alt="가상의 1층 상가 대표 이미지" width="960" height="640" loading="lazy" />
+          <div><small>샘플 · {{currentPropertySample.transaction}}</small><strong>{{currentPropertySample.title}}</strong><span>{{currentPropertySample.areaM2}}㎡</span><strong>{{number.format(currentPropertySample.priceM)}} M</strong></div>
+         </button>
+        </section>
+        <section v-else class="property-listings-empty" aria-label="매물 등록 대기"><h3>등록된 매물 없음</h3><p>이 지역의 {{selectedPropertyConsult.name}} 매물 정보는 준비 중입니다.</p></section>
+        <section class="property-listings-detail" aria-label="매물 상세 정보"><h3>매물 상세</h3>
+         <template v-if="selectedPropertySample"><p>화면 확인용 가상 매물입니다. 실제 계약이나 결제는 지원하지 않습니다.</p><dl><div><dt>위치</dt><dd>{{selectedPropertySample.location}}</dd></div><div><dt>면적</dt><dd>{{selectedPropertySample.areaM2}}㎡</dd></div><div><dt>가격</dt><dd>{{number.format(selectedPropertySample.priceM)}} M</dd></div><div><dt>거래 조건</dt><dd>{{selectedPropertySample.transaction}}</dd></div></dl><button type="button" class="mission-login" disabled>계약 준비 중</button></template>
+         <template v-else><p>매물을 선택하면 위치, 면적, 가격 및 거래 조건을 확인할 수 있습니다.</p><dl><div><dt>위치</dt><dd>–</dd></div><div><dt>면적</dt><dd>–</dd></div><div><dt>가격</dt><dd>–</dd></div><div><dt>거래 조건</dt><dd>–</dd></div></dl></template>
+        </section>
        </aside>
      </div>
    </section>
@@ -1781,5 +1796,15 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .property-listings-detail dl { margin:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
  .property-listings-detail dl div { display:flex; justify-content:space-between; gap:6px; font-size:12px; color:#b7c9d6; }
  .property-listings-detail dd { margin:0; color:#e2f5f4; }
+}
+@media (min-width:1024px) and (hover:hover) and (pointer:fine) {
+ .property-sample-list { display:grid; gap:10px; }
+ .property-sample-card { display:grid; grid-template-columns:minmax(80px,40%) minmax(0,1fr); gap:10px; border:1px solid #83d9d055; border-radius:9px; padding:8px; background:#ffffff08; font:inherit; color:#e2f5f4; text-align:left; cursor:pointer; }
+ .property-sample-card[aria-pressed="true"] { border-color:#83d9d0; background:#83d9d012; }
+ .property-sample-card img { width:100%; height:100%; min-height:96px; display:block; object-fit:cover; border-radius:6px; }
+ .property-sample-card div { display:flex; flex-direction:column; justify-content:center; gap:4px; min-width:0; font-size:13px; }
+ .property-sample-card small,.property-sample-card span { color:#b7c9d6; font-size:12px; }
+ .property-listings-detail dd { text-align:right; overflow-wrap:anywhere; }
+ .property-listings-detail .mission-login { min-height:36px; opacity:.5; cursor:not-allowed; }
 }
 </style>
