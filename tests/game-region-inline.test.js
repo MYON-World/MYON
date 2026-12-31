@@ -156,11 +156,11 @@ test('PC staff workspace keeps the scene clear until a conversation or active wo
 })
 
 test('desktop staff consultation uses integrated scene artwork before acceptance and returns to the workroom during progress',async()=>{
- assert.match(ui,/const bankStaffOfficeScenes=Object.freeze\(\{'bank-female-pony':'bank-female-pony-workroom-v3.webp'\}\)/)
+ assert.match(ui,/const bankStaffOfficeScenes=Object.freeze\(\{'bank-female-pony':'bank-female-pony-workroom-waist.webp'\}\)/)
  assert.match(ui,/desktopLayout.value&&!bankFacilityWork.value.length&&!bankWorkReceipt.value\?bankStaffVariant/)
  assert.match(ui,/bankStaffOfficeScenes\[art.imageKey\]\|\|art.desktop/)
  assert.doesNotMatch(ui,/bankStandingProfile|desktop-bank-standing/)
- const asset=await readFile(new URL('../public/assets/scenes/bank-female-pony-workroom-v3.webp',import.meta.url))
+ const asset=await readFile(new URL('../public/assets/scenes/bank-female-pony-workroom-waist.webp',import.meta.url))
  assert.equal(asset.toString('ascii',8,12),'WEBP')
  assert.match(ui,/const adminStaffSceneUrl=computed/)
  assert.match(ui,/desktopLayout.value&&!adminFacilityWork.value.length\?adminStaffVariant/)
@@ -172,7 +172,7 @@ test('desktop staff consultation uses integrated scene artwork before acceptance
 })
 test('PC staff consultation keeps the navigation sidebar intact and overlays the full scene at lower right',()=>{
  assert.doesNotMatch(ui,/desktopStaffConsultTarget/)
- assert.match(ui,/\.desktop-staff-consulting \.bank-scene-body \.bank-encounter-dialog \{ position:relative; align-self:flex-end; width:clamp\(266px,35%,440px\)/)
+ assert.match(ui,/\.desktop-staff-consulting \.bank-scene-body \.bank-encounter-dialog \{ position:relative; align-self:center; width:min\(780px,calc\(100% - 32px\)\)/)
  assert.doesNotMatch(ui,/\.desktop-staff-consulting \.bank-scene-body \.bank-encounter \{ display:grid/)
  assert.match(ui,/\.desktop-staff-scene,\.desktop-staff-scene-frame \{ display:contents; \}/)
 })

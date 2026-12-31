@@ -510,7 +510,7 @@ const bankWorkSelected=ref(''),bankWorkReceipt=ref(null)
 watch(bankFacilityWork,(next,previous)=>{if(bankService.value==='missions'&&previous?.length&&!next.length){bankWorkReceipt.value=null;bankWorkSelected.value='';void loadBankMissions()}})
 const bankStaff=ref(null)
 function validBankStaff(npc,regionCode){return !!npc&&npc.regionCode===regionCode&&npc.facilityId==='bank'&&typeof npc.npcId==='string'&&/^[가-힣]{3}$/.test(npc.name)&&!!bankStaffVariant(npc.imageKey)&&bankStaffVariant(npc.imageKey).gender===npc.gender}
-const bankStaffOfficeScenes=Object.freeze({'bank-female-pony':'bank-female-pony-workroom-v3.webp'})
+const bankStaffOfficeScenes=Object.freeze({'bank-female-pony':'bank-female-pony-workroom-waist.webp'})
 const bankSceneUrl=computed(()=>{if(bankService.value==='missions'){
  const art=desktopLayout.value&&!bankFacilityWork.value.length&&!bankWorkReceipt.value?bankStaffVariant(selectedBankMission.value?.npc?.imageKey):null
  return import.meta.env.BASE_URL+'assets/scenes/'+(art?(bankStaffOfficeScenes[art.imageKey]||art.desktop+'?v=3'):desktopLayout.value?'bank-workroom-hd.png':'bank-workroom.webp')
@@ -1727,7 +1727,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 /* Keep desktop consultation over the original full-width facility scene. */
 .desktop-staff-scene,.desktop-staff-scene-frame { display:contents; }
 @media (min-width:1024px) and (hover:hover) and (pointer:fine) {
- .desktop-staff-consulting .bank-scene-body .bank-encounter-dialog { position:relative; align-self:flex-end; width:clamp(266px,35%,440px); min-width:0; max-height:calc(100% - 32px); margin:0 18px 16px 0; overflow:auto; border-radius:12px; padding:18px 16px; gap:12px; word-break:keep-all; overflow-wrap:anywhere; }
+ .desktop-staff-consulting .bank-scene-body .bank-encounter-dialog { position:relative; align-self:center; width:min(780px,calc(100% - 32px)); min-width:0; max-height:45%; margin:0 0 16px; overflow:auto; border-radius:12px; padding:12px 16px; gap:8px; word-break:keep-all; overflow-wrap:anywhere; }
  .desktop-staff-consulting .bank-work-conversation { display:flex; flex-direction:column; align-items:stretch; gap:10px; }
  .desktop-staff-consulting .bank-work-speaker { align-items:flex-start; text-align:left; }
  .desktop-staff-consulting .bank-dialogue-copy { font-size:14px; line-height:1.65; min-height:0; }
