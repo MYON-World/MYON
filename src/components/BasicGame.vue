@@ -253,6 +253,19 @@ async function submitAdminRename(){
  finally{if(seq===adminRenameSequence&&account===props.account)adminRenameBusy.value=false}
 }
 const adminCounterArt=computed(()=>adminCounterPerson.value?import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?adminCounterPerson.value.variant.desktop:adminCounterPerson.value.variant.mobile):'')
+const adminSceneArt=computed(()=>adminArea.value==='civil'&&adminCounterPerson.value?adminCounterArt.value:adminLobbyUrl.value)
+const adminDialogue=computed(()=>adminArea.value==='civil'?adminCounterPerson.value?.variant.greeting||'':adminArea.value==='staff'?(activeAdminWork.value.length?'맡으신 업무가 진행 중입니다. 완료까지 이어서 진행해 주세요.':adminSelectedPerson.value?(selectedAdminMission.value?.intro||adminSelectedPerson.value.variant.description):''):'')
+const adminDialogueVisible=ref('')
+let adminDialogueTimer=0
+function finishAdminDialogue(){clearInterval(adminDialogueTimer);adminDialogueTimer=0;adminDialogueVisible.value=adminDialogue.value}
+watch([adminSceneActive,adminDialogue,desktopLayout],([open,line,desktop],_,onCleanup)=>{
+ clearInterval(adminDialogueTimer);adminDialogueTimer=0
+ if(!open||!line){adminDialogueVisible.value='';return}
+ if(!desktop||typeof window==='undefined'||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){adminDialogueVisible.value=line;return}
+ const letters=Array.from(line);let cursor=0;adminDialogueVisible.value=''
+ adminDialogueTimer=setInterval(()=>{adminDialogueVisible.value=letters.slice(0,++cursor).join('');if(cursor>=letters.length)finishAdminDialogue()},30)
+ onCleanup(()=>{clearInterval(adminDialogueTimer);adminDialogueTimer=0})
+},{immediate:true})
 const adminProfile=person=>person?import.meta.env.BASE_URL+'assets/profiles/'+person.variant.profile:''
 function selectAdminCounter(person){adminCounterNpcId.value=person.npc.npcId}
 async function loadAdminStaff(){
@@ -772,19 +785,23 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     </article>
     <article v-else-if="!selectedAdminArea" class="admin-lobby-card" :style="{'--admin-scene-image':'url('+adminLobbyUrl+')'}">
      <img :src="adminLobbyUrl" class="admin-lobby-art" alt="중앙 안내 데스크와 민원 창구가 있는 행정복지센터 로비" width="1536" height="1024" />
+     <div class="admin-lobby-controls" :class="{'bank-encounter-dialog':desktopLayout}">
      <p v-if="adminSeasonSaveError" class="game-empty" role="status">{{adminSeasonSaveError}}</p>
      <div class="admin-area-menu" aria-label="행정센터 구역 선택">
       <button v-for="area in adminAreas" :key="area.id" type="button" class="admin-area-button" :data-area="area.id" @click="chooseAdminArea(area)" :disabled="adminPresenceBusy"><strong>{{area.name}}</strong><small>{{area.description}}</small><span aria-hidden="true">›</span></button>
      </div>
+     </div>
     </article>
-    <article v-else class="admin-staff-space" :class="{'admin-counter-scene':adminArea==='civil'&&adminCounterPerson}" :style="adminArea==='civil'&&adminCounterPerson?{'--admin-scene-image':'url('+adminCounterArt+')'}:null">
+    <article v-else class="admin-staff-space" :class="{'admin-counter-scene':desktopLayout||(adminArea==='civil'&&adminCounterPerson)}" :style="{'--admin-scene-image':'url('+adminSceneArt+')'}">
+     <img v-if="desktopLayout" class="admin-counter-art" :src="adminSceneArt" alt="행정복지센터 업무 공간" width="1536" height="1024" />
+     <div class="admin-encounter-content" :class="{'bank-encounter-dialog':desktopLayout}">
      <header class="admin-staff-heading"><button type="button" class="admin-lobby-back" :disabled="adminPresenceBusy" @click="returnAdminLobby">← 로비</button><h2>{{selectedAdminArea.name}}</h2></header>
      <p v-if="adminPresenceError" class="game-notice" role="alert">{{adminPresenceError}}</p>
      <p v-if="adminStaffLoading" class="game-empty" role="status">직원 확인 중…</p>
      <p v-else-if="adminStaffError" class="game-notice" role="alert">{{adminStaffError}} <button type="button" @click="loadAdminStaff">다시 시도</button></p>
      <template v-else-if="adminArea==='civil'&&adminCounterPerson">
-      <img class="admin-counter-art" :src="adminCounterArt" :alt="adminCounterPerson.npc.name+' 직원이 민원 창구에서 맞이하는 모습'" width="1536" height="1024" />
-      <div class="admin-counter-dialog"><strong>{{adminCounterPerson.npc.name}}</strong><small>{{adminCounterPerson.variant.role}}</small><p>{{adminCounterPerson.variant.greeting}}</p></div>
+      <img v-if="!desktopLayout" class="admin-counter-art" :src="adminCounterArt" :alt="adminCounterPerson.npc.name+' 직원이 민원 창구에서 맞이하는 모습'" width="1536" height="1024" />
+      <div class="admin-counter-dialog"><strong class="bank-speaker">{{adminCounterPerson.npc.name}}</strong><small>{{adminCounterPerson.variant.role}}</small><button v-if="desktopLayout" type="button" class="bank-dialogue-copy" :aria-label="adminDialogue" @click="finishAdminDialogue"><span aria-hidden="true">{{adminDialogueVisible}}</span></button><p v-else>{{adminCounterPerson.variant.greeting}}</p></div>
       <template v-if="adminCounterPerson.variant.slot===1">
        <button v-if="!adminRenameOpen" type="button" class="admin-season-next" @click="openAdminRename">이름 변경</button>
        <form v-else class="admin-name-form" @submit.prevent="submitAdminRename">
@@ -814,12 +831,12 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <template v-else-if="adminArea==='staff'">
       <article v-if="activeAdminWork.length" class="admin-person-detail">
        <img v-if="adminActivePerson" :src="adminProfile(adminActivePerson)" :alt="activeAdminWork[0].npcName" width="512" height="512" />
-       <div><strong>{{activeAdminWork[0].npcName}}</strong><small>{{adminActivePerson?.variant.role||'행정 업무 담당'}}</small><p>맡으신 업무가 진행 중입니다. 완료까지 이어서 진행해 주세요.</p></div>
+       <div><strong class="bank-speaker">{{activeAdminWork[0].npcName}}</strong><small>{{adminActivePerson?.variant.role||'행정 업무 담당'}}</small><button v-if="desktopLayout" type="button" class="bank-dialogue-copy" :aria-label="adminDialogue" @click="finishAdminDialogue"><span aria-hidden="true">{{adminDialogueVisible}}</span></button><p v-else>맡으신 업무가 진행 중입니다. 완료까지 이어서 진행해 주세요.</p></div>
        <section class="admin-work-progress"><div class="mission-line"><strong>{{activeAdminWork[0].title}}</strong><span class="mission-running">{{activeAdminWork[0].pausedAtMs!=null?'일시 중단':'진행 중'}}</span></div><progress :value="progress(activeAdminWork[0]).percent" max="100" aria-label="행정 업무 진행률"></progress><div class="mission-line mission-info"><span>{{duration(progress(activeAdminWork[0]).remainingMs)}} 남음</span><span>{{progress(activeAdminWork[0]).percent}}%</span></div><small>예상 보상 {{number.format(activeAdminWork[0].rewardAmount||0)}} M</small></section>
       </article>
       <article v-else-if="adminSelectedPerson" class="admin-person-detail">
        <img :src="adminProfile(adminSelectedPerson)" :alt="adminSelectedPerson.npc.name" width="512" height="512" />
-       <div><strong>{{adminSelectedPerson.npc.name}}</strong><small>{{adminSelectedPerson.variant.role}}</small><p>{{selectedAdminMission?.intro||adminSelectedPerson.variant.description}}</p></div>
+       <div><strong class="bank-speaker">{{adminSelectedPerson.npc.name}}</strong><small>{{adminSelectedPerson.variant.role}}</small><button v-if="desktopLayout" type="button" class="bank-dialogue-copy" :aria-label="adminDialogue" @click="finishAdminDialogue"><span aria-hidden="true">{{adminDialogueVisible}}</span></button><p v-else>{{selectedAdminMission?.intro||adminSelectedPerson.variant.description}}</p></div>
        <section class="admin-work-progress">
         <p v-if="adminWorkError" class="game-notice">{{adminWorkError}} <button @click="loadAdminMissions">다시 확인</button></p>
         <p v-if="acceptError" class="game-notice">{{acceptError}}</p>
@@ -829,13 +846,14 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
        <button type="button" class="admin-lobby-back" @click="adminSelectedNpcId=''">← 직원 목록</button>
       </article>
       <div v-else class="admin-staff-roster">
-       <p v-if="adminWorkCompleted" class="game-notice">{{adminWorkCompleted.npcName}}: 수고하셨습니다. 다음 업무를 선택하실 수 있어요.</p>
+       <p v-if="adminWorkCompleted&&!desktopLayout" class="game-notice">{{adminWorkCompleted.npcName}}: 수고하셨습니다. 다음 업무를 선택하실 수 있어요.</p>
        <button v-for="person in adminStaffDisplay" :key="person.npc.npcId" type="button" class="admin-staff-card" @click="adminSelectedNpcId=person.npc.npcId">
         <img :src="adminProfile(person)" :alt="person.npc.name" width="512" height="512" /><div><strong>{{person.npc.name}}</strong><small>{{person.variant.role}}</small><p>{{person.variant.description}}</p></div><span aria-hidden="true">›</span>
        </button>
       </div>
      </template>
      <button v-if="adminArea==='civil'" type="button" class="admin-lobby-back" @click="adminIntroOpen=true">시즌 안내 다시 보기</button>
+     </div>
     </article>
    </section>
    <section v-else-if="panelTab==='home'&&arrivedFacility?.id==='home'" id="facility-action-menu" class="game-section" aria-label="원룸"><h2>원룸</h2><div v-if="character?.residence" class="bank-account-card"><strong>{{residenceName}}</strong><small>{{character.residence.areaM2}}㎡</small></div><p v-else class="game-empty">거주지 정보 확인 중…</p></section>
@@ -1251,7 +1269,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .admin-name-form input { border:1px solid #a9c6ca66; border-radius:6px; background:#13242e; color:#f3f2eb; padding:12px; font:inherit; font-size:16px; width:100%; }
 .admin-name-form .mission-login { min-height:42px; }
 
-/* Desktop facilities use the whole game scene, not a centered mobile-style card. */
+.admin-lobby-controls,.admin-encounter-content { display:contents; }
+ /* Desktop facilities use the whole game scene, not a centered mobile-style card. */
 @media (min-width:1024px) and (hover:hover) and (pointer:fine) {
  .admin-scene-toolbar { position:absolute; z-index:3; top:12px; left:12px; right:12px; padding:0; border:0; background:transparent; pointer-events:none; }
  .admin-scene-toolbar button,.admin-scene-toolbar span { pointer-events:auto; border:1px solid #ffffff38; border-radius:7px; padding:9px 13px; background:#101b29df; color:#fff; font:inherit; font-size:13px; letter-spacing:normal; }
@@ -1264,11 +1283,20 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .admin-lobby-card::before,.admin-counter-scene::before { content:''; position:absolute; inset:-20px; z-index:-1; background:var(--admin-scene-image) center/cover; filter:blur(20px) brightness(.57); }
  .admin-lobby-art,.admin-counter-scene .admin-counter-art { position:absolute; inset:0; width:100%; height:100%; max-height:none; object-fit:contain; object-position:center; border:0; border-radius:0; background:transparent; }
  .admin-lobby-card > :not(.admin-lobby-art),.admin-counter-scene > :not(.admin-counter-art) { position:relative; z-index:1; }
- .admin-lobby-card .admin-area-menu { margin-top:auto; padding:14px 18px; background:linear-gradient(150deg,#1d3340ed,#101b29f5); }
+ .admin-lobby-card .admin-area-menu { margin-top:auto; padding:0; background:transparent; } 
+ .admin-lobby-card .admin-lobby-controls,.admin-staff-space .admin-encounter-content { display:flex; margin-top:auto; overflow:auto; scrollbar-width:none; flex-shrink:0; }
+ .admin-staff-space.admin-counter-scene { padding:0; justify-content:flex-end; }
+ .admin-encounter-content .admin-counter-dialog,.admin-encounter-content .admin-person-detail { padding:0; border:0; border-radius:0; background:transparent; }
+ .admin-encounter-content .admin-person-detail { grid-template-columns:70px minmax(0,1fr); }
+ .admin-encounter-content .admin-person-detail > img { width:58px; height:58px; border-radius:8px; }
+ .admin-encounter-content .bank-speaker { color:#83d9d0; font-size:13px; }
+ .admin-encounter-content .admin-counter-dialog .bank-dialogue-copy { margin-top:6px; }
+ .admin-encounter-content .admin-staff-roster { grid-template-columns:minmax(0,1fr); }
+ .admin-encounter-content .admin-staff-heading h2 { font-size:15px; }
  .admin-lobby-card .admin-area-button { background:#213747e8; }
  .admin-staff-space { padding:64px 16px 16px; flex:1 0 auto; }
  .admin-staff-space.admin-counter-scene { flex:1 1 auto; }
- .admin-counter-scene .admin-counter-dialog { margin-top:auto; background:#152833ed; border-radius:10px 10px 0 0; }
+ .admin-counter-scene .admin-counter-dialog { margin-top:0; background:transparent; border-radius:0; }
  .admin-counter-scene .admin-name-form { background:#152833f2; }
  .admin-counter-scene .admin-lobby-back { background:#152833df; border-radius:6px; padding:6px 12px; }
  .admin-season-card { padding:64px 24px 16px; margin:auto 0; }

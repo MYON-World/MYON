@@ -17,3 +17,11 @@ test('desktop administration toolbar overlays the scene like the bank, leaving e
  assert.match(desktop,/\.admin-lobby-card,\.admin-counter-scene \{ flex:1 1 auto; height:100%; min-height:0;/)
  assert.match(ui,/\.bank-encounter-art \{ position:absolute; inset:0; width:100%; height:100%; display:block; object-fit:contain/)
 })
+
+test('admin desktop reuses the bank dialogue panel and supports advancing the dialogue text',()=>{
+ assert.match(ui,/class="admin-lobby-controls" :class="\{'bank-encounter-dialog':desktopLayout\}"/)
+ assert.match(ui,/class="admin-encounter-content" :class="\{'bank-encounter-dialog':desktopLayout\}"/)
+ assert.match(ui,/adminDialogueTimer=setInterval/)
+ assert.match(ui,/@click="finishAdminDialogue"/)
+ assert.match(ui,/v-if="desktopLayout" class="admin-counter-art" :src="adminSceneArt"/)
+})
