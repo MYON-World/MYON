@@ -257,7 +257,7 @@ async function togglePropertyWork(){
  const next=propertyService.value==='staff'?'':'staff'
  if(!await changePropertyWork(next==='staff'))return
  clearPropertyConsult();clearPropertyWork();propertyService.value=next
- if(next==='staff'&&!propertyFacilityWork.value.length)void loadPropertyMissions()
+ if(next==='staff'&&(desktopLayout.value||!propertyFacilityWork.value.length))void loadPropertyMissions()
 }
 watch(propertyFacilityWork,(next,previous)=>{if(propertyService.value==='staff'&&previous?.length&&!next.length){clearPropertyWork();void loadPropertyMissions()}})
 const propertyConsultRoleId=ref('')
@@ -319,7 +319,7 @@ async function chooseAdminArea(area){
  if(adminPresenceBusy.value)return
  if(area.id==='staff'&&!await changeAdminWork(true))return
  adminArea.value=area.id
- if(area.id==='staff'&&!adminFacilityWork.value.length)void loadAdminMissions()
+ if(area.id==='staff'&&(desktopLayout.value||!adminFacilityWork.value.length))void loadAdminMissions()
 }
 watch(adminFacilityWork,(next,previous)=>{if(adminArea.value==='staff'&&previous?.length&&!next.length){adminSelectedNpcId.value='';void loadAdminMissions()}})
 const adminStaff=ref([]),adminStaffLoading=ref(false),adminStaffError=ref(''),adminCounterNpcId=ref(''),adminSelectedNpcId=ref('')
@@ -527,15 +527,25 @@ watch([gameTab,panelTab,bankDialogue],([tab,panel,line],_,onCleanup)=>{
  onCleanup(()=>{clearInterval(bankDialogueTimer);bankDialogueTimer=0})
 },{immediate:true})
 
-async function toggleBankService(service){if(!bankAccount.value||bankPresenceBusy.value)return;const next=bankService.value===service?'':service;if(bankService.value==='missions'&&next!=='missions'&&!await changeBankWork(false))return;if(next==='missions'&&!await changeBankWork(true))return;clearBankWork();bankService.value=next;if(next==='missions'&&!bankFacilityWork.value.length)void loadBankMissions();if(next==='account')void loadBankAccount()}
+async function toggleBankService(service){if(!bankAccount.value||bankPresenceBusy.value)return;const next=bankService.value===service?'':service;if(bankService.value==='missions'&&next!=='missions'&&!await changeBankWork(false))return;if(next==='missions'&&!await changeBankWork(true))return;clearBankWork();bankService.value=next;if(next==='missions'&&(desktopLayout.value||!bankFacilityWork.value.length))void loadBankMissions();if(next==='account')void loadBankAccount()}
 const bankOffers=ref([]),bankBoardBusy=ref(false),bankBoardError=ref('')
 // All facilities share one PC staff menu; mobile keeps the original portrait cards.
+function desktopWorkCards(offers,active,receipt,selected,select,loading){
+ const assigned=receipt?[...active,receipt]:active
+ return {offers:offers.filter(m=>!assigned.some(work=>work.id===m.id||(work.npcId&&work.npcId===m.npc?.npcId)||work.title===m.title)),selectedId:assigned.length?null:selected?.id,select,loading,locked:assigned.length>0}
+}
 const desktopStaffMenu=computed(()=>{
  if(!desktopFacilitySidebarActive.value)return null
- if(bankSceneActive.value&&bankAccount.value&&bankService.value==='missions'&&!bankFacilityWork.value.length&&!bankWorkReceipt.value)return {offers:bankOffers.value,selectedId:selectedBankMission.value?.id,select:selectBankWork,loading:bankBoardBusy.value}
- if(adminWorkSceneActive.value&&!adminFacilityWork.value.length)return {offers:adminWorkOffers.value,selectedId:selectedAdminMission.value?.id,select:mission=>{adminSelectedNpcId.value=mission.npc.npcId;acceptError.value=''},loading:adminStaffLoading.value||adminWorkLoading.value}
- if(propertySceneActive.value&&propertyService.value==='staff'&&!propertyFacilityWork.value.length&&!propertyWorkReceipt.value)return {offers:propertyWorkOffers.value,selectedId:selectedPropertyMission.value?.id,select:mission=>selectPropertyWork(propertyRoleForMission(mission)),loading:propertyWorkLoading.value}
+ if(bankSceneActive.value&&bankAccount.value&&bankService.value==='missions')return desktopWorkCards(bankOffers.value,bankFacilityWork.value,bankWorkReceipt.value,selectedBankMission.value,selectBankWork,bankBoardBusy.value)
+ if(adminWorkSceneActive.value)return desktopWorkCards(adminWorkOffers.value,adminFacilityWork.value,null,selectedAdminMission.value,mission=>{adminSelectedNpcId.value=mission.npc.npcId;acceptError.value=''},adminStaffLoading.value||adminWorkLoading.value)
+ if(propertySceneActive.value&&propertyService.value==='staff')return desktopWorkCards(propertyWorkOffers.value,propertyFacilityWork.value,propertyWorkReceipt.value,selectedPropertyMission.value,mission=>selectPropertyWork(propertyRoleForMission(mission)),propertyWorkLoading.value)
  return null
+})
+watch(desktopLayout,desktop=>{
+ if(!desktop)return
+ if(bankSceneActive.value&&bankService.value==='missions')void loadBankMissions()
+ if(adminWorkSceneActive.value)void loadAdminMissions()
+ if(propertySceneActive.value&&propertyService.value==='staff')void loadPropertyMissions()
 })
 let bankSequence=0,bankBoardSequence=0
 watch(()=>props.account,()=>{
@@ -586,7 +596,7 @@ async function loadWorldLocation(){
   const data=await props.api('/api/game-location')
   if(disposed||sequence!==locationSequence||account!==props.account||regionCode!==character.value?.startRegionCode)return
   if(data.location?.regionCode!==regionCode||!localWorldPlace(data.location.placeId))throw Error('invalid')
-  worldLocation.value=data.location;locationError.value='';await nextTick();await restoreGameView(data.location);void loadBankAccount();if(gameTab.value==='facility'&&arrivedFacility.value?.id==='bank'&&bankService.value==='missions'&&!bankFacilityWork.value.length)void loadBankMissions();if(adminSceneActive.value&&adminArea.value==='staff'&&!adminFacilityWork.value.length)void loadAdminMissions();if(propertySceneActive.value&&propertyService.value==='staff'&&!propertyFacilityWork.value.length)void loadPropertyMissions()
+  worldLocation.value=data.location;locationError.value='';await nextTick();await restoreGameView(data.location);void loadBankAccount();if(gameTab.value==='facility'&&arrivedFacility.value?.id==='bank'&&bankService.value==='missions'&&(desktopLayout.value||!bankFacilityWork.value.length))void loadBankMissions();if(adminSceneActive.value&&adminArea.value==='staff'&&(desktopLayout.value||!adminFacilityWork.value.length))void loadAdminMissions();if(propertySceneActive.value&&propertyService.value==='staff'&&(desktopLayout.value||!propertyFacilityWork.value.length))void loadPropertyMissions()
  }catch{if(!disposed&&sequence===locationSequence&&account===props.account)locationError.value='위치 정보를 확인하지 못했습니다.'}
 }
 async function visitRegionFacility(id){
@@ -648,9 +658,9 @@ async function restoreGameView(location){
   }
   panelTab.value=view.panelTab;desktopSection.value=view.desktopSection;gameTab.value=view.gameTab;regionGroup.value=view.regionGroup
   await nextTick()
-  if(view.panelTab==='administration'&&view.gameTab==='facility'){adminCounterNpcId.value=view.adminCounterNpcId||'';adminSelectedNpcId.value=view.adminSelectedNpcId||'';adminArea.value=view.adminArea;await nextTick();if(view.adminArea==='civil'&&view.adminRenameOpen){pendingAdminRenameRestore=true;if(adminCounterPerson.value?.variant.slot===1){pendingAdminRenameRestore=false;openAdminRename()}}if(view.adminArea==='staff'&&!adminFacilityWork.value.length)await loadAdminMissions()}
-  if(view.panelTab==='property'&&view.gameTab==='facility'){propertyService.value=view.propertyService||'';propertyConsultRoleId.value=view.propertyConsultRoleId||'';propertyWorkRoleId.value=view.propertyWorkRoleId||'';if(propertyService.value==='staff'&&!propertyFacilityWork.value.length)await loadPropertyMissions()}
-  if(view.panelTab==='bank'&&view.gameTab==='facility'&&view.bankService==='missions'&&!bankFacilityWork.value.length)await loadBankMissions()
+  if(view.panelTab==='administration'&&view.gameTab==='facility'){adminCounterNpcId.value=view.adminCounterNpcId||'';adminSelectedNpcId.value=view.adminSelectedNpcId||'';adminArea.value=view.adminArea;await nextTick();if(view.adminArea==='civil'&&view.adminRenameOpen){pendingAdminRenameRestore=true;if(adminCounterPerson.value?.variant.slot===1){pendingAdminRenameRestore=false;openAdminRename()}}if(view.adminArea==='staff'&&(desktopLayout.value||!adminFacilityWork.value.length))await loadAdminMissions()}
+  if(view.panelTab==='property'&&view.gameTab==='facility'){propertyService.value=view.propertyService||'';propertyConsultRoleId.value=view.propertyConsultRoleId||'';propertyWorkRoleId.value=view.propertyWorkRoleId||'';if(propertyService.value==='staff'&&(desktopLayout.value||!propertyFacilityWork.value.length))await loadPropertyMissions()}
+  if(view.panelTab==='bank'&&view.gameTab==='facility'&&view.bankService==='missions'&&(desktopLayout.value||!bankFacilityWork.value.length))await loadBankMissions()
  }finally{gameViewRestoring.value=false}
 }
 watch(characterReady,ready=>{if(ready&&!characterComplete.value&&pendingGameView)void restoreGameView(null)})
@@ -810,7 +820,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <div v-show="!desktopFacilitySidebarActive" ref="desktopRegionMenuTarget" class="desktop-region-menu"></div>
    <div v-show="desktopFacilitySidebarActive" ref="desktopFacilityMenuTarget" class="desktop-facility-menu"></div>
    <div v-if="desktopStaffMenu" class="desktop-staff-work-list" aria-label="직원 업무 목록">
-    <button v-for="mission in desktopStaffMenu.offers" :key="mission.id" type="button" class="desktop-staff-work-card" :aria-pressed="desktopStaffMenu.selectedId===mission.id" :disabled="!mission.npc||acceptBusy||desktopStaffMenu.loading" @click="desktopStaffMenu.select(mission)">
+    <button v-for="mission in desktopStaffMenu.offers" :key="mission.id" type="button" class="desktop-staff-work-card" :aria-pressed="desktopStaffMenu.selectedId===mission.id" :disabled="desktopStaffMenu.locked||!mission.npc||acceptBusy||desktopStaffMenu.loading" @click="desktopStaffMenu.select(mission)">
      <strong>{{mission.title}}</strong>
      <small>{{duration(mission.durationMs)}} · {{number.format(mission.rewardAmount)}} M</small>
      <small v-if="mission.npc">담당: {{mission.npc.name}}</small>

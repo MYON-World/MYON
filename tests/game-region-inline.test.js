@@ -79,7 +79,7 @@ test('PC facility selection replaces the regional sidebar header and docks the o
 test('all PC employee work uses one portrait-free sidebar card list; mobile retains its original cards',()=>{
  assert.match(ui,/const desktopStaffMenu=computed\(\(\)=>\{\s*if\(!desktopFacilitySidebarActive.value\)return null/)
  for(const [prefix,offers] of [['bank','bankOffers'],['admin','adminWorkOffers'],['property','propertyWorkOffers']]){
-  assert.match(ui,new RegExp("!"+prefix+"FacilityWork.value.length[^\\n]*offers:"+offers+"\\.value"))
+  assert.ok(ui.includes("desktopWorkCards("+offers+".value,"+prefix+"FacilityWork.value"))
   assert.ok(ui.includes('<template v-else-if="!desktopFacilitySidebarActive"><article v-for="mission in '+offers+'"'))
  }
  const start=ui.indexOf('class="desktop-staff-work-list"')
@@ -90,4 +90,14 @@ test('all PC employee work uses one portrait-free sidebar card list; mobile reta
  assert.doesNotMatch(menu,/<img|bank-duty-avatar/)
  assert.match(ui,/\.desktop-staff-work-card\[aria-pressed="true"\]/)
  assert.equal((ui.match(/v-if="!desktopFacilitySidebarActive" type="button" class="bank-work-back"/g)||[]).length,3)
+})
+
+test('active PC facility work keeps other staff cards visible but locked; reopening loads them too',()=>{
+ assert.match(ui,/locked:assigned.length>0/)
+ assert.match(ui,/work.npcId===m.npc\?\.npcId/)
+ assert.match(ui,/:disabled="desktopStaffMenu.locked\|\|!mission.npc/)
+ for(const prefix of ['bank','admin','property']){
+  assert.ok(ui.includes('(desktopLayout.value||!'+prefix+'FacilityWork.value.length))void load'))
+  assert.ok(ui.includes('(desktopLayout.value||!'+prefix+'FacilityWork.value.length))await load'))
+ }
 })
