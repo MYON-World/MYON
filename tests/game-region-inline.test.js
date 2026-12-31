@@ -169,10 +169,11 @@ test('desktop staff consultation shows large existing staff artwork before accep
  assert.match(ui,/\.desktop-staff-consulting \.bank-work-conversation \.bank-duty-avatar \{ display:none;/)
 })
 
-test('desktop staff selection docks the consultation and accept card without covering the character artwork',()=>{
- assert.match(ui,/desktopStaffConsultTarget=ref\(null\)/)
- assert.match(ui,/<div v-show="desktopStaffConsulting" ref="desktopStaffConsultTarget" class="desktop-staff-consultation"/)
- assert.equal((ui.match(/<Teleport defer :to="desktopStaffConsultTarget\|\|'body'" :disabled="!desktopStaffConsulting\|\|!desktopStaffConsultTarget">/g)||[]).length,3)
- assert.match(ui,/\.desktop-staff-consultation \.bank-encounter-dialog \{ position:static; width:100%; max-height:none;/)
- assert.match(ui,/\.desktop-staff-consultation \.bank-work-actions \{ grid-template-columns:1fr;/)
+test('PC staff consultation keeps the navigation sidebar intact and splits the main scene into artwork and full-width detail card',()=>{
+ assert.doesNotMatch(ui,/desktopStaffConsultTarget/)
+ assert.equal((ui.match(/class="desktop-staff-scene-frame"/g)||[]).length,3)
+ assert.match(ui,/\.desktop-staff-consulting \.bank-scene-body \.bank-encounter \{ display:grid; grid-template-columns:minmax\(0,1fr\) minmax\(254px,35%\)/)
+ assert.match(ui,/\.desktop-staff-consulting \.bank-scene-body \.bank-encounter-dialog \{ grid-column:2;/)
+ assert.match(ui,/\.desktop-staff-consulting \.desktop-bank-standing \{ inset:5% 0 4%; justify-content:center; transform:translateX\(15%\)/)
+ assert.match(ui,/\.desktop-staff-scene,\.desktop-staff-scene-frame \{ display:contents; \}/)
 })

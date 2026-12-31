@@ -432,7 +432,7 @@ async function continueAdminSeason(){
  finally{if(sequence===adminEntrySequence&&account===props.account&&adminSceneActive.value){adminSeasonSaving.value=false;adminIntroOpen.value=false}}
 }
 const adminPosterUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?adminSeason.desktopArt:adminSeason.mobileArt))
-const desktopRegionMenuTarget=ref(null),desktopFacilityMenuTarget=ref(null),desktopFacilityBack=ref(null),desktopStaffConsultTarget=ref(null)
+const desktopRegionMenuTarget=ref(null),desktopFacilityMenuTarget=ref(null),desktopFacilityBack=ref(null)
 const desktopFacilitySidebarActive=computed(()=>desktopLayout.value&&isRegionPage.value&&gameTab.value==='facility'&&['bank','administration','property'].includes(panelTab.value))
 const desktopFacilityName=computed(()=>panelTab.value==='administration'?'행정복지센터':localWorldPlace(panelTab.value)?.name||'지역 활동')
 const inlineActivityPanel=computed(()=>inlineRegionPanel.value&&!bankSceneActive.value&&!adminSceneActive.value&&!propertySceneActive.value)
@@ -843,7 +843,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <div v-if="desktopLayout&&isRegionPage&&!desktopFacilitySidebarActive" class="region-current-name"><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
    <div v-show="!desktopFacilitySidebarActive" ref="desktopRegionMenuTarget" class="desktop-region-menu"></div>
    <div v-show="desktopFacilitySidebarActive" ref="desktopFacilityMenuTarget" class="desktop-facility-menu"></div>
-   <div v-show="desktopStaffConsulting" ref="desktopStaffConsultTarget" class="desktop-staff-consultation" aria-label="직원 업무 상담"></div>
    <div v-if="desktopStaffMenu" class="desktop-staff-work-list" aria-label="직원 업무 목록">
     <p v-if="desktopStaffIdle&&!desktopStaffMenu.offers.length" class="game-empty" role="status">{{desktopStaffMenu.loading?'업무 확인 중…':'현재 수락 가능한 업무가 없습니다.'}}</p>
     <button v-for="mission in desktopStaffMenu.offers" :key="mission.id" type="button" class="desktop-staff-work-card" :aria-pressed="desktopStaffMenu.selectedId===mission.id" :disabled="desktopStaffMenu.locked||!mission.npc||acceptBusy||desktopStaffMenu.loading" @click="desktopStaffMenu.select(mission)">
@@ -918,9 +917,11 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <div v-else class="admin-scene-toolbar" :class="{'admin-overlay-toolbar':!adminIntroOpen&&!adminSeasonLoading}"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel">← 지역 활동</button><span>행정복지센터</span></div>
    <section v-if="panelTab==='bank'&&arrivedFacility?.id==='bank'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="은행 업무">
     <div class="bank-encounter" :class="{'bank-work-list':bankService==='missions'&&!bankDutySpeaker}" :style="{'--bank-scene-image':'url('+bankSceneUrl+')'}">
+     <div class="desktop-staff-scene"><div class="desktop-staff-scene-frame">
      <img class="bank-encounter-art" :src="bankSceneUrl" alt="은행 창구에서 맞이하는 직원" loading="lazy" width="1536" height="1024" />
       <div v-if="bankStandingProfile" class="desktop-bank-standing"><img :src="bankStandingProfile" :alt="selectedBankMission?.npc?.name||''" /></div>
-     <Teleport defer :to="desktopStaffConsultTarget||'body'" :disabled="!desktopStaffConsulting||!desktopStaffConsultTarget">
+      </div>
+     </div>
      <div class="bank-encounter-dialog">
       <div v-if="bankService==='missions'&&bankDutySpeaker" class="bank-work-conversation">
        <div class="bank-work-speaker"><img v-if="bankDutyProfile" :src="bankDutyProfile" class="bank-duty-avatar" alt="" /><strong class="bank-speaker">{{bankDutySpeaker?.name||'은행 업무 안내'}}</strong></div>
@@ -987,14 +988,15 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       <button v-if="!desktopFacilitySidebarActive" type="button" class="bank-work-back" @click="clearBankWork">다른 업무 보기</button>
      </div>
      </div>
-     </Teleport>
     </div>
    </section>
    <section v-else-if="panelTab==='property'&&arrivedFacility?.id==='property'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="부동산">
      <div class="bank-encounter"  :class="{'bank-work-list':propertyService==='consult'||propertyService==='staff'&&!propertyFacilityWork.length&&!selectedPropertyMission&&!propertyWorkReceipt}" :style="{'--bank-scene-image':'url('+propertySceneUrl+')'}">
+      <div class="desktop-staff-scene"><div class="desktop-staff-scene-frame">
       <img class="bank-encounter-art" :src="propertySceneUrl"  :alt="propertyService==='staff'?'부동산 직원 업무 공간':propertyReception&&!selectedPropertyConsult?'부동산 종합 상담사 '+propertyReception.name:'부동산 상담 로비'" width="1536" height="1024" />
       <div v-if="propertyLargeStaffProfile" class="desktop-staff-large-art"><img :src="propertyLargeStaffProfile" :alt="propertyProfilePerson?.name||''" /></div>
-      <Teleport defer :to="desktopStaffConsultTarget||'body'" :disabled="!desktopStaffConsulting||!desktopStaffConsultTarget">
+       </div>
+      </div>
       <div class="bank-encounter-dialog">
        <div v-if="propertyProfilePerson" class="bank-work-conversation">
         <div class="bank-work-speaker"><img :src="propertyProfileUrl" :alt="propertyProfilePerson.name" class="bank-duty-avatar" width="58" height="58" /><strong class="bank-speaker">{{propertyProfilePerson.name}}</strong></div>
@@ -1064,13 +1066,14 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
         <button type="button" @click="togglePropertyWork" :disabled="propertyPresenceBusy">직원 업무 공간</button>
        </div></Teleport>
       </div>
-      </Teleport>
      </div>
    </section>
       <section v-else-if="adminWorkSceneActive&&arrivedFacility?.id==='administration'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="행정 직원 업무">
     <div class="bank-encounter" :class="{'bank-work-list':!adminFacilityWork.length&&!selectedAdminMission}" :style="{'--bank-scene-image':'url('+adminStaffSceneUrl+')'}">
+     <div class="desktop-staff-scene"><div class="desktop-staff-scene-frame">
      <img class="bank-encounter-art" :src="adminStaffSceneUrl" alt="행정센터 직원 업무 공간" loading="lazy" width="1536" height="1024" />
-     <Teleport defer :to="desktopStaffConsultTarget||'body'" :disabled="!desktopStaffConsulting||!desktopStaffConsultTarget">
+      </div>
+     </div>
      <div class="bank-encounter-dialog">
       <div v-if="adminFacilityWork.length||adminSelectedPerson" class="bank-work-conversation">
        <div class="bank-work-speaker"><img v-if="adminFacilityWork.length?adminActivePerson:adminSelectedPerson" :src="adminProfile(adminFacilityWork.length?adminActivePerson:adminSelectedPerson)" class="bank-duty-avatar" alt="" /><strong class="bank-speaker">{{adminFacilityWork.length?adminFacilityWork[0].npcName:adminSelectedPerson?.npc.name}}</strong></div>
@@ -1118,7 +1121,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       </div>
       <button v-if="!adminFacilityWork.length&&adminSelectedPerson?.variant.slot===0" type="button" class="mission-login admin-unlock-placeholder" disabled>신규 분야 해금 · 준비 중</button>
      </div>
-     </Teleport>
     </div>
    </section>
    <section v-else-if="adminLobbySceneActive&&arrivedFacility?.id==='administration'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="행정복지센터">
@@ -1694,15 +1696,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .desktop-facility-menu .admin-staff-heading h2 { font-size:13px; margin:0; }
  .desktop-facility-menu button:disabled { opacity:.5; cursor:not-allowed; }
  .desktop-staff-work-list { display:grid; gap:8px; min-width:0; }
- .desktop-staff-consultation { min-width:0; width:100%; }
- .desktop-staff-consultation .bank-encounter-dialog { position:static; width:100%; max-height:none; min-width:0; overflow:visible; border-radius:8px; padding:10px; gap:8px; box-shadow:none; }
- .desktop-staff-consultation .bank-work-conversation { display:flex; flex-direction:column; align-items:stretch; gap:6px; }
- .desktop-staff-consultation .bank-work-speaker { align-items:flex-start; text-align:left; }
- .desktop-staff-consultation .bank-dialogue-copy { font-size:12px; line-height:1.55; min-height:0; }
- .desktop-staff-consultation .bank-service-detail { max-height:none; overflow:visible; }
- .desktop-staff-consultation .bank-mission-card { margin-top:0; gap:4px; }
- .desktop-staff-consultation .bank-work-actions { grid-template-columns:1fr; }
- .desktop-staff-consultation .bank-work-actions .mission-login { min-height:40px; }
  .desktop-staff-work-card { display:flex; flex-direction:column; align-items:flex-start; gap:5px; width:100%; min-width:0; padding:10px; border:1px solid #83d9d033; border-radius:8px; background:#ffffff08; color:#e2f5f4; font:inherit; text-align:left; cursor:pointer; overflow-wrap:anywhere; }
  .desktop-staff-work-card strong { font-size:13px; line-height:1.35; }
  .desktop-staff-work-card small { color:#adc2d0; font-size:11px; line-height:1.4; }
@@ -1733,6 +1726,25 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 @media (max-width:1023px), (hover:none), (pointer:coarse) {
  .admin-poster-view .admin-season-card { margin:auto 0; }
  .admin-poster-sheet .admin-season-copy { font-size:13px; }
+}
+
+
+/* Desktop consultation occupies the main content, not the region navigation sidebar. */
+.desktop-staff-scene,.desktop-staff-scene-frame { display:contents; }
+@media (min-width:1024px) and (hover:hover) and (pointer:fine) {
+ .desktop-staff-consulting .bank-scene-body .bank-encounter { display:grid; grid-template-columns:minmax(0,1fr) minmax(254px,35%); align-items:stretch; justify-content:stretch; gap:12px; padding:12px 12px 12px 0; }
+ .desktop-staff-consulting .desktop-staff-scene { display:grid; place-items:center; position:relative; min-height:0; min-width:0; overflow:hidden; container-type:size; }
+ .desktop-staff-consulting .desktop-staff-scene-frame { display:block; position:relative; width:min(100cqw,150cqh); height:min(100cqh,66.6667cqw); overflow:hidden; }
+ .desktop-staff-consulting .desktop-staff-scene-frame .bank-encounter-art { width:100%; height:100%; object-fit:contain; }
+ .desktop-staff-consulting .desktop-bank-standing { inset:5% 0 4%; justify-content:center; transform:translateX(15%); }
+ .desktop-staff-consulting .desktop-bank-standing img { height:100%; max-width:65%; }
+ .desktop-staff-consulting .bank-scene-body .bank-encounter-dialog { grid-column:2; position:relative; width:100%; min-width:0; max-height:100%; align-self:center; overflow:auto; border-radius:12px; padding:18px 16px; gap:12px; word-break:keep-all; overflow-wrap:anywhere; }
+ .desktop-staff-consulting .bank-work-conversation { display:flex; flex-direction:column; align-items:stretch; gap:10px; }
+ .desktop-staff-consulting .bank-work-speaker { align-items:flex-start; text-align:left; }
+ .desktop-staff-consulting .bank-dialogue-copy { font-size:14px; line-height:1.65; min-height:0; }
+ .desktop-staff-consulting .bank-service-detail { max-height:none; overflow:visible; }
+ .desktop-staff-consulting .bank-mission-card { margin-top:0; gap:6px; }
+ .desktop-staff-consulting .bank-work-actions { grid-template-columns:1fr; }
 }
 
 </style>
