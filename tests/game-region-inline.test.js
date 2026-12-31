@@ -154,3 +154,14 @@ test('PC staff workspace keeps the scene clear until a conversation or active wo
  assert.match(ui,/\.desktop-staff-idle \.bank-scene-body \.bank-encounter-dialog \{ display:none; \}/)
  assert.match(ui,/v-if="desktopStaffIdle&&!desktopStaffMenu.offers.length" class="game-empty" role="status"/)
 })
+
+test('desktop staff consultation shows large existing staff artwork before acceptance and returns to the workroom during progress',()=>{
+ assert.match(ui,/desktopLayout.value&&!bankFacilityWork.value.length&&!bankWorkReceipt.value\?bankStaffVariant\(selectedBankMission.value\?\.npc\?\.imageKey\)/)
+ assert.match(ui,/const adminStaffSceneUrl=computed/)
+ assert.match(ui,/desktopLayout.value&&!adminFacilityWork.value.length\?adminStaffVariant/)
+ assert.match(ui,/:src="adminStaffSceneUrl"/)
+ assert.match(ui,/desktopLayout.value&&!propertyFacilityWork.value.length&&!propertyWorkReceipt.value&&selectedPropertyMission.value&&selectedPropertyWork.value\?\.slot===0\?'property-reception-hd.webp'/)
+ assert.match(ui,/v-if="propertyLargeStaffProfile" class="desktop-staff-large-art"/)
+ assert.match(ui,/const desktopStaffConsulting=computed\(\(\)=>!!desktopStaffMenu.value\?\.selectedId&&!desktopStaffMenu.value.locked\)/)
+ assert.match(ui,/\.desktop-staff-consulting \.bank-work-conversation \.bank-duty-avatar \{ display:none;/)
+})
