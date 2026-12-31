@@ -2,7 +2,8 @@
 import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue'
 import StartRegionPicker from './StartRegionPicker.vue'
 import {adminSeason} from '../admin-season.js'
-import {bankStaffVariant} from '../../worker/src/content/economy/0/user-actions/bank-staff.js'
+import {normalizeGameView,readLegacyGameView} from '../game-view-state.js'
+import {bankStaffVariant,BANK_STAFF_VARIANTS} from '../../worker/src/content/economy/0/user-actions/bank-staff.js'
 import { bindGameViewport } from '../game-viewport.js'
 import { missionProgress,fieldGrowthRanking,fieldGoalStatus,LEVEL_ZERO_FIELD_GOAL,externalPickupMissions,missionSlot,overlayPickupCards,isLiveBoardRefresh,orderActiveWork } from '../game-basic.js'
 import { getGameField,fieldCategories } from '../game-fields.js'
@@ -12,7 +13,12 @@ const groupLabels=new Map(fieldCategories.flatMap(category=>category.groups.map(
 const groupLabel=fieldId=>{const field=getGameField(fieldId);return field?groupLabels.get(field.categoryId+':'+field.groupId)||'':''}
 import { transactGame } from '../game-storage.js'
 import {LOCAL_WORLD_PLACES,LOCAL_WORLD_MOVE_MS,localWorldPlace,localWorldDisplay,localWorldPosition} from '../../worker/src/content/world/0/user-actions/rules.js'
-const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,readMovementTime:{type:Function,default:null},api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String})
+const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,readMovementTime:{type:Function,default:null},api:{type:Function,required:true},account:{type:String,default:''},login:{type:Function,required:true},loginBusy:Boolean,loginError:String,initialView:Object,staged:Boolean})
+let pendingGameView=normalizeGameView(props.initialView)
+if(!pendingGameView&&props.staged&&typeof document!=='undefined')pendingGameView=readLegacyGameView(document.getElementById('app'))
+if(!pendingGameView&&!props.staged){try{pendingGameView=normalizeGameView(JSON.parse(sessionStorage.getItem('myon-game-view-v1')||'null'));sessionStorage.removeItem('myon-game-view-v1')}catch{}}
+const gameViewRestoring=ref(!!pendingGameView)
+let restoredAdminIntro=null
 let initialTab='world'
 try{const savedTab=sessionStorage.getItem('myon-game-panel');if(['world','character','missions'].includes(savedTab))initialTab=savedTab}catch{}
 const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':initialTab),scrollArea=ref(null),gameRoot=ref(null),worldMenuOpen=ref(true),worldMarker=ref(null),popupClose=ref(null)
@@ -197,13 +203,15 @@ const adminSeasonLoading=ref(false),adminSeasonSeen=ref(false),adminSeasonSaving
 let adminEntrySequence=0
 watch(adminSceneActive,open=>{if(open)void loadAdminSeason();else ++adminEntrySequence})
 async function loadAdminSeason(){
- const sequence=++adminEntrySequence,account=props.account
+ const sequence=++adminEntrySequence,account=props.account,resumeIntro=restoredAdminIntro
+ restoredAdminIntro=null
  adminIntroOpen.value=true;adminSeasonSeen.value=false;adminSeasonLoading.value=true;adminSeasonSaving.value=false;adminSeasonSaveError.value=''
  try{
   const data=await props.api('/api/game-admin-season')
   if(sequence!==adminEntrySequence||account!==props.account||!adminSceneActive.value)return
   adminSeasonSeen.value=data?.seasonId===adminSeason.id&&data.seen===true
   adminIntroOpen.value=!adminSeasonSeen.value
+  if(typeof resumeIntro==='boolean')adminIntroOpen.value=resumeIntro
  }catch{if(sequence===adminEntrySequence&&account===props.account)adminSeasonSaveError.value='시즌 확인 기록을 불러오지 못했습니다.'}
  finally{if(sequence===adminEntrySequence&&account===props.account)adminSeasonLoading.value=false}
 }
@@ -363,7 +371,7 @@ async function loadWorldLocation(){
   const data=await props.api('/api/game-location')
   if(disposed||sequence!==locationSequence||account!==props.account||regionCode!==character.value?.startRegionCode)return
   if(data.location?.regionCode!==regionCode||!localWorldPlace(data.location.placeId))throw Error('invalid')
-  worldLocation.value=data.location;locationError.value='';void loadBankAccount();if(gameTab.value==='facility'&&arrivedFacility.value?.id==='bank'&&bankService.value==='missions'&&!activeBankWork.value.length)void loadBankMissions()
+  worldLocation.value=data.location;locationError.value='';await nextTick();await restoreGameView(data.location);void loadBankAccount();if(gameTab.value==='facility'&&arrivedFacility.value?.id==='bank'&&bankService.value==='missions'&&!activeBankWork.value.length)void loadBankMissions()
  }catch{if(!disposed&&sequence===locationSequence&&account===props.account)locationError.value='위치 정보를 확인하지 못했습니다.'}
 }
 async function visitRegionFacility(id){
@@ -385,6 +393,44 @@ async function visitRegionFacility(id){
  finally{if(!disposed&&sequence===locationSequence&&account===props.account){locationBusy.value=false;void loadWorldLocation()}}
 }
 
+function captureGameView(){
+ return {account:props.account,accountRequired:!!props.account,regionCode:character.value?.startRegionCode||'',worldPage:worldPage.value,gameTab:gameTab.value,panelTab:panelTab.value,desktopSection:desktopSection.value,regionGroup:regionGroup.value,adminIntro:adminIntroOpen.value,adminSeasonId:adminSeason.id,adminArea:adminArea.value,bankService:bankService.value,bankStaff:bankStaff.value?{...bankStaff.value}:null,bankWorkSelected:bankWorkSelected.value}
+}
+defineExpose({captureGameView})
+function saveGameView(){if(!gameViewRestoring.value){try{sessionStorage.setItem('myon-game-view-v1',JSON.stringify(captureGameView()))}catch{}}}
+async function restoreGameView(location){
+ const view=pendingGameView
+ if(!view)return
+ if(view.accountRequired&&!props.account)return
+ pendingGameView=null
+ try{
+  if(view.account&&view.account!==props.account)return
+  if(view.regionCode&&view.regionCode!==character.value?.startRegionCode)return
+  worldPage.value=view.worldPage==='region'&&characterComplete.value?'region':'world'
+  await nextTick()
+  if(view.gameTab==='facility'){
+   // A UI handover must not enter, leave, pause or randomly redraw a facility.
+   // Only resume the saved screen if the server still confirms that location.
+   if(location?.movement||location?.placeId!==view.panelTab||arrivedFacility.value?.id!==view.panelTab)return
+   if(view.panelTab==='bank'){
+    bankService.value=view.bankService
+    if(validBankStaff(view.bankStaff,location.regionCode))bankStaff.value=view.bankStaff
+    else if(view.bankName&&view.bankImage){
+     const art=BANK_STAFF_VARIANTS.find(x=>x.desktop===view.bankImage||x.mobile===view.bankImage)
+     if(art){const candidate={npcId:'npc:'+location.regionCode+':bank:'+art.slot,regionCode:location.regionCode,facilityId:'bank',slot:art.slot,name:view.bankName,gender:art.gender,imageKey:art.imageKey};if(validBankStaff(candidate,location.regionCode))bankStaff.value=candidate}
+    }
+    bankWorkSelected.value=view.bankWorkSelected||''
+   }
+   if(view.panelTab==='administration'&&(!view.adminSeasonId||view.adminSeasonId===adminSeason.id))restoredAdminIntro=view.adminIntro
+   facilityMenuOpen.value=true;worldMenuOpen.value=false
+  }
+  panelTab.value=view.panelTab;desktopSection.value=view.desktopSection;gameTab.value=view.gameTab;regionGroup.value=view.regionGroup
+  await nextTick()
+  if(view.panelTab==='administration'&&view.gameTab==='facility')adminArea.value=view.adminArea
+  if(view.panelTab==='bank'&&view.gameTab==='facility'&&view.bankService==='missions'&&!activeBankWork.value.length)await loadBankMissions()
+ }finally{gameViewRestoring.value=false}
+}
+watch(characterReady,ready=>{if(ready&&!characterComplete.value&&pendingGameView)void restoreGameView(null)})
 const residenceTypeLabels={studio:'원룸',officetel:'오피스텔',apartment:'아파트',house:'단독주택'}
 const residenceName=computed(()=>residenceTypeLabels[character.value?.residence?.type]||'주거 공간')
 watch(()=>character.value?.startRegionCode||'',()=>{requireBoardSnapshot();offers.value=[];refreshAt.value=0;void loadBoard(true)})
@@ -483,8 +529,8 @@ function onVisible(){
  void update();void loadBoard(true);void loadWorldLocation()
 }
 function onPageShow(event){if(event.persisted){requireBoardSnapshot();onVisible()}}
-onMounted(async()=>{desktopMedia?.addEventListener('change',onDesktopLayout);gameViewport=bindGameViewport(gameRoot.value?.closest('.myon-game-screen'));if(props.account){void loadCharacter(true);void loadBankAccount()}await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account){void syncProgress();void loadWorldLocation()}},15000)})
-onUnmounted(()=>{stopMovementAnimation();desktopMedia?.removeEventListener('change',onDesktopLayout);gameViewport?.dispose();disposed=true;clearTimeout(homeRetryTimer);clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
+onMounted(async()=>{window.addEventListener('pagehide',saveGameView);if(pendingGameView&&!pendingGameView.accountRequired&&!props.account)void restoreGameView(null);desktopMedia?.addEventListener('change',onDesktopLayout);gameViewport=bindGameViewport(gameRoot.value?.closest('.myon-game-screen'));if(props.account){void loadCharacter(true);void loadBankAccount()}await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account){void syncProgress();void loadWorldLocation()}},15000)})
+onUnmounted(()=>{window.removeEventListener('pagehide',saveGameView);stopMovementAnimation();desktopMedia?.removeEventListener('change',onDesktopLayout);gameViewport?.dispose();disposed=true;clearTimeout(homeRetryTimer);clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
 watch(()=>props.account,async account=>{
  clearTimeout(homeRetryTimer);homeRetryAttempted=false;++characterSequence;character.value=null;characterReady.value=false;characterBusy.value=false;characterError.value='';characterName.value='';characterGender.value='';characterRegion.value=''
  ++progressSequence;migratedAccount='';accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value='';upgradeError.value=''
@@ -501,7 +547,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive,'admin-scene-active':adminSceneActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy)">
+ <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive,'admin-scene-active':adminSceneActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||adminSeasonSaving)">
   <nav class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
    <div class="desktop-game-auth">
     <button v-if="!account" type="button" class="desktop-google-login" :disabled="loginBusy" @click="loginOnly">{{loginBusy?'로그인 중…':'Google 로그인'}}</button>

@@ -36,7 +36,7 @@ async function waitReady(host,page,signedIn){
  }
  throw Error('New screen not ready')
 }
-export async function applyLiveUpdate({baseUrl,revision,getPage}){
+export async function applyLiveUpdate({baseUrl,revision,getPage,getGameView}){
  const runtime=window.__myonRuntime,old=runtime?.current
  if(!old||old.revision!==revision)return false
  let staged=null,newApp=null,styles=[]
@@ -61,7 +61,7 @@ export async function applyLiveUpdate({baseUrl,revision,getPage}){
   document.body.append(staged)
   // No user actions can race the final screen handover.
   old.host.inert=true
-  newApp=factory(staged,{staged:true,initialPage:page})
+  newApp=factory(staged,{staged:true,initialPage:page,initialGameView:page==='game'?getGameView?.():null})
   await waitReady(staged,page,old.host.querySelector('[data-myon-signed-in]')?.dataset.myonSignedIn||'false')
   if(getPage()!==page||document.hidden||runtime.current!==old)throw Error('Update deferred')
   // Reveal prepared DOM and remove the old app in a single task; no blank frame.

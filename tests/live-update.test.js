@@ -21,3 +21,17 @@ test('live updates stage a ready screen before removing the prior app',async()=>
  assert.ok(updater.includes('old.host.inert=false'))
  assert.ok(entry.includes('if(!runtime.current)'))
 })
+
+test('update hands the exact game view into the staged app before takeover',async()=>{
+ const app=await readFile(new URL('../src/App.vue',import.meta.url),'utf8')
+ const updater=await readFile(new URL('../src/live-update.js',import.meta.url),'utf8')
+ const ui=await readFile(new URL('../src/components/BasicGame.vue',import.meta.url),'utf8')
+ assert.match(app,/getGameView:\(\)=>basicGameView\.value\?\.captureGameView/)
+ assert.match(updater,/initialGameView:page==='game'\?getGameView\?\.\(\):null/)
+ assert.match(ui,/!gameViewRestoring&&!adminSeasonLoading/)
+ const restore=ui.slice(ui.indexOf('async function restoreGameView'),ui.indexOf('const residenceTypeLabels'))
+ assert.match(restore,/location\?\.placeId!==view\.panelTab/)
+ assert.match(restore,/bankService\.value=view\.bankService/)
+ assert.match(restore,/adminArea\.value=view\.adminArea/)
+ assert.doesNotMatch(restore,/changeBankWork\(|visitRegionFacility\(/)
+})

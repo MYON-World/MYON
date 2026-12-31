@@ -1,0 +1,26 @@
+const facilityIds=['home','bank','administration']
+const personalIds=['character','missions','upgrades','active','notifications','operations']
+const groupIds=['','personal','living','administration','finance']
+export const adminAreaNames=Object.freeze({'종합 안내':'information','민원 창구':'civil','분야 등록':'registration','위키 자료실':'wiki','직원 업무 공간':'staff'})
+export function normalizeGameView(view){
+ if(!view||typeof view!=='object')return null
+ const worldPage=view.worldPage==='region'?'region':'world'
+ const gameTab=['world','character','missions','facility'].includes(view.gameTab)?view.gameTab:'world'
+ const panelTab=gameTab==='facility'&&facilityIds.includes(view.panelTab)?view.panelTab:gameTab==='missions'?'missions':'character'
+ if(gameTab==='facility'&&!facilityIds.includes(view.panelTab))return null
+ return {...view,worldPage,gameTab,panelTab,desktopSection:(gameTab==='facility'?panelTab:personalIds.includes(view.desktopSection)?view.desktopSection:panelTab),regionGroup:groupIds.includes(view.regionGroup)?view.regionGroup:'',adminArea:Object.values(adminAreaNames).includes(view.adminArea)?view.adminArea:'',bankService:['account','missions'].includes(view.bankService)?view.bankService:''}
+}
+export function readLegacyGameView(host){
+ const root=host?.querySelector('.basic-game')
+ if(!root)return null
+ const panel=root.querySelector('.game-scroll.character-popup')
+ const section=panel?.dataset.desktopSection||'character'
+ const panelOpen=!!panel&&panel.style.display!=='none'
+ const gameTab=panelOpen?(facilityIds.includes(section)?'facility':section==='missions'?'missions':'character'):'world'
+ const group=root.querySelector('.region-group-toggle[aria-expanded="true"]')?.textContent||''
+ const regionGroup=group.includes('생활')?'living':group.includes('행정')?'administration':group.includes('금융')?'finance':group?'personal':''
+ const isBank=gameTab==='facility'&&section==='bank'
+ const bankWork=isBank&&!!root.querySelector('.bank-work-conversation')
+ const bankAccount=isBank&&[...root.querySelectorAll('.bank-service-choices button')].some(b=>b.getAttribute('aria-expanded')==='true'&&b.textContent.includes('계좌 확인'))
+ return normalizeGameView({worldPage:root.querySelector('.region-activity-menu')?'region':'world',gameTab,panelTab:section,desktopSection:section,regionGroup,accountRequired:host.querySelector('[data-myon-signed-in]')?.dataset.myonSignedIn==='true',adminIntro:!!root.querySelector('.admin-season-poster'),adminArea:adminAreaNames[root.querySelector('.admin-guide-placeholder h2')?.textContent?.trim()]||'',bankService:bankWork?'missions':bankAccount?'account':'',bankName:isBank&&!bankWork?root.querySelector('.bank-speaker')?.textContent?.trim():'',bankImage:isBank&&!bankWork?root.querySelector('.bank-encounter-art')?.getAttribute('src')?.split('?')[0].split('/').pop():''})
+}
