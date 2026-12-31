@@ -57,3 +57,8 @@ test('both administration staff conversations use the bank row without overridin
  assert.doesNotMatch(ui,/\.admin-person-detail img \{/)
  assert.match(ui,/\.admin-person-detail \{ display:flex; flex-direction:column;/)
 })
+
+test('unavailable field unlock uses a full-width disabled action rather than a staff grid',()=>{
+ assert.match(ui,/class="mission-login admin-unlock-placeholder" disabled>신규 분야 해금 · 준비 중/)
+ assert.match(ui,/\.admin-work-progress \.mission-login \{ width:100%; min-height:44px; text-align:center;/)
+})

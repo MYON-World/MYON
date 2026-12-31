@@ -845,7 +845,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
         <p v-if="adminWorkError" class="game-notice">{{adminWorkError}} <button @click="loadAdminMissions">다시 확인</button></p>
         <p v-if="acceptError" class="game-notice">{{acceptError}}</p>
         <template v-if="selectedAdminMission"><strong>{{selectedAdminMission.title}}</strong><small>{{duration(selectedAdminMission.durationMs)}} · 예상 보상 {{number.format(selectedAdminMission.rewardAmount)}} M</small><p v-if="adminAcceptBlock" class="mission-info">{{adminAcceptBlock}}</p><button type="button" class="mission-login" :disabled="acceptBusy||!!adminAcceptBlock" @click="accept(selectedAdminMission.id)">{{acceptBusy?'수락 중…':'임무 수락'}}</button></template>
-        <button v-if="adminSelectedPerson.variant.slot===0" type="button" class="admin-staff-card" disabled>신규 분야 해금 · 준비 중</button>
+        <button v-if="adminSelectedPerson.variant.slot===0" type="button" class="mission-login admin-unlock-placeholder" disabled>신규 분야 해금 · 준비 중</button>
        </section>
        <button type="button" class="admin-lobby-back" @click="adminSelectedNpcId=''">← 직원 목록</button>
       </article>
@@ -1261,7 +1261,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 @media(max-width:1023px),(hover:none),(pointer:coarse){.admin-staff-roster{grid-template-columns:1fr}.admin-counter-art{max-height:none}.admin-staff-space{margin:0}}
 .admin-work-progress { grid-column:1/-1; display:grid; gap:8px; padding:10px; border:1px solid #a9c6ca42; border-radius:7px; }
 .admin-work-progress progress { width:100%; }
-.admin-work-progress .admin-staff-card:disabled { opacity:.55; cursor:not-allowed; }
+.admin-work-progress .mission-login { width:100%; min-height:44px; text-align:center; }
+.admin-work-progress .admin-unlock-placeholder { background:#ffffff08; color:#e2f5f4; border-color:#83d9d055; }
 .admin-name-form { display:grid; gap:10px; padding:12px; border:1px solid #a9c6ca42; border-radius:7px; background:#ffffff09; }
 .admin-name-form label { color:#e5ece8; font-size:14px; }
 .admin-name-form label strong { margin-left:8px; }
