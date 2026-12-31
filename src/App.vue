@@ -331,11 +331,11 @@ onUnmounted(() => {
  .myon-launch { gap:8px; padding:8px 0; }
  .myon-launch-brand { min-height:112px; margin-bottom:6px; gap:4px; }
  .myon-launch-brand :deep(.rion-symbol) { width:92px; height:92px; }
- .myon-home-screen .myon-menu-button { min-height:72px; padding:12px 14px; border-radius:18px; gap:10px; }
- .myon-home-screen .myon-menu-button strong { font-size:16px; }
- .myon-menu-button small { margin-top:3px; font-size:12px; line-height:1.35; }
- .myon-service-icon { flex-basis:40px; height:40px; border-radius:13px; }
- .myon-service-icon svg { width:21px; height:21px; }
+ .myon-home-screen .myon-menu-button { min-height:84px; padding:13px 15px; border-radius:20px; gap:11px; }
+ .myon-home-screen .myon-menu-button strong { font-size:17px; }
+ .myon-menu-button small { margin-top:3px; font-size:13px; line-height:1.35; }
+ .myon-service-icon { flex-basis:44px; height:44px; border-radius:15px; }
+ .myon-service-icon svg { width:23px; height:23px; }
  .myon-reset-notice { padding:9px 11px; gap:8px; border-radius:12px; }
  .myon-reset-notice strong { font-size:14px; }
  .myon-reset-notice small { margin-top:3px; font-size:11px; line-height:1.35; }
