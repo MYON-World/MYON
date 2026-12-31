@@ -253,7 +253,8 @@ async function submitAdminRename(){
  finally{if(seq===adminRenameSequence&&account===props.account)adminRenameBusy.value=false}
 }
 const adminCounterArt=computed(()=>adminCounterPerson.value?import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?adminCounterPerson.value.variant.desktop:adminCounterPerson.value.variant.mobile):'')
-const adminSceneArt=computed(()=>adminArea.value==='civil'&&adminCounterPerson.value?adminCounterArt.value:adminLobbyUrl.value)
+const adminWorkroomUrl=computed(()=>import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?'administration-workroom-hd.webp':'administration-workroom.webp'))
+const adminSceneArt=computed(()=>adminArea.value==='staff'?adminWorkroomUrl.value:adminArea.value==='civil'&&adminCounterPerson.value?adminCounterArt.value:adminLobbyUrl.value)
 const adminDialogue=computed(()=>adminArea.value==='civil'?adminCounterPerson.value?.variant.greeting||'':adminArea.value==='staff'?(activeAdminWork.value.length?'맡으신 업무가 진행 중입니다. 완료까지 이어서 진행해 주세요.':adminSelectedPerson.value?(selectedAdminMission.value?.intro||adminSelectedPerson.value.variant.description):''):'')
 const adminDialogueVisible=ref('')
 let adminDialogueTimer=0
@@ -796,6 +797,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <img v-if="desktopLayout" class="admin-counter-art" :src="adminSceneArt" alt="행정복지센터 업무 공간" width="1536" height="1024" />
      <div class="admin-encounter-content" :class="{'bank-encounter-dialog':desktopLayout}">
      <header class="admin-staff-heading"><button type="button" class="admin-lobby-back" :disabled="adminPresenceBusy" @click="returnAdminLobby">← 로비</button><h2>{{selectedAdminArea.name}}</h2></header>
+     <img v-if="!desktopLayout&&adminArea==='staff'" class="admin-counter-art admin-workroom-art" :src="adminWorkroomUrl" alt="행정센터 직원 업무 공간" width="1536" height="1024" />
      <p v-if="adminPresenceError" class="game-notice" role="alert">{{adminPresenceError}}</p>
      <p v-if="adminStaffLoading" class="game-empty" role="status">직원 확인 중…</p>
      <p v-else-if="adminStaffError" class="game-notice" role="alert">{{adminStaffError}} <button type="button" @click="loadAdminStaff">다시 시도</button></p>

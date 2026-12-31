@@ -32,3 +32,12 @@ test('administration choice screens keep only concise labels while selected NPC 
  assert.match(ui,/adminCounterPerson.variant.greeting/)
  assert.match(ui,/selectedAdminMission\?\.intro/)
 })
+
+test('administration workroom uses its own scene on desktop and mobile',async()=>{
+ assert.match(ui,/adminArea.value==='staff'\?adminWorkroomUrl.value/)
+ assert.match(ui,/v-if="!desktopLayout&&adminArea==='staff'" class="admin-counter-art admin-workroom-art" :src="adminWorkroomUrl"/)
+ for(const file of ['administration-workroom-hd.webp','administration-workroom.webp']){
+  const data=await readFile(new URL('../public/assets/scenes/'+file,import.meta.url))
+  assert.equal(data.toString('ascii',8,12),'WEBP')
+ }
+})
