@@ -261,7 +261,8 @@ const adminWorkSceneActive=computed(()=>adminSceneActive.value&&adminArea.value=
 const adminLobbySceneActive=computed(()=>adminSceneActive.value&&!selectedAdminArea.value&&!adminIntroOpen.value&&!adminSeasonLoading.value)
 const adminWorkOffers=ref([]),adminWorkLoading=ref(false),adminWorkError=ref(''),adminPresenceBusy=ref(false),adminPresenceError=ref('')
 let adminWorkSequence=0
-const activeAdminWork=computed(()=>activeMissions.value.filter(m=>(!m.deviceId||m.deviceId===gameDeviceId)&&m.regionCode===character.value?.startRegionCode&&m.id.startsWith('a'+m.regionCode+':')))
+const adminFacilityWork=computed(()=>activeMissions.value.filter(m=>m.regionCode===character.value?.startRegionCode&&m.id.startsWith('a'+m.regionCode+':')))
+const activeAdminWork=computed(()=>adminFacilityWork.value.filter(m=>!m.deviceId||m.deviceId===gameDeviceId))
 const adminActivePerson=computed(()=>adminStaffDisplay.value.find(x=>x.npc.npcId===activeAdminWork.value[0]?.npcId)||null)
 const selectedAdminMission=computed(()=>adminWorkOffers.value.find(m=>m.npc?.npcId===adminSelectedNpcId.value)||null)
 const adminAcceptBlock=computed(()=>{const m=selectedAdminMission.value;if(!m)return '업무를 확인 중입니다.';if(adminPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(occupiedMissionSlots.value>=missionLimit.value)return '동시 임무 수락 한도에 도달했습니다.';return ''})
@@ -453,7 +454,8 @@ async function toggleFacilityMenu(){
 const bankAccount=ref(null),bankReady=ref(false),bankBusy=ref(false),bankError=ref('')
 const bankService=ref('')
 const bankPresenceBusy=ref(false),bankPresenceError=ref('')
-const activeBankWork=computed(()=>activeMissions.value.filter(m=>(!m.deviceId||m.deviceId===gameDeviceId)&&m.regionCode===character.value?.startRegionCode&&m.id.startsWith('b'+m.regionCode+':')))
+const bankFacilityWork=computed(()=>activeMissions.value.filter(m=>m.regionCode===character.value?.startRegionCode&&m.id.startsWith('b'+m.regionCode+':')))
+const activeBankWork=computed(()=>bankFacilityWork.value.filter(m=>!m.deviceId||m.deviceId===gameDeviceId))
 async function changeBankWork(present){
  if(bankPresenceBusy.value||!props.account)return false
  const account=props.account;bankPresenceBusy.value=true;bankPresenceError.value=''
@@ -823,16 +825,17 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <div class="bank-balance"><span>잔액</span><strong>{{number.format(bankAccount.balanceM)}} M</strong></div>
     </div>
     <template v-if="bankAccount&&bankService==='missions'">
-    <section v-if="activeBankWork.length" class="bank-active-work" aria-label="진행 중인 은행 업무">
+    <section v-if="bankFacilityWork.length" class="bank-active-work" aria-label="진행 중인 은행 업무">
      <h3 class="bank-work-heading">진행 중인 은행 업무</h3>
-     <article v-for="work in activeBankWork" :key="work.id" class="active-mission">
-      <div class="mission-line"><strong>{{work.title}}</strong><span class="mission-running">{{work.pausedAtMs!=null?'일시 중단':'진행 중'}}</span></div>
-      <small v-if="work.npcName" class="mission-info">담당: {{work.npcName}}</small>
+     <article v-for="work in bankFacilityWork" :key="work.id" class="active-mission">
+      <div v-if="work.deviceId&&work.deviceId!==gameDeviceId" class="bank-work-card-person"><img v-if="bankWorkProfile({imageKey:work.npcImageKey})" :src="bankWorkProfile({imageKey:work.npcImageKey})" :alt="work.npcName||''" class="bank-duty-avatar" width="58" height="58" /><div class="bank-work-card-details"><strong>{{work.title}}</strong><small v-if="work.npcName">담당: {{work.npcName}}</small><small>{{work.pausedAtMs!=null?'일시 중단':'진행 중'}} · 다른 기기</small></div></div>
+      <div v-else class="mission-line"><strong>{{work.title}}</strong><span class="mission-running">{{work.pausedAtMs!=null?'일시 중단':'진행 중'}}</span></div>
+      <small v-if="work.npcName&&(!work.deviceId||work.deviceId===gameDeviceId)" class="mission-info">담당: {{work.npcName}}</small>
       <progress :value="progress(work).percent" max="100" aria-label="은행 업무 진행률"></progress>
       <div class="mission-line mission-info"><span>{{duration(progress(work).remainingMs)}} 남음</span><span>{{progress(work).percent}}%</span></div>
      </article>
     </section>
-    <template v-else>
+    <template v-if="!activeBankWork.length">
     <h3 v-if="!selectedBankMission&&!bankWorkReceipt" class="bank-work-heading">은행 임무</h3>
     <small v-if="!selectedBankMission&&!bankWorkReceipt" class="mission-info">계좌 개설 후 완료한 임무 보상이 자동 입금됩니다.</small>
     <p v-if="bankBoardError" class="game-notice" role="alert">{{bankBoardError}} <button type="button" @click="loadBankMissions">다시 시도</button></p>
@@ -931,16 +934,17 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       <div class="bank-service-choices"><button type="button" @click="returnAdminLobby" :disabled="adminPresenceBusy">← 로비로 돌아가기</button></div>
       <p v-if="adminPresenceError" class="game-notice" role="alert">{{adminPresenceError}}</p>
       <div class="bank-service-detail">
-       <section v-if="activeAdminWork.length" class="bank-active-work" aria-label="진행 중인 행정 업무">
+       <section v-if="adminFacilityWork.length" class="bank-active-work" aria-label="진행 중인 행정 업무">
         <h3 class="bank-work-heading">진행 중인 행정 업무</h3>
-        <article v-for="work in activeAdminWork" :key="work.id" class="active-mission">
-         <div class="mission-line"><strong>{{work.title}}</strong><span class="mission-running">{{work.pausedAtMs!=null?'일시 중단':'진행 중'}}</span></div>
-         <small v-if="work.npcName" class="mission-info">담당: {{work.npcName}}</small>
+        <article v-for="work in adminFacilityWork" :key="work.id" class="active-mission">
+         <div v-if="work.deviceId&&work.deviceId!==gameDeviceId" class="bank-work-card-person"><img v-if="adminWorkProfile({imageKey:work.npcImageKey})" :src="adminWorkProfile({imageKey:work.npcImageKey})" :alt="work.npcName||''" class="bank-duty-avatar" width="58" height="58" /><div class="bank-work-card-details"><strong>{{work.title}}</strong><small v-if="work.npcName">담당: {{work.npcName}}</small><small>{{work.pausedAtMs!=null?'일시 중단':'진행 중'}} · 다른 기기</small></div></div>
+      <div v-else class="mission-line"><strong>{{work.title}}</strong><span class="mission-running">{{work.pausedAtMs!=null?'일시 중단':'진행 중'}}</span></div>
+         <small v-if="work.npcName&&(!work.deviceId||work.deviceId===gameDeviceId)" class="mission-info">담당: {{work.npcName}}</small>
          <progress :value="progress(work).percent" max="100" aria-label="행정 업무 진행률"></progress>
          <div class="mission-line mission-info"><span>{{duration(progress(work).remainingMs)}} 남음</span><span>{{progress(work).percent}}%</span></div>
         </article>
        </section>
-       <template v-else>
+       <template v-if="!activeAdminWork.length">
         <h3 v-if="!selectedAdminMission" class="bank-work-heading">행정 임무</h3>
         <small v-if="!selectedAdminMission" class="mission-info">계좌 개설 후 완료한 임무 보상이 자동 입금됩니다.</small>
         <p v-if="adminStaffError" class="game-notice" role="alert">{{adminStaffError}} <button type="button" @click="loadAdminStaff">다시 확인</button></p>

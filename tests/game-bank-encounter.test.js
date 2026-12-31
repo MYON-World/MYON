@@ -49,3 +49,19 @@ test('every employee work list shows its assigned portrait using the same card r
   assert.ok(card.includes('업무 상담'),loop)
  }
 })
+
+test('same facility shows all account duties while accepting and controlling only this device work',()=>{
+ for(const name of ['Bank','Admin']){
+  const prefix=name.toLowerCase()
+  assert.ok(ui.includes('const '+prefix+'FacilityWork=computed(()=>activeMissions.value.filter(m=>m.regionCode==='))
+  assert.ok(ui.includes('const active'+name+'Work=computed(()=>'+prefix+'FacilityWork.value.filter(m=>!m.deviceId||m.deviceId===gameDeviceId))'))
+  const start=ui.indexOf('v-if="'+prefix+'FacilityWork.length"')
+  assert.ok(start>=0)
+  const end=ui.indexOf('</section>',start)
+  const section=ui.slice(start,end)
+  assert.ok(section.includes('v-for="work in '+prefix+'FacilityWork"'))
+  assert.ok(section.includes('다른 기기'))
+  assert.ok(section.includes('progress(work).percent'))
+  assert.ok(ui.slice(end,end+100).includes('v-if="!active'+name+'Work.length"'))
+ }
+})
