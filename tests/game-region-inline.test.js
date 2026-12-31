@@ -155,19 +155,19 @@ test('PC staff workspace keeps the scene clear until a conversation or active wo
  assert.match(ui,/v-if="desktopStaffIdle&&!desktopStaffMenu.offers.length" class="game-empty" role="status"/)
 })
 
-test('desktop staff consultation uses integrated scene artwork before acceptance and returns to the workroom during progress',async()=>{
- assert.match(ui,/const bankStaffOfficeScenes=Object.freeze\(\{/)
+test('desktop bank consultation uses a fixed office background and transparent staff layers, then returns to the workroom during progress',async()=>{
+ assert.match(ui,/const bankStaffOfficeLayers=Object.freeze\(\{/)
  for(const key of ['bank-female','bank-female-bob','bank-male','bank-male-glasses','bank-male-crop','bank-female-pony']){
-  const filename=key==='bank-female-pony'?'bank-female-pony-workroom-waist-v3.webp':key+'-workroom-waist.webp'
+  const filename=key+'-waist-layer.webp'
   assert.ok(ui.includes("'"+key+"':'"+filename+"'"))
   const art=await readFile(new URL('../public/assets/scenes/'+filename,import.meta.url))
   assert.equal(art.toString('ascii',0,4),'RIFF');assert.equal(art.toString('ascii',8,12),'WEBP')
+  assert.equal(art.toString('ascii',12,16),'VP8X');assert.ok(art[20]&0x10,'transparent alpha flag')
  }
- assert.match(ui,/desktopLayout.value&&!bankFacilityWork.value.length&&!bankWorkReceipt.value\?bankStaffVariant/)
- assert.match(ui,/bankStaffOfficeScenes\[art.imageKey\]\|\|art.desktop/)
- assert.doesNotMatch(ui,/bankStandingProfile|desktop-bank-standing/)
- const asset=await readFile(new URL('../public/assets/scenes/bank-female-pony-workroom-waist-v3.webp',import.meta.url))
- assert.equal(asset.toString('ascii',8,12),'WEBP')
+ assert.match(ui,/const bankStaffLayerUrl=computed/)
+ assert.match(ui,/!desktopLayout.value\|\|bankService.value!=='missions'\|\|bankFacilityWork.value.length\|\|bankWorkReceipt.value/)
+ assert.match(ui,/if\(bankService.value==='missions'\)return import.meta.env.BASE_URL\+'assets\/scenes\/'\+\(desktopLayout.value\?'bank-workroom-hd.png':'bank-workroom.webp'\)/)
+ assert.match(ui,/v-if="bankStaffLayerUrl" class="desktop-staff-character-layer" :src="bankStaffLayerUrl"/)
  assert.match(ui,/const adminStaffSceneUrl=computed/)
  assert.match(ui,/desktopLayout.value&&!adminFacilityWork.value.length\?adminStaffVariant/)
  assert.match(ui,/:src="adminStaffSceneUrl"/)

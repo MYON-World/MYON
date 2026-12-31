@@ -510,11 +510,9 @@ const bankWorkSelected=ref(''),bankWorkReceipt=ref(null)
 watch(bankFacilityWork,(next,previous)=>{if(bankService.value==='missions'&&previous?.length&&!next.length){bankWorkReceipt.value=null;bankWorkSelected.value='';void loadBankMissions()}})
 const bankStaff=ref(null)
 function validBankStaff(npc,regionCode){return !!npc&&npc.regionCode===regionCode&&npc.facilityId==='bank'&&typeof npc.npcId==='string'&&/^[가-힣]{3}$/.test(npc.name)&&!!bankStaffVariant(npc.imageKey)&&bankStaffVariant(npc.imageKey).gender===npc.gender}
-const bankStaffOfficeScenes=Object.freeze({'bank-female':'bank-female-workroom-waist.webp','bank-female-bob':'bank-female-bob-workroom-waist.webp','bank-male':'bank-male-workroom-waist.webp','bank-male-glasses':'bank-male-glasses-workroom-waist.webp','bank-male-crop':'bank-male-crop-workroom-waist.webp','bank-female-pony':'bank-female-pony-workroom-waist-v3.webp'})
-const bankSceneUrl=computed(()=>{if(bankService.value==='missions'){
- const art=desktopLayout.value&&!bankFacilityWork.value.length&&!bankWorkReceipt.value?bankStaffVariant(selectedBankMission.value?.npc?.imageKey):null
- return import.meta.env.BASE_URL+'assets/scenes/'+(art?(bankStaffOfficeScenes[art.imageKey]||art.desktop+'?v=3'):desktopLayout.value?'bank-workroom-hd.png':'bank-workroom.webp')
- }const art=bankStaffVariant(bankStaff.value?.imageKey)||bankStaffVariant('bank-female');return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?art.desktop:art.mobile)+'?v=3'})
+const bankStaffOfficeLayers=Object.freeze({'bank-female':'bank-female-waist-layer.webp','bank-female-bob':'bank-female-bob-waist-layer.webp','bank-male':'bank-male-waist-layer.webp','bank-male-glasses':'bank-male-glasses-waist-layer.webp','bank-male-crop':'bank-male-crop-waist-layer.webp','bank-female-pony':'bank-female-pony-waist-layer.webp'})
+const bankStaffLayerUrl=computed(()=>{if(!desktopLayout.value||bankService.value!=='missions'||bankFacilityWork.value.length||bankWorkReceipt.value)return '';const art=bankStaffVariant(selectedBankMission.value?.npc?.imageKey);const filename=art&&bankStaffOfficeLayers[art.imageKey];return filename?import.meta.env.BASE_URL+'assets/scenes/'+filename:''})
+const bankSceneUrl=computed(()=>{if(bankService.value==='missions')return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?'bank-workroom-hd.png':'bank-workroom.webp');const art=bankStaffVariant(bankStaff.value?.imageKey)||bankStaffVariant('bank-female');return import.meta.env.BASE_URL+'assets/scenes/'+(desktopLayout.value?art.desktop:art.mobile)+'?v=3'})
 const selectedBankMission=computed(()=>bankOffers.value.find(m=>m.id===bankWorkSelected.value)||null)
 const bankAcceptBlock=computed(()=>{const m=selectedBankMission.value;if(!m)return '';if(bankPresenceBusy.value)return '업무 공간을 확인 중입니다.';if(!m.npc)return '담당 직원을 확인 중입니다.';if(!state.value||!props.clockReady||busy.value)return '임무 정보를 확인 중입니다.';if(error.value)return '서버 연결을 확인해 주세요.';if(goalStatus(m.fieldId))return '현재 해당 분야의 임무 수락이 제한되어 있습니다.';if(occupiedMissionSlots.value>=missionLimit.value)return '동시 임무 수락 한도에 도달했습니다. ('+occupiedMissionSlots.value+'/'+missionLimit.value+'건)';if(deviceLimitReached.value)return deviceLimitMessage();return ''})
 const bankDutySpeaker=computed(()=>{const work=bankFacilityWork.value[0]||bankWorkReceipt.value;return work?{name:work.npcName,imageKey:work.npcImageKey}:selectedBankMission.value?.npc||null})
@@ -914,6 +912,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <div class="bank-encounter" :class="{'bank-work-list':bankService==='missions'&&!bankDutySpeaker}" :style="{'--bank-scene-image':'url('+bankSceneUrl+')'}">
      <div class="desktop-staff-scene"><div class="desktop-staff-scene-frame">
      <img class="bank-encounter-art" :src="bankSceneUrl" alt="은행 창구에서 맞이하는 직원" loading="lazy" width="1536" height="1024" />
+      <img v-if="bankStaffLayerUrl" class="desktop-staff-character-layer" :src="bankStaffLayerUrl" :alt="bankDutySpeaker?.name||'은행 직원'" width="1536" height="1024" />
 
       </div>
      </div>
@@ -1726,6 +1725,10 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 
 /* Keep desktop consultation over the original full-width facility scene. */
 .desktop-staff-scene,.desktop-staff-scene-frame { display:contents; }
+.desktop-staff-character-layer { display:none; }
+@media (min-width:1024px) and (hover:hover) and (pointer:fine) {
+ .desktop-staff-character-layer { position:absolute; inset:0; width:100%; height:100%; display:block; object-fit:contain; object-position:center; pointer-events:none; }
+}
 @media (min-width:1024px) and (hover:hover) and (pointer:fine) {
  .desktop-staff-consulting .bank-scene-body .bank-encounter-dialog { position:relative; align-self:center; width:min(780px,calc(100% - 32px)); min-width:0; max-height:45%; margin:0 0 16px; overflow:auto; border-radius:12px; padding:12px 16px; gap:8px; word-break:keep-all; overflow-wrap:anywhere; }
  .desktop-staff-consulting .bank-work-conversation { display:flex; flex-direction:column; align-items:stretch; gap:10px; }
