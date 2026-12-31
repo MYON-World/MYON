@@ -13,10 +13,17 @@ test('property lobby reuses the bank scene and action form without opening undev
  const scene=ui.slice(ui.indexOf("v-else-if=\"panelTab==='property'"),ui.indexOf("v-else-if=\"panelTab==='administration'"))
  assert.match(scene,/class="bank-encounter"/);assert.match(scene,/class="bank-encounter-art"/)
  assert.match(scene,/class="bank-encounter-dialog"/)
- assert.match(scene,/disabled>매물 상담/);assert.match(scene,/disabled>직원 업무 공간/)
- assert.doesNotMatch(scene,/@click|openBankAccount|bankAccount|accept\(/)
+ assert.match(scene,/@click="togglePropertyConsult">매물 상담/);assert.match(scene,/disabled>직원 업무 공간/)
+ assert.doesNotMatch(scene,/openBankAccount|bankAccount|accept\(/)
  for(const file of ['property-lobby-hd.webp','property-lobby.webp']){
   const data=await readFile(new URL('../public/assets/scenes/'+file,import.meta.url))
   assert.equal(data.toString('ascii',8,12),'WEBP')
  }
+})
+
+test('property consultation has a regional, read-only role selector and a way back',()=>{
+ assert.match(ui,/const propertyConsultRoles=\['주거','상가','사무실','산업·물류','토지'\]/)
+ assert.match(ui,/v-for="role in propertyConsultRoles"[^>]*disabled/)
+ assert.match(ui,/@click="togglePropertyConsult">← 부동산 로비/)
+ assert.match(ui,/propertyService==='consult'/)
 })
