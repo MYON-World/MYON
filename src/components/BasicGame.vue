@@ -543,8 +543,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <div class="bank-balance"><span>잔액</span><strong>{{number.format(bankAccount.balanceM)}} M</strong></div>
     </div>
     <template v-if="bankAccount&&bankService==='missions'">
-    <h3 class="bank-work-heading">은행 임무</h3>
-    <small class="mission-info">계좌 개설 후 완료한 임무 보상이 자동 입금됩니다.</small>
+    <h3 v-if="!selectedBankMission&&!bankWorkReceipt" class="bank-work-heading">은행 임무</h3>
+    <small v-if="!selectedBankMission&&!bankWorkReceipt" class="mission-info">계좌 개설 후 완료한 임무 보상이 자동 입금됩니다.</small>
     <p v-if="bankBoardError" class="game-notice" role="alert">{{bankBoardError}} <button type="button" @click="loadBankMissions">다시 시도</button></p>
     <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
     <p v-if="bankBoardBusy&&!bankOffers.length" class="game-empty">은행 임무 확인 중…</p>
@@ -752,8 +752,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .bank-encounter { position:relative; flex:1; min-height:0; isolation:isolate; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end; background:#101b29; }
 .bank-encounter::before { content:''; position:absolute; inset:-20px; z-index:-1; background:var(--bank-scene-image) center/cover; filter:blur(20px) brightness(.57); }
 .bank-encounter-art { position:absolute; inset:0; width:100%; height:100%; display:block; object-fit:contain; object-position:center; }
-.bank-encounter-dialog { position:relative; z-index:1; width:min(780px,100%); max-height:100%; align-self:center; display:grid; gap:10px; padding:16px 18px max(16px,env(safe-area-inset-bottom)); border:1px solid #83d9d044; border-radius:12px 12px 0 0; background:linear-gradient(150deg,#1d3340ed,#101b29f5); box-shadow:0 -8px 36px #0004; }
-.bank-service-detail { display:grid; gap:10px; max-height:min(30vh,300px); overflow:auto; scrollbar-width:none; }
+.bank-encounter-dialog { position:relative; z-index:1; width:min(780px,100%); max-height:calc(100% - 52px); align-self:center; display:flex; flex-direction:column; overflow:hidden; gap:10px; padding:16px 18px max(16px,env(safe-area-inset-bottom)); border:1px solid #83d9d044; border-radius:12px 12px 0 0; background:linear-gradient(150deg,#1d3340ed,#101b29f5); box-shadow:0 -8px 36px #0004; }
+.bank-service-detail { display:grid; gap:10px; flex:0 1 auto; min-height:0; max-height:min(30vh,300px); overflow:auto; scrollbar-width:none; }
 .bank-service-detail::-webkit-scrollbar { display:none; }
 .bank-scene-toolbar { position:absolute; z-index:3; top:12px; left:12px; right:12px; display:flex; align-items:center; justify-content:space-between; pointer-events:none; }
 .bank-scene-toolbar button,.bank-scene-toolbar span { pointer-events:auto; border:1px solid #ffffff38; border-radius:7px; padding:9px 13px; background:#101b29df; color:#fff; font:inherit; font-size:13px; }
@@ -772,9 +772,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .bank-encounter-art { top:0; height:100%; }
  .bank-service-detail { max-height:30vh; }
 }
-.bank-work-speaker { display:flex; align-items:center; gap:12px; }
+.bank-work-speaker { flex-shrink:0; display:flex; align-items:center; gap:12px; }
 .bank-duty-avatar { width:58px; height:58px; object-fit:cover; border-radius:8px; border:1px solid #83d9d055; }
-.bank-work-actions { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; }
+.bank-work-actions { flex-shrink:0; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; }
 .bank-accept-reason { grid-column:1/-1; color:#edcda0; font-size:12px; }
 .bank-work-actions .mission-login { min-height:44px; width:100%; }
 .bank-work-back { border:0; background:transparent; color:#accad3; font:inherit; font-size:12px; cursor:pointer; padding:8px; }
