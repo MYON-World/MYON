@@ -54,3 +54,6 @@ test('property work cards follow the bank information order and live action layo
  assert.match(scene,/담당: \{\{mission.npc.name\}\}/)
  assert.match(scene,/class="bank-work-actions"/)
 })
+
+
+test('only housing consultations are enabled while locked roles and staff work remain available for future development',()=>{assert.ok(ui.includes(`:disabled="role.id!=='housing'"`));assert.ok(ui.includes("if(role?.id!=='housing')return;"));assert.ok(ui.includes("propertyConsultRoleId.value=view.propertyConsultRoleId==='housing'?'housing':''"));assert.ok(ui.includes('v-for="mission in propertyWorkOffers"'))})

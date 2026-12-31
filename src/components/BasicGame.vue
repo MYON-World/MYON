@@ -262,7 +262,7 @@ async function togglePropertyWork(){
 }
 watch(propertyFacilityWork,(next,previous)=>{if(propertyService.value==='staff'&&previous?.length&&!next.length){clearPropertyWork();void loadPropertyMissions()}})
 const propertyConsultRoleId=ref('')
-const selectedPropertyConsult=computed(()=>propertyConsultRoles.find(role=>role.id===propertyConsultRoleId.value)||null)
+const selectedPropertyConsult=computed(()=>propertyConsultRoleId.value==='housing'?propertyConsultRoles.find(role=>role.id==='housing')||null:null)
 // One clearly marked fictional listing for testing the PC layout; no server records or transactions.
 const propertyStudioImagePool=Object.freeze({'studio-01':'property-sample-studio.webp','studio-02':'property-sample-studio-02.webp','studio-03':'property-sample-studio-03.webp','studio-04':'property-sample-studio-full-04.webp','studio-05':'property-sample-studio-full-05.webp'})
 const propertySampleSelection=ref('')
@@ -314,7 +314,7 @@ async function confirmPropertyLease(){
  finally{propertyLeaseBusy.value=false}
 }
 
-function selectPropertyConsult(role){propertyConsultRoleId.value=role.id;propertyTypeSelection.value='';propertySampleSelection.value=''}
+function selectPropertyConsult(role){if(role?.id!=='housing')return;propertyConsultRoleId.value=role.id;propertyTypeSelection.value='';propertySampleSelection.value=''}
 function clearPropertyConsult(){propertyConsultRoleId.value='';propertySampleSelection.value='';propertyTypeSelection.value=''}
 watch(propertySceneActive,open=>{
  if(open){propertyService.value='';clearPropertyConsult();clearPropertyWork();if(!propertyReception.value&&!propertyReceptionError.value)void loadPropertyReception()}
@@ -730,7 +730,7 @@ async function restoreGameView(location){
   panelTab.value=view.panelTab;desktopSection.value=view.desktopSection;gameTab.value=view.gameTab;regionGroup.value=view.regionGroup
   await nextTick()
   if(view.panelTab==='administration'&&view.gameTab==='facility'){adminCounterNpcId.value=view.adminCounterNpcId||'';adminSelectedNpcId.value=view.adminSelectedNpcId||'';adminArea.value=view.adminArea;await nextTick();if(view.adminArea==='civil'&&view.adminRenameOpen){pendingAdminRenameRestore=true;if(adminCounterPerson.value?.variant.slot===1){pendingAdminRenameRestore=false;openAdminRename()}}if(view.adminArea==='staff'&&(desktopLayout.value||!adminFacilityWork.value.length))await loadAdminMissions()}
-  if(view.panelTab==='property'&&view.gameTab==='facility'){propertyService.value=view.propertyService||'';propertyConsultRoleId.value=view.propertyConsultRoleId||'';propertyWorkRoleId.value=view.propertyWorkRoleId||'';if(propertyService.value==='staff'&&(desktopLayout.value||!propertyFacilityWork.value.length))await loadPropertyMissions()}
+  if(view.panelTab==='property'&&view.gameTab==='facility'){propertyService.value=view.propertyService||'';propertyConsultRoleId.value=view.propertyConsultRoleId==='housing'?'housing':'';propertyWorkRoleId.value=view.propertyWorkRoleId||'';if(propertyService.value==='staff'&&(desktopLayout.value||!propertyFacilityWork.value.length))await loadPropertyMissions()}
   if(view.panelTab==='bank'&&view.gameTab==='facility'&&view.bankService==='missions'&&(desktopLayout.value||!bankFacilityWork.value.length))await loadBankMissions()
  }finally{gameViewRestoring.value=false}
 }
@@ -1061,7 +1061,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
         <Teleport defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget"><div class="bank-service-choices"><button v-if="selectedPropertyConsult" type="button" @click="clearPropertyConsult">← 상담 분야</button><button v-else type="button" @click="togglePropertyConsult">← 부동산 로비</button></div></Teleport>
         <div v-if="!desktopLayout||!selectedPropertyConsult" class="property-consult-region"><span>현재 지역</span><StartRegionPicker :model-value="character.startRegionCode" readonly /></div>
         <Teleport v-if="!selectedPropertyConsult" defer :to="desktopFacilityMenuTarget||'body'" :disabled="!desktopFacilitySidebarActive||!desktopFacilityMenuTarget"><div class="property-consult-roles" aria-label="매물 상담 분야">
-         <button v-for="role in propertyConsultRoles" :key="role.id" type="button" @click="selectPropertyConsult(role)">{{role.name}} 상담 <small v-if="propertyStaffForRole(role)">{{propertyStaffForRole(role).name}}</small></button>
+         <button v-for="role in propertyConsultRoles" :key="role.id" type="button" :disabled="role.id!=='housing'" @click="selectPropertyConsult(role)">{{role.name}} 상담 <small v-if="role.id!=='housing'">잠김</small><small v-else-if="propertyStaffForRole(role)">{{propertyStaffForRole(role).name}}</small></button>
         </div></Teleport>
         <div v-else-if="!desktopLayout" class="property-consult-roles" aria-label="상담 가능한 매물 유형">
          <strong>{{selectedPropertyConsult.name}} 매물 유형</strong>
