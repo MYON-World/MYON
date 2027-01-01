@@ -47,3 +47,12 @@ test('live handover restores closed menus, story and in-progress forms',async()=
  assert.ok(ui.includes('activityMenu.scrollTop=view.regionScrollTop'))
  assert.ok(npc.includes('defineExpose({captureView,restoreView})'))
 })
+
+test('staged and active builds target different inline panel anchors',async()=>{
+ const ui=await readFile(new URL('../src/components/BasicGame.vue',import.meta.url),'utf8')
+ assert.ok(ui.includes("const gameViewInstance='myon-view-'+"))
+ assert.ok(ui.includes(':data-game-view-instance="gameViewInstance"'))
+ assert.ok(ui.includes("gameViewScope+(inlineRegionPanel.value?' #region-inline-'+panelTab.value"))
+ assert.ok(ui.includes("querySelector('#region-inline-'+view.gameTab)?.contains(scrollArea.value)"))
+ assert.ok(ui.includes('!boardSnapshotPending&&!gameViewRestoreFailed'))
+})

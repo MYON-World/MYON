@@ -21,7 +21,7 @@ test('the entry scene can be closed and replayed without changing the assigned N
 
 test('story menu uses one heading and an inline entry tag without a nested panel border',()=>{
  assert.ok(!ui.includes('<h2>스토리</h2>'))
- assert.ok(ui.includes('<div class="story-entry-title"><span class="dev-tag">진입</span><h3>{{STORY_ENTRY.title}}</h3></div>'))
+ assert.ok(ui.includes('<div class="story-entry-title"><span class="dev-tag">{{STORY_ENTRY.stageLabel}}</span><h3>{{STORY_ENTRY.title}}</h3></div>'))
  assert.ok(ui.includes('.game-section[aria-label="스토리"] { border:0; background:transparent;'))
 })
 
@@ -34,4 +34,9 @@ test('player registration is inside the assigned guide entry and remains in the 
  assert.equal((ui.match(/@submit.prevent="registerCharacter"/g)||[]).length,1)
  const register=ui.slice(ui.indexOf('async function registerCharacter()'),ui.indexOf('function requireCharacter()'))
  assert.ok(!register.includes("selectGameTab('missions')"))
+})
+
+test('the story menu always displays the latest stage even when collapsed',()=>{
+ assert.equal(STORY_ENTRY.stageLabel,'진입')
+ assert.ok(ui.includes('@click="toggleStory">스토리<span class="dev-tag region-facility-tag" aria-label="최신 리온 단계">{{STORY_ENTRY.stageLabel}}</span></button>'))
 })

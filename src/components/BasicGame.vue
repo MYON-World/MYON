@@ -24,7 +24,10 @@ const props=defineProps({nowMs:{type:Number,required:true},clockReady:Boolean,re
 const legacyGameView=props.staged&&typeof document!=='undefined'?readLegacyGameView(document.getElementById('app')):null
 let pendingGameView=props.initialView?normalizeGameView({...legacyGameView,...props.initialView}):legacyGameView
 if(!pendingGameView&&!props.staged){try{pendingGameView=normalizeGameView(JSON.parse(sessionStorage.getItem('myon-game-view-v1')||'null'));sessionStorage.removeItem('myon-game-view-v1')}catch{}}
-const gameViewRestoring=ref(!!pendingGameView)
+const gameViewRestoring=ref(!!pendingGameView),gameViewRestoreFailed=ref(false)
+// Two builds coexist during live handover; never teleport into the other build's anchors.
+const gameViewInstance='myon-view-'+(globalThis.crypto?.randomUUID?.()||Math.random().toString(36).slice(2))
+const gameViewScope='[data-game-view-instance="'+gameViewInstance+'"]'
 let restoredAdminIntro=null
 let initialTab='story'
 try{const savedTab=sessionStorage.getItem('myon-game-panel');if(savedTab==='story')initialTab=savedTab}catch{}
@@ -499,7 +502,7 @@ const desktopFacilitySidebarActive=computed(()=>desktopLayout.value&&isRegionPag
 const desktopFacilityName=computed(()=>desktopSection.value==='transport'?'교통':panelTab.value==='administration'?'행정센터':localWorldPlace(panelTab.value)?.name||'지역 활동')
 const inlineActivityPanel=computed(()=>inlineRegionPanel.value&&!bankSceneActive.value&&!adminSceneActive.value&&!propertySceneActive.value)
 const desktopRegionNavigationBusy=computed(()=>desktopLayout.value&&isRegionPage.value&&(locationBusy.value||bankPresenceBusy.value||adminPresenceBusy.value||propertyPresenceBusy.value||acceptBusy.value||adminRenameBusy.value||adminSeasonSaving.value))
-const regionPanelTarget=computed(()=>inlineRegionPanel.value?'#region-inline-'+panelTab.value:'.game-view')
+const regionPanelTarget=computed(()=>gameViewScope+(inlineRegionPanel.value?' #region-inline-'+panelTab.value:' .game-view'))
 watch(inlineRegionPanel,inline=>{if(inline&&gameTab.value!=='world')regionGroup.value=gameTab.value==='facility'?(regionGroups.find(group=>group.place===panelTab.value)?.id||''):'personal'})
 function toggleRegionGroup(id){if(locationBusy.value)return;if(gameTab.value!=='world')closeGamePanel();regionGroup.value=regionGroup.value===id?'':id}
 function toggleRegionPersonal(tab){if(locationBusy.value||isActivityLocked(tab))return;if(gameTab.value===tab){closeGamePanel();return}void openWorldPanel(tab)}
@@ -771,6 +774,8 @@ async function restoreGameView(location){
   }
   panelTab.value=view.panelTab;desktopSection.value=view.desktopSection;gameTab.value=view.gameTab;regionGroup.value=view.regionGroup
   await nextTick()
+  // Do not release a staged build until the open panel is inside this instance.
+  if(['story','npc'].includes(view.gameTab)&&!gameRoot.value?.querySelector('#region-inline-'+view.gameTab)?.contains(scrollArea.value)){gameViewRestoreFailed.value=true;return}
   npcGenerator.value?.restoreView?.(view.npcGeneratorView)
   const activityMenu=gameRoot.value?.querySelector('.region-activity-menu');if(activityMenu)activityMenu.scrollTop=view.regionScrollTop
   if(view.panelTab==='administration'&&view.gameTab==='facility'){adminCounterNpcId.value=view.adminCounterNpcId||'';adminSelectedNpcId.value=view.adminSelectedNpcId||'';adminArea.value=view.adminArea;await nextTick();if(view.adminArea==='civil'&&view.adminRenameOpen){pendingAdminRenameRestore=true;if(adminCounterPerson.value?.variant.slot===1){pendingAdminRenameRestore=false;openAdminRename()}}if(view.adminArea==='staff'&&(desktopLayout.value||!adminFacilityWork.value.length))await loadAdminMissions()}
@@ -914,7 +919,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section ref="gameRoot" class="basic-game" :class="{'game-entry-pending':!characterComplete&&!isActivityLocked('character'),'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive,'desktop-region-active':desktopLayout&&isRegionPage,'desktop-facility-menu-active':desktopFacilitySidebarActive,'desktop-staff-idle':desktopStaffIdle,'desktop-staff-consulting':desktopStaffConsulting,'desktop-staff-active':desktopStaffActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&!propertyReceptionLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||deviceUpgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||propertyPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy||storyNpcBusy)">
+ <section ref="gameRoot" :data-game-view-instance="gameViewInstance" class="basic-game" :class="{'game-entry-pending':!characterComplete&&!isActivityLocked('character'),'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive,'desktop-region-active':desktopLayout&&isRegionPage,'desktop-facility-menu-active':desktopFacilitySidebarActive,'desktop-staff-idle':desktopStaffIdle,'desktop-staff-consulting':desktopStaffConsulting,'desktop-staff-active':desktopStaffActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&!propertyReceptionLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending&&!gameViewRestoreFailed)" :data-game-busy="String(acceptBusy||upgradeBusy||deviceUpgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||propertyPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy||storyNpcBusy)">
   <nav v-if="desktopLayout" class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
    <button type="button" data-panel="character" :aria-pressed="gameTab!=='world'&&desktopSection==='character'" @click="toggleDesktopPanel('character')">캐릭터</button>
    <button type="button" data-panel="missions" :aria-pressed="gameTab!=='world'&&desktopSection==='missions'" @click="toggleDesktopPanel('missions')">임무판</button>
@@ -957,7 +962,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <template v-for="group in regionGroups" :key="group.id">
      <section v-if="group.place==='story'" class="region-menu-group story-menu-group">
       <div class="region-submenu region-facility-direct">
-       <button type="button" class="region-personal-button" data-panel="story" :disabled="locationBusy" :aria-expanded="gameTab==='story'" @click="toggleStory">스토리</button>
+       <button type="button" class="region-personal-button" data-panel="story" :disabled="locationBusy" :aria-expanded="gameTab==='story'" @click="toggleStory">스토리<span class="dev-tag region-facility-tag" aria-label="최신 리온 단계">{{STORY_ENTRY.stageLabel}}</span></button>
        <div id="region-inline-story" v-show="gameTab==='story'" class="region-inline-anchor"></div>
       </div>
      </section>
@@ -1299,7 +1304,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <section v-if="panelTab==='npc'" class="game-section" aria-label="NPC 이름 생성기"><NpcNameGenerator ref="npcGenerator" :initial-view="npcGeneratorView" :assignment-role="storyNpcReady&&!storyNpc?STORY_ENTRY.npc.label:''" :assigning="storyNpcBusy" :assignment-error="storyNpcError" @confirm="confirmStoryNpc" /></section>
     <section class="game-section" aria-label="스토리" v-show="panelTab==='story'">
      <article class="story-entry-card" aria-label="첫 진입 스토리">
-      <div class="story-entry-heading"><div class="story-entry-title"><span class="dev-tag">진입</span><h3>{{STORY_ENTRY.title}}</h3></div><button type="button" class="story-entry-toggle" :aria-expanded="storyEntryExpanded" aria-controls="story-entry-details" @click="storyEntryExpanded=!storyEntryExpanded">{{storyEntryExpanded?'닫기':'다시 보기'}}</button></div>
+      <div class="story-entry-heading"><div class="story-entry-title"><span class="dev-tag">{{STORY_ENTRY.stageLabel}}</span><h3>{{STORY_ENTRY.title}}</h3></div><button type="button" class="story-entry-toggle" :aria-expanded="storyEntryExpanded" aria-controls="story-entry-details" @click="storyEntryExpanded=!storyEntryExpanded">{{storyEntryExpanded?'닫기':'다시 보기'}}</button></div>
       <div id="story-entry-details" class="story-entry-details" v-show="storyEntryExpanded">
       <p>{{STORY_ENTRY.intro}}</p>
       <div class="story-entry-npc"><strong>{{storyNpc?.name||STORY_ENTRY.npc.id}}</strong><span>{{STORY_ENTRY.npc.label}}</span></div>
