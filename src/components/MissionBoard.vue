@@ -7,6 +7,7 @@ const number=new Intl.NumberFormat('ko-KR')
 const active=computed(()=>(snapshot.value?.state?.activeMissions||[]).filter(m=>m.pausedAtMs==null&&!/^[abp]/.test(m.id)))
 const offers=computed(()=>snapshot.value?.missions||[])
 const limit=computed(()=>snapshot.value?.state?.missionLimit||1)
+const expansion=computed(()=>snapshot.value?.nextExpansion)
 let disposed=false
 const duration=ms=>{const seconds=Math.max(0,Math.ceil(ms/1000));const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return h?h+'시간 '+m+'분':m?m+'분 '+String(s).padStart(2,'0')+'초':s+'초'}
 const remain=m=>Math.max(0,m.endsAtMs-props.nowMs)
@@ -28,6 +29,14 @@ async function accept(mission){
  catch(e){message=e.message||'임무 수락을 확인하지 못했어요.'}
  finally{await refresh();if(message)error.value=message;acceptBusy.value=false}
 }
+async function expand(){
+ if(acceptBusy.value||busy.value||!expansion.value||snapshot.value.balanceM<expansion.value.cost)return
+ acceptBusy.value=true
+ let message=''
+ try{await props.api('/api/game-simple/expand',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expectedLimit:limit.value})})}
+ catch(e){message=e.message||'임무 한도 확장을 확인하지 못했어요.'}
+ finally{await refresh();if(message)error.value=message;acceptBusy.value=false}
+}
 watch(()=>props.nowMs,now=>{
  if(!snapshot.value||busy.value||acceptBusy.value||!Number.isFinite(now))return
  if(now>=snapshot.value.refreshAtMs||active.value.some(m=>now>=m.endsAtMs))void refresh()
@@ -44,6 +53,7 @@ onUnmounted(()=>{disposed=true})
   <p v-if="error" class="notice" role="alert">{{error}} <button @click="refresh">다시 시도</button></p>
   <section class="board-section" aria-label="진행 중인 임무">
    <h2>진행 중 <span>{{active.length}} / {{limit}}</span></h2>
+   <div v-if="expansion" class="expand" aria-label="임무 한도 확장"><div><strong>임무 한도 {{limit}} → {{expansion.target}}</strong><small>{{number.format(expansion.cost)}} M</small></div><button :disabled="busy||acceptBusy||!clockReady||snapshot.balanceM<expansion.cost" @click="expand">확장</button></div>
    <p v-if="!active.length" class="empty">진행 중인 임무가 없습니다.</p>
    <article v-for="mission in active" :key="mission.id" class="card active-card">
     <strong>{{mission.title}}</strong>
@@ -67,5 +77,5 @@ onUnmounted(()=>{disposed=true})
 .simple-board{width:min(100%,560px);height:100%;margin:0 auto;box-sizing:border-box;overflow-y:auto;scrollbar-width:none;padding:18px 14px 30px;color:#e2f5f4;display:flex;flex-direction:column;gap:12px}.simple-board::-webkit-scrollbar{display:none}
 header,h2,.inline{display:flex;align-items:center;justify-content:space-between;gap:8px}h1{font-size:21px;margin:0}header>span,h2>span{font-size:11px;color:#87d8d1;font-weight:400}
 .summary{display:grid;grid-template-columns:1fr;gap:8px}.summary>div,.board-section{border:1px solid #83d9d033;border-radius:8px;background:#152632;padding:12px}.summary>div{display:grid;gap:5px}.summary small,.card small{color:#a8bdc6;font-size:11px}.summary strong{font-size:19px;font-variant-numeric:tabular-nums}.summary em{font-style:normal;font-size:12px;color:#83d9d0}
-.board-section{display:grid;gap:8px}h2{font-size:14px;margin:0 0 3px}.card{background:#111e2b;border:1px solid #83d9d022;border-radius:6px;padding:10px;display:grid;gap:7px}.card strong{display:block;font-size:13px;line-height:1.4;overflow-wrap:anywhere}.offer-card{grid-template-columns:minmax(0,1fr) auto;align-items:center}.offer-card>div{display:grid;gap:5px}.inline{font-size:11px;color:#adc3cc}.inline>span:last-child{color:#a0e9c7;white-space:nowrap}.offer-card button,.notice button{border:0;border-radius:6px;background:#83d9d0;color:#142a32;font-weight:700;font-size:12px;padding:9px 13px;cursor:pointer;min-height:40px}.offer-card button:disabled{opacity:.4;cursor:default}.empty,.completed,.notice{font-size:11px;color:#a8bdc6;margin:0;line-height:1.6}.completed{color:#a0e9c7}.notice{color:#edcda0}.progress{height:5px;border-radius:5px;background:#30434b;overflow:hidden}.progress i{display:block;height:100%;background:#83d9d0;transition:width .35s}
+.expand{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid #83d9d033;border-radius:6px;background:#111e2b}.expand>div{display:grid;gap:4px}.expand strong{font-size:12px}.expand small{font-size:11px;color:#a8bdc6}.expand button{border:0;border-radius:6px;background:#83d9d0;color:#142a32;font-weight:700;font-size:12px;padding:9px 13px;min-height:40px;cursor:pointer}.expand button:disabled{opacity:.4;cursor:default}.board-section{display:grid;gap:8px}h2{font-size:14px;margin:0 0 3px}.card{background:#111e2b;border:1px solid #83d9d022;border-radius:6px;padding:10px;display:grid;gap:7px}.card strong{display:block;font-size:13px;line-height:1.4;overflow-wrap:anywhere}.offer-card{grid-template-columns:minmax(0,1fr) auto;align-items:center}.offer-card>div{display:grid;gap:5px}.inline{font-size:11px;color:#adc3cc}.inline>span:last-child{color:#a0e9c7;white-space:nowrap}.offer-card button,.notice button{border:0;border-radius:6px;background:#83d9d0;color:#142a32;font-weight:700;font-size:12px;padding:9px 13px;cursor:pointer;min-height:40px}.offer-card button:disabled{opacity:.4;cursor:default}.empty,.completed,.notice{font-size:11px;color:#a8bdc6;margin:0;line-height:1.6}.completed{color:#a0e9c7}.notice{color:#edcda0}.progress{height:5px;border-radius:5px;background:#30434b;overflow:hidden}.progress i{display:block;height:100%;background:#83d9d0;transition:width .35s}
 </style>

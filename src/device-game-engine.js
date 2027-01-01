@@ -16,6 +16,8 @@ import {isNpcNameCandidate} from './npc-name-generator.js'
 export const DEVICE_ACCOUNT='device-local'
 export const WORLD_ID='0000000000'
 export const DEVICE_SAVE_ID='rion-device-v1'
+// Permanent expansion; first extra slot costs five hours of base mission income.
+export const simpleExpansionCost=limit=>5000*limit
 const facilityPrefixes={b:'bank',a:'administration',p:'property'}
 const facilityOf=m=>facilityPrefixes[m?.id?.[0]]||''
 const staffDefinitions=Object.freeze({
@@ -41,7 +43,7 @@ function complete(s,now,simple=false){
   if(s.bankAccount&&m.endsAtMs>=s.bankAccount.openedAtMs)s.bankAccount.balanceM+=m.rewardAmount||0
   notice(s,{id:'mission:'+m.id,kind:'mission',title:m.title,completedAtMs:m.endsAtMs,...(m.npcId?{npcId:m.npcId,npcName:m.npcName,npcImageKey:m.npcImageKey}:{})})
  }
- if(s.activeUpgrade&&s.activeUpgrade.endsAtMs<=now){const u=s.activeUpgrade;s.missionLimit=u.targetLimit;s.activeUpgrade=null;notice(s,{id:'upgrade:'+u.targetLimit,kind:'upgrade',title:'',targetLimit:u.targetLimit,completedAtMs:u.endsAtMs})}
+ if(s.activeUpgrade&&s.activeUpgrade.endsAtMs<=now){const u=s.activeUpgrade;s.missionLimit=Math.max(s.missionLimit,u.targetLimit);s.activeUpgrade=null;notice(s,{id:'upgrade:'+u.targetLimit,kind:'upgrade',title:'',targetLimit:u.targetLimit,completedAtMs:u.endsAtMs})}
  const lease=s.lease
  if(!simple&&lease&&s.bankAccount)while(lease.nextDueAtMs<=now&&s.bankAccount.balanceM>=lease.rentM){s.bankAccount.balanceM-=lease.rentM;lease.paidMonths++;lease.nextDueAtMs=rentDueAt(lease.signedAtMs,lease.paidMonths)}
  const epoch=missionEpoch(now+(s.seed%1000000)*300000)
@@ -71,10 +73,18 @@ function requirePlace(s,f){requireCharacter(s);if(s.location.placeId!==f)err('�
 function leaseStatus(s,now){return {lease:s.lease,occupiedListingIds:s.lease?[s.lease.listingId]:[],bankAccount:s.bankAccount,serverTime:now}}
 export function applyDeviceRequest(s,path,options={},now=Date.now()){
  const route=path.split('?')[0],post=options.method==='POST',body=options.body?JSON.parse(options.body):{}
- const simple=route==='/api/game-simple/state'||route==='/api/game-simple/accept'
+ const simple=['/api/game-simple/state','/api/game-simple/accept','/api/game-simple/expand'].includes(route)
  if(simple){s.bankAccount??={balanceM:0,openedAtMs:0};if(s.presentFacility){s.presentFacility='';reconcile(s,now)}}
  complete(s,now,simple)
- if(route==='/api/game-simple/state')return {...currentProgress(s,now),...board(s,now),balanceM:s.bankAccount.balanceM}
+ if(route==='/api/game-simple/state')return {...currentProgress(s,now),...board(s,now),balanceM:s.bankAccount.balanceM,nextExpansion:{target:s.missionLimit+1,cost:simpleExpansionCost(s.missionLimit)}}
+ if(route==='/api/game-simple/expand'){
+  if(!post||body.expectedLimit!==s.missionLimit)err('임무 한도를 다시 확인해 주세요.','CAPACITY_CHANGED')
+  const cost=simpleExpansionCost(s.missionLimit)
+  if(!Number.isSafeInteger(cost)||cost<=0||!Number.isSafeInteger(s.missionLimit+1))err('더 이상 확장할 수 없습니다.','CAPACITY_LIMIT')
+  if(s.bankAccount.balanceM<cost)err('보유 자금이 부족합니다.','INSUFFICIENT_FUNDS')
+  s.bankAccount.balanceM-=cost;s.missionLimit++
+  return {missionLimit:s.missionLimit,balanceM:s.bankAccount.balanceM,cost}
+ }
  if(route==='/api/game-npcs'){
   const role=STORY_ENTRY.npc.role
   const requestedRole=post?body.role:new URLSearchParams(path.split('?')[1]||'').get('role')

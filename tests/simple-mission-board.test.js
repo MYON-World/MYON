@@ -21,3 +21,22 @@ test('simple board continues after the old field goal and preserves prior state'
  const done=read(s,mission.endsAtMs)
  assert.equal(s.character.name,'기존 유저');assert.equal(done.balanceM,300+offer.rewardAmount);assert.equal(s.fieldCounts[offer.fieldId],101)
 })
+
+test('paid slot expansion is immediate, repeatable, and rejects stale or unaffordable purchases',()=>{
+ const s=createDeviceState(18)
+ const expand=expectedLimit=>applyDeviceRequest(s,'/api/game-simple/expand',{method:'POST',body:JSON.stringify({expectedLimit})},now)
+ assert.equal(read(s).nextExpansion.cost,5000)
+ assert.throws(()=>expand(1),/부족/)
+ s.bankAccount.balanceM=15000
+ assert.equal(expand(1).missionLimit,2)
+ assert.equal(read(s).balanceM,10000)
+ assert.equal(read(s).nextExpansion.cost,10000)
+ assert.throws(()=>expand(1),/다시 확인/)
+ assert.equal(read(s).balanceM,10000)
+ assert.equal(expand(2).missionLimit,3)
+ assert.equal(read(s).balanceM,0)
+ const offers=read(s).missions
+ accept(s,offers[0].id);accept(s,offers[1].id);accept(s,offers[2].id)
+ assert.equal(read(s).state.activeMissions.length,3)
+ assert.throws(()=>accept(s,offers[3].id),/한도/)
+})
