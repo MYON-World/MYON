@@ -71,20 +71,20 @@ test('rail viewer has no landscape or track drawing, formation preview precedes 
 test('DTS reverse driving selects explicit reverse rows while preserving physical car order',()=>{
  const cars=['ktx-eum:0','ktx-eum:54','ktx-eum:108','e5:162','ice3:60','ktx-eum:243']
  const metrics=new Map()
- const forward=horizontalParts(cars,1,metrics),reverse=horizontalParts(cars,-1,metrics)
+ const forward=horizontalParts(cars,-1,metrics),reverse=horizontalParts(cars,1,metrics)
  assert.deepEqual(forward.map(p=>p.id),cars)
  assert.deepEqual(reverse.map(p=>p.id),[...cars].reverse())
  assert.equal(forward.find(p=>p.id==='ktx-eum:0').crop.y,0)
  assert.equal(reverse.find(p=>p.id==='ktx-eum:0').crop.y,27)
- assert.equal(reverse.find(p=>p.id==='ktx-eum:0').crop.x,119)
+ assert.equal(reverse.find(p=>p.id==='ktx-eum:0').crop.x,221)
  assert.equal(reverse.find(p=>p.id==='ktx-eum:54').crop.y,81)
  assert.equal(reverse.find(p=>p.id==='ktx-eum:243').crop.y,216)
  assert.equal(reverse.find(p=>p.id==='e5:162').crop.y,189)
- assert.equal(reverse.find(p=>p.id==='e5:162').crop.x,221)
+ assert.equal(reverse.find(p=>p.id==='e5:162').crop.x,119)
  assert.deepEqual(reverse.find(p=>p.id==='ice3:60').crop,forward.find(p=>p.id==='ice3:60').crop)
  // The active end changes but screen-space order and slots stay fixed.
  const positions=(parts,dir)=>alignedConsist(parts,dir,99,fitActualConsist(parts)).sort((a,b)=>a.x-b.x).map(p=>[p.physicalIndex,p.x])
- assert.deepEqual(positions(forward,1),positions(reverse,-1))
+ assert.deepEqual(positions(forward,-1),positions(reverse,1))
 })
 test('direction-specific transparent padding does not change total formation span',()=>{
  const cars=fixedFormation('ktx-eum'),metrics=new Map(cars.flatMap((id,i)=>[
@@ -106,3 +106,14 @@ test('fixed two-times pixel scale never shrinks long consists; the preview can s
  const positions=alignedConsist(long,1,99,FIXED_TRAIN_SCALE,null,formationCanvasWidth(long))
  assert.ok(positions.every(p=>p.w===p.crop.w*2&&p.h===p.crop.h*2))
 })
+
+ test('DTS length 8 is 32px including couplers; no alpha cropping or changed vehicle positions',()=>{
+ const cars=fixedFormation('ktx-eum');const metrics=new Map(cars.map(id=>[id+':forward',{left:5,top:2,width:22,height:10}]))
+ const left=horizontalParts(cars,-1,metrics),right=horizontalParts(cars,1,metrics)
+ assert.equal(left[0].crop.x,221);assert.equal(right.at(-1).crop.x,221)
+ for(const parts of [left,right]){assert.equal(consistSpan(parts,2),cars.length*64);assert.ok(parts.every(p=>p.crop.w===32&&p.crop.h===14&&p.slotWidth===32))}
+ const positions=(parts,dir)=>alignedConsist(parts,dir,99,2).sort((a,b)=>a.x-b.x)
+ const a=positions(left,-1),b=positions(right,1)
+ assert.deepEqual(a.map(p=>[p.id,p.x]),b.map(p=>[p.id,p.x]))
+ assert.ok(a.slice(1).every((p,i)=>p.x===a[i].x+64))
+ })

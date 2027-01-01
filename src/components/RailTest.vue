@@ -1,14 +1,14 @@
 <script setup>
+import RailCouplingDemo from './RailCouplingDemo.vue'
 import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue'
 import { DTS_SOURCE, TRAINS } from '../rail-demo-data.js'
-import { directionalSprite } from '../rail-sprite-directions.js'
 import { OPERATION_ROUTES,ROUTES_BY_ID,VEHICLE_CATALOG,VEHICLES_BY_ID,MAX_TEST_CARS,fixedFormation,validFormation,operationAt } from '../rail-operations.js'
-import { observationFrame,opaqueSpriteBounds,horizontalParts,consistSpan,alignedConsist,passingActualEdge,FIXED_TRAIN_SCALE,formationCanvasWidth } from '../rail-observation.js'
+import { observationFrame,horizontalParts,consistSpan,alignedConsist,passingActualEdge,FIXED_TRAIN_SCALE,formationCanvasWidth } from '../rail-observation.js'
 
 const STORE='myon-rail-lab-operation-v1'
 const canvas=ref(null),routeId=ref(OPERATION_ROUTES[0].id),mode=ref('fixed'),fixedId=ref(TRAINS[0].id),units=ref(1)
 const freeCars=ref(['ktx-eum:0','ktx-eum:108','ktx-eum:243']),addId=ref(VEHICLE_CATALOG[0].id)
-const previewDirection=ref(1)
+const previewDirection=ref(-1),showCoupling=ref(false)
 const ready=ref(false),loadError=ref(false),deployed=ref(null),current=ref(null)
 const draftCars=computed(()=>mode.value==='fixed'?fixedFormation(fixedId.value,units.value):freeCars.value)
 const activeCars=computed(()=>deployed.value?.cars||draftCars.value)
@@ -16,9 +16,9 @@ const activeRoute=computed(()=>ROUTES_BY_ID.get(deployed.value?.routeId||routeId
 const baseTrain=computed(()=>TRAINS.find(t=>t.id===fixedId.value)||TRAINS[0])
 const stationNames=computed(()=>activeRoute.value.stops.map(s=>s.name).join(' · '))
 const W=640,H=126
-const viewWidth=computed(()=>!deployed.value&&ready.value?formationCanvasWidth(horizontalParts(activeCars.value,previewDirection.value,spriteMetrics),W):W)
+const viewWidth=computed(()=>!deployed.value&&ready.value?formationCanvasWidth(horizontalParts(activeCars.value,previewDirection.value),W):W)
 let animation=0,disposed=false,lastText=0
-const sheets=new Map(),spriteMetrics=new Map()
+const sheets=new Map()
 function restore(){
  try{
   const saved=JSON.parse(sessionStorage.getItem(STORE)||'null')
@@ -66,11 +66,6 @@ async function prepare(){
     ctx.putImageData(pixels,0,0)
    }
    sheets.set(train.id,sheet)
-   for(const row of new Set(train.rows))for(const direction of [1,-1]){
-    const sprite=directionalSprite(train,row,direction)
-    const pixels=ctx.getImageData(sprite.x,sprite.y,sprite.w,sprite.h)
-    spriteMetrics.set(train.id+':'+row+':'+(direction===1?'forward':'reverse'),opaqueSpriteBounds(pixels.data,sprite.w,sprite.h))
-   }
   }))
   if(disposed)return
   ready.value=true;draw(true)
@@ -89,7 +84,7 @@ function draw(force=false){
  ctx.clearRect(0,0,drawW,H);ctx.imageSmoothingEnabled=false
  // Render trains only. No scenery, buildings, tracks, or map tiles.
  if(!ready.value)return
- const ownParts=horizontalParts(activeCars.value,frame.direction,spriteMetrics)
+ const ownParts=horizontalParts(activeCars.value,frame.direction)
  const scale=FIXED_TRAIN_SCALE
  function paint(parts,direction,baseline,headEdge=null){
   for(const car of alignedConsist(parts,direction,baseline,scale,headEdge,drawW)){
@@ -98,7 +93,7 @@ function draw(force=false){
   }
  }
  if(deployed.value&&frame.traffic){
-  const parts=horizontalParts(frame.traffic.cars,frame.traffic.direction,spriteMetrics)
+  const parts=horizontalParts(frame.traffic.cars,frame.traffic.direction)
   const edge=passingActualEdge(frame.traffic.direction,frame.traffic.fraction,consistSpan(parts,scale),drawW)
   paint(parts,frame.traffic.direction,45,edge)
  }
@@ -118,9 +113,11 @@ onUnmounted(()=>{disposed=true;cancelAnimationFrame(animation)})
    <div class="stage-heading"><div><span class="eyebrow">{{deployed?'운행 관람':'편성 미리보기'}}</span><strong>{{activeRoute.name}}</strong></div><span class="run-state" :class="{moving:deployed&&current?.kind==='move'}"><i></i>{{deployed?(current?.kind==='dwell'?'역 정차 중':'자동 운행 중'):'투입 대기'}}</span></div>
    <div class="consist-scroll" :class="{'long-consist':viewWidth>W}"><canvas ref="canvas" :width="viewWidth" :height="H" :style="{width:(viewWidth/W*100)+'%'}" role="img" :aria-label="activeRoute.name+' '+activeCars.length+'량 열차 위치'" /></div>
    <p v-if="!deployed&&viewWidth>W" class="scroll-hint">← 가로로 스크롤하여 전체 편성 확인 →</p>
-   <div v-if="!deployed" class="direction-preview" aria-label="편성 방향 확인"><button type="button" :aria-pressed="previewDirection===1" @click="previewDirection=1">순방향 →</button><button type="button" :aria-pressed="previewDirection===-1" @click="previewDirection=-1">← 역방향</button></div>
+   <div v-if="!deployed" class="direction-preview" aria-label="편성 방향 확인"><button type="button" :aria-pressed="previewDirection===-1" @click="previewDirection=-1">← 순방향</button><button type="button" :aria-pressed="previewDirection===1" @click="previewDirection=1">역방향 →</button></div>
    <div class="rail-caption"><span>{{current?.direction===-1?current.next:current?.station}} {{current?.direction===-1?'←':'→'}} {{current?.direction===-1?current.station:current?.next}}</span><span>{{activeCars.length}}량</span></div><div v-if="deployed" class="traffic-caption" aria-label="주변 열차"><span>주변 열차</span><strong v-if="current?.traffic">{{current.traffic.kind}} · {{current.traffic.name}}</strong><span v-else>현재 교행·통과 없음</span></div>
   </section>
+  <button class="secondary" type="button" :aria-expanded="showCoupling" @click="showCoupling=!showCoupling">{{showCoupling?'복합편성 테스트 닫기':'복합편성 분리·연결 테스트'}}</button>
+  <RailCouplingDemo v-if="showCoupling"/>
   <template v-if="!deployed">
    <section class="setup" aria-label="운행 준비">
     <h2><span>01</span> 노선 선택</h2>
@@ -148,7 +145,7 @@ onUnmounted(()=>{disposed=true;cancelAnimationFrame(animation)})
    </section>
    <button class="secondary" type="button" @click="endRun">운행 종료 및 편성 변경</button>
   </template>
-  <p class="lab-note">편성은 고정하고 순·역방향에서 각 차량의 원본 그래픽만 전환합니다. 시험 운행은 화면을 떠나도 경과 시간으로 이어집니다. 정식 게임 저장·자금·스토리와 연결되지 않습니다.</p>
+  <p class="lab-note">DTS 길이 8(32px) 원본 연결부까지 포함해 편성합니다. 순방향 ← / 역방향 → 전환 시 차량 위치는 유지합니다. 시험 운행은 화면을 떠나도 경과 시간으로 이어집니다. 정식 게임 저장·자금·스토리와 연결되지 않습니다.</p>
   <footer>열차 그래픽·제원: <a :href="DTS_SOURCE" target="_blank" rel="noopener noreferrer">DTS World / DTS 제작진</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 3.0</a>. 원본 PNG 사용, 비상업적 테스트.</footer>
  </div>
 </template>

@@ -7,7 +7,7 @@ import { directionalSprite } from './rail-sprite-directions.js'
 // The underlying route can be arbitrarily long; no map tiles are loaded here.
 export const VIEW_WIDTH=640
 export function observationFrame(state,primaryId,width=VIEW_WIDTH){
- const direction=state.stationIndex%2===0?1:-1
+ const direction=state.stationIndex%2===0?-1:1
  const p=state.phaseProgress
  const station=state.kind==='dwell'?{name:state.station,x:width/2}:
   p<.22?{name:state.station,x:width/2-direction*(p/.22)*(width/2+280)}:
@@ -52,20 +52,17 @@ export function opaqueSpriteBounds(rgba,width,height){
  }
  return maxX<0?{left:0,top:0,width,height}:{left:minX,top:minY,width:maxX-minX+1,height:maxY-minY+1}
 }
-export function horizontalParts(cars,direction,metrics){
- // NML graphic selection and physical car order are separate. Reverse travel
- // changes the leading end; the canvas left-to-right consist remains unchanged.
+// DTS length 8 means 32 original horizontal pixels, including couplers.
+export const DTS_LENGTH_8_PIXELS=32
+export function horizontalParts(cars,direction){
  const physical=cars.map((id,index)=>({id,index}))
- const ordered=direction===1?physical:[...physical].reverse()
+ const ordered=direction===-1?physical:[...physical].reverse()
  return ordered.map(({id,index})=>{
   const vehicle=VEHICLES_BY_ID.get(id),train=TRAINS_BY_ID.get(vehicle.trainId)
-  const forward=directionalSprite(train,vehicle.row,1)
-  const backward=directionalSprite(train,vehicle.row,-1)
-  const f=metrics.get(id+':forward')||{left:0,top:0,width:forward.w,height:forward.h}
-  const r=metrics.get(id+':reverse')||{left:0,top:0,width:backward.w,height:backward.h}
-  const sprite=direction===1?forward:backward,bound=direction===1?f:r
-  return {id,physicalIndex:index,trainId:train.id,slotWidth:Math.max(f.width,r.width),
-   crop:{x:sprite.x+bound.left,y:sprite.y+bound.top,w:bound.width,h:bound.height}}
+  const sprite=directionalSprite(train,vehicle.row,direction)
+  // Retain the entire original frame, including its coupler and any clearance.
+  return {id,physicalIndex:index,trainId:train.id,slotWidth:DTS_LENGTH_8_PIXELS,
+   crop:{x:sprite.x,y:sprite.y,w:sprite.w,h:sprite.h}}
  })
 }
 export function consistSpan(parts,scale){
