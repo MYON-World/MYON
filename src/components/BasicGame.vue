@@ -37,7 +37,10 @@ const worldPage=ref('region'),regionGroup=ref('personal')
 const regionFacilityName=id=>({story:'스토리',npc:'NPC 이름 생성기',character:'캐릭터',missions:'임무판',transport:'교통'}[id]||localWorldPlace(id)?.name||'')
 const LOCKED_ACTIVITY_PLACES=new Set(['transport','property','home','bank','administration','character','missions'])
 const storyZeroCompleted=ref(false)
-const isActivityLocked=id=>LOCKED_ACTIVITY_PLACES.has(id)&&(id!=='character'||!storyZeroCompleted.value)
+const STORY_ZERO_UNLOCKS=new Set(['character','missions'])
+const isActivityLocked=id=>LOCKED_ACTIVITY_PLACES.has(id)&&(!STORY_ZERO_UNLOCKS.has(id)||!storyZeroCompleted.value)
+// The legacy character management panels remain gated until their own redesign.
+const legacyCharacterExtrasEnabled=false
 const regionGroups=computed(()=>[{id:'story',label:'스토리',place:'story'},{id:'npc',label:'NPC 이름 생성기',place:'npc'},{id:'character',label:'캐릭터',place:'character'},{id:'missions',label:'임무판',place:'missions'},{id:'transport',label:'교통',place:'transport'},{id:'living',label:'생활',place:'home'},{id:'administration',label:'행정',place:'administration'},{id:'finance',label:'금융',place:'bank'},{id:'property',label:'부동산',place:'property'}].sort((a,b)=>Number(isActivityLocked(a.place))-Number(isActivityLocked(b.place))||regionFacilityName(a.place).localeCompare(regionFacilityName(b.place),'ko')))
 watch(worldPage,value=>{try{sessionStorage.setItem('myon-world-page',value)}catch{}})
 
@@ -868,6 +871,7 @@ async function startDeviceUpgrade(){
  finally{if(!disposed)deviceUpgradeBusy.value=false}
 }
 async function accept(missionId){
+ if(gameTab.value==='missions'&&!bankAccount.value)return
  if(disposed||busy.value||acceptBusy.value||!state.value||!props.clockReady)return
  if(boardSnapshotPending.value&&!bankOffers.value.some(m=>m.id===missionId)&&!adminWorkOffers.value.some(m=>m.id===missionId)&&!propertyWorkOffers.value.some(m=>m.id===missionId))return
  if(!props.account){afterLogin=missionId;props.login();return}
@@ -1322,7 +1326,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
        <p>{{STORY_ZERO.dialogue}}</p>
        <p v-if="storyZeroError" class="game-notice" role="alert">{{storyZeroError}}</p>
        <button v-if="!storyZeroCompleted" type="button" class="mission-login" :disabled="storyZeroBusy" @click="completeStoryZero">{{storyZeroBusy?'진행 중…':'진행하기'}}</button>
-       <p v-else class="mission-info" role="status">캐릭터 메뉴 개방 완료</p>
+       <p v-else class="mission-info" role="status">캐릭터·임무판 개방 완료</p>
       </div>
      </article>
      <article class="story-entry-card" aria-label="첫 진입 스토리">
@@ -1372,7 +1376,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <p v-else class="game-empty">진입 스토리에서 캐릭터를 등록해 주세요.</p>
     
    </section>
-  <template v-if="state&&characterComplete&&!isActivityLocked('missions')">
+  <template v-if="state&&characterComplete&&legacyCharacterExtrasEnabled">
    <section class="game-section" aria-label="개인 업그레이드" v-show="panelTab==='character'" data-character-section="upgrades">
     <div class="status-heading"><h2>개인 업그레이드</h2><span class="mission-running">동시 임무 {{missionLimit}}건</span></div>
     <p v-if="upgradeError" class="game-notice" role="alert">{{upgradeError}}</p>
@@ -1398,7 +1402,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <p v-if="!activeMissions.length&&!activeUpgrade&&!activeDeviceUpgrade" class="game-empty">{{ state.lastCompleted?state.lastCompleted.title+' 완료':'진행 중인 임무 없음' }}</p>
    </section>
   </template>
-  <template v-if="state&&characterComplete&&!isActivityLocked('missions')">
+  <template v-if="state&&characterComplete&&legacyCharacterExtrasEnabled">
    <section class="game-section" aria-label="알림판" v-show="panelTab==='character'" data-character-section="notifications">
     <div class="status-heading"><h2>알림판</h2><span class="mission-info">최근 5건</span></div>
     <p v-if="!notifications.length" class="game-empty">완료된 임무와 업그레이드 알림이 여기에 표시됩니다.</p>
@@ -1428,7 +1432,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <h2>임무판 <small>0단계</small></h2>
     </div>
     
-    <small v-if="!characterComplete" class="mission-auth-hint">캐릭터를 등록하면 임무판이 열립니다.</small>
+    <small v-if="!characterComplete" class="mission-auth-hint">캐릭터 등록 후 스토리0을 진행해 주세요.</small>
+    <p v-else-if="bankReady&&!bankAccount" class="game-empty">보상을 받을 은행 계좌를 개설하면 임무 수락이 가능합니다.</p>
     <p v-if="boardError" class="game-notice" role="alert">{{boardError}} <button type="button" :disabled="boardBusy" @click="loadBoard(true)">다시 시도</button></p>
     <p v-if="acceptError" class="game-notice" role="alert">{{acceptError}}</p>
     <p v-if="error" class="game-notice" role="alert">{{ error }} <button type="button" @click="update()">다시 시도</button></p>
@@ -1444,7 +1449,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       <div class="mission-details"><span class="mission-info">{{info(mission)}}</span><span v-if="Number.isSafeInteger(mission.rewardAmount)" class="mission-reward">예상 보상 {{number.format(mission.rewardAmount)}} M</span></div>
       <span v-if="mission.npcPicked" class="npc-picked-label" role="status">NPC 수령</span>
       <span v-else-if="goalStatus(mission.fieldId)" class="npc-picked-label field-stage-label" role="status">{{goalStatus(mission.fieldId)==='complete'?'다음 단계 미개발':'100건 완료 대기'}}</span>
-      <button v-else type="button" :disabled="acceptBusy||loginBusy||busy||!state||boardSnapshotPending||!!(account&&occupiedMissionSlots>=missionLimit)||!!(account&&error)||!clockReady" @click="accept(mission.id)">수락</button>
+      <button v-else type="button" :disabled="acceptBusy||loginBusy||busy||!state||!bankAccount||boardSnapshotPending||!!(account&&occupiedMissionSlots>=missionLimit)||!!(account&&error)||!clockReady" @click="accept(mission.id)">수락</button>
     </article>
    </section>
 

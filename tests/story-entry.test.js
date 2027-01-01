@@ -41,11 +41,15 @@ test('the story menu always displays the latest stage even when collapsed',()=>{
  assert.ok(ui.includes('@click="toggleStory">스토리<span class="dev-tag region-facility-tag" aria-label="최신 리온 단계">{{latestStoryStageLabel}}</span></button>'))
 })
 
-test('RION zero is above entry and unlocks only the character menu on completion',()=>{
+test('RION zero is above entry and unlocks the character and mission menus on completion',()=>{
  assert.equal(STORY_ZERO.stage,0);assert.equal(STORY_ZERO.stageLabel,'스토리0')
  assert.ok(ui.indexOf('aria-label="스토리0"')<ui.indexOf('aria-label="첫 진입 스토리"'))
  assert.ok(ui.includes("const storyZeroAvailable=computed(()=>characterComplete.value&&!!storyNpc.value)"))
- assert.ok(ui.includes("id!=='character'||!storyZeroCompleted.value"))
+ assert.ok(ui.includes("const STORY_ZERO_UNLOCKS=new Set(['character','missions'])"))
+ assert.ok(ui.includes("!STORY_ZERO_UNLOCKS.has(id)||!storyZeroCompleted.value"))
+ assert.ok(ui.includes('캐릭터·임무판 개방 완료'))
+ assert.ok(ui.includes('const legacyCharacterExtrasEnabled=false'))
+ assert.ok(ui.includes("if(gameTab.value==='missions'&&!bankAccount.value)return"))
  assert.ok(ui.includes('@click="completeStoryZero"'))
  assert.ok(ui.includes('const regionGroups=computed('))
 })
