@@ -6,7 +6,7 @@ const ui=await readFile(new URL('../src/components/BasicGame.vue',import.meta.ur
 test('mobile regional activity renders ordinary activity panels inline, except dedicated bank and administration scenes',()=>{
  assert.match(ui,/inlineRegionPanel=computed\(\(\)=>isRegionPage\.value&&!desktopLayout\.value\)/)
  assert.match(ui,/<Teleport defer :to="regionPanelTarget" :disabled="!inlineActivityPanel">/)
- assert.match(ui,/regionPanelTarget=computed\(\(\)=>inlineRegionPanel\.value\?'#region-inline-'\+panelTab\.value/)
+ assert.match(ui,/regionPanelTarget=computed\(\(\)=>gameViewScope\+\(inlineRegionPanel\.value\?' #region-inline-'\+panelTab\.value/)
  assert.match(ui,/visitRegionFacility\(group\.place\)[^>]*>[^<]*(?:<span[^>]*>(?:개발 중|베타 서비스|잠김)<\/span>)*<\/button>\s*<div :id="'region-inline-'\+group\.place"/)
  assert.match(ui,/toggleRegionPersonal\('character'\)[^>]*>캐릭터[\s\S]*?<\/button>\s*<div id="region-inline-character"/)
  assert.match(ui,/:inert="bankSceneActive\|\|adminSceneActive\|\|propertySceneActive\|\|\(!desktopLayout&&!inlineRegionPanel&&gameTab!=='world'\)"/)
