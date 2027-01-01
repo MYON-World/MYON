@@ -1,9 +1,14 @@
 <script setup>
 import {ref} from 'vue'
 import {NPC_NAME_COUNTS,NPC_SURNAMES,generateNpcNames} from '../npc-name-generator.js'
-defineProps({assignmentRole:{type:String,default:''},assigning:Boolean,assignmentError:String})
+import {normalizeNpcGeneratorView} from '../game-view-state.js'
+const props=defineProps({initialView:Object,assignmentRole:{type:String,default:''},assigning:Boolean,assignmentError:String})
 const emit=defineEmits(['confirm'])
 const gender=ref('mixed'),surname=ref(''),count=ref(5),candidates=ref([]),selected=ref(null)
+function captureView(){return {gender:gender.value,surname:surname.value,count:count.value,candidates:candidates.value.map(candidate=>({...candidate})),selectedName:selected.value?.name||''}}
+function restoreView(view){const restored=normalizeNpcGeneratorView(view);if(!restored)return;gender.value=restored.gender;surname.value=restored.surname;count.value=restored.count;candidates.value=restored.candidates;selected.value=candidates.value.find(candidate=>candidate.name===restored.selectedName)||null}
+restoreView(props.initialView)
+defineExpose({captureView,restoreView})
 function generate(){candidates.value=generateNpcNames({gender:gender.value,surname:surname.value,count:count.value});selected.value=null}
 </script>
 <template>

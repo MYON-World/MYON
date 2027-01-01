@@ -35,3 +35,15 @@ test('update hands the exact game view into the staged app before takeover',asyn
  assert.match(restore,/adminArea\.value=view\.adminArea/)
  assert.doesNotMatch(restore,/changeBankWork\(|visitRegionFacility\(/)
 })
+
+test('live handover restores closed menus, story and in-progress forms',async()=>{
+ const ui=await readFile(new URL('../src/components/BasicGame.vue',import.meta.url),'utf8')
+ const npc=await readFile(new URL('../src/components/NpcNameGenerator.vue',import.meta.url),'utf8')
+ assert.match(ui,/normalizeGameView\(\{\.\.\.legacyGameView,\.\.\.props\.initialView\}\)/)
+ assert.ok(ui.includes("if(view.gameTab!=='world'&&"))
+ assert.ok(ui.includes('storyEntryExpanded.value=view.storyEntryExpanded'))
+ assert.ok(ui.includes('characterName.value=view.characterDraft.name'))
+ assert.ok(ui.includes('npcGenerator.value?.restoreView?.(view.npcGeneratorView)'))
+ assert.ok(ui.includes('activityMenu.scrollTop=view.regionScrollTop'))
+ assert.ok(npc.includes('defineExpose({captureView,restoreView})'))
+})
