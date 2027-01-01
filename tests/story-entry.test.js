@@ -12,3 +12,9 @@ test('first story uses a stable unassigned NPC slot and returns to the assigned 
  assert.ok(ui.includes("storyNpc.value=data.npc;regionGroup.value='';selectGameTab('story')"))
  assert.ok(ui.includes("const LOCKED_ACTIVITY_PLACES=new Set(['transport','property','home','bank','administration','character','missions'])"))
 })
+
+test('the entry scene can be closed and replayed without changing the assigned NPC',()=>{
+ assert.ok(ui.includes('const storyEntryExpanded=ref(true)'))
+ assert.ok(ui.includes('aria-controls="story-entry-details" @click="storyEntryExpanded=!storyEntryExpanded"'))
+ assert.ok(ui.includes('id="story-entry-details" class="story-entry-details" v-show="storyEntryExpanded"'))
+})

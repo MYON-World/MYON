@@ -504,6 +504,7 @@ watch(inlineRegionPanel,inline=>{if(inline&&gameTab.value!=='world')regionGroup.
 function toggleRegionGroup(id){if(locationBusy.value)return;if(gameTab.value!=='world')closeGamePanel();regionGroup.value=regionGroup.value===id?'':id}
 function toggleRegionPersonal(tab){if(locationBusy.value||isActivityLocked(tab))return;if(gameTab.value===tab){closeGamePanel();return}void openWorldPanel(tab)}
 function toggleStory(){if(locationBusy.value)return;if(gameTab.value==='story'){closeGamePanel();return}regionGroup.value='';void openWorldPanel('story')}
+const storyEntryExpanded=ref(true)
 const storyNpc=ref(null),storyNpcReady=ref(false),storyNpcBusy=ref(false),storyNpcError=ref('')
 async function loadStoryNpc(){
  if(!props.account||storyNpcBusy.value)return
@@ -516,7 +517,7 @@ function beginStoryNpc(){if(storyNpcReady.value&&!storyNpc.value){regionGroup.va
 async function confirmStoryNpc(candidate){
  if(!storyNpcReady.value||storyNpc.value||storyNpcBusy.value||!candidate)return
  storyNpcBusy.value=true;storyNpcError.value=''
- try{const data=await props.api('/api/game-npcs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:STORY_ENTRY.npc.role,name:candidate.name,gender:candidate.gender})});if(!disposed){if(!data.npc)throw Error('missing NPC');storyNpc.value=data.npc;regionGroup.value='';selectGameTab('story')}}
+ try{const data=await props.api('/api/game-npcs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:STORY_ENTRY.npc.role,name:candidate.name,gender:candidate.gender})});if(!disposed){if(!data.npc)throw Error('missing NPC');storyEntryExpanded.value=true;storyNpc.value=data.npc;regionGroup.value='';selectGameTab('story')}}
  catch{if(!disposed)storyNpcError.value='NPC 배정을 확인하지 못했습니다. 다시 시도해 주세요.'}
  finally{storyNpcBusy.value=false}
 }
@@ -1293,7 +1294,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <section class="game-section" aria-label="스토리" v-show="panelTab==='story'">
      <div class="status-heading"><h2>스토리</h2><span class="dev-tag">진입</span></div>
      <article class="story-entry-card" aria-label="첫 진입 스토리">
-      <h3>{{STORY_ENTRY.title}}</h3><p>{{STORY_ENTRY.intro}}</p>
+      <div class="story-entry-heading"><h3>{{STORY_ENTRY.title}}</h3><button type="button" class="story-entry-toggle" :aria-expanded="storyEntryExpanded" aria-controls="story-entry-details" @click="storyEntryExpanded=!storyEntryExpanded">{{storyEntryExpanded?'닫기':'다시 보기'}}</button></div>
+      <div id="story-entry-details" class="story-entry-details" v-show="storyEntryExpanded">
+      <p>{{STORY_ENTRY.intro}}</p>
       <div class="story-entry-npc"><strong>{{storyNpc?.name||STORY_ENTRY.npc.id}}</strong><span>{{STORY_ENTRY.npc.label}}</span></div>
       <p v-if="storyNpc">{{STORY_ENTRY.dialogue}}</p>
       <p v-else-if="storyNpcReady">{{STORY_ENTRY.pending}}</p>
@@ -1301,6 +1304,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       <p v-if="storyNpcError" class="game-notice" role="alert">{{storyNpcError}} <button type="button" :disabled="storyNpcBusy" @click="loadStoryNpc">다시 확인</button></p>
       <button v-if="storyNpcReady&&!storyNpc" type="button" class="mission-login" :disabled="storyNpcBusy" @click="beginStoryNpc">안내 담당 NPC 생성</button>
       <p v-if="storyNpc" class="mission-info" role="status">NPC 배정 완료 · 다음 이야기 준비 중</p>
+      </div>
      </article>
     </section>
     <section class="game-section" aria-label="캐릭터 정보" v-show="panelTab==='character'" data-character-section="character">
@@ -1909,4 +1913,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .story-entry-card h3,.story-entry-card p { margin:0; }
 .story-entry-npc { display:flex; justify-content:space-between; align-items:center; border:1px solid #83d9d044; border-radius:8px; padding:10px 12px; }
 .story-entry-npc span { font-size:12px; color:#a9bdc8; }
+.story-entry-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.story-entry-toggle { min-height:36px; border:1px solid #83d9d055; border-radius:7px; background:#ffffff08; color:inherit; font:inherit; font-size:12px; padding:6px 10px; cursor:pointer; }
+.story-entry-details { display:grid; gap:12px; }
 </style>
