@@ -58,3 +58,13 @@ test('reward upgrades spend large amounts once and only increase subsequently ac
  const newOffer=read(s,mission.endsAtMs).missions[0]
  assert.equal(accept(s,newOffer.id,mission.endsAtMs).mission.rewardAmount,newOffer.rewardAmount)
 })
+
+test('live mission refresh retains available button appearance and displays transient NPC pickup cards',async()=>{
+ const {readFile}=await import('node:fs/promises');const vue=await readFile(new URL('../src/components/MissionBoard.vue',import.meta.url),'utf8')
+ assert.match(vue,/overlayPickupCards\(offers.value,pickups.value\).sort/)
+ assert.match(vue,/externalPickupMissions\(snapshot.value.missions,data.missions,ownIds\)/)
+ assert.match(vue,/:key="missionSlot\(mission\)"/)
+ assert.match(vue,/NPC 수령/)
+ assert.doesNotMatch(vue,/:disabled="!snapshot\|\|busy/)
+ assert.match(vue,/filter\(Boolean\).join\(' '\)\|\|'0초'/)
+})
