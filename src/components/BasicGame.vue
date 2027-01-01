@@ -1974,6 +1974,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .region-facility-button:disabled { cursor:not-allowed; opacity:.62; }
 .region-personal-button:disabled { cursor:not-allowed; opacity:.62; }
 .region-personal-button .region-facility-tag { float:right; margin-left:8px; }
+/* The activity menu itself is the sole outer frame; preserve individual content cards. */
+.region-inline-panel > .game-section { border:0; border-radius:0; background:transparent; padding:0 4px 12px; }
 .game-section[aria-label="스토리"] { border:0; background:transparent; padding:0 4px 12px; }
 .story-entry-card { display:grid; gap:12px; font-size:14px; line-height:1.6; }
 .story-entry-card h3,.story-entry-card p { margin:0; }

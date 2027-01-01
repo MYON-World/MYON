@@ -244,3 +244,10 @@ test('five activity facilities are locked without removing the original menus, a
  assert.match(ui,/toggleRegionPersonal\('missions'\)/)
  assert.match(ui,/toggleRegionPersonal\('character'\)/)
 })
+
+
+test('open inline activity content shares one outer frame instead of nesting a section border',()=>{
+ assert.ok(ui.includes('.region-inline-panel > .game-section { border:0; border-radius:0; background:transparent; padding:0 4px 12px; }'))
+ assert.ok(ui.includes('.region-menu-group,.region-mobile-controls { border:1px solid'))
+ assert.match(ui,/\.mission-card[^{}]*\{[^}]*border:/)
+})
