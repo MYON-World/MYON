@@ -8,7 +8,7 @@ const ui=await readFile(new URL('../src/components/BasicGame.vue',import.meta.ur
 test('regional facilities remain sorted and locked before their previous status labels',()=>{
  const names=LOCAL_WORLD_PLACES.map(p=>p.name).sort((a,b)=>a.localeCompare(b,'ko'))
  assert.deepEqual(names,['부동산','원룸','은행','행정센터'])
- assert.ok(ui.includes(".sort((a,b)=>regionFacilityName(a.place).localeCompare(regionFacilityName(b.place),'ko'))"))
+ assert.ok(ui.includes(".sort((a,b)=>Number(isActivityLocked(a.place))-Number(isActivityLocked(b.place))||regionFacilityName(a.place).localeCompare(regionFacilityName(b.place),'ko'))"))
  assert.match(ui,/v-if="isActivityLocked\(group\.place\)" class="dev-tag region-facility-tag">잠김/)
  assert.match(ui,/v-else-if="group.place==='property'" class="dev-tag region-facility-tag">베타 서비스/)
 })

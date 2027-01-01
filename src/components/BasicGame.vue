@@ -29,10 +29,10 @@ try{const savedTab=sessionStorage.getItem('myon-game-panel');if(['story','charac
 const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':initialTab),scrollArea=ref(null),gameRoot=ref(null),worldMenuOpen=ref(true),worldMarker=ref(null),popupClose=ref(null)
 // Legacy navigation keys remain compatible; no map screen.
 const worldPage=ref('region'),regionGroup=ref('personal')
-const regionFacilityName=id=>id==='transport'?'교통':localWorldPlace(id)?.name||''
+const regionFacilityName=id=>({story:'스토리',character:'캐릭터',missions:'임무판',transport:'교통'}[id]||localWorldPlace(id)?.name||'')
 const LOCKED_ACTIVITY_PLACES=new Set(['transport','property','home','bank','administration'])
 const isActivityLocked=id=>LOCKED_ACTIVITY_PLACES.has(id)
-const regionGroups=[{id:'transport',label:'교통',place:'transport'},{id:'living',label:'생활',place:'home'},{id:'administration',label:'행정',place:'administration'},{id:'finance',label:'금융',place:'bank'},{id:'property',label:'부동산',place:'property'}].sort((a,b)=>regionFacilityName(a.place).localeCompare(regionFacilityName(b.place),'ko'))
+const regionGroups=[{id:'story',label:'스토리',place:'story'},{id:'character',label:'캐릭터',place:'character'},{id:'missions',label:'임무판',place:'missions'},{id:'transport',label:'교통',place:'transport'},{id:'living',label:'생활',place:'home'},{id:'administration',label:'행정',place:'administration'},{id:'finance',label:'금융',place:'bank'},{id:'property',label:'부동산',place:'property'}].sort((a,b)=>Number(isActivityLocked(a.place))-Number(isActivityLocked(b.place))||regionFacilityName(a.place).localeCompare(regionFacilityName(b.place),'ko'))
 watch(worldPage,value=>{try{sessionStorage.setItem('myon-world-page',value)}catch{}})
 
 let gameViewport=null
@@ -929,27 +929,32 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <div v-if="isRegionPage" class="world-heading"><h2>활동 메뉴</h2></div>
      <Teleport defer :to="desktopRegionMenuTarget||'body'" :disabled="!desktopLayout||!isRegionPage||!desktopRegionMenuTarget">
     <div v-if="isRegionPage" class="region-activity-menu" :class="{'region-mobile-scroll':!desktopLayout}" aria-label="지역 활동 메뉴">
-     <section class="region-menu-group story-menu-group">
+     <template v-for="group in regionGroups" :key="group.id">
+     <section v-if="group.place==='story'" class="region-menu-group story-menu-group">
       <div class="region-submenu region-facility-direct">
        <button type="button" class="region-personal-button" data-panel="story" :disabled="locationBusy" :aria-expanded="gameTab==='story'" @click="toggleStory">스토리</button>
        <div id="region-inline-story" v-show="gameTab==='story'" class="region-inline-anchor"></div>
       </div>
      </section>
-     <div class="region-mobile-controls">
-      <button type="button" :disabled="locationBusy" @click="toggleRegionGroup('personal')" :aria-expanded="regionGroup==='personal'">개인 메뉴 <span>{{regionGroup==='personal'?'▴':'▾'}}</span></button>
-      <div v-show="regionGroup==='personal'" class="region-submenu">
+     <section v-else-if="group.place==='character'" class="region-menu-group character-menu-group">
+      <div class="region-submenu region-facility-direct">
        <button type="button" class="region-personal-button" data-panel="character" :disabled="locationBusy" :aria-expanded="gameTab==='character'" @click="toggleRegionPersonal('character')">캐릭터</button>
        <div id="region-inline-character" v-show="gameTab==='character'" class="region-inline-anchor"></div>
+      </div>
+     </section>
+     <section v-else-if="group.place==='missions'" class="region-menu-group mission-menu-group">
+      <div class="region-submenu region-facility-direct">
        <button type="button" class="region-personal-button" data-panel="missions" :disabled="locationBusy" :aria-expanded="gameTab==='missions'" @click="toggleRegionPersonal('missions')">임무판</button>
        <div id="region-inline-missions" v-show="gameTab==='missions'" class="region-inline-anchor"></div>
       </div>
-     </div>
-     <section v-for="group in regionGroups" :key="group.id" class="region-menu-group">
+     </section>
+     <section v-else class="region-menu-group">
       <div class="region-submenu region-facility-direct">
        <button type="button" class="region-facility-button" :data-place="group.place" :disabled="isActivityLocked(group.place)||locationBusy||desktopRegionNavigationBusy" @click="visitRegionFacility(group.place)" :aria-expanded="gameTab==='facility'&&(desktopSection===group.place||(desktopSection!=='transport'&&panelTab===group.place))">{{regionFacilityName(group.place)}}<span v-if="isActivityLocked(group.place)" class="dev-tag region-facility-tag">잠김</span><span v-else-if="group.place==='property'" class="dev-tag region-facility-tag">베타 서비스</span><span v-else-if="group.place==='transport'" class="dev-tag region-facility-tag">개발 중</span></button>
        <div :id="'region-inline-'+group.place" v-show="gameTab==='facility'&&panelTab===group.place" class="region-inline-anchor"></div>
       </div>
      </section>
+     </template>
      <p v-if="locationBusy" class="game-notice" role="status">시설 확인 중…</p>
     </div>
     </Teleport>

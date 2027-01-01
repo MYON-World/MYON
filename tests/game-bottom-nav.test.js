@@ -30,8 +30,12 @@ test('completed zero-stage fields show a development lock instead of accepting m
 })
 
 test('story opens as its own first activity menu without unlocking the later facilities',()=>{
- const top=ui.indexOf('class="region-menu-group story-menu-group"')
- assert.ok(top>=0&&top<ui.indexOf('class="region-mobile-controls"'))
+ assert.ok(ui.includes('class="region-menu-group story-menu-group"'))
+ assert.ok(ui.includes('class="region-menu-group character-menu-group"'))
+ assert.ok(ui.includes('class="region-menu-group mission-menu-group"'))
+ assert.doesNotMatch(ui,/<div class="region-mobile-controls">/)
+ assert.doesNotMatch(ui,/>개인 메뉴 <span/)
+ assert.ok(ui.includes(".sort((a,b)=>Number(isActivityLocked(a.place))-Number(isActivityLocked(b.place))||regionFacilityName(a.place).localeCompare(regionFacilityName(b.place),'ko'))"))
  assert.match(ui,/data-panel="story"[^>]*@click="toggleStory">스토리/)
  assert.match(ui,/id="region-inline-story"/)
  assert.match(ui,/aria-label="스토리" v-show="panelTab==='story'"/)
