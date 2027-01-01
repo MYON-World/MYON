@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {OPERATION_ROUTES,fixedFormation,operationAt} from '../src/rail-operations.js'
-import {observationFrame,observerConsist,fitConsist,centredHead,passingHead} from '../src/rail-observation.js'
+import {observationFrame,observerConsist,fitConsist,centredHead,passingHead,opaqueSpriteBounds,horizontalParts,fitActualConsist,alignedConsist,consistSpan} from '../src/rail-observation.js'
 
 test('station dwell generates a through train; travel generates an opposing crossing',()=>{
  const route=OPERATION_ROUTES[0]
@@ -40,4 +40,31 @@ test('observer labels retain the operation station name rather than the scene pl
  const vue=await readFile(new URL('../src/components/RailTest.vue',import.meta.url),'utf8')
  assert.match(vue,/current\.value=\{\.\.\.state,direction:frame\.direction,traffic:/)
  assert.doesNotMatch(vue,/current\.value=\{\.\.\.state,\.\.\.frame/)
+})
+
+test('visible sprite bounds ignore transparent padding, and aligned cars share pixel edges and baselines',()=>{
+ const alpha=new Uint8ClampedArray(8*6*4)
+ for(let y=1;y<5;y++)for(let x=2;x<7;x++)alpha[(y*8+x)*4+3]=255
+ assert.deepEqual(opaqueSpriteBounds(alpha,8,6),{left:2,top:1,width:5,height:4})
+ const cars=['ktx-eum:0','ice3:60','e5:243']
+ for(const direction of [1,-1]){
+  const heading=direction===1?2:6
+  const metrics=new Map(cars.map((id,i)=>[id+':'+heading,{left:i,top:1,width:30-i,height:11+i}]))
+  const parts=horizontalParts(cars,direction,metrics),scale=fitActualConsist(parts)
+  const rows=alignedConsist(parts,direction,99,scale)
+  assert.equal(rows.length,3)
+  assert.ok(rows.every(p=>p.y+p.h===99))
+  for(let i=1;i<rows.length;i++){
+   if(direction===1)assert.equal(rows[i].x+rows[i].w,rows[i-1].x)
+   else assert.equal(rows[i].x,rows[i-1].x+rows[i-1].w)
+  }
+  assert.ok(consistSpan(parts,scale)<640)
+ }
+})
+test('rail viewer has no landscape or track drawing, formation preview precedes editor',async()=>{
+ const vue=await readFile(new URL('../src/components/RailTest.vue',import.meta.url),'utf8')
+ const draw=vue.slice(vue.indexOf('function draw('),vue.indexOf('function tick('))
+ assert.doesNotMatch(draw,/fillRect|stroke\(|fillText/)
+ assert.match(draw,/alignedConsist/)
+ assert.ok(vue.indexOf('class="rail-stage"')<vue.indexOf('class="setup"'))
 })

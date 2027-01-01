@@ -39,3 +39,44 @@ export function passingHead(traffic,scale,width=VIEW_WIDTH){
  const length=traffic.cars.length*30.5*scale
  return traffic.direction===1?-30+traffic.fraction*(width+length+60):width+30-traffic.fraction*(width+length+60)
 }
+
+// Measure the original visible pixels once per sprite. Transparent margins do
+// not contribute to length or the common bottom alignment of a consist.
+export function opaqueSpriteBounds(rgba,width,height){
+ let minX=width,minY=height,maxX=-1,maxY=-1
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+  if(rgba[(y*width+x)*4+3]<=16)continue
+  minX=Math.min(minX,x);maxX=Math.max(maxX,x)
+  minY=Math.min(minY,y);maxY=Math.max(maxY,y)
+ }
+ return maxX<0?{left:0,top:0,width,height}:{left:minX,top:minY,width:maxX-minX+1,height:maxY-minY+1}
+}
+export function horizontalParts(cars,direction,metrics){
+ const heading=direction===1?2:6
+ return cars.map(id=>{
+  const vehicle=VEHICLES_BY_ID.get(id),train=TRAINS_BY_ID.get(vehicle.trainId)
+  const sprite=railSpriteForHeading({...train,rows:[vehicle.row]},0,heading)
+  const bound=metrics.get(id+':'+heading)||{left:0,top:0,width:sprite.w,height:sprite.h}
+  return {trainId:train.id,crop:{x:sprite.x+bound.left,y:sprite.y+bound.top,w:bound.width,h:bound.height}}
+ })
+}
+export function consistSpan(parts,scale){
+ return parts.reduce((n,p)=>n+p.crop.w*scale,0)
+}
+export function fitActualConsist(parts,width=VIEW_WIDTH,preferred=2.1){
+ return Math.min(preferred,(width-64)/consistSpan(parts,1))
+}
+export function alignedConsist(parts,direction,baseline,scale,headEdge=null,width=VIEW_WIDTH){
+ const span=consistSpan(parts,scale)
+ let cursor=headEdge??width/2+direction*span/2
+ return parts.map(part=>{
+  const w=part.crop.w*scale,h=part.crop.h*scale
+  const x=direction===1?cursor-w:cursor,y=baseline-h
+  cursor-=direction*w
+  // Shared pixel boundaries prevent rounding from introducing one-pixel gaps.
+  return {...part,x:Math.round(x),y:Math.round(y),w:Math.round(x+w)-Math.round(x),h:Math.round(baseline)-Math.round(y)}
+ })
+}
+export function passingActualEdge(direction,fraction,span,width=VIEW_WIDTH){
+ return direction===1?-16+fraction*(width+span+32):width+16-fraction*(width+span+32)
+}
