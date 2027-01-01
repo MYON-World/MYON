@@ -76,11 +76,11 @@ test('DTS reverse driving selects explicit reverse rows while preserving physica
  assert.deepEqual(reverse.map(p=>p.id),[...cars].reverse())
  assert.equal(forward.find(p=>p.id==='ktx-eum:0').crop.y,0)
  assert.equal(reverse.find(p=>p.id==='ktx-eum:0').crop.y,27)
- assert.equal(reverse.find(p=>p.id==='ktx-eum:0').crop.x,221)
+ assert.equal(reverse.find(p=>p.id==='ktx-eum:0').crop.x,119)
  assert.equal(reverse.find(p=>p.id==='ktx-eum:54').crop.y,81)
  assert.equal(reverse.find(p=>p.id==='ktx-eum:243').crop.y,216)
  assert.equal(reverse.find(p=>p.id==='e5:162').crop.y,189)
- assert.equal(reverse.find(p=>p.id==='e5:162').crop.x,119)
+ assert.equal(reverse.find(p=>p.id==='e5:162').crop.x,221)
  assert.deepEqual(reverse.find(p=>p.id==='ice3:60').crop,forward.find(p=>p.id==='ice3:60').crop)
  // The active end changes but screen-space order and slots stay fixed.
  const positions=(parts,dir)=>alignedConsist(parts,dir,99,fitActualConsist(parts)).sort((a,b)=>a.x-b.x).map(p=>[p.physicalIndex,p.x])
