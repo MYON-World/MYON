@@ -30,6 +30,8 @@ const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':init
 // Legacy navigation keys remain compatible; no map screen.
 const worldPage=ref('region'),regionGroup=ref('personal')
 const regionFacilityName=id=>id==='transport'?'교통':localWorldPlace(id)?.name||''
+const LOCKED_ACTIVITY_PLACES=new Set(['transport','property','home','bank','administration'])
+const isActivityLocked=id=>LOCKED_ACTIVITY_PLACES.has(id)
 const regionGroups=[{id:'transport',label:'교통',place:'transport'},{id:'living',label:'생활',place:'home'},{id:'administration',label:'행정',place:'administration'},{id:'finance',label:'금융',place:'bank'},{id:'property',label:'부동산',place:'property'}].sort((a,b)=>regionFacilityName(a.place).localeCompare(regionFacilityName(b.place),'ko'))
 watch(worldPage,value=>{try{sessionStorage.setItem('myon-world-page',value)}catch{}})
 
@@ -543,7 +545,7 @@ const facilityMenuOpen=ref(false)
 const arrivedFacility=computed(()=>isRegionPage.value&&!displayLocation.value?.movement&&['home','bank','administration','property'].includes(currentFacility.value?.id)?currentFacility.value:null)
 watch(()=>arrivedFacility.value?.id,()=>{if(gameTab.value==='facility')closeGamePanel();facilityMenuOpen.value=false})
 async function toggleFacilityMenu(){
- if(!arrivedFacility.value)return
+ if(!arrivedFacility.value||isActivityLocked(arrivedFacility.value.id))return
  if(gameTab.value==='facility'){void closeWorldPanel();return}
  if(arrivedFacility.value.id==='property'&&!propertyReception.value&&!propertyReceptionError.value){await loadPropertyReception();if(disposed||arrivedFacility.value?.id!=='property')return}
  worldMenuOpen.value=false;selectedPlace.value=''
@@ -676,6 +678,7 @@ async function loadWorldLocation(){
  }catch{if(!disposed&&sequence===locationSequence&&account===props.account)locationError.value='위치 정보를 확인하지 못했습니다.'}
 }
 async function visitRegionFacility(id){
+ if(isActivityLocked(id))return
  const entryId=id
  if(id==='transport')id='bank' // Template only: use the existing bank content and state.
  if(!isRegionPage.value||!props.account||!characterComplete.value||locationBusy.value||!localWorldPlace(id))return
@@ -719,6 +722,13 @@ async function restoreGameView(location){
   if(!characterComplete.value){selectGameTab('character');return}
   if(view.worldPage==='world'&&view.gameTab==='world'){regionGroup.value='personal';selectGameTab('missions');return}
   await nextTick()
+  if(view.gameTab==='facility'&&isActivityLocked(view.panelTab)){
+   // A previously opened facility must not bypass a newly locked menu.
+   if(location?.placeId===view.panelTab&&view.panelTab==='bank'&&view.bankService==='missions')await changeBankWork(false)
+   if(location?.placeId===view.panelTab&&view.panelTab==='administration'&&view.adminArea==='staff')await changeAdminWork(false)
+   if(location?.placeId===view.panelTab&&view.panelTab==='property'&&view.propertyService==='staff')await changePropertyWork(false)
+   regionGroup.value='personal';selectGameTab('missions');return
+  }
   if(view.gameTab==='facility'){
    // A UI handover must not enter, leave, pause or randomly redraw a facility.
    // Only resume the saved screen if the server still confirms that location.
@@ -932,7 +942,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      </div>
      <section v-for="group in regionGroups" :key="group.id" class="region-menu-group">
       <div class="region-submenu region-facility-direct">
-       <button type="button" class="region-facility-button" :data-place="group.place" :disabled="locationBusy||desktopRegionNavigationBusy" @click="visitRegionFacility(group.place)" :aria-expanded="gameTab==='facility'&&(desktopSection===group.place||(desktopSection!=='transport'&&panelTab===group.place))">{{regionFacilityName(group.place)}}<span v-if="group.place==='property'" class="dev-tag region-facility-tag">베타 서비스</span><span v-else-if="group.place==='transport'" class="dev-tag region-facility-tag">개발 중</span></button>
+       <button type="button" class="region-facility-button" :data-place="group.place" :disabled="isActivityLocked(group.place)||locationBusy||desktopRegionNavigationBusy" @click="visitRegionFacility(group.place)" :aria-expanded="gameTab==='facility'&&(desktopSection===group.place||(desktopSection!=='transport'&&panelTab===group.place))">{{regionFacilityName(group.place)}}<span v-if="isActivityLocked(group.place)" class="dev-tag region-facility-tag">잠김</span><span v-else-if="group.place==='property'" class="dev-tag region-facility-tag">베타 서비스</span><span v-else-if="group.place==='transport'" class="dev-tag region-facility-tag">개발 중</span></button>
        <div :id="'region-inline-'+group.place" v-show="gameTab==='facility'&&panelTab===group.place" class="region-inline-anchor"></div>
       </div>
      </section>
@@ -1845,4 +1855,5 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .basic-game { max-width:560px; grid-template-columns:minmax(0,1fr); }
 .game-entry-pending .game-scroll.character-popup { inset:0; width:100%; max-width:none; border:0; border-radius:0; box-shadow:none; padding:20px 16px; }
 .game-entry-pending .character-popup-toolbar:empty { display:none; }
+.region-facility-button:disabled { cursor:not-allowed; opacity:.62; }
 </style>
