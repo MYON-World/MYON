@@ -67,3 +67,18 @@ test('first story NPC can be uniquely assigned before character creation and per
  assert.equal(call(other,'/api/game-npcs?role=story-guide',undefined,now).npc,null)
  assert.equal(s.character,null)
 })
+
+test('RION zero progresses only after NPC assignment and player registration and is device-local',()=>{
+ const now=1800000000000,s=createDeviceState(123),other=createDeviceState(456),body={id:'story-zero'}
+ delete s.storyProgress
+ assert.deepEqual(call(s,'/api/game-story',undefined,now),{available:false,completed:false})
+ assert.throws(()=>call(s,'/api/game-story',body,now),{code:'STORY_ENTRY_REQUIRED'})
+ call(s,'/api/game-npcs',{role:'story-guide',name:'김서윤',gender:'female'},now)
+ assert.throws(()=>call(s,'/api/game-story',body,now),{code:'STORY_ENTRY_REQUIRED'})
+ call(s,'/api/game-character',{name:'테스트',gender:'male'},now)
+ assert.equal(call(s,'/api/game-character',undefined,now).storyZeroCompleted,false)
+ assert.deepEqual(call(s,'/api/game-story',body,now),{available:true,completed:true})
+ assert.equal(call(s,'/api/game-character',undefined,now).storyZeroCompleted,true)
+ call(s,'/api/game-story',body,now+5000);assert.equal(s.storyProgress['story-zero'],now)
+ assert.equal(call(other,'/api/game-character',undefined,now).storyZeroCompleted,false)
+})

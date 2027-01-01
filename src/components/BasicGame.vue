@@ -1,7 +1,7 @@
 <script setup>
 import {gameDeviceId} from '../game-device.js'
 import NpcNameGenerator from './NpcNameGenerator.vue'
-import {STORY_ENTRY} from '../story-entry.js'
+import {STORY_ENTRY,STORY_ZERO} from '../story-entry.js'
 import {transportFieldsForRegion} from '../transport-fields.js'
 import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue'
 import {DEVICE_ACCOUNT,WORLD_ID} from '../device-game-engine.js'
@@ -36,8 +36,9 @@ const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':init
 const worldPage=ref('region'),regionGroup=ref('personal')
 const regionFacilityName=id=>({story:'스토리',npc:'NPC 이름 생성기',character:'캐릭터',missions:'임무판',transport:'교통'}[id]||localWorldPlace(id)?.name||'')
 const LOCKED_ACTIVITY_PLACES=new Set(['transport','property','home','bank','administration','character','missions'])
-const isActivityLocked=id=>LOCKED_ACTIVITY_PLACES.has(id)
-const regionGroups=[{id:'story',label:'스토리',place:'story'},{id:'npc',label:'NPC 이름 생성기',place:'npc'},{id:'character',label:'캐릭터',place:'character'},{id:'missions',label:'임무판',place:'missions'},{id:'transport',label:'교통',place:'transport'},{id:'living',label:'생활',place:'home'},{id:'administration',label:'행정',place:'administration'},{id:'finance',label:'금융',place:'bank'},{id:'property',label:'부동산',place:'property'}].sort((a,b)=>Number(isActivityLocked(a.place))-Number(isActivityLocked(b.place))||regionFacilityName(a.place).localeCompare(regionFacilityName(b.place),'ko'))
+const storyZeroCompleted=ref(false)
+const isActivityLocked=id=>LOCKED_ACTIVITY_PLACES.has(id)&&(id!=='character'||!storyZeroCompleted.value)
+const regionGroups=computed(()=>[{id:'story',label:'스토리',place:'story'},{id:'npc',label:'NPC 이름 생성기',place:'npc'},{id:'character',label:'캐릭터',place:'character'},{id:'missions',label:'임무판',place:'missions'},{id:'transport',label:'교통',place:'transport'},{id:'living',label:'생활',place:'home'},{id:'administration',label:'행정',place:'administration'},{id:'finance',label:'금융',place:'bank'},{id:'property',label:'부동산',place:'property'}].sort((a,b)=>Number(isActivityLocked(a.place))-Number(isActivityLocked(b.place))||regionFacilityName(a.place).localeCompare(regionFacilityName(b.place),'ko')))
 watch(worldPage,value=>{try{sessionStorage.setItem('myon-world-page',value)}catch{}})
 
 let gameViewport=null
@@ -503,11 +504,21 @@ const desktopFacilityName=computed(()=>desktopSection.value==='transport'?'교�
 const inlineActivityPanel=computed(()=>inlineRegionPanel.value&&!bankSceneActive.value&&!adminSceneActive.value&&!propertySceneActive.value)
 const desktopRegionNavigationBusy=computed(()=>desktopLayout.value&&isRegionPage.value&&(locationBusy.value||bankPresenceBusy.value||adminPresenceBusy.value||propertyPresenceBusy.value||acceptBusy.value||adminRenameBusy.value||adminSeasonSaving.value))
 const regionPanelTarget=computed(()=>gameViewScope+(inlineRegionPanel.value?' #region-inline-'+panelTab.value:' .game-view'))
-watch(inlineRegionPanel,inline=>{if(inline&&gameTab.value!=='world')regionGroup.value=gameTab.value==='facility'?(regionGroups.find(group=>group.place===panelTab.value)?.id||''):'personal'})
+watch(inlineRegionPanel,inline=>{if(inline&&gameTab.value!=='world')regionGroup.value=gameTab.value==='facility'?(regionGroups.value.find(group=>group.place===panelTab.value)?.id||''):'personal'})
 function toggleRegionGroup(id){if(locationBusy.value)return;if(gameTab.value!=='world')closeGamePanel();regionGroup.value=regionGroup.value===id?'':id}
 function toggleRegionPersonal(tab){if(locationBusy.value||isActivityLocked(tab))return;if(gameTab.value===tab){closeGamePanel();return}void openWorldPanel(tab)}
 function toggleStory(){if(locationBusy.value)return;if(gameTab.value==='story'){closeGamePanel();return}regionGroup.value='';void openWorldPanel('story')}
 const storyEntryExpanded=ref(true)
+const storyZeroExpanded=ref(true),storyZeroBusy=ref(false),storyZeroError=ref('')
+const storyZeroAvailable=computed(()=>characterComplete.value&&!!storyNpc.value)
+const latestStoryStageLabel=computed(()=>storyZeroAvailable.value?STORY_ZERO.stageLabel:STORY_ENTRY.stageLabel)
+async function completeStoryZero(){
+ if(!storyZeroAvailable.value||storyZeroCompleted.value||storyZeroBusy.value)return
+ storyZeroBusy.value=true;storyZeroError.value=''
+ try{const data=await props.api('/api/game-story',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:STORY_ZERO.id})});if(!data.completed)throw Error('Story not completed');if(!disposed)storyZeroCompleted.value=true}
+ catch{if(!disposed)storyZeroError.value='스토리 진행을 확인하지 못했습니다. 다시 시도해 주세요.'}
+ finally{storyZeroBusy.value=false}
+}
 const npcGenerator=ref(null),npcGeneratorView=ref(null)
 const storyNpc=ref(null),storyNpcReady=ref(false),storyNpcBusy=ref(false),storyNpcError=ref('')
 async function loadStoryNpc(){
@@ -713,7 +724,7 @@ async function visitRegionFacility(id){
   await closeWorldPanel();if(gameTab.value!=='world')return
  }
  if(gameTab.value!=='world')closeGamePanel()
- worldMenuOpen.value=false;facilityMenuOpen.value=false;selectedPlace.value='';locationError.value='';if(inlineRegionPanel.value)regionGroup.value=regionGroups.find(group=>group.place===entryId)?.id||'';else regionGroup.value=''
+ worldMenuOpen.value=false;facilityMenuOpen.value=false;selectedPlace.value='';locationError.value='';if(inlineRegionPanel.value)regionGroup.value=regionGroups.value.find(group=>group.place===entryId)?.id||'';else regionGroup.value=''
  const account=props.account,regionCode=character.value.startRegionCode,sequence=++locationSequence
  locationBusy.value=true
  try{
@@ -730,7 +741,7 @@ async function visitRegionFacility(id){
 }
 
 function captureGameView(){
- return {account:props.account,accountRequired:!!props.account,regionCode:character.value?.startRegionCode||'',worldPage:worldPage.value,gameTab:gameTab.value,panelTab:panelTab.value,desktopSection:desktopSection.value,transportField:transportField.value,regionGroup:regionGroup.value,adminIntro:adminIntroOpen.value,adminSeasonId:adminSeason.id,adminArea:adminArea.value,adminCounterNpcId:adminCounterNpcId.value,adminRenameOpen:adminRenameOpen.value,adminSelectedNpcId:adminSelectedNpcId.value,propertyService:propertyService.value,propertyConsultRoleId:propertyConsultRoleId.value,propertyWorkRoleId:propertyWorkRoleId.value,bankService:bankService.value,bankStaff:bankStaff.value?{...bankStaff.value}:null,bankWorkSelected:bankWorkSelected.value,storyEntryExpanded:storyEntryExpanded.value,characterDraft:characterComplete.value?null:{name:characterName.value,gender:characterGender.value},npcGeneratorView:npcGenerator.value?.captureView?.()??npcGeneratorView.value,regionScrollTop:gameRoot.value?.querySelector('.region-activity-menu')?.scrollTop||0}
+ return {account:props.account,accountRequired:!!props.account,regionCode:character.value?.startRegionCode||'',worldPage:worldPage.value,gameTab:gameTab.value,panelTab:panelTab.value,desktopSection:desktopSection.value,transportField:transportField.value,regionGroup:regionGroup.value,adminIntro:adminIntroOpen.value,adminSeasonId:adminSeason.id,adminArea:adminArea.value,adminCounterNpcId:adminCounterNpcId.value,adminRenameOpen:adminRenameOpen.value,adminSelectedNpcId:adminSelectedNpcId.value,propertyService:propertyService.value,propertyConsultRoleId:propertyConsultRoleId.value,propertyWorkRoleId:propertyWorkRoleId.value,bankService:bankService.value,bankStaff:bankStaff.value?{...bankStaff.value}:null,bankWorkSelected:bankWorkSelected.value,storyEntryExpanded:storyEntryExpanded.value,storyZeroExpanded:storyZeroExpanded.value,characterDraft:characterComplete.value?null:{name:characterName.value,gender:characterGender.value},npcGeneratorView:npcGenerator.value?.captureView?.()??npcGeneratorView.value,regionScrollTop:gameRoot.value?.querySelector('.region-activity-menu')?.scrollTop||0}
 }
 defineExpose({captureGameView})
 function saveGameView(){if(!gameViewRestoring.value){try{sessionStorage.setItem('myon-game-view-v1',JSON.stringify(captureGameView()))}catch{}}}
@@ -746,6 +757,7 @@ async function restoreGameView(location){
   if(view.gameTab!=='world'&&((!characterComplete.value&&!['story','npc'].includes(view.gameTab))||isActivityLocked(view.panelTab))){regionGroup.value='';selectGameTab('story');return}
   if(view.worldPage==='world'&&view.gameTab==='world'){regionGroup.value='';selectGameTab('story');return}
   storyEntryExpanded.value=view.storyEntryExpanded
+  storyZeroExpanded.value=view.storyZeroExpanded
   if(!characterComplete.value&&view.characterDraft){characterName.value=view.characterDraft.name;characterGender.value=view.characterDraft.gender}
   npcGeneratorView.value=view.npcGeneratorView
   await nextTick()
@@ -803,7 +815,7 @@ async function loadCharacter(openIfMissing=false){
    try{const recovered=await props.api('/api/game-character',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,gender,startRegionCode})});if(recovered.character)data=recovered}catch{}
    if(disposed||props.account!==account||sequence!==characterSequence)return
   }
-  character.value=data.character||null;characterReady.value=true
+  character.value=data.character||null;storyZeroCompleted.value=data.storyZeroCompleted===true;characterReady.value=true
   if(characterComplete.value&&!character.value.residence){
    characterError.value='원룸 배정 정보를 아직 확인하지 못했습니다.'
    clearTimeout(homeRetryTimer)
@@ -819,7 +831,7 @@ async function registerCharacter(){
  characterBusy.value=true;characterError.value=''
  try{
   const data=await props.api('/api/game-character',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:characterName.value,gender:characterGender.value,startRegionCode:WORLD_ID})})
-  if(!disposed&&props.account===account){character.value=data.character;characterReady.value=true;characterName.value='';characterGender.value='';characterRegion.value=WORLD_ID}
+  if(!disposed&&props.account===account){character.value=data.character;storyZeroCompleted.value=data.storyZeroCompleted===true;characterReady.value=true;characterName.value='';characterGender.value='';characterRegion.value=WORLD_ID;storyEntryExpanded.value=false;storyZeroExpanded.value=true}
  }catch(e){if(!disposed&&props.account===account){await loadCharacter();if(!characterComplete.value)characterError.value=e.status===400?'이름과 성별을 확인해 주세요.':'캐릭터 등록을 확인하지 못했습니다. 다시 시도해 주세요.'}}
  finally{if(!disposed&&props.account===account)characterBusy.value=false}
 }
@@ -904,7 +916,7 @@ function onPageShow(event){if(event.persisted){requireBoardSnapshot();onVisible(
 onMounted(async()=>{window.addEventListener('pagehide',saveGameView);if(pendingGameView&&!pendingGameView.accountRequired&&!props.account)void restoreGameView(null);gameViewport=bindGameViewport(gameRoot.value?.closest('.myon-game-screen'));if(props.account){void loadCharacter(true);void loadBankAccount();void loadStoryNpc()}await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account){void syncProgress();void loadWorldLocation()}},15000)})
 onUnmounted(()=>{window.removeEventListener('pagehide',saveGameView);stopMovementAnimation();gameViewport?.dispose();disposed=true;clearTimeout(homeRetryTimer);clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
 watch(()=>props.account,async account=>{
- clearTimeout(homeRetryTimer);homeRetryAttempted=false;++characterSequence;character.value=null;characterReady.value=false;characterBusy.value=false;characterError.value='';characterName.value='';characterGender.value='';characterRegion.value=WORLD_ID
+ clearTimeout(homeRetryTimer);homeRetryAttempted=false;++characterSequence;character.value=null;storyZeroCompleted.value=false;characterReady.value=false;characterBusy.value=false;characterError.value='';characterName.value='';characterGender.value='';characterRegion.value=WORLD_ID
  ++progressSequence;migratedAccount='';accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value='';upgradeError.value='';deviceUpgradeError.value=''
  if(!account){afterLogin=null;void update();return}
  await Promise.all([syncProgress(true),loadCharacter(true)])
@@ -919,7 +931,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section ref="gameRoot" :data-game-view-instance="gameViewInstance" class="basic-game" :class="{'game-entry-pending':!characterComplete&&!isActivityLocked('character'),'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive,'desktop-region-active':desktopLayout&&isRegionPage,'desktop-facility-menu-active':desktopFacilitySidebarActive,'desktop-staff-idle':desktopStaffIdle,'desktop-staff-consulting':desktopStaffConsulting,'desktop-staff-active':desktopStaffActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&!propertyReceptionLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending&&!gameViewRestoreFailed)" :data-game-busy="String(acceptBusy||upgradeBusy||deviceUpgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||propertyPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy||storyNpcBusy)">
+ <section ref="gameRoot" :data-game-view-instance="gameViewInstance" class="basic-game" :class="{'game-entry-pending':!characterComplete&&!isActivityLocked('character'),'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive,'desktop-region-active':desktopLayout&&isRegionPage,'desktop-facility-menu-active':desktopFacilitySidebarActive,'desktop-staff-idle':desktopStaffIdle,'desktop-staff-consulting':desktopStaffConsulting,'desktop-staff-active':desktopStaffActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&!propertyReceptionLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending&&!gameViewRestoreFailed)" :data-game-busy="String(acceptBusy||upgradeBusy||deviceUpgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||propertyPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy||storyNpcBusy||storyZeroBusy)">
   <nav v-if="desktopLayout" class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
    <button type="button" data-panel="character" :aria-pressed="gameTab!=='world'&&desktopSection==='character'" @click="toggleDesktopPanel('character')">캐릭터</button>
    <button type="button" data-panel="missions" :aria-pressed="gameTab!=='world'&&desktopSection==='missions'" @click="toggleDesktopPanel('missions')">임무판</button>
@@ -962,7 +974,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <template v-for="group in regionGroups" :key="group.id">
      <section v-if="group.place==='story'" class="region-menu-group story-menu-group">
       <div class="region-submenu region-facility-direct">
-       <button type="button" class="region-personal-button" data-panel="story" :disabled="locationBusy" :aria-expanded="gameTab==='story'" @click="toggleStory">스토리<span class="dev-tag region-facility-tag" aria-label="최신 리온 단계">{{STORY_ENTRY.stageLabel}}</span></button>
+       <button type="button" class="region-personal-button" data-panel="story" :disabled="locationBusy" :aria-expanded="gameTab==='story'" @click="toggleStory">스토리<span class="dev-tag region-facility-tag" aria-label="최신 리온 단계">{{latestStoryStageLabel}}</span></button>
        <div id="region-inline-story" v-show="gameTab==='story'" class="region-inline-anchor"></div>
       </div>
      </section>
@@ -1303,6 +1315,16 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
   <p v-if="!state&&panelTab==='character'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
    <section v-if="panelTab==='npc'" class="game-section" aria-label="NPC 이름 생성기"><NpcNameGenerator ref="npcGenerator" :initial-view="npcGeneratorView" :assignment-role="storyNpcReady&&!storyNpc?STORY_ENTRY.npc.label:''" :assigning="storyNpcBusy" :assignment-error="storyNpcError" @confirm="confirmStoryNpc" /></section>
     <section class="game-section" aria-label="스토리" v-show="panelTab==='story'">
+     <article v-if="storyZeroAvailable" class="story-entry-card story-zero-card" aria-label="리온 0 스토리">
+      <div class="story-entry-heading"><div class="story-entry-title"><span class="dev-tag">{{STORY_ZERO.stageLabel}}</span><h3>{{STORY_ZERO.title}}</h3></div><button type="button" class="story-entry-toggle story-zero-toggle" :aria-expanded="storyZeroExpanded" aria-controls="story-zero-details" @click="storyZeroExpanded=!storyZeroExpanded">{{storyZeroExpanded?'닫기':'다시 보기'}}</button></div>
+      <div id="story-zero-details" class="story-entry-details" v-show="storyZeroExpanded">
+       <div class="story-entry-npc"><strong>{{storyNpc.name}}</strong><span>{{STORY_ENTRY.npc.label}}</span></div>
+       <p>{{STORY_ZERO.dialogue}}</p>
+       <p v-if="storyZeroError" class="game-notice" role="alert">{{storyZeroError}}</p>
+       <button v-if="!storyZeroCompleted" type="button" class="mission-login" :disabled="storyZeroBusy" @click="completeStoryZero">{{storyZeroBusy?'진행 중…':'진행하기'}}</button>
+       <p v-else class="mission-info" role="status">캐릭터 메뉴 개방 완료</p>
+      </div>
+     </article>
      <article class="story-entry-card" aria-label="첫 진입 스토리">
       <div class="story-entry-heading"><div class="story-entry-title"><span class="dev-tag">{{STORY_ENTRY.stageLabel}}</span><h3>{{STORY_ENTRY.title}}</h3></div><button type="button" class="story-entry-toggle" :aria-expanded="storyEntryExpanded" aria-controls="story-entry-details" @click="storyEntryExpanded=!storyEntryExpanded">{{storyEntryExpanded?'닫기':'다시 보기'}}</button></div>
       <div id="story-entry-details" class="story-entry-details" v-show="storyEntryExpanded">
@@ -1319,7 +1341,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
        <p v-else-if="!characterReady" class="game-empty" role="status">캐릭터 정보 확인 중…</p>
        <div v-else-if="characterComplete" class="story-character-complete">
         <div class="story-entry-npc"><strong>{{character.name}}</strong><span>{{character.gender==='male'?'남성':'여성'}}</span></div>
-        <p class="mission-info" role="status">캐릭터 등록 완료 · 다음 이야기 준비 중</p>
+        <p class="mission-info" role="status">캐릭터 등록 완료</p>
        </div>
     <form v-else class="character-form" @submit.prevent="registerCharacter">
      <label for="character-name">캐릭터 이름</label>
@@ -1350,7 +1372,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <p v-else class="game-empty">진입 스토리에서 캐릭터를 등록해 주세요.</p>
     
    </section>
-  <template v-if="state&&characterComplete">
+  <template v-if="state&&characterComplete&&!isActivityLocked('missions')">
    <section class="game-section" aria-label="개인 업그레이드" v-show="panelTab==='character'" data-character-section="upgrades">
     <div class="status-heading"><h2>개인 업그레이드</h2><span class="mission-running">동시 임무 {{missionLimit}}건</span></div>
     <p v-if="upgradeError" class="game-notice" role="alert">{{upgradeError}}</p>
@@ -1376,7 +1398,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <p v-if="!activeMissions.length&&!activeUpgrade&&!activeDeviceUpgrade" class="game-empty">{{ state.lastCompleted?state.lastCompleted.title+' 완료':'진행 중인 임무 없음' }}</p>
    </section>
   </template>
-  <template v-if="state&&characterComplete">
+  <template v-if="state&&characterComplete&&!isActivityLocked('missions')">
    <section class="game-section" aria-label="알림판" v-show="panelTab==='character'" data-character-section="notifications">
     <div class="status-heading"><h2>알림판</h2><span class="mission-info">최근 5건</span></div>
     <p v-if="!notifications.length" class="game-empty">완료된 임무와 업그레이드 알림이 여기에 표시됩니다.</p>
@@ -1931,6 +1953,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .game-section[aria-label="스토리"] { border:0; background:transparent; padding:0 4px 12px; }
 .story-entry-card { display:grid; gap:12px; font-size:14px; line-height:1.6; }
 .story-entry-card h3,.story-entry-card p { margin:0; }
+.story-zero-card { border-bottom:1px solid #83d9d033; margin-bottom:12px; padding-bottom:12px; }
 .story-entry-npc { display:flex; justify-content:space-between; align-items:center; border:1px solid #83d9d044; border-radius:8px; padding:10px 12px; }
 .story-entry-npc span { font-size:12px; color:#a9bdc8; }
 .story-entry-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }

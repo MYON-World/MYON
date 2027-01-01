@@ -8,3 +8,8 @@ export const STORY_ENTRY=Object.freeze({
  pending:'이야기를 이어가기 위해 안내 담당 NPC를 생성해 주세요.',
  dialogue:'“어서 오세요. 먼저 당신의 기본 정보를 등록하겠습니다.”'
 })
+
+export const STORY_ZERO=Object.freeze({
+ id:'story-zero',stage:0,stageLabel:'리온 0',title:'마이온의 첫걸음',
+ dialogue:'“등록이 완료되었습니다. 이제 마이온에서 당신의 새로운 일상을 시작해 보세요.”'
+})

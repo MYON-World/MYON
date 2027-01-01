@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {STORY_ENTRY} from '../src/story-entry.js'
+import {STORY_ENTRY,STORY_ZERO} from '../src/story-entry.js'
 const ui=await readFile(new URL('../src/components/BasicGame.vue',import.meta.url),'utf8')
 test('first story uses a stable unassigned NPC slot and returns to the assigned name after confirmation',()=>{
  assert.equal(STORY_ENTRY.npc.id,'NPC#1')
@@ -29,7 +29,7 @@ test('player registration is inside the assigned guide entry and remains in the 
  const story=ui.slice(ui.indexOf('aria-label="첫 진입 스토리"'),ui.indexOf('aria-label="캐릭터 정보"'))
  assert.ok(story.includes('<template v-if="storyNpc">'))
  assert.ok(story.includes('@submit.prevent="registerCharacter"'))
- assert.ok(story.includes('캐릭터 등록 완료 · 다음 이야기 준비 중'))
+ assert.ok(story.includes('캐릭터 등록 완료'))
  assert.ok(ui.includes('if(!props.account||!storyNpc.value||!characterReady.value'))
  assert.equal((ui.match(/@submit.prevent="registerCharacter"/g)||[]).length,1)
  const register=ui.slice(ui.indexOf('async function registerCharacter()'),ui.indexOf('function requireCharacter()'))
@@ -38,5 +38,14 @@ test('player registration is inside the assigned guide entry and remains in the 
 
 test('the story menu always displays the latest stage even when collapsed',()=>{
  assert.equal(STORY_ENTRY.stageLabel,'진입')
- assert.ok(ui.includes('@click="toggleStory">스토리<span class="dev-tag region-facility-tag" aria-label="최신 리온 단계">{{STORY_ENTRY.stageLabel}}</span></button>'))
+ assert.ok(ui.includes('@click="toggleStory">스토리<span class="dev-tag region-facility-tag" aria-label="최신 리온 단계">{{latestStoryStageLabel}}</span></button>'))
+})
+
+test('RION zero is above entry and unlocks only the character menu on completion',()=>{
+ assert.equal(STORY_ZERO.stage,0);assert.equal(STORY_ZERO.stageLabel,'리온 0')
+ assert.ok(ui.indexOf('aria-label="리온 0 스토리"')<ui.indexOf('aria-label="첫 진입 스토리"'))
+ assert.ok(ui.includes("const storyZeroAvailable=computed(()=>characterComplete.value&&!!storyNpc.value)"))
+ assert.ok(ui.includes("id!=='character'||!storyZeroCompleted.value"))
+ assert.ok(ui.includes('@click="completeStoryZero"'))
+ assert.ok(ui.includes('const regionGroups=computed('))
 })
