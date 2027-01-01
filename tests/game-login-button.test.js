@@ -11,8 +11,11 @@ test('game entry opens locally without login',()=>{
  assert.doesNotMatch(game,/game-auth-world|startGoogleLogin|Google 로그인/)
 })
 test('character creation and status have no login, logout, or region chooser',()=>{
+ const story=ui.slice(ui.indexOf('aria-label="첫 진입 스토리"'),ui.indexOf('aria-label="캐릭터 정보" v-show'))
  const character=ui.slice(ui.indexOf('aria-label="캐릭터 정보" v-show'),ui.indexOf('<template v-if="state">'))
+ assert.doesNotMatch(story,/class="character-account"|로그아웃|StartRegionPicker|등록 주소/)
+ assert.match(story,/@submit.prevent="registerCharacter"/)
  assert.doesNotMatch(character,/class="character-account"|로그아웃|StartRegionPicker|등록 주소/)
- assert.match(character,/@submit.prevent="registerCharacter"/)
+ assert.doesNotMatch(character,/@submit.prevent="registerCharacter"/)
  assert.doesNotMatch(ui,/class="desktop-game-auth"|class="mission-login-status"/)
 })
