@@ -18,3 +18,9 @@ test('the entry scene can be closed and replayed without changing the assigned N
  assert.ok(ui.includes('aria-controls="story-entry-details" @click="storyEntryExpanded=!storyEntryExpanded"'))
  assert.ok(ui.includes('id="story-entry-details" class="story-entry-details" v-show="storyEntryExpanded"'))
 })
+
+test('story menu uses one heading and an inline entry tag without a nested panel border',()=>{
+ assert.ok(!ui.includes('<h2>스토리</h2>'))
+ assert.ok(ui.includes('<div class="story-entry-title"><h3>{{STORY_ENTRY.title}}</h3><span class="dev-tag">진입</span></div>'))
+ assert.ok(ui.includes('.game-section[aria-label="스토리"] { border:0; background:transparent;'))
+})

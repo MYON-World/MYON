@@ -1292,9 +1292,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
   <p v-if="!state&&panelTab==='character'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
    <section v-if="panelTab==='npc'" class="game-section" aria-label="NPC 이름 생성기"><NpcNameGenerator :assignment-role="storyNpcReady&&!storyNpc?STORY_ENTRY.npc.label:''" :assigning="storyNpcBusy" :assignment-error="storyNpcError" @confirm="confirmStoryNpc" /></section>
     <section class="game-section" aria-label="스토리" v-show="panelTab==='story'">
-     <div class="status-heading"><h2>스토리</h2><span class="dev-tag">진입</span></div>
      <article class="story-entry-card" aria-label="첫 진입 스토리">
-      <div class="story-entry-heading"><h3>{{STORY_ENTRY.title}}</h3><button type="button" class="story-entry-toggle" :aria-expanded="storyEntryExpanded" aria-controls="story-entry-details" @click="storyEntryExpanded=!storyEntryExpanded">{{storyEntryExpanded?'닫기':'다시 보기'}}</button></div>
+      <div class="story-entry-heading"><div class="story-entry-title"><h3>{{STORY_ENTRY.title}}</h3><span class="dev-tag">진입</span></div><button type="button" class="story-entry-toggle" :aria-expanded="storyEntryExpanded" aria-controls="story-entry-details" @click="storyEntryExpanded=!storyEntryExpanded">{{storyEntryExpanded?'닫기':'다시 보기'}}</button></div>
       <div id="story-entry-details" class="story-entry-details" v-show="storyEntryExpanded">
       <p>{{STORY_ENTRY.intro}}</p>
       <div class="story-entry-npc"><strong>{{storyNpc?.name||STORY_ENTRY.npc.id}}</strong><span>{{STORY_ENTRY.npc.label}}</span></div>
@@ -1909,11 +1908,13 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .region-facility-button:disabled { cursor:not-allowed; opacity:.62; }
 .region-personal-button:disabled { cursor:not-allowed; opacity:.62; }
 .region-personal-button .region-facility-tag { float:right; margin-left:8px; }
+.game-section[aria-label="스토리"] { border:0; background:transparent; padding:0 4px 12px; }
 .story-entry-card { display:grid; gap:12px; font-size:14px; line-height:1.6; }
 .story-entry-card h3,.story-entry-card p { margin:0; }
 .story-entry-npc { display:flex; justify-content:space-between; align-items:center; border:1px solid #83d9d044; border-radius:8px; padding:10px 12px; }
 .story-entry-npc span { font-size:12px; color:#a9bdc8; }
 .story-entry-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
-.story-entry-toggle { min-height:36px; border:1px solid #83d9d055; border-radius:7px; background:#ffffff08; color:inherit; font:inherit; font-size:12px; padding:6px 10px; cursor:pointer; }
+.story-entry-title { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; }
+.story-entry-toggle { flex-shrink:0; min-height:36px; border:1px solid #83d9d055; border-radius:7px; background:#ffffff08; color:inherit; font:inherit; font-size:12px; padding:6px 10px; cursor:pointer; }
 .story-entry-details { display:grid; gap:12px; }
 </style>
