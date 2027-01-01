@@ -724,9 +724,6 @@ async function restoreGameView(location){
   await nextTick()
   if(view.gameTab==='facility'&&isActivityLocked(view.panelTab)){
    // A previously opened facility must not bypass a newly locked menu.
-   if(location?.placeId===view.panelTab&&view.panelTab==='bank'&&view.bankService==='missions')await changeBankWork(false)
-   if(location?.placeId===view.panelTab&&view.panelTab==='administration'&&view.adminArea==='staff')await changeAdminWork(false)
-   if(location?.placeId===view.panelTab&&view.panelTab==='property'&&view.propertyService==='staff')await changePropertyWork(false)
    regionGroup.value='personal';selectGameTab('missions');return
   }
   if(view.gameTab==='facility'){
