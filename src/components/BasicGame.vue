@@ -1,5 +1,6 @@
 <script setup>
 import {gameDeviceId} from '../game-device.js'
+import NpcNameGenerator from './NpcNameGenerator.vue'
 import {transportFieldsForRegion} from '../transport-fields.js'
 import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue'
 import {DEVICE_ACCOUNT,WORLD_ID} from '../device-game-engine.js'
@@ -29,10 +30,10 @@ try{const savedTab=sessionStorage.getItem('myon-game-panel');if(savedTab==='stor
 const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':initialTab),scrollArea=ref(null),gameRoot=ref(null),worldMenuOpen=ref(true),worldMarker=ref(null),popupClose=ref(null)
 // Legacy navigation keys remain compatible; no map screen.
 const worldPage=ref('region'),regionGroup=ref('personal')
-const regionFacilityName=id=>({story:'스토리',character:'캐릭터',missions:'임무판',transport:'교통'}[id]||localWorldPlace(id)?.name||'')
+const regionFacilityName=id=>({story:'스토리',npc:'NPC 이름 생성기',character:'캐릭터',missions:'임무판',transport:'교통'}[id]||localWorldPlace(id)?.name||'')
 const LOCKED_ACTIVITY_PLACES=new Set(['transport','property','home','bank','administration','character','missions'])
 const isActivityLocked=id=>LOCKED_ACTIVITY_PLACES.has(id)
-const regionGroups=[{id:'story',label:'스토리',place:'story'},{id:'character',label:'캐릭터',place:'character'},{id:'missions',label:'임무판',place:'missions'},{id:'transport',label:'교통',place:'transport'},{id:'living',label:'생활',place:'home'},{id:'administration',label:'행정',place:'administration'},{id:'finance',label:'금융',place:'bank'},{id:'property',label:'부동산',place:'property'}].sort((a,b)=>Number(isActivityLocked(a.place))-Number(isActivityLocked(b.place))||regionFacilityName(a.place).localeCompare(regionFacilityName(b.place),'ko'))
+const regionGroups=[{id:'story',label:'스토리',place:'story'},{id:'npc',label:'NPC 이름 생성기',place:'npc'},{id:'character',label:'캐릭터',place:'character'},{id:'missions',label:'임무판',place:'missions'},{id:'transport',label:'교통',place:'transport'},{id:'living',label:'생활',place:'home'},{id:'administration',label:'행정',place:'administration'},{id:'finance',label:'금융',place:'bank'},{id:'property',label:'부동산',place:'property'}].sort((a,b)=>Number(isActivityLocked(a.place))-Number(isActivityLocked(b.place))||regionFacilityName(a.place).localeCompare(regionFacilityName(b.place),'ko'))
 watch(worldPage,value=>{try{sessionStorage.setItem('myon-world-page',value)}catch{}})
 
 let gameViewport=null
@@ -43,10 +44,10 @@ const transportField=ref('')
 const transportFields=computed(()=>transportFieldsForRegion(character.value?.startRegionCode))
 function chooseTransportField(id){if(transportFields.value.some(field=>field.id===id))transportField.value=id}
 async function returnTransportFields(){if(bankService.value==='missions'&&!await changeBankWork(false))return;clearBankWork();bankService.value='';transportField.value=''}
-const desktopSectionLabels={story:'스토리',home:'원룸',transport:'교통',bank:'은행 업무',administration:'행정 업무',property:'부동산',character:'캐릭터 정보',missions:'임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
+const desktopSectionLabels={story:'스토리',npc:'NPC 이름 생성기',home:'원룸',transport:'교통',bank:'은행 업무',administration:'행정 업무',property:'부동산',character:'캐릭터 정보',missions:'임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
 watch(()=>props.loginBusy,busy=>{if(!busy)gameViewport?.refresh()})
 function selectGameTab(tab){
- if(!['story','character','missions'].includes(tab)||isActivityLocked(tab))return
+ if(!['story','npc','character','missions'].includes(tab)||isActivityLocked(tab))return
  facilityMenuOpen.value=false;selectedPlace.value=''
  desktopSection.value=tab
  if(gameTab.value===tab)return
@@ -720,7 +721,7 @@ async function restoreGameView(location){
   if(view.account&&view.account!==props.account)return
   if(view.regionCode&&view.regionCode!==character.value?.startRegionCode)return
   worldPage.value='region'
-  if(!characterComplete.value||isActivityLocked(view.panelTab)){regionGroup.value='';selectGameTab('story');return}
+  if((!characterComplete.value&&!['story','npc'].includes(view.gameTab))||isActivityLocked(view.panelTab)){regionGroup.value='';selectGameTab('story');return}
   if(view.worldPage==='world'&&view.gameTab==='world'){regionGroup.value='';selectGameTab('story');return}
   await nextTick()
   if(view.gameTab==='facility'&&isActivityLocked(view.panelTab)){
@@ -934,6 +935,12 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       <div class="region-submenu region-facility-direct">
        <button type="button" class="region-personal-button" data-panel="story" :disabled="locationBusy" :aria-expanded="gameTab==='story'" @click="toggleStory">스토리</button>
        <div id="region-inline-story" v-show="gameTab==='story'" class="region-inline-anchor"></div>
+      </div>
+     </section>
+     <section v-else-if="group.place==='npc'" class="region-menu-group npc-menu-group">
+      <div class="region-submenu region-facility-direct">
+       <button type="button" class="region-personal-button" data-panel="npc" :disabled="locationBusy" :aria-expanded="gameTab==='npc'" @click="toggleRegionPersonal('npc')">NPC 이름 생성기</button>
+       <div id="region-inline-npc" v-show="gameTab==='npc'" class="region-inline-anchor"></div>
       </div>
      </section>
      <section v-else-if="group.place==='character'" class="region-menu-group character-menu-group">
@@ -1265,7 +1272,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </section>
    <section v-else-if="panelTab==='home'&&arrivedFacility?.id==='home'" id="facility-action-menu" class="game-section" aria-label="원룸"><h2>원룸</h2><div v-if="character?.residence" class="bank-account-card"><strong>{{residenceName}}</strong><small>{{character.residence.areaM2}}㎡</small></div><p v-else class="game-empty">거주지 정보 확인 중…</p></section>
   <p v-if="!state&&panelTab==='character'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
-   <section class="game-section" aria-label="스토리" v-show="panelTab==='story'"><div class="status-heading"><h2>스토리</h2><span class="dev-tag">준비 중</span></div><p class="game-empty">첫 진입 스토리를 준비하고 있습니다.</p></section>
+   <section v-if="panelTab==='npc'" class="game-section" aria-label="NPC 이름 생성기"><NpcNameGenerator /></section>
+    <section class="game-section" aria-label="스토리" v-show="panelTab==='story'"><div class="status-heading"><h2>스토리</h2><span class="dev-tag">준비 중</span></div><p class="game-empty">첫 진입 스토리를 준비하고 있습니다.</p></section>
     <section class="game-section" aria-label="캐릭터 정보" v-show="panelTab==='character'" data-character-section="character">
     <div class="status-heading"><h2>캐릭터 정보</h2></div>
     <p v-if="characterError&&!characterReady" class="game-notice" role="alert">{{characterError}} <button type="button" @click="loadCharacter()">다시 시도</button></p>
