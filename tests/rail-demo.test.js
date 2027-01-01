@@ -22,11 +22,11 @@ test('DTS sample rolling stock uses original images and valid horizontal sprite 
   }
  }
 })
-test('rail test is separate from character, story, and schedule and lazily loaded',async()=>{
+test('rail demo is retained as source but not exposed in MYON',async()=>{
  const app=await readFile(new URL('../src/App.vue',import.meta.url),'utf8')
- assert.ok(app.includes("defineAsyncComponent(()=>import('./components/RailTest.vue'))"))
- assert.ok(app.includes("@click=\"page = 'rail-test'\""))
- assert.ok(app.includes("v-else-if=\"page === 'rail-test'\""))
+ assert.doesNotMatch(app,/RailTest|rail-test/)
+ assert.match(app,/import BasicGame from '.\/components\/MissionBoard.vue'/)
+ assert.match(app,/page === 'schedule'/)
  const demo=await readFile(new URL('../src/components/RailTest.vue',import.meta.url),'utf8')
  assert.match(demo,/cancelAnimationFrame\(animation\)/)
  assert.doesNotMatch(demo,/deviceGameApi|transactGame|localStorage|indexedDB/)
