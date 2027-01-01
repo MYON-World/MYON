@@ -24,13 +24,13 @@ if(!pendingGameView&&props.staged&&typeof document!=='undefined')pendingGameView
 if(!pendingGameView&&!props.staged){try{pendingGameView=normalizeGameView(JSON.parse(sessionStorage.getItem('myon-game-view-v1')||'null'));sessionStorage.removeItem('myon-game-view-v1')}catch{}}
 const gameViewRestoring=ref(!!pendingGameView)
 let restoredAdminIntro=null
-let initialTab='character'
-try{const savedTab=sessionStorage.getItem('myon-game-panel');if(['story','character','missions'].includes(savedTab))initialTab=savedTab}catch{}
+let initialTab='story'
+try{const savedTab=sessionStorage.getItem('myon-game-panel');if(savedTab==='story')initialTab=savedTab}catch{}
 const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':initialTab),scrollArea=ref(null),gameRoot=ref(null),worldMenuOpen=ref(true),worldMarker=ref(null),popupClose=ref(null)
 // Legacy navigation keys remain compatible; no map screen.
 const worldPage=ref('region'),regionGroup=ref('personal')
 const regionFacilityName=id=>({story:'스토리',character:'캐릭터',missions:'임무판',transport:'교통'}[id]||localWorldPlace(id)?.name||'')
-const LOCKED_ACTIVITY_PLACES=new Set(['transport','property','home','bank','administration'])
+const LOCKED_ACTIVITY_PLACES=new Set(['transport','property','home','bank','administration','character','missions'])
 const isActivityLocked=id=>LOCKED_ACTIVITY_PLACES.has(id)
 const regionGroups=[{id:'story',label:'스토리',place:'story'},{id:'character',label:'캐릭터',place:'character'},{id:'missions',label:'임무판',place:'missions'},{id:'transport',label:'교통',place:'transport'},{id:'living',label:'생활',place:'home'},{id:'administration',label:'행정',place:'administration'},{id:'finance',label:'금융',place:'bank'},{id:'property',label:'부동산',place:'property'}].sort((a,b)=>Number(isActivityLocked(a.place))-Number(isActivityLocked(b.place))||regionFacilityName(a.place).localeCompare(regionFacilityName(b.place),'ko'))
 watch(worldPage,value=>{try{sessionStorage.setItem('myon-world-page',value)}catch{}})
@@ -46,7 +46,7 @@ async function returnTransportFields(){if(bankService.value==='missions'&&!await
 const desktopSectionLabels={story:'스토리',home:'원룸',transport:'교통',bank:'은행 업무',administration:'행정 업무',property:'부동산',character:'캐릭터 정보',missions:'임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
 watch(()=>props.loginBusy,busy=>{if(!busy)gameViewport?.refresh()})
 function selectGameTab(tab){
- if(!['story','character','missions'].includes(tab))return
+ if(!['story','character','missions'].includes(tab)||isActivityLocked(tab))return
  facilityMenuOpen.value=false;selectedPlace.value=''
  desktopSection.value=tab
  if(gameTab.value===tab)return
@@ -80,7 +80,7 @@ async function toggleDesktopPanel(tab){
  await nextTick();popupClose.value?.focus({preventScroll:true})
 }
 async function closeWorldPanel(){
- if(!characterComplete.value){selectGameTab('character');return}
+ if(!characterComplete.value){selectGameTab('story');return}
  const wasFacility=gameTab.value==='facility'
  if(bankSceneActive.value&&bankService.value==='missions'&&!await changeBankWork(false))return
  if(adminSceneActive.value&&adminArea.value==='staff'&&!await changeAdminWork(false))return
@@ -205,7 +205,7 @@ async function loadBoard(force=false){
 const character=ref(null),characterReady=ref(false),characterBusy=ref(false),characterError=ref('')
 const characterName=ref(''),characterGender=ref(''),characterRegion=ref(WORLD_ID)
 const characterComplete=computed(()=>!!character.value?.startRegionCode)
-const isRegionPage=computed(()=>characterComplete.value)
+const isRegionPage=computed(()=>props.account===DEVICE_ACCOUNT||characterComplete.value)
 const inlineRegionPanel=computed(()=>isRegionPage.value&&!desktopLayout.value)
 const bankSceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facility'&&panelTab.value==='bank')
 const adminSceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facility'&&panelTab.value==='administration')
@@ -500,7 +500,7 @@ const desktopRegionNavigationBusy=computed(()=>desktopLayout.value&&isRegionPage
 const regionPanelTarget=computed(()=>inlineRegionPanel.value?'#region-inline-'+panelTab.value:'.game-view')
 watch(inlineRegionPanel,inline=>{if(inline&&gameTab.value!=='world')regionGroup.value=gameTab.value==='facility'?(regionGroups.find(group=>group.place===panelTab.value)?.id||''):'personal'})
 function toggleRegionGroup(id){if(locationBusy.value)return;if(gameTab.value!=='world')closeGamePanel();regionGroup.value=regionGroup.value===id?'':id}
-function toggleRegionPersonal(tab){if(locationBusy.value)return;if(gameTab.value===tab){closeGamePanel();return}void openWorldPanel(tab)}
+function toggleRegionPersonal(tab){if(locationBusy.value||isActivityLocked(tab))return;if(gameTab.value===tab){closeGamePanel();return}void openWorldPanel(tab)}
 function toggleStory(){if(locationBusy.value)return;if(gameTab.value==='story'){closeGamePanel();return}regionGroup.value='';void openWorldPanel('story')}
 function enterRegion(){
  if(!characterComplete.value)return
@@ -720,12 +720,12 @@ async function restoreGameView(location){
   if(view.account&&view.account!==props.account)return
   if(view.regionCode&&view.regionCode!==character.value?.startRegionCode)return
   worldPage.value='region'
-  if(!characterComplete.value){selectGameTab('character');return}
-  if(view.worldPage==='world'&&view.gameTab==='world'){regionGroup.value='personal';selectGameTab('missions');return}
+  if(!characterComplete.value||isActivityLocked(view.panelTab)){regionGroup.value='';selectGameTab('story');return}
+  if(view.worldPage==='world'&&view.gameTab==='world'){regionGroup.value='';selectGameTab('story');return}
   await nextTick()
   if(view.gameTab==='facility'&&isActivityLocked(view.panelTab)){
    // A previously opened facility must not bypass a newly locked menu.
-   regionGroup.value='personal';selectGameTab('missions');return
+   regionGroup.value='';selectGameTab('story');return
   }
   if(view.gameTab==='facility'){
    // A UI handover must not enter, leave, pause or randomly redraw a facility.
@@ -780,7 +780,7 @@ async function loadCharacter(openIfMissing=false){
    if(!homeRetryAttempted){homeRetryAttempted=true;homeRetryTimer=setTimeout(()=>{if(!disposed&&props.account===account&&gameTab.value==='character'&&!character.value?.residence)void loadCharacter()},12000)}
   }else clearTimeout(homeRetryTimer)
   if(character.value&&!characterComplete.value){characterName.value=character.value.name;characterGender.value=character.value.gender}
-  if(openIfMissing&&!characterComplete.value)selectGameTab('character')
+  if(openIfMissing&&!characterComplete.value)selectGameTab('story')
  }catch{if(!disposed&&props.account===account&&sequence===characterSequence)characterError.value='캐릭터 정보를 불러오지 못했습니다. 다시 시도해 주세요.'}
 }
 async function registerCharacter(){
@@ -889,7 +889,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section ref="gameRoot" class="basic-game" :class="{'game-entry-pending':!characterComplete,'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive,'desktop-region-active':desktopLayout&&isRegionPage,'desktop-facility-menu-active':desktopFacilitySidebarActive,'desktop-staff-idle':desktopStaffIdle,'desktop-staff-consulting':desktopStaffConsulting,'desktop-staff-active':desktopStaffActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&!propertyReceptionLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||deviceUpgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||propertyPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
+ <section ref="gameRoot" class="basic-game" :class="{'game-entry-pending':!characterComplete&&!isActivityLocked('character'),'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive,'desktop-region-active':desktopLayout&&isRegionPage,'desktop-facility-menu-active':desktopFacilitySidebarActive,'desktop-staff-idle':desktopStaffIdle,'desktop-staff-consulting':desktopStaffConsulting,'desktop-staff-active':desktopStaffActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&!propertyReceptionLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||deviceUpgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||propertyPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
   <nav v-if="desktopLayout" class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
    <button type="button" data-panel="character" :aria-pressed="gameTab!=='world'&&desktopSection==='character'" @click="toggleDesktopPanel('character')">캐릭터</button>
    <button type="button" data-panel="missions" :aria-pressed="gameTab!=='world'&&desktopSection==='missions'" @click="toggleDesktopPanel('missions')">임무판</button>
@@ -938,13 +938,13 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      </section>
      <section v-else-if="group.place==='character'" class="region-menu-group character-menu-group">
       <div class="region-submenu region-facility-direct">
-       <button type="button" class="region-personal-button" data-panel="character" :disabled="locationBusy" :aria-expanded="gameTab==='character'" @click="toggleRegionPersonal('character')">캐릭터</button>
+       <button type="button" class="region-personal-button" data-panel="character" :disabled="isActivityLocked('character')||locationBusy" :aria-expanded="gameTab==='character'" @click="toggleRegionPersonal('character')">캐릭터<span v-if="isActivityLocked('character')" class="dev-tag region-facility-tag">잠김</span></button>
        <div id="region-inline-character" v-show="gameTab==='character'" class="region-inline-anchor"></div>
       </div>
      </section>
      <section v-else-if="group.place==='missions'" class="region-menu-group mission-menu-group">
       <div class="region-submenu region-facility-direct">
-       <button type="button" class="region-personal-button" data-panel="missions" :disabled="locationBusy" :aria-expanded="gameTab==='missions'" @click="toggleRegionPersonal('missions')">임무판</button>
+       <button type="button" class="region-personal-button" data-panel="missions" :disabled="isActivityLocked('missions')||locationBusy" :aria-expanded="gameTab==='missions'" @click="toggleRegionPersonal('missions')">임무판<span v-if="isActivityLocked('missions')" class="dev-tag region-facility-tag">잠김</span></button>
        <div id="region-inline-missions" v-show="gameTab==='missions'" class="region-inline-anchor"></div>
       </div>
      </section>
@@ -1866,4 +1866,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .game-entry-pending .game-scroll.character-popup { inset:0; width:100%; max-width:none; border:0; border-radius:0; box-shadow:none; padding:20px 16px; }
 .game-entry-pending .character-popup-toolbar:empty { display:none; }
 .region-facility-button:disabled { cursor:not-allowed; opacity:.62; }
+.region-personal-button:disabled { cursor:not-allowed; opacity:.62; }
+.region-personal-button .region-facility-tag { float:right; margin-left:8px; }
 </style>

@@ -7,7 +7,7 @@ test('direct activity menu opens the character and mission panels and safely clo
  assert.match(ui,/toggleRegionPersonal\('character'\)/)
  assert.match(ui,/toggleRegionPersonal\('missions'\)/)
  assert.match(ui,/aria-label="팝업 닫기" @click="closeWorldPanel"/)
- assert.match(ui,/async function closeWorldPanel\(\)\{\s*if\(!characterComplete\.value\)\{selectGameTab\('character'\);return\}\s*const wasFacility=gameTab\.value==='facility'\s*if\(bankSceneActive\.value&&bankService\.value==='missions'&&!await changeBankWork\(false\)\)return\s*if\(adminSceneActive\.value&&adminArea\.value==='staff'&&!await changeAdminWork\(false\)\)return\s*if\(propertySceneActive\.value&&propertyService\.value==='staff'&&!await changePropertyWork\(false\)\)return\s*closeGamePanel\(\)/)
+ assert.match(ui,/async function closeWorldPanel\(\)\{\s*if\(!characterComplete\.value\)\{selectGameTab\('story'\);return\}\s*const wasFacility=gameTab\.value==='facility'\s*if\(bankSceneActive\.value&&bankService\.value==='missions'&&!await changeBankWork\(false\)\)return\s*if\(adminSceneActive\.value&&adminArea\.value==='staff'&&!await changeAdminWork\(false\)\)return\s*if\(propertySceneActive\.value&&propertyService\.value==='staff'&&!await changePropertyWork\(false\)\)return\s*closeGamePanel\(\)/)
  assert.match(ui,/gameTab.value='world'/)
  assert.doesNotMatch(ui,/aria-label="메뉴 닫기" @click="closeWorldMenu"/)
  assert.match(ui,/\.game-scroll\.character-popup/)

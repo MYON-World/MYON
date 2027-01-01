@@ -8,7 +8,7 @@ test('mobile regional activity renders ordinary activity panels inline, except d
  assert.match(ui,/<Teleport defer :to="regionPanelTarget" :disabled="!inlineActivityPanel">/)
  assert.match(ui,/regionPanelTarget=computed\(\(\)=>inlineRegionPanel\.value\?'#region-inline-'\+panelTab\.value/)
  assert.match(ui,/visitRegionFacility\(group\.place\)[^>]*>[^<]*(?:<span[^>]*>(?:개발 중|베타 서비스|잠김)<\/span>)*<\/button>\s*<div :id="'region-inline-'\+group\.place"/)
- assert.match(ui,/toggleRegionPersonal\('character'\)[^>]*>캐릭터<\/button>\s*<div id="region-inline-character"/)
+ assert.match(ui,/toggleRegionPersonal\('character'\)[^>]*>캐릭터[\s\S]*?<\/button>\s*<div id="region-inline-character"/)
  assert.match(ui,/:inert="bankSceneActive\|\|adminSceneActive\|\|propertySceneActive\|\|\(!desktopLayout&&!inlineRegionPanel&&gameTab!=='world'\)"/)
  assert.match(ui,/inlineActivityPanel=computed\(\(\)=>inlineRegionPanel\.value&&!bankSceneActive\.value&&!adminSceneActive\.value&&!propertySceneActive\.value\)/)
  assert.match(ui,/\.game-scroll\.character-popup\.region-inline-panel \{ position:static;[^}]*box-shadow:none/)
@@ -236,7 +236,7 @@ test('transport entry changes only its facility sidebar title, leaving the bank 
 test('transport category layer opens the same bank template without modifying the bank entry',()=>{assert.ok(ui.includes("desktopSection==='transport'&&!transportField"));assert.ok(ui.includes('v-for="field in transportFields"'));assert.ok(ui.includes('@click="chooseTransportField(field.id)"'));assert.ok(ui.includes('@click="returnTransportFields"'));assert.ok(ui.includes('@click="toggleBankService(\'account\')">계좌 확인'));assert.ok(ui.includes('@click="toggleBankService(\'missions\')"'))})
 
 test('five activity facilities are locked without removing the original menus, and saved views cannot reopen them',()=>{
- assert.match(ui,/const LOCKED_ACTIVITY_PLACES=new Set\(\['transport','property','home','bank','administration'\]\)/)
+ assert.match(ui,/const LOCKED_ACTIVITY_PLACES=new Set\(\['transport','property','home','bank','administration','character','missions'\]\)/)
  assert.match(ui,/:disabled="isActivityLocked\(group\.place\)\|\|locationBusy\|\|desktopRegionNavigationBusy"/)
  assert.match(ui,/v-if="isActivityLocked\(group\.place\)" class="dev-tag region-facility-tag">잠김/)
  assert.match(ui,/async function visitRegionFacility\(id\)\{\s*if\(isActivityLocked\(id\)\)return/)
