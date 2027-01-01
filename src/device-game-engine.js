@@ -31,7 +31,7 @@ export function createDeviceState(seed=Math.floor(Math.random()*0x7fffffff)){
 }
 const err=(message,code='DEVICE_GAME_ERROR',status=409)=>{throw Object.assign(new Error(message),{status,code})}
 const notice=(s,n)=>{s.notifications=[n,...s.notifications].sort((a,b)=>b.completedAtMs-a.completedAtMs).slice(0,5)}
-function complete(s,now){
+function complete(s,now,simple=false){
  for(const m of [...s.activeMissions]){
   if(m.pausedAtMs!=null||m.endsAtMs>now)continue
   s.activeMissions=s.activeMissions.filter(x=>x.id!==m.id)
@@ -43,7 +43,7 @@ function complete(s,now){
  }
  if(s.activeUpgrade&&s.activeUpgrade.endsAtMs<=now){const u=s.activeUpgrade;s.missionLimit=u.targetLimit;s.activeUpgrade=null;notice(s,{id:'upgrade:'+u.targetLimit,kind:'upgrade',title:'',targetLimit:u.targetLimit,completedAtMs:u.endsAtMs})}
  const lease=s.lease
- if(lease&&s.bankAccount)while(lease.nextDueAtMs<=now&&s.bankAccount.balanceM>=lease.rentM){s.bankAccount.balanceM-=lease.rentM;lease.paidMonths++;lease.nextDueAtMs=rentDueAt(lease.signedAtMs,lease.paidMonths)}
+ if(!simple&&lease&&s.bankAccount)while(lease.nextDueAtMs<=now&&s.bankAccount.balanceM>=lease.rentM){s.bankAccount.balanceM-=lease.rentM;lease.paidMonths++;lease.nextDueAtMs=rentDueAt(lease.signedAtMs,lease.paidMonths)}
  const epoch=missionEpoch(now+(s.seed%1000000)*300000)
  s.recentClaims=s.recentClaims.filter(id=>Number(id.split(':')[2])>=epoch-1)
 }
@@ -70,8 +70,11 @@ function requireCharacter(s){if(!s.character)err('캐릭터를 먼저 등록해 
 function requirePlace(s,f){requireCharacter(s);if(s.location.placeId!==f)err('먼저 해당 시설에 들어가 주세요.','FACILITY_REQUIRED')}
 function leaseStatus(s,now){return {lease:s.lease,occupiedListingIds:s.lease?[s.lease.listingId]:[],bankAccount:s.bankAccount,serverTime:now}}
 export function applyDeviceRequest(s,path,options={},now=Date.now()){
- complete(s,now)
  const route=path.split('?')[0],post=options.method==='POST',body=options.body?JSON.parse(options.body):{}
+ const simple=route==='/api/game-simple/state'||route==='/api/game-simple/accept'
+ if(simple){s.bankAccount??={balanceM:0,openedAtMs:0};if(s.presentFacility){s.presentFacility='';reconcile(s,now)}}
+ complete(s,now,simple)
+ if(route==='/api/game-simple/state')return {...currentProgress(s,now),...board(s,now),balanceM:s.bankAccount.balanceM}
  if(route==='/api/game-npcs'){
   const role=STORY_ENTRY.npc.role
   const requestedRole=post?body.role:new URLSearchParams(path.split('?')[1]||'').get('role')
@@ -135,18 +138,19 @@ export function applyDeviceRequest(s,path,options={},now=Date.now()){
  }
  if(route==='/api/game-upgrades/start'){requireCharacter(s);const target=body.targetLimit;if(s.activeUpgrade||target!==s.missionLimit+1)err('업그레이드를 확인해 주세요.','UPGRADE_UNAVAILABLE');const durationMs=capacityUpgradeDuration(target);s.activeUpgrade={targetLimit:target,startedAtMs:now,durationMs,endsAtMs:now+durationMs};return {upgrade:s.activeUpgrade}}
  if(route==='/api/game-device-upgrades/start')err('기기 연동 기능은 사용하지 않습니다.','DEVICE_UPGRADE_DISABLED')
- if(route==='/api/game-missions/accept'){
-  requireCharacter(s)
+ if(route==='/api/game-missions/accept'||route==='/api/game-simple/accept'){
+  if(!simple)requireCharacter(s)
   const existing=[...s.activeMissions,s.lastCompleted].find(m=>m?.requestId===body.requestId)
   if(existing){if(existing.id!==body.missionId)err('잘못된 요청입니다.','INVALID_REQUEST',400);return {mission:existing}}
   const f=facilityOf({id:body.missionId})
+  if(simple&&f)err('일반 임무만 수락할 수 있습니다.','MISSION_UNAVAILABLE')
   if(f){requirePlace(s,f);if(s.presentFacility!==f)err('직원 업무 공간에 들어가 주세요.','WORKSPACE_REQUIRED');if(s.activeMissions.some(m=>facilityOf(m)===f))err('진행 중인 업무를 먼저 완료해 주세요.','DEVICE_LIMIT')}
   else if(s.activeMissions.filter(m=>!facilityOf(m)).length>=s.missionLimit)err('임무 한도에 도달했습니다.','ACTIVE_MISSION')
   const offer=board(s,now,f).missions.find(m=>m.id===body.missionId)
   if(!offer||s.recentClaims.includes(offer.id))err('갱신된 임무입니다.','MISSION_UNAVAILABLE')
   const completed=s.fieldCounts[offer.fieldId]||0
-  if(completed>=LEVEL_ZERO_FIELD_GOAL)err('다음 단계 미개발','FIELD_STAGE_UNAVAILABLE')
-  if(completed+s.activeMissions.filter(m=>m.fieldId===offer.fieldId).length>=LEVEL_ZERO_FIELD_GOAL)err('완료 대기 중','FIELD_GOAL_RESERVED')
+  if(!simple&&completed>=LEVEL_ZERO_FIELD_GOAL)err('다음 단계 미개발','FIELD_STAGE_UNAVAILABLE')
+  if(!simple&&completed+s.activeMissions.filter(m=>m.fieldId===offer.fieldId).length>=LEVEL_ZERO_FIELD_GOAL)err('완료 대기 중','FIELD_GOAL_RESERVED')
   const m={id:offer.id,requestId:body.requestId,fieldId:offer.fieldId,title:offer.title,durationMs:offer.durationMs,rewardAmount:offer.rewardAmount,regionCode:WORLD_ID,startedAtMs:now,endsAtMs:now+offer.durationMs,...(offer.npc?{npcId:offer.npc.npcId,npcName:offer.npc.name,npcImageKey:offer.npc.imageKey}:{})}
   s.recentClaims.push(m.id);s.activeMissions.push(m);reconcile(s,now);return {mission:m}
  }
