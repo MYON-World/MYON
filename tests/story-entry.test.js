@@ -21,7 +21,7 @@ test('the entry scene can be closed and replayed without changing the assigned N
 
 test('story menu uses one heading and an inline entry tag without a nested panel border',()=>{
  assert.ok(!ui.includes('<h2>스토리</h2>'))
- assert.ok(ui.includes('<div class="story-entry-title"><h3>{{STORY_ENTRY.title}}</h3><span class="dev-tag">진입</span></div>'))
+ assert.ok(ui.includes('<div class="story-entry-title"><span class="dev-tag">진입</span><h3>{{STORY_ENTRY.title}}</h3></div>'))
  assert.ok(ui.includes('.game-section[aria-label="스토리"] { border:0; background:transparent;'))
 })
 

@@ -1299,7 +1299,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <section v-if="panelTab==='npc'" class="game-section" aria-label="NPC 이름 생성기"><NpcNameGenerator ref="npcGenerator" :initial-view="npcGeneratorView" :assignment-role="storyNpcReady&&!storyNpc?STORY_ENTRY.npc.label:''" :assigning="storyNpcBusy" :assignment-error="storyNpcError" @confirm="confirmStoryNpc" /></section>
     <section class="game-section" aria-label="스토리" v-show="panelTab==='story'">
      <article class="story-entry-card" aria-label="첫 진입 스토리">
-      <div class="story-entry-heading"><div class="story-entry-title"><h3>{{STORY_ENTRY.title}}</h3><span class="dev-tag">진입</span></div><button type="button" class="story-entry-toggle" :aria-expanded="storyEntryExpanded" aria-controls="story-entry-details" @click="storyEntryExpanded=!storyEntryExpanded">{{storyEntryExpanded?'닫기':'다시 보기'}}</button></div>
+      <div class="story-entry-heading"><div class="story-entry-title"><span class="dev-tag">진입</span><h3>{{STORY_ENTRY.title}}</h3></div><button type="button" class="story-entry-toggle" :aria-expanded="storyEntryExpanded" aria-controls="story-entry-details" @click="storyEntryExpanded=!storyEntryExpanded">{{storyEntryExpanded?'닫기':'다시 보기'}}</button></div>
       <div id="story-entry-details" class="story-entry-details" v-show="storyEntryExpanded">
       <p>{{STORY_ENTRY.intro}}</p>
       <div class="story-entry-npc"><strong>{{storyNpc?.name||STORY_ENTRY.npc.id}}</strong><span>{{STORY_ENTRY.npc.label}}</span></div>
