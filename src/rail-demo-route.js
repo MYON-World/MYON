@@ -18,7 +18,8 @@ export function makeRailRoute(points=ROUTE_POINTS){
 }
 export const TEST_ROUTE=makeRailRoute()
 export function wrapDistance(distance,total=TEST_ROUTE.total){
- return ((distance%total)+total)%total
+ const remainder=distance%total
+ return remainder<0?remainder+total:remainder===0?0:remainder
 }
 export function sampleRailRoute(distance,direction=1,route=TEST_ROUTE){
  const d=wrapDistance(distance,route.total)

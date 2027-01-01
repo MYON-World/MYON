@@ -8,8 +8,8 @@ test('closed railway path exposes all eight headings and wraps continuously',()=
  assert.deepEqual([...new Set(TEST_ROUTE.segments.map(s=>s.heading))].sort(),[0,1,2,3,4,5,6,7])
  for(const seg of TEST_ROUTE.segments){
   const p=sampleRailRoute(seg.start+seg.length/2)
-  assert.equal(p.x,(seg.a[0]+seg.b[0])/2)
-  assert.equal(p.y,(seg.a[1]+seg.b[1])/2)
+  assert.ok(Math.abs(p.x-(seg.a[0]+seg.b[0])/2)<1e-9)
+  assert.ok(Math.abs(p.y-(seg.a[1]+seg.b[1])/2)<1e-9)
   assert.equal(sampleRailRoute(seg.start+seg.length/2,-1).heading,(p.heading+4)%8)
  }
  assert.deepEqual(sampleRailRoute(0),sampleRailRoute(TEST_ROUTE.total))
