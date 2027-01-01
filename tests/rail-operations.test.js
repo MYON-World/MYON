@@ -10,13 +10,14 @@ test('preset railway routes include station dwell and automatically advance by e
   const initial=operationAt(route,0)
   assert.equal(initial.kind,'dwell')
   assert.equal(initial.station,route.stops[0].name)
-  const midway=operationAt(route,3000)
+  const moveTime=route.phases[0].duration+400
+  const midway=operationAt(route,moveTime)
   assert.equal(midway.kind,'move')
   assert.ok(midway.head!==initial.head)
   const second=operationAt(route,route.phases[2].start+10)
   assert.equal(second.kind,'dwell')
   assert.equal(second.station,route.stops[1].name)
-  const later=operationAt(route,route.cycleMs*3+3000)
+  const later=operationAt(route,route.cycleMs*3+moveTime)
   assert.equal(later.cycle,3);assert.ok(Math.abs(later.head-midway.head)<1e-6)
  }
 })

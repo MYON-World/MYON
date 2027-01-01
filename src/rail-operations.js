@@ -29,7 +29,7 @@ export function compileOperationRoute(def){
  }).sort((a,b)=>a.distance-b.distance)
  const phases=[]
  let time=0
- const dwellMs=2600,speed=100 // projected route units per second; demonstration only
+ const dwellMs=5500,speed=100 // projected route units per second; demonstration only
  for(let i=0;i<stops.length;i++){
   const station=stops[i],next=stops[(i+1)%stops.length]
   const distance=wrapDistance(next.distance-station.distance,route.total)
@@ -46,9 +46,11 @@ export function operationAt(route,elapsedMs){
  const cycle=Math.floor(elapsed/route.cycleMs)
  const t=elapsed%route.cycleMs
  const phase=route.phases.find(p=>t<p.start+p.duration)||route.phases.at(-1)
- const fraction=phase.kind==='move'?(t-phase.start)/phase.duration:0
+ const phaseProgress=(t-phase.start)/phase.duration
+ const fraction=phase.kind==='move'?phaseProgress:0
  const head=wrapDistance(phase.station.distance+phase.distance*fraction,route.total)
  return {head,cycle,kind:phase.kind,station:phase.station.name,next:phase.next.name,
+   phaseProgress,stationIndex:route.stops.indexOf(phase.station),distanceInLeg:phase.distance*fraction,
    remainingSeconds:Math.max(0,Math.ceil((phase.start+phase.duration-t)/1000)),
    progress:Math.floor(t/route.cycleMs*100)}
 }
