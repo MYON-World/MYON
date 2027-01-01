@@ -25,7 +25,7 @@ if(!pendingGameView&&!props.staged){try{pendingGameView=normalizeGameView(JSON.p
 const gameViewRestoring=ref(!!pendingGameView)
 let restoredAdminIntro=null
 let initialTab='character'
-try{const savedTab=sessionStorage.getItem('myon-game-panel');if(['character','missions'].includes(savedTab))initialTab=savedTab}catch{}
+try{const savedTab=sessionStorage.getItem('myon-game-panel');if(['story','character','missions'].includes(savedTab))initialTab=savedTab}catch{}
 const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':initialTab),scrollArea=ref(null),gameRoot=ref(null),worldMenuOpen=ref(true),worldMarker=ref(null),popupClose=ref(null)
 // Legacy navigation keys remain compatible; no map screen.
 const worldPage=ref('region'),regionGroup=ref('personal')
@@ -38,15 +38,15 @@ watch(worldPage,value=>{try{sessionStorage.setItem('myon-world-page',value)}catc
 let gameViewport=null
 // All devices use the same mobile-first game view.
 const desktopLayout=ref(false)
-const desktopSection=ref(initialTab==='missions'?'missions':'character')
+const desktopSection=ref(initialTab)
 const transportField=ref('')
 const transportFields=computed(()=>transportFieldsForRegion(character.value?.startRegionCode))
 function chooseTransportField(id){if(transportFields.value.some(field=>field.id===id))transportField.value=id}
 async function returnTransportFields(){if(bankService.value==='missions'&&!await changeBankWork(false))return;clearBankWork();bankService.value='';transportField.value=''}
-const desktopSectionLabels={home:'원룸',transport:'교통',bank:'은행 업무',administration:'행정 업무',property:'부동산',character:'캐릭터 정보',missions:'임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
+const desktopSectionLabels={story:'스토리',home:'원룸',transport:'교통',bank:'은행 업무',administration:'행정 업무',property:'부동산',character:'캐릭터 정보',missions:'임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
 watch(()=>props.loginBusy,busy=>{if(!busy)gameViewport?.refresh()})
 function selectGameTab(tab){
- if(!['character','missions'].includes(tab))return
+ if(!['story','character','missions'].includes(tab))return
  facilityMenuOpen.value=false;selectedPlace.value=''
  desktopSection.value=tab
  if(gameTab.value===tab)return
@@ -501,6 +501,7 @@ const regionPanelTarget=computed(()=>inlineRegionPanel.value?'#region-inline-'+p
 watch(inlineRegionPanel,inline=>{if(inline&&gameTab.value!=='world')regionGroup.value=gameTab.value==='facility'?(regionGroups.find(group=>group.place===panelTab.value)?.id||''):'personal'})
 function toggleRegionGroup(id){if(locationBusy.value)return;if(gameTab.value!=='world')closeGamePanel();regionGroup.value=regionGroup.value===id?'':id}
 function toggleRegionPersonal(tab){if(locationBusy.value)return;if(gameTab.value===tab){closeGamePanel();return}void openWorldPanel(tab)}
+function toggleStory(){if(locationBusy.value)return;if(gameTab.value==='story'){closeGamePanel();return}regionGroup.value='';void openWorldPanel('story')}
 function enterRegion(){
  if(!characterComplete.value)return
  if(gameTab.value!=='world')closeGamePanel()
@@ -928,6 +929,12 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <div v-if="isRegionPage" class="world-heading"><h2>활동 메뉴</h2></div>
      <Teleport defer :to="desktopRegionMenuTarget||'body'" :disabled="!desktopLayout||!isRegionPage||!desktopRegionMenuTarget">
     <div v-if="isRegionPage" class="region-activity-menu" :class="{'region-mobile-scroll':!desktopLayout}" aria-label="지역 활동 메뉴">
+     <section class="region-menu-group story-menu-group">
+      <div class="region-submenu region-facility-direct">
+       <button type="button" class="region-personal-button" data-panel="story" :disabled="locationBusy" :aria-expanded="gameTab==='story'" @click="toggleStory">스토리</button>
+       <div id="region-inline-story" v-show="gameTab==='story'" class="region-inline-anchor"></div>
+      </div>
+     </section>
      <div class="region-mobile-controls">
       <button type="button" :disabled="locationBusy" @click="toggleRegionGroup('personal')" :aria-expanded="regionGroup==='personal'">개인 메뉴 <span>{{regionGroup==='personal'?'▴':'▾'}}</span></button>
       <div v-show="regionGroup==='personal'" class="region-submenu">
@@ -1253,7 +1260,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </section>
    <section v-else-if="panelTab==='home'&&arrivedFacility?.id==='home'" id="facility-action-menu" class="game-section" aria-label="원룸"><h2>원룸</h2><div v-if="character?.residence" class="bank-account-card"><strong>{{residenceName}}</strong><small>{{character.residence.areaM2}}㎡</small></div><p v-else class="game-empty">거주지 정보 확인 중…</p></section>
   <p v-if="!state&&panelTab==='character'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
-   <section class="game-section" aria-label="캐릭터 정보" v-show="panelTab==='character'" data-character-section="character">
+   <section class="game-section" aria-label="스토리" v-show="panelTab==='story'"><div class="status-heading"><h2>스토리</h2><span class="dev-tag">준비 중</span></div><p class="game-empty">첫 진입 스토리를 준비하고 있습니다.</p></section>
+    <section class="game-section" aria-label="캐릭터 정보" v-show="panelTab==='character'" data-character-section="character">
     <div class="status-heading"><h2>캐릭터 정보</h2></div>
     <p v-if="characterError&&!characterReady" class="game-notice" role="alert">{{characterError}} <button type="button" @click="loadCharacter()">다시 시도</button></p>
     <p v-else-if="!characterReady" class="game-empty" role="status">캐릭터 정보 확인 중…</p>

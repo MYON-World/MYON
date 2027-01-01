@@ -28,3 +28,12 @@ test('completed zero-stage fields show a development lock instead of accepting m
  assert.ok(ui.includes('다음 단계 미개발'))
  assert.ok(!ui.includes('item.percent'))
 })
+
+test('story opens as its own first activity menu without unlocking the later facilities',()=>{
+ const top=ui.indexOf('class="region-menu-group story-menu-group"')
+ assert.ok(top>=0&&top<ui.indexOf('class="region-mobile-controls"'))
+ assert.match(ui,/data-panel="story"[^>]*@click="toggleStory">스토리/)
+ assert.match(ui,/id="region-inline-story"/)
+ assert.match(ui,/aria-label="스토리" v-show="panelTab==='story'"/)
+ assert.match(ui,/const LOCKED_ACTIVITY_PLACES=new Set/)
+})
