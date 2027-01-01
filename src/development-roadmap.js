@@ -4,7 +4,7 @@ export const developmentRoadmap = [
     "id": "device-zero",
     "title": "0단계 기기 구동 안정화",
     "status": "다음 개발",
-    "detail": "로그인·클라우드·동기화 없이 캐릭터, 임무, 보상, 기기 저장과 일정 관리의 실제 동작을 검증"
+    "detail": "월드 없이 캐릭터와 기기별 기본 임무부터 작동 검증. PC·모바일 동일 화면, 로그인·클라우드·동기화 없음"
   },
   {
     "id": "rion-data",

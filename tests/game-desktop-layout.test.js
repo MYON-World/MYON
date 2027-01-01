@@ -2,13 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 const ui=await readFile(new URL('../src/components/BasicGame.vue',import.meta.url),'utf8')
-test('desktop uses a sidebar and lateral panel rather than the mobile popup overlay',()=>{
- assert.match(ui,/class="desktop-game-sidebar"/)
- assert.match(ui,/toggleDesktopPanel\('character'\)/)
- assert.match(ui,/toggleDesktopPanel\('missions'\)/)
- assert.match(ui,/\.desktop-panel-open \.world-view \{ left:var\(--desktop-info-width\)/)
- assert.match(ui,/\.game-scroll\.character-popup \{ inset:0 auto 0 0;[^}]*box-shadow:none/)
- assert.match(ui,/transform:translateX\(-100%\)/)
- assert.match(ui,/class="world-location-menu"/)
- assert.match(ui,/worldMarker.value\?\.focus/)
+test('PC and mobile share one mobile-first layout and no separate PC navigation',()=>{
+ assert.match(ui,/const desktopLayout=ref\(false\)/)
+ assert.doesNotMatch(ui,/window\.matchMedia\('/)
+ assert.match(ui,/<nav v-if="desktopLayout" class="desktop-game-sidebar"/)
+ assert.match(ui,/@media not all \{ \/\* Legacy PC-only presentation intentionally disabled/)
+ assert.doesNotMatch(ui,/@media\s*\(min-width:\s*1024px\)/)
+ assert.match(ui,/\.basic-game \{ max-width:560px; grid-template-columns:minmax\(0,1fr\)/)
+ assert.match(ui,/\.game-scroll\.character-popup\.region-inline-panel \{ position:static;/)
+ assert.doesNotMatch(ui,/id="world-location-menu"/)
 })

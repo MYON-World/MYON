@@ -24,26 +24,24 @@ if(!pendingGameView&&props.staged&&typeof document!=='undefined')pendingGameView
 if(!pendingGameView&&!props.staged){try{pendingGameView=normalizeGameView(JSON.parse(sessionStorage.getItem('myon-game-view-v1')||'null'));sessionStorage.removeItem('myon-game-view-v1')}catch{}}
 const gameViewRestoring=ref(!!pendingGameView)
 let restoredAdminIntro=null
-let initialTab='world'
-try{const savedTab=sessionStorage.getItem('myon-game-panel');if(['world','character','missions'].includes(savedTab))initialTab=savedTab}catch{}
+let initialTab='character'
+try{const savedTab=sessionStorage.getItem('myon-game-panel');if(['character','missions'].includes(savedTab))initialTab=savedTab}catch{}
 const gameTab=ref(initialTab),panelTab=ref(initialTab==='world'?'character':initialTab),scrollArea=ref(null),gameRoot=ref(null),worldMenuOpen=ref(true),worldMarker=ref(null),popupClose=ref(null)
-let initialWorldPage='world'
-try{if(sessionStorage.getItem('myon-world-page')==='region')initialWorldPage='region'}catch{}
-const worldPage=ref(initialWorldPage),regionGroup=ref('')
+// Legacy navigation keys remain compatible; no map screen.
+const worldPage=ref('region'),regionGroup=ref('personal')
 const regionFacilityName=id=>id==='transport'?'교통':localWorldPlace(id)?.name||''
 const regionGroups=[{id:'transport',label:'교통',place:'transport'},{id:'living',label:'생활',place:'home'},{id:'administration',label:'행정',place:'administration'},{id:'finance',label:'금융',place:'bank'},{id:'property',label:'부동산',place:'property'}].sort((a,b)=>regionFacilityName(a.place).localeCompare(regionFacilityName(b.place),'ko'))
 watch(worldPage,value=>{try{sessionStorage.setItem('myon-world-page',value)}catch{}})
 
 let gameViewport=null
-const desktopMedia=typeof window!=='undefined'&&typeof window.matchMedia==='function'?window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)'):null
-const desktopLayout=ref(!!desktopMedia?.matches)
+// All devices use the same mobile-first game view.
+const desktopLayout=ref(false)
 const desktopSection=ref(initialTab==='missions'?'missions':'character')
 const transportField=ref('')
 const transportFields=computed(()=>transportFieldsForRegion(character.value?.startRegionCode))
 function chooseTransportField(id){if(transportFields.value.some(field=>field.id===id))transportField.value=id}
 async function returnTransportFields(){if(bankService.value==='missions'&&!await changeBankWork(false))return;clearBankWork();bankService.value='';transportField.value=''}
 const desktopSectionLabels={home:'원룸',transport:'교통',bank:'은행 업무',administration:'행정 업무',property:'부동산',character:'캐릭터 정보',missions:'임무판',upgrades:'개인 업그레이드',active:'진행 중인 임무',notifications:'알림판',operations:'전체 운영 현황'}
-function onDesktopLayout(event){desktopLayout.value=event.matches}
 watch(()=>props.loginBusy,busy=>{if(!busy)gameViewport?.refresh()})
 function selectGameTab(tab){
  if(!['character','missions'].includes(tab))return
@@ -80,6 +78,7 @@ async function toggleDesktopPanel(tab){
  await nextTick();popupClose.value?.focus({preventScroll:true})
 }
 async function closeWorldPanel(){
+ if(!characterComplete.value){selectGameTab('character');return}
  const wasFacility=gameTab.value==='facility'
  if(bankSceneActive.value&&bankService.value==='missions'&&!await changeBankWork(false))return
  if(adminSceneActive.value&&adminArea.value==='staff'&&!await changeAdminWork(false))return
@@ -204,7 +203,7 @@ async function loadBoard(force=false){
 const character=ref(null),characterReady=ref(false),characterBusy=ref(false),characterError=ref('')
 const characterName=ref(''),characterGender=ref(''),characterRegion=ref(WORLD_ID)
 const characterComplete=computed(()=>!!character.value?.startRegionCode)
-const isRegionPage=computed(()=>worldPage.value==='region'&&characterComplete.value)
+const isRegionPage=computed(()=>characterComplete.value)
 const inlineRegionPanel=computed(()=>isRegionPage.value&&!desktopLayout.value)
 const bankSceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facility'&&panelTab.value==='bank')
 const adminSceneActive=computed(()=>isRegionPage.value&&gameTab.value==='facility'&&panelTab.value==='administration')
@@ -513,7 +512,7 @@ async function leaveRegion(){
  selectedPlace.value='';facilityMenuOpen.value=false;worldMenuOpen.value=false
  worldPage.value='world'
 }
-watch(()=>props.account,account=>{if(!account)worldPage.value='world'})
+watch(()=>props.account,account=>{if(!account)worldPage.value='region'})
 
 const worldLocation=ref(null),locationBusy=ref(false),locationError=ref(''),selectedPlace=ref('')
 let locationSequence=0
@@ -716,7 +715,9 @@ async function restoreGameView(location){
  try{
   if(view.account&&view.account!==props.account)return
   if(view.regionCode&&view.regionCode!==character.value?.startRegionCode)return
-  worldPage.value=view.worldPage==='region'&&characterComplete.value?'region':'world'
+  worldPage.value='region'
+  if(!characterComplete.value){selectGameTab('character');return}
+  if(view.worldPage==='world'&&view.gameTab==='world'){regionGroup.value='personal';selectGameTab('missions');return}
   await nextTick()
   if(view.gameTab==='facility'){
    // A UI handover must not enter, leave, pause or randomly redraw a facility.
@@ -780,7 +781,7 @@ async function registerCharacter(){
  characterBusy.value=true;characterError.value=''
  try{
   const data=await props.api('/api/game-character',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:characterName.value,gender:characterGender.value,startRegionCode:WORLD_ID})})
-  if(!disposed&&props.account===account){character.value=data.character;characterReady.value=true;characterName.value='';characterGender.value='';characterRegion.value=WORLD_ID}
+  if(!disposed&&props.account===account){character.value=data.character;characterReady.value=true;characterName.value='';characterGender.value='';characterRegion.value=WORLD_ID;regionGroup.value='personal';selectGameTab('missions')}
  }catch(e){if(!disposed&&props.account===account){await loadCharacter();if(!characterComplete.value)characterError.value=e.status===400?'이름과 성별을 확인해 주세요.':'캐릭터 등록을 확인하지 못했습니다. 다시 시도해 주세요.'}}
  finally{if(!disposed&&props.account===account)characterBusy.value=false}
 }
@@ -862,8 +863,8 @@ function onVisible(){
  void update();void loadBoard(true);void loadWorldLocation()
 }
 function onPageShow(event){if(event.persisted){requireBoardSnapshot();onVisible()}}
-onMounted(async()=>{window.addEventListener('pagehide',saveGameView);if(pendingGameView&&!pendingGameView.accountRequired&&!props.account)void restoreGameView(null);desktopMedia?.addEventListener('change',onDesktopLayout);gameViewport=bindGameViewport(gameRoot.value?.closest('.myon-game-screen'));if(props.account){void loadCharacter(true);void loadBankAccount()}await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account){void syncProgress();void loadWorldLocation()}},15000)})
-onUnmounted(()=>{window.removeEventListener('pagehide',saveGameView);stopMovementAnimation();desktopMedia?.removeEventListener('change',onDesktopLayout);gameViewport?.dispose();disposed=true;clearTimeout(homeRetryTimer);clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
+onMounted(async()=>{window.addEventListener('pagehide',saveGameView);if(pendingGameView&&!pendingGameView.accountRequired&&!props.account)void restoreGameView(null);gameViewport=bindGameViewport(gameRoot.value?.closest('.myon-game-screen'));if(props.account){void loadCharacter(true);void loadBankAccount()}await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account){void syncProgress();void loadWorldLocation()}},15000)})
+onUnmounted(()=>{window.removeEventListener('pagehide',saveGameView);stopMovementAnimation();gameViewport?.dispose();disposed=true;clearTimeout(homeRetryTimer);clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
 watch(()=>props.account,async account=>{
  clearTimeout(homeRetryTimer);homeRetryAttempted=false;++characterSequence;character.value=null;characterReady.value=false;characterBusy.value=false;characterError.value='';characterName.value='';characterGender.value='';characterRegion.value=WORLD_ID
  ++progressSequence;migratedAccount='';accountState.value=null;loadedAccount.value='';syncing.value=false;progressFetchedAt=0;error.value='';acceptError.value='';upgradeError.value='';deviceUpgradeError.value=''
@@ -880,8 +881,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 </script>
 
 <template>
- <section ref="gameRoot" class="basic-game" :class="{'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive,'desktop-region-active':desktopLayout&&isRegionPage,'desktop-facility-menu-active':desktopFacilitySidebarActive,'desktop-staff-idle':desktopStaffIdle,'desktop-staff-consulting':desktopStaffConsulting,'desktop-staff-active':desktopStaffActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&!propertyReceptionLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||deviceUpgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||propertyPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
-  <nav class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
+ <section ref="gameRoot" class="basic-game" :class="{'game-entry-pending':!characterComplete,'bank-scene-active':bankSceneActive||propertySceneActive,'admin-scene-active':adminSceneActive,'desktop-region-active':desktopLayout&&isRegionPage,'desktop-facility-menu-active':desktopFacilitySidebarActive,'desktop-staff-idle':desktopStaffIdle,'desktop-staff-consulting':desktopStaffConsulting,'desktop-staff-active':desktopStaffActive}" aria-label="게임" data-pickup-display="card" :data-game-ready="String(!gameViewRestoring&&!adminSeasonLoading&&!adminStaffLoading&&!propertyReceptionLoading&&(!bankSceneActive||bankReady)&&!!state&&!!offers.length&&!error&&!boardError&&!boardSnapshotPending)" :data-game-busy="String(acceptBusy||upgradeBusy||deviceUpgradeBusy||characterBusy||busy||loginBusy||locationBusy||bankPresenceBusy||propertyPresenceBusy||adminSeasonSaving||adminPresenceBusy||adminRenameBusy)">
+  <nav v-if="desktopLayout" class="desktop-game-sidebar" aria-label="PC 게임 메뉴">
    <button type="button" data-panel="character" :aria-pressed="gameTab!=='world'&&desktopSection==='character'" @click="toggleDesktopPanel('character')">캐릭터</button>
    <button type="button" data-panel="missions" :aria-pressed="gameTab!=='world'&&desktopSection==='missions'" @click="toggleDesktopPanel('missions')">임무판</button>
    <div class="desktop-status-menu" aria-label="개인 현황 메뉴">
@@ -894,7 +895,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
   <aside v-show="desktopLayout&&isRegionPage" class="desktop-region-sidebar" aria-label="지역 활동">
    <div class="desktop-region-heading">
     <button v-if="desktopFacilitySidebarActive" ref="desktopFacilityBack" type="button" class="world-region-back" :disabled="desktopRegionNavigationBusy" @click="closeWorldPanel">← 지역 활동</button>
-    <button v-else type="button" class="world-region-back" :disabled="desktopRegionNavigationBusy" @click="leaveRegion">← 월드</button>
     <h2>{{desktopFacilitySidebarActive?desktopFacilityName:'지역 활동'}}</h2>
    </div>
    
@@ -917,12 +917,9 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    <p v-if="locationError" class="game-notice" role="alert">{{locationError}} <button type="button" :disabled="locationBusy" @click="loadWorldLocation">다시 확인</button></p>
   </aside>
   <div class="game-view" :class="{'desktop-panel-open':gameTab!=='world'}">
-   <section class="world-view" aria-label="월드"  :inert="bankSceneActive||adminSceneActive||propertySceneActive||(!desktopLayout&&!inlineRegionPanel&&gameTab!=='world')">
-    <div class="world-heading">
-     <template v-if="isRegionPage"><button type="button" class="world-region-back" @click="leaveRegion">← 월드</button><h2>지역 활동</h2></template>
-     <template v-else><h2>월드</h2><span class="dev-tag">개발 중</span></template>
-    </div>
-    <Teleport defer :to="desktopRegionMenuTarget||'body'" :disabled="!desktopLayout||!isRegionPage||!desktopRegionMenuTarget">
+   <section class="world-view" aria-label="게임 메뉴"  :inert="bankSceneActive||adminSceneActive||propertySceneActive||(!desktopLayout&&!inlineRegionPanel&&gameTab!=='world')">
+    <div v-if="isRegionPage" class="world-heading"><h2>활동 메뉴</h2></div>
+     <Teleport defer :to="desktopRegionMenuTarget||'body'" :disabled="!desktopLayout||!isRegionPage||!desktopRegionMenuTarget">
     <div v-if="isRegionPage" class="region-activity-menu" :class="{'region-mobile-scroll':!desktopLayout}" aria-label="지역 활동 메뉴">
      <div class="region-mobile-controls">
       <button type="button" :disabled="locationBusy" @click="toggleRegionGroup('personal')" :aria-expanded="regionGroup==='personal'">개인 메뉴 <span>{{regionGroup==='personal'?'▴':'▾'}}</span></button>
@@ -942,34 +939,12 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <p v-if="locationBusy" class="game-notice" role="status">시설 확인 중…</p>
     </div>
     </Teleport>
-    <div v-if="!isRegionPage" class="world-location">
-     <div ref="worldPlayer" class="world-player" :style="positionStyle(playerPosition)">
-      <div class="world-desktop-marker" aria-label="내 위치"><span class="world-location-dot" aria-hidden="true"></span></div>
-     <div class="world-marker-wrap" @keydown.esc.stop="closeWorldMenu">
-      <button ref="worldMarker" type="button" class="world-character-marker" aria-label="내 위치 메뉴" :aria-expanded="worldMenuOpen" aria-controls="world-location-menu" @click="toggleWorldMenu"><span class="world-location-dot" aria-hidden="true"></span></button>
-      <Transition name="world-menu">
-       <div v-if="worldMenuOpen" id="world-location-menu" class="world-location-menu" aria-label="현재 위치 메뉴">
-        <button type="button" aria-label="캐릭터 정보" @click="openWorldPanel('character')">캐릭터</button>
-        <button type="button" @click="openWorldPanel('missions')">임무판</button>
-        <button type="button" class="world-menu-close" aria-label="메뉴 닫기" @click="closeWorldMenu">×</button>
-       </div>
-      </Transition>
-     </div>
-     <div v-if="!isRegionPage&&characterComplete" class="world-region-entry">
-      <button type="button" class="world-facility-action" @click="enterRegion">지역 활동</button>
-      
-     </div>
-     </div>
-    </div>
     <div v-if="locationError" class="world-location-error" role="alert">{{locationError}} <button type="button" :disabled="locationBusy" @click="loadWorldLocation">다시 확인</button></div>
-    <aside v-if="!isRegionPage" class="world-legend" aria-label="월드 범례">
-     <span class="world-legend-row"><span class="world-legend-dot" aria-hidden="true"></span><span>{{isRegionPage?'내 위치':'현재 지역'}}</span></span>
-    </aside>
-   </section>
+    </section>
    <Teleport defer :to="regionPanelTarget" :disabled="!inlineActivityPanel">
    <Transition :name="inlineRegionPanel?'region-inline':'game-panel'">
    <div v-show="gameTab!=='world'" ref="scrollArea" class="game-scroll character-popup" :class="{'region-inline-panel':inlineActivityPanel,'bank-scene-panel':bankSceneActive||propertySceneActive||adminWorkSceneActive||adminLobbySceneActive,'admin-scene-panel':adminSceneActive&&!adminWorkSceneActive&&!adminLobbySceneActive}" :role="inlineActivityPanel||bankSceneActive||adminSceneActive||propertySceneActive?'region':'dialog'" :data-desktop-section="desktopSection" :aria-label="desktopLayout?desktopSectionLabels[desktopSection]:(desktopSectionLabels[panelTab]||'게임 정보')" :inert="gameTab==='world'" @keydown.esc="closeWorldPanel">
-   <div v-if="!bankSceneActive&&!adminSceneActive&&!propertySceneActive" class="character-popup-toolbar"><button ref="popupClose" type="button" aria-label="팝업 닫기" @click="closeWorldPanel">×</button></div>
+   <div v-if="!bankSceneActive&&!adminSceneActive&&!propertySceneActive" class="character-popup-toolbar"><button v-if="characterComplete" ref="popupClose" type="button" aria-label="팝업 닫기" @click="closeWorldPanel">×</button></div>
    <div v-else-if="bankSceneActive||propertySceneActive||adminWorkSceneActive||adminLobbySceneActive" class="bank-scene-toolbar"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel" :disabled="bankPresenceBusy||propertyPresenceBusy||adminPresenceBusy">← 지역 활동</button><span>{{adminWorkSceneActive?'직원 업무 공간':adminLobbySceneActive?'행정센터':propertySceneActive?(propertyService==='staff'?'직원 업무 공간':propertyService==='consult'?(selectedPropertyConsult?selectedPropertyConsult.name+' 상담':'매물 상담'):'부동산'):bankService==='missions'?'직원 업무 공간':'은행 창구'}}</span></div>
    <div v-else class="admin-scene-toolbar" :class="{'admin-overlay-toolbar':!adminIntroOpen&&!adminSeasonLoading}"><button ref="popupClose" type="button" aria-label="지역 활동으로 돌아가기" @click="closeWorldPanel">← 지역 활동</button><span>행정센터</span></div>
    <section v-if="panelTab==='bank'&&arrivedFacility?.id==='bank'" id="facility-action-menu" class="game-section bank-scene-body" aria-label="은행 업무">
@@ -1297,7 +1272,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     </form>
     
    </section>
-  <template v-if="state">
+  <template v-if="state&&characterComplete">
    <section class="game-section" aria-label="개인 업그레이드" v-show="panelTab==='character'" data-character-section="upgrades">
     <div class="status-heading"><h2>개인 업그레이드</h2><span class="mission-running">동시 임무 {{missionLimit}}건</span></div>
     <p v-if="upgradeError" class="game-notice" role="alert">{{upgradeError}}</p>
@@ -1323,7 +1298,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
     <p v-if="!activeMissions.length&&!activeUpgrade&&!activeDeviceUpgrade" class="game-empty">{{ state.lastCompleted?state.lastCompleted.title+' 완료':'진행 중인 임무 없음' }}</p>
    </section>
   </template>
-  <template v-if="state">
+  <template v-if="state&&characterComplete">
    <section class="game-section" aria-label="알림판" v-show="panelTab==='character'" data-character-section="notifications">
     <div class="status-heading"><h2>알림판</h2><span class="mission-info">최근 5건</span></div>
     <p v-if="!notifications.length" class="game-empty">완료된 임무와 업그레이드 알림이 여기에 표시됩니다.</p>
@@ -1347,7 +1322,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </section>
 
   </template>
-   <p v-show="panelTab==='missions'" class="mission-movement-notice">지역 이동으로 임무판이 개선될 예정입니다.</p>
+   
    <section class="game-section" aria-label="임무판" v-show="panelTab==='missions'">
     <div class="status-heading mission-board-heading">
      <h2>임무판 <small>0단계</small></h2>
@@ -1385,7 +1360,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .basic-game { width:100%; max-width:760px; height:100%; min-height:0; margin:0 auto; display:grid; grid-template-rows:minmax(0,1fr); color:#e2f5f4; overflow:hidden; }
 .game-view { position:relative; min-height:0; overflow:hidden; isolation:isolate; }
 .desktop-game-sidebar,.world-desktop-marker { display:none; }
-@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+@media not all { /* Legacy PC-only presentation intentionally disabled. */
  .basic-game { max-width:none; grid-template-columns:200px minmax(0,1fr); }
  .desktop-game-sidebar { display:flex; flex-direction:column; gap:10px; padding:20px 14px; min-height:0; background:#101b29; border-right:1px solid #83d9d022; }
  .desktop-game-sidebar button { min-height:46px; width:100%; border:1px solid #83d9d033; border-radius:9px; background:#ffffff08; color:inherit; text-align:left; padding:10px 14px; cursor:pointer; font:inherit; }
@@ -1398,7 +1373,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .world-desktop-marker { display:grid; justify-items:center; gap:8px; min-width:56px; padding:8px; }
  .game-view { min-width:0; }
 }
-.world-view { position:absolute; inset:0; padding:20px 16px; display:flex; flex-direction:column; background-color:#111e2b; background-image:linear-gradient(#83d9d019 1px,transparent 1px),linear-gradient(90deg,#83d9d019 1px,transparent 1px),linear-gradient(#83d9d009 1px,transparent 1px),linear-gradient(90deg,#83d9d009 1px,transparent 1px); background-size:128px 128px,128px 128px,32px 32px,32px 32px; background-position:center; }
+.world-view { position:absolute; inset:0; padding:20px 16px; display:flex; flex-direction:column; background-color:#111e2b; }
 .world-heading { display:flex; align-items:center; justify-content:space-between; }
 .world-heading h2 { margin:0; font-size:15px; }
 .region-activity-menu { width:100%; max-width:560px; margin:20px auto 0; flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:10px; padding:0 0 20px; }
@@ -1416,7 +1391,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .region-facility-direct { padding:0; gap:0; }
 .region-facility-direct > button { min-height:48px; border:0; background:transparent; border-radius:8px; padding:13px 14px; font-size:14px; font-weight:500; }
 .region-facility-direct > .region-inline-anchor { padding:0 10px; }
-@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+@media not all { /* Legacy PC-only presentation intentionally disabled. */
  .region-mobile-controls { display:none; }
  .region-activity-menu { max-width:620px; }
 }
@@ -1448,7 +1423,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .bank-scene-active .world-view { visibility:hidden; pointer-events:none; }
 .game-scroll.character-popup.bank-scene-panel { position:absolute; inset:0; width:100%; max-width:none; height:100%; min-height:0; margin:0; padding:0; border:0; border-radius:0; box-shadow:none; overflow:hidden; background:#101b29; gap:0; }
 .game-section.bank-scene-body { display:flex; flex-direction:column; flex:1; min-height:0; padding:0; border:0; border-radius:0; background:transparent; }
-@media (max-width:1023px), (hover:none), (pointer:coarse) {
+@media all {
  .bank-encounter-art { top:clamp(40px,13%,112px); bottom:auto; height:min(66%,75vw); object-fit:cover; object-position:center 37%; }
  .bank-encounter-dialog { padding:13px 14px max(14px,env(safe-area-inset-bottom)); }
 }
@@ -1457,7 +1432,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .bank-encounter-art { top:0; height:100%; }
  .bank-service-detail { max-height:30vh; }
 }
-@media (max-width:1023px), (hover:none), (pointer:coarse) {
+@media all {
  .bank-encounter.bank-work-list { justify-content:flex-start; overflow-y:auto; overflow-x:hidden; scrollbar-width:none; padding-top:54px; }
  .bank-encounter.bank-work-list::-webkit-scrollbar { display:none; }
  .bank-work-list .bank-encounter-art { position:relative; inset:auto; flex-shrink:0; width:100%; height:auto; aspect-ratio:3/2; object-fit:cover; }
@@ -1532,7 +1507,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .game-panel-enter-active,.game-panel-leave-active { transition:transform .24s ease,opacity .2s ease; }
 .character-popup.game-panel-enter-from,.character-popup.game-panel-leave-to { transform:scale(.97); opacity:0; }
 .game-panel-enter-from,.game-panel-leave-to { transform:translateY(100%); }
-@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+@media not all { /* Legacy PC-only presentation intentionally disabled. */
  .game-view { --desktop-info-width:min(440px,45%); }
  .game-view .world-view { left:0; transition:left .24s ease; }
  .game-view.desktop-panel-open .world-view { left:var(--desktop-info-width); }
@@ -1645,12 +1620,12 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .admin-season-next span { margin-left:8px; }
 .admin-guide-placeholder h2 { margin:0; }
 .admin-guide-placeholder p { color:#cbd8d5; }
-@media (max-width:600px) { .admin-season-poster { max-height:none; } .admin-scene-body { padding:14px; } .admin-season-heading h2 { font-size:28px; } }
+@media all { .admin-season-poster { max-height:none; } .admin-scene-body { padding:14px; } .admin-season-heading h2 { font-size:28px; } }
 
 .admin-lobby-card { display:flex; flex-direction:column; gap:12px; width:100%; max-width:900px; margin:auto 0; }
 .admin-lobby-art { display:block; width:100%; height:auto; max-height:min(42vh,370px); object-fit:contain; background:#10222c; border:1px solid #9db6b658; border-radius:6px; }
 .admin-lobby-back { align-self:center; min-height:38px; font:inherit; font-size:13px; border:none; background:transparent; color:#d7e0da; cursor:pointer; }
-@media(max-width:600px){.admin-lobby-card{gap:9px}.admin-lobby-art{max-height:none}}
+@media all {.admin-lobby-card{gap:9px}.admin-lobby-art{max-height:none}}
 
 .admin-staff-space { width:100%; max-width:850px; display:flex; flex-direction:column; gap:12px; margin:auto 0; }
 .admin-staff-heading { display:flex; align-items:center; justify-content:space-between; }
@@ -1666,7 +1641,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .admin-staff-card strong { font-size:16px; }
 .admin-staff-card small { display:block; color:#b8ceca; font-size:12px; margin-top:3px; }
 .admin-staff-card p { font-size:12px; line-height:1.4; color:#d7e0da; margin:4px 0 0; }
-@media(max-width:1023px),(hover:none),(pointer:coarse){.admin-staff-roster{grid-template-columns:1fr}.admin-counter-art{max-height:none}.admin-staff-space{margin:0}}
+@media all {.admin-staff-roster{grid-template-columns:1fr}.admin-counter-art{max-height:none}.admin-staff-space{margin:0}}
 .admin-unlock-placeholder { width:100%; min-height:44px; text-align:center; background:#ffffff08; color:#e2f5f4; border-color:#83d9d055; }
 .admin-name-form { display:grid; gap:10px; padding:12px; border:1px solid #a9c6ca42; border-radius:7px; background:#ffffff09; }
 .admin-name-form label { color:#e5ece8; font-size:14px; }
@@ -1676,7 +1651,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 
  .admin-lobby-controls,.admin-encounter-content { display:flex; }
  /* Desktop facilities use the whole game scene, not a centered mobile-style card. */
-@media (min-width:1024px) and (hover:hover) and (pointer:fine) {
+@media not all { /* Legacy PC-only presentation intentionally disabled. */
  .admin-scene-toolbar { position:absolute; z-index:3; top:12px; left:12px; right:12px; padding:0; border:0; background:transparent; pointer-events:none; }
  .admin-scene-toolbar button,.admin-scene-toolbar span { pointer-events:auto; border:1px solid #ffffff38; border-radius:7px; padding:9px 13px; background:#101b29df; color:#fff; font:inherit; font-size:13px; letter-spacing:normal; }
  .admin-scene-toolbar button { min-height:40px; }
@@ -1708,7 +1683,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 
 
 /* Mobile uses the same image + dialogue layout as the bank. */
-@media (max-width:1023px), (hover:none), (pointer:coarse) {
+@media all {
  .admin-scene-toolbar.admin-overlay-toolbar { position:absolute; z-index:3; top:12px; left:12px; right:12px; padding:0; border:0; background:transparent; pointer-events:none; }
  .admin-overlay-toolbar button,.admin-overlay-toolbar span { pointer-events:auto; border:1px solid #ffffff38; border-radius:7px; padding:9px 13px; background:#101b29df; color:#fff; font:inherit; font-size:13px; letter-spacing:normal; }
  .admin-overlay-toolbar button { min-height:40px; }
@@ -1732,7 +1707,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 
 /* PC region activity owns a persistent second column; facility content keeps its own form. */
 .desktop-region-sidebar { display:none; }
-@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+@media not all { /* Legacy PC-only presentation intentionally disabled. */
  .basic-game.desktop-region-active { max-width:none; grid-template-columns:200px 220px minmax(0,1fr); }
  .basic-game.desktop-region-active .desktop-game-sidebar { display:flex; }
  .desktop-region-active .desktop-region-sidebar { display:flex; flex-direction:column; gap:12px; min-height:0; min-width:0; overflow-y:auto; padding:20px 14px; border-right:1px solid #83d9d022; background:#101b29; }
@@ -1745,7 +1720,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 }
 
 .desktop-facility-menu { display:flex; flex-direction:column; gap:8px; min-width:0; }
-@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+@media not all { /* Legacy PC-only presentation intentionally disabled. */
  .desktop-facility-menu-active .bank-scene-toolbar,.desktop-facility-menu-active .admin-scene-toolbar { display:none; }
  .desktop-facility-menu-active .bank-encounter-dialog:empty { display:none; }
  .desktop-staff-idle .bank-scene-body .bank-encounter-dialog { display:none; }
@@ -1781,16 +1756,16 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .admin-poster-sheet .admin-season-heading h2 { color:#fff9e8; line-height:1.16; font-size:clamp(26px,4vw,46px); }
 .admin-poster-sheet .admin-season-copy { max-width:640px; width:100%; margin:0; color:#f2f4ef; line-height:1.55; text-shadow:0 1px 5px #000; }
 .admin-poster-sheet .admin-season-copy p:last-child { margin-bottom:0; }
-@media (min-width:1024px) and (hover:hover) and (pointer:fine) {
+@media not all { /* Legacy PC-only presentation intentionally disabled. */
  .admin-scene-body.admin-poster-view { padding:16px 24px; align-items:center; }
  .admin-poster-view .admin-season-card { max-width:820px; padding:0; flex:1 1 auto; min-height:0; margin:0 auto; }
  .admin-poster-view .admin-season-next { flex:none; }
  .admin-poster-sheet { flex:1 1 auto; min-height:0; gap:18px; padding:clamp(16px,3vh,30px); }
 }
-@media (min-width:1024px) and (min-height:520px) and (hover:hover) and (pointer:fine) {
+@media not all { /* Legacy PC-only presentation intentionally disabled. */
  .admin-scene-body.admin-poster-view { overflow:hidden; }
 }
-@media (max-width:1023px), (hover:none), (pointer:coarse) {
+@media all {
  .admin-poster-view .admin-season-card { margin:auto 0; }
  .admin-poster-sheet .admin-season-copy { font-size:13px; }
 }
@@ -1799,10 +1774,10 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 /* Keep desktop consultation over the original full-width facility scene. */
 .desktop-staff-scene,.desktop-staff-scene-frame { display:contents; }
 .desktop-staff-character-layer { display:none; }
-@media (min-width:1024px) and (hover:hover) and (pointer:fine) {
+@media not all { /* Legacy PC-only presentation intentionally disabled. */
  .desktop-staff-character-layer { position:absolute; inset:0; width:100%; height:100%; display:block; object-fit:contain; object-position:center; pointer-events:none; }
 }
-@media (min-width:1024px) and (hover:hover) and (pointer:fine) {
+@media not all { /* Legacy PC-only presentation intentionally disabled. */
  .desktop-staff-consulting .bank-scene-body .bank-encounter-dialog { position:relative; align-self:center; width:min(780px,calc(100% - 32px)); min-width:0; max-height:45%; margin:0 0 16px; overflow:auto; border-radius:12px; padding:12px 16px; gap:8px; word-break:keep-all; overflow-wrap:anywhere; }
  .desktop-staff-consulting .bank-work-conversation { display:flex; flex-direction:column; align-items:stretch; gap:10px; }
  .desktop-staff-consulting .bank-work-speaker { align-items:flex-start; text-align:left; }
@@ -1820,7 +1795,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 
 /* PC customer property consultation: independent scene and listing workspace, not staff duty. */
 .property-listings-panel { display:none; }
-@media (min-width:1024px) and (hover:hover) and (pointer:fine) {
+@media not all { /* Legacy PC-only presentation intentionally disabled. */
  .bank-encounter.property-consult-desktop { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr); grid-template-rows:minmax(0,1fr); gap:0; padding:0; }
  .property-consult-desktop .desktop-staff-scene { display:block; position:relative; min-width:0; min-height:0; grid-area:1/1; overflow:hidden; }
  .property-consult-desktop .desktop-staff-scene-frame { display:block; position:absolute; inset:0; }
@@ -1848,7 +1823,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .property-listings-detail dl div { display:flex; justify-content:space-between; gap:6px; font-size:12px; color:#b7c9d6; }
  .property-listings-detail dd { margin:0; color:#e2f5f4; }
 }
-@media (min-width:1024px) and (hover:hover) and (pointer:fine) {
+@media not all { /* Legacy PC-only presentation intentionally disabled. */
  .property-sample-list { display:grid; align-content:start; gap:6px; min-height:0; flex:1 0 auto; }
  .property-sample-card { display:grid; grid-template-columns:clamp(72px,8vw,108px) minmax(0,1fr); gap:9px; border:1px solid #83d9d055; border-radius:9px; padding:5px; background:#ffffff08; font:inherit; color:#e2f5f4; text-align:left; cursor:pointer; }
  .property-sample-card[aria-pressed="true"] { border-color:#83d9d0; background:#83d9d012; }
@@ -1869,4 +1844,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
  .property-signature { display:grid; gap:5px; color:#cde9e7; font-size:12px; }
  .property-signature input { min-width:0; background:#101b29; border:1px solid #83d9d055; border-radius:6px; color:#e2f5f4; padding:8px; font:inherit; }
 }
+.basic-game { max-width:560px; grid-template-columns:minmax(0,1fr); }
+.game-entry-pending .game-scroll.character-popup { inset:0; width:100%; max-width:none; border:0; border-radius:0; box-shadow:none; padding:20px 16px; }
+.game-entry-pending .character-popup-toolbar:empty { display:none; }
 </style>
