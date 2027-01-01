@@ -3,7 +3,7 @@ import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue'
 import { DTS_SOURCE, TRAINS } from '../rail-demo-data.js'
 import { directionalSprite } from '../rail-sprite-directions.js'
 import { OPERATION_ROUTES,ROUTES_BY_ID,VEHICLE_CATALOG,VEHICLES_BY_ID,MAX_TEST_CARS,fixedFormation,validFormation,operationAt } from '../rail-operations.js'
-import { observationFrame,opaqueSpriteBounds,horizontalParts,consistSpan,fitActualConsist,alignedConsist,passingActualEdge } from '../rail-observation.js'
+import { observationFrame,opaqueSpriteBounds,horizontalParts,consistSpan,alignedConsist,passingActualEdge,FIXED_TRAIN_SCALE,formationCanvasWidth } from '../rail-observation.js'
 
 const STORE='myon-rail-lab-operation-v1'
 const canvas=ref(null),routeId=ref(OPERATION_ROUTES[0].id),mode=ref('fixed'),fixedId=ref(TRAINS[0].id),units=ref(1)
@@ -16,6 +16,7 @@ const activeRoute=computed(()=>ROUTES_BY_ID.get(deployed.value?.routeId||routeId
 const baseTrain=computed(()=>TRAINS.find(t=>t.id===fixedId.value)||TRAINS[0])
 const stationNames=computed(()=>activeRoute.value.stops.map(s=>s.name).join(' · '))
 const W=640,H=126
+const viewWidth=computed(()=>!deployed.value&&ready.value?formationCanvasWidth(horizontalParts(activeCars.value,previewDirection.value,spriteMetrics),W):W)
 let animation=0,disposed=false,lastText=0
 const sheets=new Map(),spriteMetrics=new Map()
 function restore(){
@@ -78,33 +79,34 @@ async function prepare(){
 function draw(force=false){
  const ctx=canvas.value?.getContext('2d')
  if(!ctx)return
+ const drawW=canvas.value.width
  const route=activeRoute.value
  const state=operationAt(route,deployed.value?Date.now()-deployed.value.startedAt:0)
  const playerFamily=VEHICLES_BY_ID.get(activeCars.value[0])?.trainId
- const observation=observationFrame(state,playerFamily,W)
+ const observation=observationFrame(state,playerFamily,drawW)
  const frame={...observation,direction:deployed.value?observation.direction:previewDirection.value}
  if(force||Date.now()-lastText>180){current.value={...state,direction:frame.direction,traffic:deployed.value?frame.traffic:null};lastText=Date.now()}
- ctx.clearRect(0,0,W,H);ctx.imageSmoothingEnabled=false
+ ctx.clearRect(0,0,drawW,H);ctx.imageSmoothingEnabled=false
  // Render trains only. No scenery, buildings, tracks, or map tiles.
  if(!ready.value)return
  const ownParts=horizontalParts(activeCars.value,frame.direction,spriteMetrics)
- const scale=fitActualConsist(ownParts,W)
+ const scale=FIXED_TRAIN_SCALE
  function paint(parts,direction,baseline,headEdge=null){
-  for(const car of alignedConsist(parts,direction,baseline,scale,headEdge,W)){
+  for(const car of alignedConsist(parts,direction,baseline,scale,headEdge,drawW)){
    const s=car.crop,sheet=sheets.get(car.trainId)
    if(sheet)ctx.drawImage(sheet,s.x,s.y,s.w,s.h,car.x,car.y,car.w,car.h)
   }
  }
  if(deployed.value&&frame.traffic){
   const parts=horizontalParts(frame.traffic.cars,frame.traffic.direction,spriteMetrics)
-  const edge=passingActualEdge(frame.traffic.direction,frame.traffic.fraction,consistSpan(parts,scale),W)
+  const edge=passingActualEdge(frame.traffic.direction,frame.traffic.fraction,consistSpan(parts,scale),drawW)
   paint(parts,frame.traffic.direction,45,edge)
  }
  paint(ownParts,frame.direction,deployed.value?99:76)
 
 }
 function tick(){if(disposed)return;if(deployed.value)draw();animation=requestAnimationFrame(tick)}
-watch([routeId,mode,fixedId,units,freeCars,previewDirection],()=>{if(!deployed.value)draw(true)},{deep:true,flush:'post'})
+watch([routeId,mode,fixedId,units,freeCars,previewDirection,viewWidth,ready],()=>{if(!deployed.value)draw(true)},{deep:true,flush:'post'})
 onMounted(async()=>{restore();await nextTick();if(disposed)return;draw(true);void prepare();animation=requestAnimationFrame(tick)})
 onUnmounted(()=>{disposed=true;cancelAnimationFrame(animation)})
 </script>
@@ -114,7 +116,8 @@ onUnmounted(()=>{disposed=true;cancelAnimationFrame(animation)})
   <div class="lab-heading"><div><span class="eyebrow">MYON · RAIL LAB</span><h1>철도 운영 테스트</h1><p>노선 선택 · 편성 설정 · 자동 운행 관람</p></div><span class="lab-badge">TEST</span></div>
   <section class="rail-stage" :aria-label="deployed?'운행 관람':'편성 미리보기'">
    <div class="stage-heading"><div><span class="eyebrow">{{deployed?'운행 관람':'편성 미리보기'}}</span><strong>{{activeRoute.name}}</strong></div><span class="run-state" :class="{moving:deployed&&current?.kind==='move'}"><i></i>{{deployed?(current?.kind==='dwell'?'역 정차 중':'자동 운행 중'):'투입 대기'}}</span></div>
-   <canvas ref="canvas" :width="W" :height="H" role="img" :aria-label="activeRoute.name+' '+activeCars.length+'량 열차 위치'" />
+   <div class="consist-scroll" :class="{'long-consist':viewWidth>W}"><canvas ref="canvas" :width="viewWidth" :height="H" :style="{width:(viewWidth/W*100)+'%'}" role="img" :aria-label="activeRoute.name+' '+activeCars.length+'량 열차 위치'" /></div>
+   <p v-if="!deployed&&viewWidth>W" class="scroll-hint">← 가로로 스크롤하여 전체 편성 확인 →</p>
    <div v-if="!deployed" class="direction-preview" aria-label="편성 방향 확인"><button type="button" :aria-pressed="previewDirection===1" @click="previewDirection=1">순방향 →</button><button type="button" :aria-pressed="previewDirection===-1" @click="previewDirection=-1">← 역방향</button></div>
    <div class="rail-caption"><span>{{current?.direction===-1?current.next:current?.station}} {{current?.direction===-1?'←':'→'}} {{current?.direction===-1?current.station:current?.next}}</span><span>{{activeCars.length}}량</span></div><div v-if="deployed" class="traffic-caption" aria-label="주변 열차"><span>주변 열차</span><strong v-if="current?.traffic">{{current.traffic.kind}} · {{current.traffic.name}}</strong><span v-else>현재 교행·통과 없음</span></div>
   </section>
@@ -174,7 +177,7 @@ select,.secondary,.add-car button{min-height:38px;border-radius:7px;border:1px s
 .rail-stage{background:#152632;border:1px solid #83d9d033;border-radius:10px;overflow:hidden}
 .stage-heading,.rail-caption{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;gap:8px;font-size:12px}.stage-heading>div{display:grid;gap:5px}.stage-heading strong{font-size:15px}
 .run-state{display:flex;align-items:center;gap:5px;font-size:11px;color:#b9c7cb;white-space:nowrap}.run-state i{border-radius:50%;width:6px;height:6px;background:#a7b6be}.run-state.moving{color:#a0e9c7}.run-state.moving i{background:#74e5b0}
-canvas{width:100%;height:auto;display:block;image-rendering:pixelated;background:transparent}.rail-caption{color:#b8cdd2;font-size:11px}.direction-preview{display:flex;justify-content:center;gap:6px;padding:0 12px 6px}.direction-preview button{font:inherit;font-size:11px;color:#bdcfd2;background:#111e2b;border:1px solid #83d9d033;border-radius:5px;min-height:30px;padding:4px 12px;cursor:pointer}.direction-preview button[aria-pressed=true]{color:#9ce5da;background:#25404a;border-color:#83d9d0}
+canvas{width:100%;max-width:none;height:auto;display:block;image-rendering:pixelated;background:transparent}.consist-scroll{width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.consist-scroll::-webkit-scrollbar{display:none}.scroll-hint{margin:0 12px 6px;text-align:center;color:#a8bdc6;font-size:10px}.rail-caption{color:#b8cdd2;font-size:11px}.direction-preview{display:flex;justify-content:center;gap:6px;padding:0 12px 6px}.direction-preview button{font:inherit;font-size:11px;color:#bdcfd2;background:#111e2b;border:1px solid #83d9d033;border-radius:5px;min-height:30px;padding:4px 12px;cursor:pointer}.direction-preview button[aria-pressed=true]{color:#9ce5da;background:#25404a;border-color:#83d9d0}
 .operation-status{background:#152632;border:1px solid #83d9d033;border-radius:8px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:13px;gap:12px}.operation-status>div:not(.progress){display:grid;gap:7px}.operation-status strong{font-size:13px}.progress{grid-column:1/-1;height:5px;border-radius:4px;background:#30434b;overflow:hidden}.progress>div{height:100%;background:#83d9d0;transition:width .2s}.lap{grid-column:1/-1}
  .traffic-caption{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #83d9d022;gap:8px;padding:9px 12px;font-size:11px;color:#a8bdc6}.traffic-caption strong{color:#8edbc4;font-size:12px}.secondary{cursor:pointer;background:#152632;min-height:43px}
 .lab-note,footer{font-size:11px;color:#a8bdc6;margin:0;line-height:1.6}footer a{color:#94d8d1}

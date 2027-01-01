@@ -88,3 +88,10 @@ export function alignedConsist(parts,direction,baseline,scale,headEdge=null,widt
 export function passingActualEdge(direction,fraction,span,width=VIEW_WIDTH){
  return direction===1?-16+fraction*(width+span+32):width+16-fraction*(width+span+32)
 }
+
+// Source pixels are shown at a fixed integer magnification, regardless of
+// the viewing direction or number of vehicles. The editor can scroll instead.
+export const FIXED_TRAIN_SCALE=2
+export function formationCanvasWidth(parts,width=VIEW_WIDTH){
+ return Math.max(width,Math.ceil(consistSpan(parts,FIXED_TRAIN_SCALE)+64))
+}

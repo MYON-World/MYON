@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {OPERATION_ROUTES,fixedFormation,operationAt} from '../src/rail-operations.js'
-import {observationFrame,observerConsist,fitConsist,centredHead,passingHead,opaqueSpriteBounds,horizontalParts,fitActualConsist,alignedConsist,consistSpan} from '../src/rail-observation.js'
+import {observationFrame,observerConsist,fitConsist,centredHead,passingHead,opaqueSpriteBounds,horizontalParts,fitActualConsist,alignedConsist,consistSpan,FIXED_TRAIN_SCALE,formationCanvasWidth} from '../src/rail-observation.js'
 
 test('station dwell generates a through train; travel generates an opposing crossing',()=>{
  const route=OPERATION_ROUTES[0]
@@ -48,7 +48,7 @@ test('visible sprite bounds ignore transparent padding, and aligned cars share p
  assert.deepEqual(opaqueSpriteBounds(alpha,8,6),{left:2,top:1,width:5,height:4})
  const cars=['ktx-eum:0','ice3:60','e5:243']
  for(const direction of [1,-1]){
-  const metrics=new Map(cars.flatMap((id,i)=>['forward','reverse'].map(key=>[id+':'+key,{left:i,top:1,width:30-i,height:11+i}]))
+  const metrics=new Map(cars.flatMap((id,i)=>['forward','reverse'].map(key=>[id+':'+key,{left:i,top:1,width:30-i,height:11+i}])))
   const parts=horizontalParts(cars,direction,metrics),scale=fitActualConsist(parts)
   const rows=alignedConsist(parts,direction,99,scale)
   assert.equal(rows.length,3)
@@ -94,4 +94,15 @@ test('direction-specific transparent padding does not change total formation spa
  const f=horizontalParts(cars,1,metrics),r=horizontalParts(cars,-1,metrics)
  assert.equal(consistSpan(f,1),consistSpan(r,1))
  assert.equal(fitActualConsist(f),fitActualConsist(r))
+})
+
+test('fixed two-times pixel scale never shrinks long consists; the preview can scroll',()=>{
+ const short=horizontalParts(fixedFormation('ktx-eum'),1,new Map())
+ const long=horizontalParts(fixedFormation('e5',2),1,new Map())
+ assert.equal(FIXED_TRAIN_SCALE,2)
+ assert.equal(formationCanvasWidth(short),640)
+ assert.ok(formationCanvasWidth(long)>640)
+ assert.equal(formationCanvasWidth(long),formationCanvasWidth(horizontalParts(fixedFormation('e5',2),-1,new Map())))
+ const positions=alignedConsist(long,1,99,FIXED_TRAIN_SCALE,null,formationCanvasWidth(long))
+ assert.ok(positions.every(p=>p.w===p.crop.w*2&&p.h===p.crop.h*2))
 })
