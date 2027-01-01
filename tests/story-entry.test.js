@@ -42,8 +42,8 @@ test('the story menu always displays the latest stage even when collapsed',()=>{
 })
 
 test('RION zero is above entry and unlocks only the character menu on completion',()=>{
- assert.equal(STORY_ZERO.stage,0);assert.equal(STORY_ZERO.stageLabel,'리온 0')
- assert.ok(ui.indexOf('aria-label="리온 0 스토리"')<ui.indexOf('aria-label="첫 진입 스토리"'))
+ assert.equal(STORY_ZERO.stage,0);assert.equal(STORY_ZERO.stageLabel,'스토리0')
+ assert.ok(ui.indexOf('aria-label="스토리0"')<ui.indexOf('aria-label="첫 진입 스토리"'))
  assert.ok(ui.includes("const storyZeroAvailable=computed(()=>characterComplete.value&&!!storyNpc.value)"))
  assert.ok(ui.includes("id!=='character'||!storyZeroCompleted.value"))
  assert.ok(ui.includes('@click="completeStoryZero"'))

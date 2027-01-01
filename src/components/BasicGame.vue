@@ -1315,7 +1315,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
   <p v-if="!state&&panelTab==='character'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
    <section v-if="panelTab==='npc'" class="game-section" aria-label="NPC 이름 생성기"><NpcNameGenerator ref="npcGenerator" :initial-view="npcGeneratorView" :assignment-role="storyNpcReady&&!storyNpc?STORY_ENTRY.npc.label:''" :assigning="storyNpcBusy" :assignment-error="storyNpcError" @confirm="confirmStoryNpc" /></section>
     <section class="game-section" aria-label="스토리" v-show="panelTab==='story'">
-     <article v-if="storyZeroAvailable" class="story-entry-card story-zero-card" aria-label="리온 0 스토리">
+     <article v-if="storyZeroAvailable" class="story-entry-card story-zero-card" aria-label="스토리0">
       <div class="story-entry-heading"><div class="story-entry-title"><span class="dev-tag">{{STORY_ZERO.stageLabel}}</span><h3>{{STORY_ZERO.title}}</h3></div><button type="button" class="story-entry-toggle story-zero-toggle" :aria-expanded="storyZeroExpanded" aria-controls="story-zero-details" @click="storyZeroExpanded=!storyZeroExpanded">{{storyZeroExpanded?'닫기':'다시 보기'}}</button></div>
       <div id="story-zero-details" class="story-entry-details" v-show="storyZeroExpanded">
        <div class="story-entry-npc"><strong>{{storyNpc.name}}</strong><span>{{STORY_ENTRY.npc.label}}</span></div>
