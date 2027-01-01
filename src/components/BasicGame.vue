@@ -1254,8 +1254,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      <div><dt>이름</dt><dd>{{character.name}}</dd></div>
      <div><dt>성별</dt><dd>{{character.gender==='male'?'남성':'여성'}}</dd></div>
      
-     <div v-if="character.residence" class="home-info"><dt>거주지</dt><dd><strong>{{residenceName}}</strong><small>{{character.residence.areaM2}}㎡</small></dd></div>
-     <div v-else><dt>거주지</dt><dd class="mission-info">{{characterError||'기본 원룸 배정 확인 중'}} <button type="button" class="home-retry" @click="loadCharacter()">다시 확인</button></dd></div>
      <div><dt>자금</dt><dd class="mission-info">{{bankAccount?number.format(bankAccount.balanceM)+' M':bankReady?'은행 계좌 개설 필요':'계좌 확인 중'}}</dd></div>
     </dl>
     <form v-else class="character-form" @submit.prevent="registerCharacter">
@@ -1266,7 +1264,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       <label><input v-model="characterGender" type="radio" name="character-gender" value="female"> 여성</label>
      </fieldset>
      
-     <p class="game-empty">16㎡ 기본 원룸이 무료로 배정됩니다. 성별은 최초 등록 후 변경할 수 없습니다. 이름은 행정센터에서 변경할 수 있습니다.</p>
+     <p class="game-empty">성별은 최초 등록 후 변경할 수 없습니다. 이름은 행정센터에서 변경할 수 있습니다.</p>
      <p v-if="characterError" class="game-notice" role="alert">{{characterError}}</p>
      <button type="submit" class="mission-login" :disabled="characterBusy||!characterName.trim()||!characterGender">{{characterBusy?'등록 중…':'캐릭터 등록'}}</button>
     </form>
