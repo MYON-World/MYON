@@ -82,3 +82,17 @@ test('RION zero progresses only after NPC assignment and player registration and
  call(s,'/api/game-story',body,now+5000);assert.equal(s.storyProgress['story-zero'],now)
  assert.equal(call(other,'/api/game-character',undefined,now).storyZeroCompleted,false)
 })
+
+test('Story0 mission board is a separate, sequential, idempotent unlock',()=>{
+ const now=1800000000000,s=createDeviceState(456),first={id:'story-zero'},second={id:'story-zero-missions'}
+ call(s,'/api/game-npcs',{role:'story-guide',name:'김서윤',gender:'female'},now)
+ call(s,'/api/game-character',{name:'테스트',gender:'male'},now)
+ assert.throws(()=>call(s,'/api/game-story',second,now),{code:'STORY_PREVIOUS_REQUIRED'})
+ call(s,'/api/game-story',first,now)
+ assert.equal(call(s,'/api/game-character',undefined,now).storyZeroCompleted,true)
+ assert.equal(call(s,'/api/game-character',undefined,now).storyZeroMissionCompleted,false)
+ assert.deepEqual(call(s,'/api/game-story?id=story-zero-missions',undefined,now),{available:true,completed:false})
+ assert.deepEqual(call(s,'/api/game-story',second,now+1000),{available:true,completed:true})
+ assert.equal(call(s,'/api/game-character',undefined,now).storyZeroMissionCompleted,true)
+ call(s,'/api/game-story',second,now+2000);assert.equal(s.storyProgress[second.id],now+1000)
+})

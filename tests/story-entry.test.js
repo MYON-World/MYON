@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {STORY_ENTRY,STORY_ZERO} from '../src/story-entry.js'
+import {STORY_ENTRY,STORY_ZERO,STORY_ZERO_MISSIONS} from '../src/story-entry.js'
 const ui=await readFile(new URL('../src/components/BasicGame.vue',import.meta.url),'utf8')
 test('first story uses a stable unassigned NPC slot and returns to the assigned name after confirmation',()=>{
  assert.equal(STORY_ENTRY.npc.id,'NPC#1')
@@ -41,13 +41,17 @@ test('the story menu always displays the latest stage even when collapsed',()=>{
  assert.ok(ui.includes('@click="toggleStory">스토리<span class="dev-tag region-facility-tag" aria-label="최신 리온 단계">{{latestStoryStageLabel}}</span></button>'))
 })
 
-test('RION zero is above entry and unlocks the character and mission menus on completion',()=>{
+test('RION zero is above entry and unlocks each menu through a separate sequential story',()=>{
  assert.equal(STORY_ZERO.stage,0);assert.equal(STORY_ZERO.stageLabel,'스토리0')
  assert.ok(ui.indexOf('aria-label="스토리0"')<ui.indexOf('aria-label="첫 진입 스토리"'))
  assert.ok(ui.includes("const storyZeroAvailable=computed(()=>characterComplete.value&&!!storyNpc.value)"))
- assert.ok(ui.includes("const STORY_ZERO_UNLOCKS=new Set(['character','missions'])"))
- assert.ok(ui.includes("!STORY_ZERO_UNLOCKS.has(id)||!storyZeroCompleted.value"))
- assert.ok(ui.includes('캐릭터·임무판 개방 완료'))
+ assert.equal(STORY_ZERO_MISSIONS.stage,0);assert.equal(STORY_ZERO_MISSIONS.stageLabel,'스토리0')
+ assert.ok(ui.includes("id==='character'?!storyZeroCompleted.value:id==='missions'?!storyZeroMissionCompleted.value:true"))
+ assert.ok(ui.includes("const storyZeroMissionAvailable=computed(()=>storyZeroAvailable.value&&storyZeroCompleted.value)"))
+ assert.ok(ui.includes('캐릭터 메뉴 개방 완료'))
+ assert.ok(ui.includes('임무판 개방 완료'))
+ assert.ok(ui.includes('@click="completeStoryZeroMission"'))
+ assert.ok(ui.indexOf('aria-label="스토리0 임무판 안내"')<ui.indexOf('aria-label="스토리0"'))
  assert.ok(ui.includes('const legacyCharacterExtrasEnabled=false'))
  assert.ok(ui.includes("if(gameTab.value==='missions'&&!bankAccount.value)return"))
  assert.ok(ui.includes('@click="completeStoryZero"'))

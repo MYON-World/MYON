@@ -11,7 +11,7 @@ import {propertyListingsForRegion} from '../worker/src/content/property/0/user-a
 import {ADMIN_SEASON_ID} from '../worker/src/content/administration/0/user-actions/season.js'
 import {rentDueAt} from '../worker/src/game-property-lease.js'
 import {localWorldPlace} from '../worker/src/content/world/0/user-actions/rules.js'
-import {STORY_ENTRY,STORY_ZERO} from './story-entry.js'
+import {STORY_ENTRY,STORY_ZERO,STORY_ZERO_MISSIONS} from './story-entry.js'
 import {isNpcNameCandidate} from './npc-name-generator.js'
 export const DEVICE_ACCOUNT='device-local'
 export const WORLD_ID='0000000000'
@@ -87,17 +87,20 @@ export function applyDeviceRequest(s,path,options={},now=Date.now()){
  }
  if(route==='/api/game-character'){
   if(post&&!s.character){const name=typeof body.name==='string'?body.name.trim().normalize('NFC'):'';if(!name||Array.from(name).length>24||/[\p{Cc}\p{Cf}]/u.test(name)||!['male','female'].includes(body.gender))err('이름과 성별을 확인해 주세요.','INVALID_CHARACTER',400);s.character={name,gender:body.gender,startRegionCode:WORLD_ID,residence:home()};s.nameChangedAtMs=now}
-  return {character:s.character,storyZeroCompleted:Number.isFinite(s.storyProgress?.[STORY_ZERO.id])}
+  return {character:s.character,storyZeroCompleted:Number.isFinite(s.storyProgress?.[STORY_ZERO.id]),storyZeroMissionCompleted:Number.isFinite(s.storyProgress?.[STORY_ZERO_MISSIONS.id])}
  }
  if(route==='/api/game-story'){
-  const available=!!s.character&&!!s.npcAssignments?.[STORY_ENTRY.npc.role]
+  const id=post?body.id:new URLSearchParams(path.split('?')[1]||'').get('id')||STORY_ZERO.id
+  if(![STORY_ZERO.id,STORY_ZERO_MISSIONS.id].includes(id))err('스토리 정보를 확인해 주세요.','INVALID_STORY',400)
+  const entryAvailable=!!s.character&&!!s.npcAssignments?.[STORY_ENTRY.npc.role]
+  const available=entryAvailable&&(id===STORY_ZERO.id||Number.isFinite(s.storyProgress?.[STORY_ZERO.id]))
   if(post){
-   if(body.id!==STORY_ZERO.id)err('스토리 정보를 확인해 주세요.','INVALID_STORY',400)
-   if(!available)err('진입 스토리를 먼저 완료해 주세요.','STORY_ENTRY_REQUIRED')
+   if(!entryAvailable)err('진입 스토리를 먼저 완료해 주세요.','STORY_ENTRY_REQUIRED')
+   if(!available)err('이전 이야기를 먼저 진행해 주세요.','STORY_PREVIOUS_REQUIRED')
    s.storyProgress??={}
-   s.storyProgress[STORY_ZERO.id]??=now
+   s.storyProgress[id]??=now
   }
-  return {available,completed:Number.isFinite(s.storyProgress?.[STORY_ZERO.id])}
+  return {available,completed:Number.isFinite(s.storyProgress?.[id])}
  }
  if(route==='/api/game-state')return currentProgress(s,now)
  if(route==='/api/game-missions')return board(s,now)

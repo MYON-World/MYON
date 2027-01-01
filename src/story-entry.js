@@ -13,3 +13,8 @@ export const STORY_ZERO=Object.freeze({
  id:'story-zero',stage:0,stageLabel:'스토리0',title:'마이온의 첫걸음',
  dialogue:'“등록이 완료되었습니다. 이제 마이온에서 당신의 새로운 일상을 시작해 보세요.”'
 })
+
+export const STORY_ZERO_MISSIONS=Object.freeze({
+ id:'story-zero-missions',stage:0,stageLabel:'스토리0',title:'임무판 안내',
+ dialogue:'“이제 임무판에서 새로운 일거리를 확인해 보세요.”'
+})
