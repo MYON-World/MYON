@@ -1,6 +1,7 @@
 <script setup>
 import {gameDeviceId} from '../game-device.js'
 import NpcNameGenerator from './NpcNameGenerator.vue'
+import {STORY_ENTRY} from '../story-entry.js'
 import {transportFieldsForRegion} from '../transport-fields.js'
 import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue'
 import {DEVICE_ACCOUNT,WORLD_ID} from '../device-game-engine.js'
@@ -503,6 +504,22 @@ watch(inlineRegionPanel,inline=>{if(inline&&gameTab.value!=='world')regionGroup.
 function toggleRegionGroup(id){if(locationBusy.value)return;if(gameTab.value!=='world')closeGamePanel();regionGroup.value=regionGroup.value===id?'':id}
 function toggleRegionPersonal(tab){if(locationBusy.value||isActivityLocked(tab))return;if(gameTab.value===tab){closeGamePanel();return}void openWorldPanel(tab)}
 function toggleStory(){if(locationBusy.value)return;if(gameTab.value==='story'){closeGamePanel();return}regionGroup.value='';void openWorldPanel('story')}
+const storyNpc=ref(null),storyNpcReady=ref(false),storyNpcBusy=ref(false),storyNpcError=ref('')
+async function loadStoryNpc(){
+ if(!props.account||storyNpcBusy.value)return
+ storyNpcBusy.value=true;storyNpcError.value=''
+ try{const data=await props.api('/api/game-npcs?role='+STORY_ENTRY.npc.role);if(!disposed){storyNpc.value=data.npc||null;storyNpcReady.value=true}}
+ catch{if(!disposed)storyNpcError.value='NPC 정보를 확인하지 못했습니다.'}
+ finally{storyNpcBusy.value=false}
+}
+function beginStoryNpc(){if(storyNpcReady.value&&!storyNpc.value){regionGroup.value='';selectGameTab('npc')}}
+async function confirmStoryNpc(candidate){
+ if(!storyNpcReady.value||storyNpc.value||storyNpcBusy.value||!candidate)return
+ storyNpcBusy.value=true;storyNpcError.value=''
+ try{const data=await props.api('/api/game-npcs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:STORY_ENTRY.npc.role,name:candidate.name,gender:candidate.gender})});if(!disposed){if(!data.npc)throw Error('missing NPC');storyNpc.value=data.npc;regionGroup.value='';selectGameTab('story')}}
+ catch{if(!disposed)storyNpcError.value='NPC 배정을 확인하지 못했습니다. 다시 시도해 주세요.'}
+ finally{storyNpcBusy.value=false}
+}
 function enterRegion(){
  if(!characterComplete.value)return
  if(gameTab.value!=='world')closeGamePanel()
@@ -872,7 +889,7 @@ function onVisible(){
  void update();void loadBoard(true);void loadWorldLocation()
 }
 function onPageShow(event){if(event.persisted){requireBoardSnapshot();onVisible()}}
-onMounted(async()=>{window.addEventListener('pagehide',saveGameView);if(pendingGameView&&!pendingGameView.accountRequired&&!props.account)void restoreGameView(null);gameViewport=bindGameViewport(gameRoot.value?.closest('.myon-game-screen'));if(props.account){void loadCharacter(true);void loadBankAccount()}await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account){void syncProgress();void loadWorldLocation()}},15000)})
+onMounted(async()=>{window.addEventListener('pagehide',saveGameView);if(pendingGameView&&!pendingGameView.accountRequired&&!props.account)void restoreGameView(null);gameViewport=bindGameViewport(gameRoot.value?.closest('.myon-game-screen'));if(props.account){void loadCharacter(true);void loadBankAccount();void loadStoryNpc()}await update();if(disposed)return;void loadBoard(true);document.addEventListener('visibilitychange',onVisible);window.addEventListener('focus',onVisible);window.addEventListener('pageshow',onPageShow);timer=setInterval(()=>{if(!document.hidden&&props.account){void syncProgress();void loadWorldLocation()}},15000)})
 onUnmounted(()=>{window.removeEventListener('pagehide',saveGameView);stopMovementAnimation();gameViewport?.dispose();disposed=true;clearTimeout(homeRetryTimer);clearInterval(timer);clearPickups();document.removeEventListener('visibilitychange',onVisible);window.removeEventListener('focus',onVisible);window.removeEventListener('pageshow',onPageShow)})
 watch(()=>props.account,async account=>{
  clearTimeout(homeRetryTimer);homeRetryAttempted=false;++characterSequence;character.value=null;characterReady.value=false;characterBusy.value=false;characterError.value='';characterName.value='';characterGender.value='';characterRegion.value=WORLD_ID
@@ -1272,8 +1289,20 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
    </section>
    <section v-else-if="panelTab==='home'&&arrivedFacility?.id==='home'" id="facility-action-menu" class="game-section" aria-label="원룸"><h2>원룸</h2><div v-if="character?.residence" class="bank-account-card"><strong>{{residenceName}}</strong><small>{{character.residence.areaM2}}㎡</small></div><p v-else class="game-empty">거주지 정보 확인 중…</p></section>
   <p v-if="!state&&panelTab==='character'" class="game-notice" role="status">게임 데이터 불러오는 중…</p>
-   <section v-if="panelTab==='npc'" class="game-section" aria-label="NPC 이름 생성기"><NpcNameGenerator /></section>
-    <section class="game-section" aria-label="스토리" v-show="panelTab==='story'"><div class="status-heading"><h2>스토리</h2><span class="dev-tag">준비 중</span></div><p class="game-empty">첫 진입 스토리를 준비하고 있습니다.</p></section>
+   <section v-if="panelTab==='npc'" class="game-section" aria-label="NPC 이름 생성기"><NpcNameGenerator :assignment-role="storyNpcReady&&!storyNpc?STORY_ENTRY.npc.label:''" :assigning="storyNpcBusy" :assignment-error="storyNpcError" @confirm="confirmStoryNpc" /></section>
+    <section class="game-section" aria-label="스토리" v-show="panelTab==='story'">
+     <div class="status-heading"><h2>스토리</h2><span class="dev-tag">진입</span></div>
+     <article class="story-entry-card" aria-label="첫 진입 스토리">
+      <h3>{{STORY_ENTRY.title}}</h3><p>{{STORY_ENTRY.intro}}</p>
+      <div class="story-entry-npc"><strong>{{storyNpc?.name||STORY_ENTRY.npc.id}}</strong><span>{{STORY_ENTRY.npc.label}}</span></div>
+      <p v-if="storyNpc">{{STORY_ENTRY.dialogue}}</p>
+      <p v-else-if="storyNpcReady">{{STORY_ENTRY.pending}}</p>
+      <p v-else class="game-empty">NPC 정보 확인 중…</p>
+      <p v-if="storyNpcError" class="game-notice" role="alert">{{storyNpcError}} <button type="button" :disabled="storyNpcBusy" @click="loadStoryNpc">다시 확인</button></p>
+      <button v-if="storyNpcReady&&!storyNpc" type="button" class="mission-login" :disabled="storyNpcBusy" @click="beginStoryNpc">안내 담당 NPC 생성</button>
+      <p v-if="storyNpc" class="mission-info" role="status">NPC 배정 완료 · 다음 이야기 준비 중</p>
+     </article>
+    </section>
     <section class="game-section" aria-label="캐릭터 정보" v-show="panelTab==='character'" data-character-section="character">
     <div class="status-heading"><h2>캐릭터 정보</h2></div>
     <p v-if="characterError&&!characterReady" class="game-notice" role="alert">{{characterError}} <button type="button" @click="loadCharacter()">다시 시도</button></p>
@@ -1876,4 +1905,8 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .region-facility-button:disabled { cursor:not-allowed; opacity:.62; }
 .region-personal-button:disabled { cursor:not-allowed; opacity:.62; }
 .region-personal-button .region-facility-tag { float:right; margin-left:8px; }
+.story-entry-card { display:grid; gap:12px; font-size:14px; line-height:1.6; }
+.story-entry-card h3,.story-entry-card p { margin:0; }
+.story-entry-npc { display:flex; justify-content:space-between; align-items:center; border:1px solid #83d9d044; border-radius:8px; padding:10px 12px; }
+.story-entry-npc span { font-size:12px; color:#a9bdc8; }
 </style>

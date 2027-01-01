@@ -52,3 +52,18 @@ test('live app has no Google login, cloud service URL or schedule synchronizatio
  const app=await readFile(new URL('../src/App.vue',import.meta.url),'utf8');const sch=await readFile(new URL('../src/components/ScheduleBoard.vue',import.meta.url),'utf8')
  assert.ok(app.includes(':api="deviceGameApi"'));assert.doesNotMatch(app,/accounts\.google\.com|workers\.dev|\/api\/auth\/google/);assert.doesNotMatch(sch,/syncClick|\/api\/schedule-sync|syncApi/)
 })
+
+test('first story NPC can be uniquely assigned before character creation and persists without affecting any other device',()=>{
+ const now=1800000000000,s=createDeviceState(123),other=createDeviceState(456)
+ delete s.npcAssignments // legacy save migration
+ assert.equal(call(s,'/api/game-npcs?role=story-guide',undefined,now).npc,null)
+ const body={role:'story-guide',name:'김서윤',gender:'female'}
+ const assigned=call(s,'/api/game-npcs',body,now).npc
+ assert.deepEqual(assigned,{id:'NPC#1',role:'story-guide',name:'김서윤',gender:'female'})
+ assert.deepEqual(call(s,'/api/game-npcs',body,now).npc,assigned)
+ assert.deepEqual(call(s,'/api/game-npcs?role=story-guide',undefined,now).npc,assigned)
+ assert.throws(()=>call(s,'/api/game-npcs',{...body,name:'김지민'},now),{code:'NPC_ASSIGNED'})
+ assert.throws(()=>call(other,'/api/game-npcs',{...body,name:'이상한이름'},now),{code:'INVALID_NPC'})
+ assert.equal(call(other,'/api/game-npcs?role=story-guide',undefined,now).npc,null)
+ assert.equal(s.character,null)
+})

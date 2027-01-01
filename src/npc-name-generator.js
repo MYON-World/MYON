@@ -18,3 +18,5 @@ export function generateNpcNames({gender='mixed',count=5,surname=''}={},random=M
  for(let i=0;i<count;i++){const j=i+Math.min(pool.length-i-1,Math.max(0,Math.floor(random()*(pool.length-i))));[pool[i],pool[j]]=[pool[j],pool[i]]}
  return pool.slice(0,count)
 }
+
+export function isNpcNameCandidate(name,gender){return ['female','male'].includes(gender)&&typeof name==='string'&&name.length===3&&NPC_SURNAMES.includes(name[0])&&!!givenNames[gender]?.includes(name.slice(1))}

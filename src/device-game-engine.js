@@ -11,6 +11,8 @@ import {propertyListingsForRegion} from '../worker/src/content/property/0/user-a
 import {ADMIN_SEASON_ID} from '../worker/src/content/administration/0/user-actions/season.js'
 import {rentDueAt} from '../worker/src/game-property-lease.js'
 import {localWorldPlace} from '../worker/src/content/world/0/user-actions/rules.js'
+import {STORY_ENTRY} from './story-entry.js'
+import {isNpcNameCandidate} from './npc-name-generator.js'
 export const DEVICE_ACCOUNT='device-local'
 export const WORLD_ID='0000000000'
 export const DEVICE_SAVE_ID='rion-device-v1'
@@ -25,7 +27,7 @@ export const deviceRoster=facility=>{const group=staffDefinitions[facility];retu
 const location=(placeId='home',version=0)=>({regionCode:WORLD_ID,placeId,movement:null,version})
 const home=(areaM2=16,number=1,tenure='starter')=>({id:WORLD_ID+':studio:'+String(number).padStart(6,'0'),regionCode:WORLD_ID,type:'studio',number,label:'원룸 '+number+'호',areaM2,stage:tenure==='starter'?0:1,tenure})
 export function createDeviceState(seed=Math.floor(Math.random()*0x7fffffff)){
- return {id:DEVICE_SAVE_ID,version:1,seed,character:null,location:location(),bankAccount:null,lease:null,seasonId:null,nameChangedAtMs:0,presentFacility:'',missionLimit:1,activeUpgrade:null,fieldCounts:{},activeMissions:[],recentClaims:[],notifications:[],lastCompleted:null,totalDurationMs:0,rionStages:{}}
+ return {id:DEVICE_SAVE_ID,version:1,seed,character:null,location:location(),bankAccount:null,lease:null,seasonId:null,nameChangedAtMs:0,presentFacility:'',missionLimit:1,activeUpgrade:null,fieldCounts:{},activeMissions:[],recentClaims:[],notifications:[],lastCompleted:null,totalDurationMs:0,rionStages:{},npcAssignments:{}}
 }
 const err=(message,code='DEVICE_GAME_ERROR',status=409)=>{throw Object.assign(new Error(message),{status,code})}
 const notice=(s,n)=>{s.notifications=[n,...s.notifications].sort((a,b)=>b.completedAtMs-a.completedAtMs).slice(0,5)}
@@ -70,6 +72,19 @@ function leaseStatus(s,now){return {lease:s.lease,occupiedListingIds:s.lease?[s.
 export function applyDeviceRequest(s,path,options={},now=Date.now()){
  complete(s,now)
  const route=path.split('?')[0],post=options.method==='POST',body=options.body?JSON.parse(options.body):{}
+ if(route==='/api/game-npcs'){
+  const role=STORY_ENTRY.npc.role
+  const requestedRole=post?body.role:new URLSearchParams(path.split('?')[1]||'').get('role')
+  if(requestedRole!==role)err('등록할 NPC 역할을 확인해 주세요.','INVALID_NPC_ROLE',400)
+  s.npcAssignments??={}
+  const existing=s.npcAssignments[role]
+  if(post){
+   if(!isNpcNameCandidate(body.name,body.gender))err('생성한 NPC 이름을 선택해 주세요.','INVALID_NPC',400)
+   if(existing&&(existing.name!==body.name||existing.gender!==body.gender))err('이미 배정된 NPC입니다.','NPC_ASSIGNED')
+   if(!existing)s.npcAssignments[role]={id:STORY_ENTRY.npc.id,role,name:body.name,gender:body.gender}
+  }
+  return {npc:s.npcAssignments[role]||null}
+ }
  if(route==='/api/game-character'){
   if(post&&!s.character){const name=typeof body.name==='string'?body.name.trim().normalize('NFC'):'';if(!name||Array.from(name).length>24||/[\p{Cc}\p{Cf}]/u.test(name)||!['male','female'].includes(body.gender))err('이름과 성별을 확인해 주세요.','INVALID_CHARACTER',400);s.character={name,gender:body.gender,startRegionCode:WORLD_ID,residence:home()};s.nameChangedAtMs=now}
   return {character:s.character}

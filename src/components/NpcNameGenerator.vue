@@ -1,6 +1,8 @@
 <script setup>
 import {ref} from 'vue'
 import {NPC_NAME_COUNTS,NPC_SURNAMES,generateNpcNames} from '../npc-name-generator.js'
+defineProps({assignmentRole:{type:String,default:''},assigning:Boolean,assignmentError:String})
+const emit=defineEmits(['confirm'])
 const gender=ref('mixed'),surname=ref(''),count=ref(5),candidates=ref([]),selected=ref(null)
 function generate(){candidates.value=generateNpcNames({gender:gender.value,surname:surname.value,count:count.value});selected.value=null}
 </script>
@@ -21,7 +23,9 @@ function generate(){candidates.value=generateNpcNames({gender:gender.value,surna
    <button v-for="candidate in candidates" :key="candidate.name" type="button" class="npc-candidate" :aria-pressed="selected?.name===candidate.name" @click="selected=candidate"><strong>{{candidate.name}}</strong><small>{{candidate.gender==='female'?'여성':'남성'}}</small><span>{{selected?.name===candidate.name?'선택됨':'선택'}}</span></button>
   </section>
   <p v-if="selected" class="npc-selected" role="status">선택한 이름 <strong>{{selected.name}}</strong> · {{selected.gender==='female'?'여성':'남성'}}</p>
-  <p class="npc-hint">생성한 이름은 후보입니다. 실제 NPC 배정은 아직 연결하지 않았습니다.</p>
+  <button v-if="assignmentRole&&selected" class="npc-generate" type="button" :disabled="assigning" @click="emit('confirm',selected)">{{assigning?'배정 중…':'확정 및 '+assignmentRole+' 배정'}}</button>
+  <p v-if="assignmentError" class="npc-hint" role="alert">{{assignmentError}}</p>
+  <p class="npc-hint">{{assignmentRole?'이름을 확정하면 '+assignmentRole+'에 배정됩니다.':'이름 생성 및 후보 선택을 할 수 있습니다.'}}</p>
  </div>
 </template>
 <style scoped>
