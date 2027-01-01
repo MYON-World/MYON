@@ -48,8 +48,7 @@ test('visible sprite bounds ignore transparent padding, and aligned cars share p
  assert.deepEqual(opaqueSpriteBounds(alpha,8,6),{left:2,top:1,width:5,height:4})
  const cars=['ktx-eum:0','ice3:60','e5:243']
  for(const direction of [1,-1]){
-  const heading=direction===1?2:6
-  const metrics=new Map(cars.map((id,i)=>[id+':'+heading,{left:i,top:1,width:30-i,height:11+i}]))
+  const metrics=new Map(cars.flatMap((id,i)=>['forward','reverse'].map(key=>[id+':'+key,{left:i,top:1,width:30-i,height:11+i}]))
   const parts=horizontalParts(cars,direction,metrics),scale=fitActualConsist(parts)
   const rows=alignedConsist(parts,direction,99,scale)
   assert.equal(rows.length,3)
@@ -67,4 +66,32 @@ test('rail viewer has no landscape or track drawing, formation preview precedes 
  assert.doesNotMatch(draw,/fillRect|stroke\(|fillText/)
  assert.match(draw,/alignedConsist/)
  assert.ok(vue.indexOf('class="rail-stage"')<vue.indexOf('class="setup"'))
+})
+
+test('DTS reverse driving selects explicit reverse rows while preserving physical car order',()=>{
+ const cars=['ktx-eum:0','ktx-eum:54','ktx-eum:108','e5:162','ice3:60','ktx-eum:243']
+ const metrics=new Map()
+ const forward=horizontalParts(cars,1,metrics),reverse=horizontalParts(cars,-1,metrics)
+ assert.deepEqual(forward.map(p=>p.id),cars)
+ assert.deepEqual(reverse.map(p=>p.id),[...cars].reverse())
+ assert.equal(forward.find(p=>p.id==='ktx-eum:0').crop.y,0)
+ assert.equal(reverse.find(p=>p.id==='ktx-eum:0').crop.y,27)
+ assert.equal(reverse.find(p=>p.id==='ktx-eum:0').crop.x,221)
+ assert.equal(reverse.find(p=>p.id==='ktx-eum:54').crop.y,81)
+ assert.equal(reverse.find(p=>p.id==='ktx-eum:243').crop.y,216)
+ assert.equal(reverse.find(p=>p.id==='e5:162').crop.y,189)
+ assert.equal(reverse.find(p=>p.id==='e5:162').crop.x,119)
+ assert.deepEqual(reverse.find(p=>p.id==='ice3:60').crop,forward.find(p=>p.id==='ice3:60').crop)
+ // The active end changes but screen-space order and slots stay fixed.
+ const positions=(parts,dir)=>alignedConsist(parts,dir,99,fitActualConsist(parts)).sort((a,b)=>a.x-b.x).map(p=>[p.physicalIndex,p.x])
+ assert.deepEqual(positions(forward,1),positions(reverse,-1))
+})
+test('direction-specific transparent padding does not change total formation span',()=>{
+ const cars=fixedFormation('ktx-eum'),metrics=new Map(cars.flatMap((id,i)=>[
+  [id+':forward',{left:1,top:0,width:28,height:14}],
+  [id+':reverse',{left:0,top:1,width:30,height:13}]
+ ]))
+ const f=horizontalParts(cars,1,metrics),r=horizontalParts(cars,-1,metrics)
+ assert.equal(consistSpan(f,1),consistSpan(r,1))
+ assert.equal(fitActualConsist(f),fitActualConsist(r))
 })

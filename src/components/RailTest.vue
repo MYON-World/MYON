@@ -1,13 +1,14 @@
 <script setup>
 import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue'
 import { DTS_SOURCE, TRAINS } from '../rail-demo-data.js'
-import { railSpriteForHeading } from '../rail-demo-route.js'
+import { directionalSprite } from '../rail-sprite-directions.js'
 import { OPERATION_ROUTES,ROUTES_BY_ID,VEHICLE_CATALOG,VEHICLES_BY_ID,MAX_TEST_CARS,fixedFormation,validFormation,operationAt } from '../rail-operations.js'
 import { observationFrame,opaqueSpriteBounds,horizontalParts,consistSpan,fitActualConsist,alignedConsist,passingActualEdge } from '../rail-observation.js'
 
 const STORE='myon-rail-lab-operation-v1'
 const canvas=ref(null),routeId=ref(OPERATION_ROUTES[0].id),mode=ref('fixed'),fixedId=ref(TRAINS[0].id),units=ref(1)
 const freeCars=ref(['ktx-eum:0','ktx-eum:108','ktx-eum:243']),addId=ref(VEHICLE_CATALOG[0].id)
+const previewDirection=ref(1)
 const ready=ref(false),loadError=ref(false),deployed=ref(null),current=ref(null)
 const draftCars=computed(()=>mode.value==='fixed'?fixedFormation(fixedId.value,units.value):freeCars.value)
 const activeCars=computed(()=>deployed.value?.cars||draftCars.value)
@@ -64,10 +65,10 @@ async function prepare(){
     ctx.putImageData(pixels,0,0)
    }
    sheets.set(train.id,sheet)
-   for(const row of new Set(train.rows))for(const heading of [2,6]){
-    const sprite=railSpriteForHeading({...train,rows:[row]},0,heading)
+   for(const row of new Set(train.rows))for(const direction of [1,-1]){
+    const sprite=directionalSprite(train,row,direction)
     const pixels=ctx.getImageData(sprite.x,sprite.y,sprite.w,sprite.h)
-    spriteMetrics.set(train.id+':'+row+':'+heading,opaqueSpriteBounds(pixels.data,sprite.w,sprite.h))
+    spriteMetrics.set(train.id+':'+row+':'+(direction===1?'forward':'reverse'),opaqueSpriteBounds(pixels.data,sprite.w,sprite.h))
    }
   }))
   if(disposed)return
@@ -80,7 +81,8 @@ function draw(force=false){
  const route=activeRoute.value
  const state=operationAt(route,deployed.value?Date.now()-deployed.value.startedAt:0)
  const playerFamily=VEHICLES_BY_ID.get(activeCars.value[0])?.trainId
- const frame=observationFrame(state,playerFamily,W)
+ const observation=observationFrame(state,playerFamily,W)
+ const frame={...observation,direction:deployed.value?observation.direction:previewDirection.value}
  if(force||Date.now()-lastText>180){current.value={...state,direction:frame.direction,traffic:deployed.value?frame.traffic:null};lastText=Date.now()}
  ctx.clearRect(0,0,W,H);ctx.imageSmoothingEnabled=false
  // Render trains only. No scenery, buildings, tracks, or map tiles.
@@ -102,7 +104,7 @@ function draw(force=false){
 
 }
 function tick(){if(disposed)return;if(deployed.value)draw();animation=requestAnimationFrame(tick)}
-watch([routeId,mode,fixedId,units,freeCars],()=>{if(!deployed.value)draw(true)},{deep:true,flush:'post'})
+watch([routeId,mode,fixedId,units,freeCars,previewDirection],()=>{if(!deployed.value)draw(true)},{deep:true,flush:'post'})
 onMounted(async()=>{restore();await nextTick();if(disposed)return;draw(true);void prepare();animation=requestAnimationFrame(tick)})
 onUnmounted(()=>{disposed=true;cancelAnimationFrame(animation)})
 </script>
@@ -111,8 +113,9 @@ onUnmounted(()=>{disposed=true;cancelAnimationFrame(animation)})
  <div class="rail-lab" aria-label="DTS 철도 테스트">
   <div class="lab-heading"><div><span class="eyebrow">MYON · RAIL LAB</span><h1>철도 운영 테스트</h1><p>노선 선택 · 편성 설정 · 자동 운행 관람</p></div><span class="lab-badge">TEST</span></div>
   <section class="rail-stage" :aria-label="deployed?'운행 관람':'편성 미리보기'">
-   <div class="stage-heading"><div><span class="eyebrow">{{deployed?'운행 관람':'노선 미리보기'}}</span><strong>{{activeRoute.name}}</strong></div><span class="run-state" :class="{moving:deployed&&current?.kind==='move'}"><i></i>{{deployed?(current?.kind==='dwell'?'역 정차 중':'자동 운행 중'):'투입 대기'}}</span></div>
+   <div class="stage-heading"><div><span class="eyebrow">{{deployed?'운행 관람':'편성 미리보기'}}</span><strong>{{activeRoute.name}}</strong></div><span class="run-state" :class="{moving:deployed&&current?.kind==='move'}"><i></i>{{deployed?(current?.kind==='dwell'?'역 정차 중':'자동 운행 중'):'투입 대기'}}</span></div>
    <canvas ref="canvas" :width="W" :height="H" role="img" :aria-label="activeRoute.name+' '+activeCars.length+'량 열차 위치'" />
+   <div v-if="!deployed" class="direction-preview" aria-label="편성 방향 확인"><button type="button" :aria-pressed="previewDirection===1" @click="previewDirection=1">순방향 →</button><button type="button" :aria-pressed="previewDirection===-1" @click="previewDirection=-1">← 역방향</button></div>
    <div class="rail-caption"><span>{{current?.direction===-1?current.next:current?.station}} {{current?.direction===-1?'←':'→'}} {{current?.direction===-1?current.station:current?.next}}</span><span>{{activeCars.length}}량</span></div><div v-if="deployed" class="traffic-caption" aria-label="주변 열차"><span>주변 열차</span><strong v-if="current?.traffic">{{current.traffic.kind}} · {{current.traffic.name}}</strong><span v-else>현재 교행·통과 없음</span></div>
   </section>
   <template v-if="!deployed">
@@ -142,7 +145,7 @@ onUnmounted(()=>{disposed=true;cancelAnimationFrame(animation)})
    </section>
    <button class="secondary" type="button" @click="endRun">운행 종료 및 편성 변경</button>
   </template>
-  <p class="lab-note">배경 없이 열차 편성만 표시합니다. 시험 운행은 화면을 떠나도 경과 시간으로 이어집니다. 정식 게임 저장·자금·스토리와 연결되지 않습니다.</p>
+  <p class="lab-note">편성은 고정하고 순·역방향에서 각 차량의 원본 그래픽만 전환합니다. 시험 운행은 화면을 떠나도 경과 시간으로 이어집니다. 정식 게임 저장·자금·스토리와 연결되지 않습니다.</p>
   <footer>열차 그래픽·제원: <a :href="DTS_SOURCE" target="_blank" rel="noopener noreferrer">DTS World / DTS 제작진</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 3.0</a>. 원본 PNG 사용, 비상업적 테스트.</footer>
  </div>
 </template>
@@ -171,7 +174,7 @@ select,.secondary,.add-car button{min-height:38px;border-radius:7px;border:1px s
 .rail-stage{background:#152632;border:1px solid #83d9d033;border-radius:10px;overflow:hidden}
 .stage-heading,.rail-caption{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;gap:8px;font-size:12px}.stage-heading>div{display:grid;gap:5px}.stage-heading strong{font-size:15px}
 .run-state{display:flex;align-items:center;gap:5px;font-size:11px;color:#b9c7cb;white-space:nowrap}.run-state i{border-radius:50%;width:6px;height:6px;background:#a7b6be}.run-state.moving{color:#a0e9c7}.run-state.moving i{background:#74e5b0}
-canvas{width:100%;height:auto;display:block;image-rendering:pixelated;background:transparent}.rail-caption{color:#b8cdd2;font-size:11px}
+canvas{width:100%;height:auto;display:block;image-rendering:pixelated;background:transparent}.rail-caption{color:#b8cdd2;font-size:11px}.direction-preview{display:flex;justify-content:center;gap:6px;padding:0 12px 6px}.direction-preview button{font:inherit;font-size:11px;color:#bdcfd2;background:#111e2b;border:1px solid #83d9d033;border-radius:5px;min-height:30px;padding:4px 12px;cursor:pointer}.direction-preview button[aria-pressed=true]{color:#9ce5da;background:#25404a;border-color:#83d9d0}
 .operation-status{background:#152632;border:1px solid #83d9d033;border-radius:8px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:13px;gap:12px}.operation-status>div:not(.progress){display:grid;gap:7px}.operation-status strong{font-size:13px}.progress{grid-column:1/-1;height:5px;border-radius:4px;background:#30434b;overflow:hidden}.progress>div{height:100%;background:#83d9d0;transition:width .2s}.lap{grid-column:1/-1}
  .traffic-caption{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #83d9d022;gap:8px;padding:9px 12px;font-size:11px;color:#a8bdc6}.traffic-caption strong{color:#8edbc4;font-size:12px}.secondary{cursor:pointer;background:#152632;min-height:43px}
 .lab-note,footer{font-size:11px;color:#a8bdc6;margin:0;line-height:1.6}footer a{color:#94d8d1}

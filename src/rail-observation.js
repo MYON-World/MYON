@@ -1,6 +1,7 @@
 import { TRAINS } from './rail-demo-data.js'
 import { fixedFormation,VEHICLES_BY_ID,TRAINS_BY_ID } from './rail-operations.js'
 import { railSpriteForHeading } from './rail-demo-route.js'
+import { directionalSprite } from './rail-sprite-directions.js'
 
 // A line-side camera observes only the active train and a nearby train.
 // The underlying route can be arbitrarily long; no map tiles are loaded here.
@@ -52,16 +53,23 @@ export function opaqueSpriteBounds(rgba,width,height){
  return maxX<0?{left:0,top:0,width,height}:{left:minX,top:minY,width:maxX-minX+1,height:maxY-minY+1}
 }
 export function horizontalParts(cars,direction,metrics){
- const heading=direction===1?2:6
- return cars.map(id=>{
+ // NML graphic selection and physical car order are separate. Reverse travel
+ // changes the leading end; the canvas left-to-right consist remains unchanged.
+ const physical=cars.map((id,index)=>({id,index}))
+ const ordered=direction===1?physical:[...physical].reverse()
+ return ordered.map(({id,index})=>{
   const vehicle=VEHICLES_BY_ID.get(id),train=TRAINS_BY_ID.get(vehicle.trainId)
-  const sprite=railSpriteForHeading({...train,rows:[vehicle.row]},0,heading)
-  const bound=metrics.get(id+':'+heading)||{left:0,top:0,width:sprite.w,height:sprite.h}
-  return {trainId:train.id,crop:{x:sprite.x+bound.left,y:sprite.y+bound.top,w:bound.width,h:bound.height}}
+  const forward=directionalSprite(train,vehicle.row,1)
+  const backward=directionalSprite(train,vehicle.row,-1)
+  const f=metrics.get(id+':forward')||{left:0,top:0,width:forward.w,height:forward.h}
+  const r=metrics.get(id+':reverse')||{left:0,top:0,width:backward.w,height:backward.h}
+  const sprite=direction===1?forward:backward,bound=direction===1?f:r
+  return {id,physicalIndex:index,trainId:train.id,slotWidth:Math.max(f.width,r.width),
+   crop:{x:sprite.x+bound.left,y:sprite.y+bound.top,w:bound.width,h:bound.height}}
  })
 }
 export function consistSpan(parts,scale){
- return parts.reduce((n,p)=>n+p.crop.w*scale,0)
+ return parts.reduce((n,p)=>n+(p.slotWidth??p.crop.w)*scale,0)
 }
 export function fitActualConsist(parts,width=VIEW_WIDTH,preferred=2.1){
  return Math.min(preferred,(width-64)/consistSpan(parts,1))
@@ -70,10 +78,10 @@ export function alignedConsist(parts,direction,baseline,scale,headEdge=null,widt
  const span=consistSpan(parts,scale)
  let cursor=headEdge??width/2+direction*span/2
  return parts.map(part=>{
-  const w=part.crop.w*scale,h=part.crop.h*scale
-  const x=direction===1?cursor-w:cursor,y=baseline-h
-  cursor-=direction*w
-  // Shared pixel boundaries prevent rounding from introducing one-pixel gaps.
+  const slot=(part.slotWidth??part.crop.w)*scale,w=part.crop.w*scale,h=part.crop.h*scale
+  const slotX=direction===1?cursor-slot:cursor,x=slotX+(slot-w)/2,y=baseline-h
+  cursor-=direction*slot
+  // Equal physical slots keep the train from shifting when direction changes.
   return {...part,x:Math.round(x),y:Math.round(y),w:Math.round(x+w)-Math.round(x),h:Math.round(baseline)-Math.round(y)}
  })
 }
