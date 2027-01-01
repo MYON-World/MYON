@@ -75,7 +75,7 @@ function draw(force=false){
  const state=operationAt(route,deployed.value?Date.now()-deployed.value.startedAt:0)
  const playerFamily=VEHICLES_BY_ID.get(activeCars.value[0])?.trainId
  const frame=observationFrame(state,playerFamily,W)
- if(force||Date.now()-lastText>180){current.value={...state,...frame,traffic:deployed.value?frame.traffic:null};lastText=Date.now()}
+ if(force||Date.now()-lastText>180){current.value={...state,direction:frame.direction,traffic:deployed.value?frame.traffic:null};lastText=Date.now()}
  ctx.clearRect(0,0,W,H);ctx.imageSmoothingEnabled=false
  const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
  const wrap=(n,m)=>((n%m)+m)%m

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import {OPERATION_ROUTES,fixedFormation,operationAt} from '../src/rail-operations.js'
 import {observationFrame,observerConsist,fitConsist,centredHead,passingHead} from '../src/rail-observation.js'
 
@@ -33,4 +34,10 @@ test('horizontal observer centres every carriage and contains even twenty cars',
  const traffic={cars,direction:1,fraction:0}
  assert.ok(passingHead(traffic,scale)<0)
  assert.ok(passingHead({...traffic,fraction:1},scale)>640)
+})
+
+test('observer labels retain the operation station name rather than the scene platform object',async()=>{
+ const vue=await readFile(new URL('../src/components/RailTest.vue',import.meta.url),'utf8')
+ assert.match(vue,/current\.value=\{\.\.\.state,direction:frame\.direction,traffic:/)
+ assert.doesNotMatch(vue,/current\.value=\{\.\.\.state,\.\.\.frame/)
 })
