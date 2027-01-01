@@ -1,6 +1,6 @@
 <script setup>
 import {gameDeviceId} from './game-device.js'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import { sampleClock, formatClock } from './game-clock.js'
 import {deviceGameApi} from './game-storage.js'
 import {DEVICE_ACCOUNT} from './device-game-engine.js'
@@ -12,6 +12,7 @@ import { applyLiveUpdate } from './live-update.js'
 import RionSymbol from './components/RionSymbol.vue'
 import ScheduleBoard from './components/ScheduleBoard.vue'
 import BasicGame from './components/BasicGame.vue'
+const RailTest=defineAsyncComponent(()=>import('./components/RailTest.vue'))
 import { developmentRoadmap } from './development-roadmap.js'
 
 const props=defineProps({staged:Boolean,initialPage:String,initialGameView:Object})
@@ -20,7 +21,7 @@ const appOpened = ref(false)
 let resumePage = 'home'
 try { resumePage = sessionStorage.getItem('myon-update-page') || sessionStorage.getItem('myon-active-page') || 'home' } catch {}
 if (resumePage === 'test-game') resumePage = 'roadmap'
-if (!['home','schedule','game','roadmap'].includes(resumePage)) resumePage='home'
+if (!['home','schedule','game','roadmap','rail-test'].includes(resumePage)) resumePage='home'
 const page = ref(props.initialPage||resumePage)
 watch(page, value => { try { sessionStorage.setItem('myon-active-page', value) } catch {} }, {flush:'sync'})
 // No account or backend dependency: the game runs on this browser.
@@ -47,7 +48,7 @@ async function checkLiveRevision() {
     const version = await checkRevision({fetcher: fetch, url: revisionRequestUrl(new URL(import.meta.env.BASE_URL + 'revision.txt', document.baseURI)), revision: import.meta.env.VITE_BUILD_REVISION})
     if (version !== 'update' || document.hidden) return
     // Do not interrupt existing personal schedule edits. Apply when leaving that page.
-    if (page.value==='schedule') return
+    if (page.value==='schedule'||page.value==='rail-test') return
     revisionReloading = true
     try { sessionStorage.setItem('myon-update-page', page.value) } catch {}
     liveUpdating.value = true
@@ -148,9 +149,16 @@ onUnmounted(() => {
         <aside class="myon-reset-notice" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3Z" stroke-linejoin="round"/><path d="M12 9v5m0 3v.1" stroke-linecap="round"/></svg><div><strong>동기화 기능 제거</strong><small>마이온 게임 전반 재설정 중 · 기존 게임 기록은 자동 이전되지 않습니다.</small></div></aside>
         <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'schedule'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3m3 0h3"/></svg></span><span class="myon-service-copy"><strong>개인 일정 관리</strong><small>이 기기에 일정 저장</small></span><span aria-hidden="true">›</span></button>
         <button class="myon-menu-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'game'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h10c3 0 4 3 5 8s-2 6-5 3l-2-2H9l-2 2c-3 3-6 2-5-3s2-8 5-8Z"/><path d="M7 10v5m-2.5-2.5h5m6.5-1h2m0 3h2"/></svg></span><span class="myon-service-copy"><strong>게임 시작</strong><small>이 기기에서 플레이</small></span><span aria-hidden="true">›</span></button>
+        <button class="myon-menu-button myon-test-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'rail-test'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="3" width="14" height="15" rx="4"/><path d="M5 11h14M8 18l-3 3m11-3 3 3M9 15h.01M15 15h.01"/></svg></span><span class="myon-service-copy"><strong>철도 테스트</strong><small>DTS 열차 그래픽 · 편성 및 주행</small></span><span aria-hidden="true">›</span></button>
         <button class="myon-menu-button myon-test-button" type="button" :disabled="!appOpened || liveUpdating" @click="page = 'roadmap'"><span class="myon-service-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 3h6M10 3v7l-5 8a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-8V3M8 15h8"/></svg></span><span class="myon-service-copy"><strong>개발 로드맵</strong><small>개발 현황 및 예정 기능</small></span><span aria-hidden="true">›</span></button>
         </div>
       </section>
+    </section>
+    <section v-else-if="page === 'rail-test'" class="rion-screen rail-test-screen" aria-label="철도 테스트">
+      <header class="rion-header myon-clock-header"><div class="rion-header-brand"><button class="myon-back" type="button" aria-label="뒤로 가기" @click="page = 'home'">←</button><RionSymbol /><span>MYON · 철도 테스트</span></div>
+        <time v-if="serverClockReady" class="standard-clock" :datetime="new Date(clock.nowMs).toISOString()" aria-label="기기 표준시간" :title="clockSource"><span class="standard-clock-time">{{clockLabel.time}}</span><span class="standard-clock-date">{{clockLabel.date}}</span></time>
+      </header>
+      <section class="rion-content rail-test-content"><RailTest /></section>
     </section>
     <section v-else-if="page === 'roadmap'" class="rion-screen" aria-label="개발 로드맵">
       <header class="rion-header myon-clock-header"><div class="rion-header-brand"><button class="myon-back" type="button" aria-label="뒤로 가기" @click="page = 'home'">←</button><RionSymbol /><span>MYON · 개발 로드맵</span></div>
@@ -208,6 +216,8 @@ onUnmounted(() => {
 
 
 <style scoped>
+.rail-test-content { overflow:auto; scrollbar-width:none; background:#111e2b; }
+.rail-test-content::-webkit-scrollbar { display:none; }
 .game-auth-world { height:100%; min-height:0; display:grid; place-items:center; padding:24px; color:#e2f5f4; background-color:#111e2b; background-image:linear-gradient(#83d9d009 1px,transparent 1px),linear-gradient(90deg,#83d9d009 1px,transparent 1px); background-size:32px 32px; overflow:auto; }
 .game-auth-card { width:min(100%,360px); display:grid; gap:14px; padding:24px; background:#192c39; border:1px solid #83d9d055; border-radius:12px; text-align:center; }
 .game-auth-card h2 { margin:0; font-size:20px; }
