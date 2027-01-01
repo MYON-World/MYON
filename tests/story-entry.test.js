@@ -24,3 +24,14 @@ test('story menu uses one heading and an inline entry tag without a nested panel
  assert.ok(ui.includes('<div class="story-entry-title"><h3>{{STORY_ENTRY.title}}</h3><span class="dev-tag">진입</span></div>'))
  assert.ok(ui.includes('.game-section[aria-label="스토리"] { border:0; background:transparent;'))
 })
+
+test('player registration is inside the assigned guide entry and remains in the story',()=>{
+ const story=ui.slice(ui.indexOf('aria-label="첫 진입 스토리"'),ui.indexOf('aria-label="캐릭터 정보"'))
+ assert.ok(story.includes('<template v-if="storyNpc">'))
+ assert.ok(story.includes('@submit.prevent="registerCharacter"'))
+ assert.ok(story.includes('캐릭터 등록 완료 · 다음 이야기 준비 중'))
+ assert.ok(ui.includes('if(!props.account||!storyNpc.value||!characterReady.value'))
+ assert.equal((ui.match(/@submit.prevent="registerCharacter"/g)||[]).length,1)
+ const register=ui.slice(ui.indexOf('async function registerCharacter()'),ui.indexOf('function requireCharacter()'))
+ assert.ok(!register.includes("selectGameTab('missions')"))
+})

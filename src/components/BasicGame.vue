@@ -803,12 +803,12 @@ async function loadCharacter(openIfMissing=false){
  }catch{if(!disposed&&props.account===account&&sequence===characterSequence)characterError.value='캐릭터 정보를 불러오지 못했습니다. 다시 시도해 주세요.'}
 }
 async function registerCharacter(){
- if(!props.account||!characterReady.value||characterComplete.value||characterBusy.value||!characterName.value.trim()||!characterGender.value )return
+ if(!props.account||!storyNpc.value||!characterReady.value||characterComplete.value||characterBusy.value||!characterName.value.trim()||!characterGender.value)return
  const account=props.account
  characterBusy.value=true;characterError.value=''
  try{
   const data=await props.api('/api/game-character',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:characterName.value,gender:characterGender.value,startRegionCode:WORLD_ID})})
-  if(!disposed&&props.account===account){character.value=data.character;characterReady.value=true;characterName.value='';characterGender.value='';characterRegion.value=WORLD_ID;regionGroup.value='personal';selectGameTab('missions')}
+  if(!disposed&&props.account===account){character.value=data.character;characterReady.value=true;characterName.value='';characterGender.value='';characterRegion.value=WORLD_ID}
  }catch(e){if(!disposed&&props.account===account){await loadCharacter();if(!characterComplete.value)characterError.value=e.status===400?'이름과 성별을 확인해 주세요.':'캐릭터 등록을 확인하지 못했습니다. 다시 시도해 주세요.'}}
  finally{if(!disposed&&props.account===account)characterBusy.value=false}
 }
@@ -1302,7 +1302,27 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
       <p v-else class="game-empty">NPC 정보 확인 중…</p>
       <p v-if="storyNpcError" class="game-notice" role="alert">{{storyNpcError}} <button type="button" :disabled="storyNpcBusy" @click="loadStoryNpc">다시 확인</button></p>
       <button v-if="storyNpcReady&&!storyNpc" type="button" class="mission-login" :disabled="storyNpcBusy" @click="beginStoryNpc">안내 담당 NPC 생성</button>
-      <p v-if="storyNpc" class="mission-info" role="status">NPC 배정 완료 · 다음 이야기 준비 중</p>
+      <template v-if="storyNpc">
+       <h3 class="story-character-title">캐릭터 만들기</h3>
+       <p v-if="characterError&&!characterReady" class="game-notice" role="alert">{{characterError}} <button type="button" @click="loadCharacter()">다시 시도</button></p>
+       <p v-else-if="!characterReady" class="game-empty" role="status">캐릭터 정보 확인 중…</p>
+       <div v-else-if="characterComplete" class="story-character-complete">
+        <div class="story-entry-npc"><strong>{{character.name}}</strong><span>{{character.gender==='male'?'남성':'여성'}}</span></div>
+        <p class="mission-info" role="status">캐릭터 등록 완료 · 다음 이야기 준비 중</p>
+       </div>
+    <form v-else class="character-form" @submit.prevent="registerCharacter">
+     <label for="character-name">캐릭터 이름</label>
+     <input id="character-name" v-model="characterName" maxlength="24" required autocomplete="off" placeholder="게임에서 사용할 이름" :disabled="characterBusy||!!character">
+     <fieldset :disabled="characterBusy||!!character"><legend>성별</legend>
+      <label><input v-model="characterGender" type="radio" name="character-gender" value="male" required> 남성</label>
+      <label><input v-model="characterGender" type="radio" name="character-gender" value="female"> 여성</label>
+     </fieldset>
+     
+     <p class="game-empty">성별은 최초 등록 후 변경할 수 없습니다. 이름은 행정센터에서 변경할 수 있습니다.</p>
+     <p v-if="characterError" class="game-notice" role="alert">{{characterError}}</p>
+     <button type="submit" class="mission-login" :disabled="characterBusy||!characterName.trim()||!characterGender">{{characterBusy?'등록 중…':'캐릭터 등록'}}</button>
+    </form>
+      </template>
       </div>
      </article>
     </section>
@@ -1316,18 +1336,7 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
      
      <div><dt>자금</dt><dd class="mission-info">{{bankAccount?number.format(bankAccount.balanceM)+' M':bankReady?'은행 계좌 개설 필요':'계좌 확인 중'}}</dd></div>
     </dl>
-    <form v-else class="character-form" @submit.prevent="registerCharacter">
-     <label for="character-name">캐릭터 이름</label>
-     <input id="character-name" v-model="characterName" maxlength="24" required autocomplete="off" placeholder="게임에서 사용할 이름" :disabled="characterBusy||!!character">
-     <fieldset :disabled="characterBusy||!!character"><legend>성별</legend>
-      <label><input v-model="characterGender" type="radio" name="character-gender" value="male" required> 남성</label>
-      <label><input v-model="characterGender" type="radio" name="character-gender" value="female"> 여성</label>
-     </fieldset>
-     
-     <p class="game-empty">성별은 최초 등록 후 변경할 수 없습니다. 이름은 행정센터에서 변경할 수 있습니다.</p>
-     <p v-if="characterError" class="game-notice" role="alert">{{characterError}}</p>
-     <button type="submit" class="mission-login" :disabled="characterBusy||!characterName.trim()||!characterGender">{{characterBusy?'등록 중…':'캐릭터 등록'}}</button>
-    </form>
+    <p v-else class="game-empty">진입 스토리에서 캐릭터를 등록해 주세요.</p>
     
    </section>
   <template v-if="state&&characterComplete">
@@ -1917,4 +1926,6 @@ watch([()=>props.nowMs,()=>props.clockReady],()=>{
 .story-entry-title { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; }
 .story-entry-toggle { flex-shrink:0; min-height:36px; border:1px solid #83d9d055; border-radius:7px; background:#ffffff08; color:inherit; font:inherit; font-size:12px; padding:6px 10px; cursor:pointer; }
 .story-entry-details { display:grid; gap:12px; }
+.story-character-title { font-size:14px; padding-top:6px; border-top:1px solid #83d9d033; }
+.story-character-complete { display:grid; gap:8px; }
 </style>
