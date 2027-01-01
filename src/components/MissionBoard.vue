@@ -8,6 +8,7 @@ const active=computed(()=>(snapshot.value?.state?.activeMissions||[]).filter(m=>
 const offers=computed(()=>snapshot.value?.missions||[])
 const limit=computed(()=>snapshot.value?.state?.missionLimit||1)
 const expansion=computed(()=>snapshot.value?.nextExpansion)
+const reward=computed(()=>snapshot.value?.nextReward)
 let disposed=false
 const duration=ms=>{const seconds=Math.max(0,Math.ceil(ms/1000));const h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=seconds%60;return h?h+'시간 '+m+'분':m?m+'분 '+String(s).padStart(2,'0')+'초':s+'초'}
 const remain=m=>Math.max(0,m.endsAtMs-props.nowMs)
@@ -37,6 +38,13 @@ async function expand(){
  catch(e){message=e.message||'임무 한도 확장을 확인하지 못했어요.'}
  finally{await refresh();if(message)error.value=message;acceptBusy.value=false}
 }
+async function improveReward(){
+ if(acceptBusy.value||busy.value||!reward.value||snapshot.value.balanceM<reward.value.cost)return
+ acceptBusy.value=true;let message=''
+ try{await props.api('/api/game-simple/reward',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expectedLevel:snapshot.value.rewardLevel})})}
+ catch(e){message=e.message||'보상 증가를 확인하지 못했어요.'}
+ finally{await refresh();if(message)error.value=message;acceptBusy.value=false}
+}
 watch(()=>props.nowMs,now=>{
  if(!snapshot.value||busy.value||acceptBusy.value||!Number.isFinite(now))return
  if(now>=snapshot.value.refreshAtMs||active.value.some(m=>now>=m.endsAtMs))void refresh()
@@ -54,6 +62,7 @@ onUnmounted(()=>{disposed=true})
   <section class="board-section" aria-label="진행 중인 임무">
    <h2>진행 중 <span>{{active.length}} / {{limit}}</span></h2>
    <div v-if="expansion" class="expand" aria-label="임무 한도 확장"><div><strong>임무 한도 {{limit}} → {{expansion.target}}</strong><small>{{number.format(expansion.cost)}} M</small></div><button :disabled="busy||acceptBusy||!clockReady||snapshot.balanceM<expansion.cost" @click="expand">확장</button></div>
+   <div v-if="reward" class="expand" aria-label="임무 보상 증가"><div><strong>임무 보상 {{snapshot.rewardPercent}}% → {{reward.target}}%</strong><small>{{number.format(reward.cost)}} M</small></div><button :disabled="busy||acceptBusy||!clockReady||snapshot.balanceM<reward.cost" @click="improveReward">증가</button></div>
    <p v-if="!active.length" class="empty">진행 중인 임무가 없습니다.</p>
    <article v-for="mission in active" :key="mission.id" class="card active-card">
     <strong>{{mission.title}}</strong>

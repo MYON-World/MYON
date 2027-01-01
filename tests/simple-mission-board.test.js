@@ -40,3 +40,21 @@ test('paid slot expansion is immediate, repeatable, and rejects stale or unaffor
  assert.equal(read(s).state.activeMissions.length,3)
  assert.throws(()=>accept(s,offers[3].id),/한도/)
 })
+
+test('reward upgrades spend large amounts once and only increase subsequently accepted rewards',()=>{
+ const s=createDeviceState(81);read(s);s.bankAccount.balanceM=300000
+ const before=read(s),offer=before.missions[0];assert.equal(before.rewardPercent,100)
+ const {mission}=accept(s,offer.id)
+ const buy=expectedLevel=>applyDeviceRequest(s,'/api/game-simple/reward',{method:'POST',body:JSON.stringify({expectedLevel})},now)
+ assert.equal(buy(0).rewardPercent,101);assert.equal(read(s).balanceM,200000)
+ assert.throws(()=>buy(0),/다시 확인/)
+ const data=read(s);assert.equal(data.nextReward.cost,200000)
+ assert.equal(data.state.activeMissions[0].rewardAmount,mission.rewardAmount)
+ const newer=data.missions.find(m=>m.id===before.missions[1].id)
+ assert.equal(newer.rewardAmount,Math.floor(before.missions[1].rewardAmount*1.01))
+ assert.equal(buy(1).rewardPercent,102);assert.equal(read(s).balanceM,0)
+ assert.throws(()=>buy(2),/부족/)
+ assert.equal(read(s,mission.endsAtMs).balanceM,mission.rewardAmount)
+ const newOffer=read(s,mission.endsAtMs).missions[0]
+ assert.equal(accept(s,newOffer.id,mission.endsAtMs).mission.rewardAmount,newOffer.rewardAmount)
+})

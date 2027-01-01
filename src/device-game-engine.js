@@ -18,6 +18,9 @@ export const WORLD_ID='0000000000'
 export const DEVICE_SAVE_ID='rion-device-v1'
 // Permanent expansion; first extra slot costs five hours of base mission income.
 export const simpleExpansionCost=limit=>5000*limit
+export const simpleRewardCost=level=>100000*(level+1)
+const rewardLevel=s=>Number.isSafeInteger(s.simpleRewardLevel)&&s.simpleRewardLevel>=0?s.simpleRewardLevel:0
+const simpleBoard=(s,now)=>{const data=board(s,now);return {...data,missions:data.missions.map(m=>({...m,rewardAmount:Math.floor(m.rewardAmount*(100+rewardLevel(s))/100)}))}}
 const facilityPrefixes={b:'bank',a:'administration',p:'property'}
 const facilityOf=m=>facilityPrefixes[m?.id?.[0]]||''
 const staffDefinitions=Object.freeze({
@@ -73,10 +76,18 @@ function requirePlace(s,f){requireCharacter(s);if(s.location.placeId!==f)err('�
 function leaseStatus(s,now){return {lease:s.lease,occupiedListingIds:s.lease?[s.lease.listingId]:[],bankAccount:s.bankAccount,serverTime:now}}
 export function applyDeviceRequest(s,path,options={},now=Date.now()){
  const route=path.split('?')[0],post=options.method==='POST',body=options.body?JSON.parse(options.body):{}
- const simple=['/api/game-simple/state','/api/game-simple/accept','/api/game-simple/expand'].includes(route)
+ const simple=['/api/game-simple/state','/api/game-simple/accept','/api/game-simple/expand','/api/game-simple/reward'].includes(route)
  if(simple){s.bankAccount??={balanceM:0,openedAtMs:0};if(s.presentFacility){s.presentFacility='';reconcile(s,now)}}
  complete(s,now,simple)
- if(route==='/api/game-simple/state')return {...currentProgress(s,now),...board(s,now),balanceM:s.bankAccount.balanceM,nextExpansion:{target:s.missionLimit+1,cost:simpleExpansionCost(s.missionLimit)}}
+ if(route==='/api/game-simple/state')return {...currentProgress(s,now),...simpleBoard(s,now),balanceM:s.bankAccount.balanceM,nextExpansion:{target:s.missionLimit+1,cost:simpleExpansionCost(s.missionLimit)},rewardLevel:rewardLevel(s),rewardPercent:100+rewardLevel(s),nextReward:{target:101+rewardLevel(s),cost:simpleRewardCost(rewardLevel(s))}}
+ if(route==='/api/game-simple/reward'){
+  const level=rewardLevel(s),cost=simpleRewardCost(level)
+  if(!post||body.expectedLevel!==level)err('임무 보상을 다시 확인해 주세요.','REWARD_CHANGED')
+  if(!Number.isSafeInteger(cost)||cost<=0)err('더 이상 강화할 수 없습니다.','REWARD_LIMIT')
+  if(s.bankAccount.balanceM<cost)err('보유 자금이 부족합니다.','INSUFFICIENT_FUNDS')
+  s.bankAccount.balanceM-=cost;s.simpleRewardLevel=level+1
+  return {rewardPercent:100+s.simpleRewardLevel,balanceM:s.bankAccount.balanceM,cost}
+ }
  if(route==='/api/game-simple/expand'){
   if(!post||body.expectedLimit!==s.missionLimit)err('임무 한도를 다시 확인해 주세요.','CAPACITY_CHANGED')
   const cost=simpleExpansionCost(s.missionLimit)
@@ -156,7 +167,7 @@ export function applyDeviceRequest(s,path,options={},now=Date.now()){
   if(simple&&f)err('일반 임무만 수락할 수 있습니다.','MISSION_UNAVAILABLE')
   if(f){requirePlace(s,f);if(s.presentFacility!==f)err('직원 업무 공간에 들어가 주세요.','WORKSPACE_REQUIRED');if(s.activeMissions.some(m=>facilityOf(m)===f))err('진행 중인 업무를 먼저 완료해 주세요.','DEVICE_LIMIT')}
   else if(s.activeMissions.filter(m=>!facilityOf(m)).length>=s.missionLimit)err('임무 한도에 도달했습니다.','ACTIVE_MISSION')
-  const offer=board(s,now,f).missions.find(m=>m.id===body.missionId)
+  const offer=(simple?simpleBoard(s,now):board(s,now,f)).missions.find(m=>m.id===body.missionId)
   if(!offer||s.recentClaims.includes(offer.id))err('갱신된 임무입니다.','MISSION_UNAVAILABLE')
   const completed=s.fieldCounts[offer.fieldId]||0
   if(!simple&&completed>=LEVEL_ZERO_FIELD_GOAL)err('다음 단계 미개발','FIELD_STAGE_UNAVAILABLE')
